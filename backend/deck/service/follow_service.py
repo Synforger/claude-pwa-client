@@ -12,16 +12,21 @@ from backend.deck.item import Item
 from backend.deck.proposal import EntryKind, Proposal
 from backend.deck.rules.confirm_rules import confirm_problems
 from backend.deck.rules.proposal_rules import entry_is_live
+from backend.deck.rules.question_rules import form_problems, holds_asked_question
 from backend.deck.service import proposal_service
 from backend.deck.store import item_rows, proposal_rows
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import CLOSED_STATES, OPERATOR, Level, State
 
 
+# How a question that is not in the form the operator reads stands in the line that names it.
+QUESTION_WHERE = "問い"
+
+
 @dataclass(frozen=True, slots=True)
 class OffRule:
     """A row (or an entry of a proposal) the rules would refuse now: `item` the row, `codes` what it would be refused for, `to` the tab or tier to tell, `tier`
-    the tier that holds it, `where` how it stands ("" for a row, `提案 <name> の項目 <number>` for an entry of a proposal)."""
+    the tier that holds it, `where` how it stands ("" for a row, `提案 <name> の項目 <number>` for an entry of a proposal, `QUESTION_WHERE` for the question a task asks)."""
 
     item: Item
     codes: tuple[str, ...]
@@ -58,6 +63,8 @@ def rows_off_the_rules(database: DeckDatabase) -> list[OffRule]:
         for item in items.values():
             if item.state in CLOSED_STATES or item.permanent_key is not None or item.id in backed:
                 continue
+            if holds_asked_question(item) and (asked := _question_form_codes(item)):
+                found.append(OffRule(item, tuple(asked), item.counterpart_tab or holder_of(item), holder_of(item), QUESTION_WHERE))
             codes = confirm_problems(item, items.get(item.parent_id))
             if not codes:
                 continue
@@ -73,6 +80,12 @@ def rows_off_the_rules(database: DeckDatabase) -> list[OffRule]:
             if codes := proposal_service.entry_problems(connection, entry, item):
                 found.append(OffRule(item, tuple(codes), bundle.tab, bundle.tier or holder_of(item), f"提案 {bundle.name} の項目 {entry.id}"))
     return found
+
+
+def _question_form_codes(item: Item) -> list[str]:
+    """What the question a task asks lacks of the form the operator reads it in (`rules/question_rules.py`): a question asked before the form was asked for."""
+    return form_problems(question=item.wait_condition, recommendation=item.recommendation, conclusion=item.conclusion, since_last=item.since_last,
+                         now_state=item.now_state, outcomes=item.outcomes, candidates=item.candidates)
 
 
 def untold_lines(off: list[OffRule], told: list[tuple[str, str]]) -> dict[str, list[str]]:

@@ -37,6 +37,23 @@ describe('file paths in a message', () => {
   })
 })
 
+// The home folder of a Linux or WSL2 backend is under `home` (`root` for root): a path from it is as much a path as one from
+// the home folder of a Mac.
+describe('a path from the home folder of a Linux backend', () => {
+  const linuxHome = ['', 'home', 'someone'].join('/')
+  const rootHome = ['', 'root'].join('/')
+
+  it('is one link in a sentence and as inline code, and opens as written', () => {
+    const onOpenFile = vi.fn()
+    const text = `open ${linuxHome}/a/one.md and \`${rootHome}/b/two.md\` now`
+    const { container } = render(<MessageRenderer text={text} onOpenFile={onOpenFile} />)
+    const links = container.querySelectorAll('.file-link')
+    expect([...links].map(el => el.textContent)).toEqual([`${linuxHome}/a/one.md`, `${rootHome}/b/two.md`])
+    fireEvent.click(links[0])
+    expect(onOpenFile).toHaveBeenCalledWith(`${linuxHome}/a/one.md`)
+  })
+})
+
 // A path written without its start (= from the agent's root): a link once the backend has found the file, words before that
 // and when it is nowhere.
 describe('a path written without its start', () => {

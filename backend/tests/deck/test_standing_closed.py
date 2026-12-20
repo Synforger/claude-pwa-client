@@ -19,7 +19,7 @@ from backend.deck.vocabulary import OPERATOR, State
 from backend.tests.deck.builders import HUMAN, tab
 
 ALPHA = tab("alpha", "tab-alpha")
-WORDS = ProposalWords("closes the standing rows", "Deck makes no standing row now", "the operator asked to tidy them")
+WORDS = ProposalWords("closes the standing rows", "Deck makes no standing row now", "the operator asked to tidy them", "last", "now", "then")
 BACKEND = Path(__file__).resolve().parents[2]
 
 

@@ -39,8 +39,10 @@ tabs deck work <id> [--name <short name>]
                                        name (its `log.md` goes with it) and its `work_path` is written again (refused when that name is a folder already)
 tabs deck log <id> --what "..." [--decided "..."] [--next "..."]
                                        add one entry (the time, what happened, what was decided, the next step) to the row's `log.md`; a `done` adds its own
-tabs deck ask <question> --under <task id> --due D --recommendation R --candidates a,b [--conclusion C] [--box3]
-                                       put a question to the operator on the task: the task waits on them (below)
+tabs deck ask <question> --under <task id> --due D --since-last S --now N --outcome "<candidate>: <what happens>" (once for each candidate)
+                  --recommendation R --conclusion C --candidates a,b [--rewrite] [--box3]
+                                       put a question to the operator on the task: the task waits on them (below). All four things the operator reads are required
+                                       (what happened since they last touched it, how it stands now, what each candidate would do, your recommendation and why)
 tabs deck answer <id> <text|@file> [--operator-said | --operator-quote <words>]
                                        write the answer the operator gave you in this conversation: the task goes back to work. A question that
                                        only a human may answer (--box3) takes it only with --operator-quote (see below)
@@ -50,14 +52,15 @@ tabs deck milestone add <title> --due D --done-condition C [--owner me] [--propo
                                        make a milestone (below); `tabs deck milestone [--state S]` lists them; `tabs deck link <project id> milestone <milestone id>` ties a project to one
 tabs deck add ... | set <id> --<field> ... | cancel <id> --reason "..."   each with  --proposal <name> --summary "what it does" --reason "why" --context <text|@file>
                                        put it forward as a proposal for the operator to decide instead of writing it (below). A bundle that
-                                       is not there yet needs all three texts; the second row put into it needs none
+                                       is not there yet needs all six texts (add `--since-last "what happened since they last touched it" --now "how it stands" --if-passed "what happens if they pass it"`);
+                                       the second row put into it needs none
 tabs deck proposals [--book B] [--check]
                                        the proposals of this tab that are not decided yet; each row shows its entry number (`+ 項目 43  personal#332 ...`), the N of `decide --entry N`,
                                        and `! 通らない項目: <codes>` under an entry the operator's confirming would be refused for now (mend it, or `withdraw` and put it forward again).
                                        `--check` lists only those entries
 tabs deck withdraw <proposal id>       take back a proposal this tier put forward (`2` or `personal/2`, as `proposals` prints it)
 tabs deck decide <proposal id> [--entry N] --operator-said | --operator-quote <words>   decide a proposal on the operator's own words
-tabs deck provisional <id>... --proposal <name> --summary <s> --reason <r> --context <c> --operator-said | --operator-quote <words>   put open rows back to provisional
+tabs deck provisional <id>... --proposal <name> --summary <s> --reason <r> --context <c> --since-last <l> --now <n> --if-passed <i> --operator-said | --operator-quote <words>   put open rows back to provisional
 tabs deck outlook                      each account's 7-day window: what is due in it, what it costs, what is left
 tabs deck calendar <from> <to> [--book B]   the events of the book (this tab's by default) between two ISO 8601 times (with their offset)
 tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
@@ -87,6 +90,16 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
   second one while it waits on the operator is refused `already_asking` (a task that waits on someone else is `already_waiting:<whom>`; a task that is
   not todo, doing or waiting is `not_askable:<state>`). It shows on the operator's "your turn" screen, with the old requests held by the operator that were
   asked before questions moved to the task; those stay as they are until their answer is in.
+  **Write the question so that the operator knows what it is about without any of your numbers.** The title says in one sentence what is to be decided, in the
+  operator's words. Four things are required, in plain sentences: `--since-last` (what happened since the operator last touched this, and why you ask again now: 1 to
+  3 lines), `--now` (how things stand now), `--outcome "<candidate>: <what the operator would see happen if they chose it>"` once for each candidate, in the order
+  of `--candidates`, and `--recommendation` with `--conclusion` (what you recommend and why). A missing one is refused (`missing_field:since_last|now_state|outcomes|conclusion`;
+  `outcomes_per_candidate:<n>/<m>` when the sentences are not one for each candidate). **Do not explain with the number of a row (`personal#87`, `#325`), the hash of a commit, a stocktaking number
+  (`P3-76`) or the name of a slip (`company-261212-28`)**: the title and the four fields are refused when one is in them (`unreadable_words:<field>:<words>`, which names the words found).
+  Say what the thing is instead. A day (`12-20`), a time, a version (`v1.12.0`) and a port are fine. On the operator's screen Deck puts above them, under the title, what the operator
+  last said about this (read from the record, not by you): "前回: 12/20 に『…』".
+  A question that was asked before the form (the operator still waits for it) stays as it is and is listed under `決まりに合わない行` of `tabs deck mine` with `(問い)`: write it again with
+  `tabs deck ask <title> --under <id> --rewrite ...` (the same options; the operator's wait goes on, and only the tab that asked it, its tier or the operator may).
   The operator answers on the screen, or in this tab's chat; when they tell you the answer in the chat, write it with `tabs deck answer <task id> ...`.
   The answer is kept in the task's `answer`; `waiting_on`, `wait_condition`, `question_due` and `needs_human` are emptied, and the task goes back to
   `doing`. When they answer on the screen you are told in one line (`<deck-notice kind="answered" ...>`) and read it with `tabs deck show <id>`.
@@ -123,8 +136,8 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
   done; a value you give stays. A filled value says so in the record and you may write over it. When it cannot be counted the done is
   refused as `missing_field:actual_*` with `actuals_not_filled:<why>`: then give the value by hand.
 - **A row needs what its level must hold**: a milestone an owner, a due day and a condition; a goal a deadline or due and the state it is achieved in; a project an owner, a
-  deliverable and a condition; a task an assignee and a condition; a question of the operator's (on a task) a due day, a recommendation
-  and candidates, and a request made for them the same. A refusal names the missing field (`missing_field:<name>`).
+  deliverable and a condition; a task an assignee and a condition; a question of the operator's (on a task) a due day, a recommendation with its reason (`--conclusion`),
+  candidates, what happened since the operator last touched it, how it stands now and what each candidate would do (`--since-last`, `--now`, `--outcome`), and a request made for them a due day, a recommendation and candidates. A refusal names the missing field (`missing_field:<name>`).
 - **The approval line.** (1) What the operator asked for you write directly, of any kind, with their words: `--operator-said` (the last thing they
   typed in this conversation) or `--operator-quote "<what they said|@file>"` (a part of what they said here, or of the words `tabs send
   --operator-said` or a rollover's `<operator-last>` carried to you; under 3 characters, only a whole utterance). Deck reads or finds the words in the record of your conversation: you cannot write
@@ -138,15 +151,16 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
   later 3 times, or 7 days all together, is marked `due_slipping` on the row.
 - **A proposal: what waits for the operator's yes.** Box 3 is always a proposal; box 2 you write directly and it shows under "Changed" on
   the operator's screen; when you are not sure which box a write is in, make it a proposal. Add `--proposal <name>` to the command that would write it:
-  `add <level> <title> --parent N --proposal <name> --summary "..." --reason "why" --context "..."` puts a row forward (it is `provisional`: do not take it up until
+  `add <level> <title> --parent N --proposal <name> --summary "..." --reason "why" --context "..." --since-last "..." --now "..." --if-passed "..."` puts a row forward (it is `provisional`: do not take it up until
   the operator confirms it), `set <id> --title ... --done-condition ... --deadline D --deadline-with W --parent N --proposal <name>` a change (only
   those fields; nothing is written to the row), `cancel <id> --reason "..." --proposal <name>` a cancel. The name picks the bundle: one bundle for each tier
   and name, so rows put forward under the same name (a short name for the job, or the day), by this tab or by another tab of the same tier (a child, the conversation after a rollover), stand on one card on the operator's "your turn" ▸ "Proposals" screen.
-  **The card is read like a pull request, so a bundle that is not there yet is made only with three texts, and Deck refuses it without one**
-  (`proposal_summary_missing`, `proposal_reason_missing`, `proposal_context_missing`): `--summary` is one sentence that says what the proposal does, in
+  **The card is read like a pull request, so a bundle that is not there yet is made only with six texts, and Deck refuses it without one**
+  (`proposal_summary_missing`, `proposal_reason_missing`, `proposal_context_missing`, `proposal_since_last_missing`, `proposal_now_state_missing`, `proposal_if_passed_missing`): `--summary` is one sentence that says what the proposal does, in
   Japanese (it is the heading the operator reads, e.g. "Deck の行 12 本を『Deck を作る』へ移す"; the bundle's name is never shown); `--reason` is one line
   that says why; `--context` is the gist of the conversation it came out of: the operator's words quoted as they were said when there are some, else 2-3
-  lines on why you saw it was needed (`@file` for a longer one). The tier you work in is written by Deck, not by you. In a `cancel` proposal `--reason` is the
+  lines on why you saw it was needed (`@file` for a longer one); `--since-last` is what happened since the operator last touched the matter and why it comes now (1 to 3 lines);
+  `--now` is how things stand now; `--if-passed` is what the operator would see happen if they pass it. **Write all six as plain sentences the operator can read without knowing your numbers: no row number (`personal#12`, `#325`), no commit hash, no stocktaking number (`P3-76`), no slip name (`company-261212-28`)**: a text that holds one is refused (`unreadable_words:<field>:<words>`, also for a bundle that is there already). The tier you work in is written by Deck, not by you. In a `cancel` proposal `--reason` is the
   reason of the cancel and, in a new bundle, of the bundle too. A proposal rests on no word of the operator's (`--operator-said` is refused with it). The operator decides the whole bundle,
   or one row at a time; you are told once all of it is decided (`<deck-notice kind="decided" ...>`), and when the operator takes a proposal of yours back (`<deck-notice kind="withdrawn" ...>`). The operator may press it on the screen of the other machine (the two machines' proposals stand in one list there): that machine carries the decision to yours, which writes it and tells you, so the notice and the record are the same wherever it was pressed (the record's writer is `operator@<that machine>`). When the operator wrote a sentence with the decision, the notice says it: `操作者が提案『<summary>』を通した: <sentence>` or `…を取り下げた: <sentence>` (the same sentence is a line of each row's record, `tabs deck record <id>`); read it as the operator's word about the proposal and act on it. If they disagree they say so in this conversation. `proposals`
   lists your tier's that are still open, and `withdraw <proposal id>` takes one back (a tab of the tier that put it forward can, no other; a bundle that holds a provisional goal too).

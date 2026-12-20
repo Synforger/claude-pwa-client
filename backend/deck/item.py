@@ -21,7 +21,9 @@ class Item:
     the row: `tabs deck work` writes it, and no other write does. `question_due` is the day the question a task waits on (`waiting_on`
     the operator) is to be answered by: `tabs deck ask` writes it and the answer empties it, and no other write does. `done_check` is the one line
     (`<kind> <arguments>`, `rules/done_check_rules.py`) that says how the machine sees a request made for the operator is done: the backend of
-    the machine that holds the book looks at it and closes the row when it holds."""
+    the machine that holds the book looks at it and closes the row when it holds. `since_last`, `now_state` and `outcomes` are the three sentences a question is asked
+    with besides its recommendation and conclusion: what happened since the operator last touched it and why it is asked again, how things stand now, and for each
+    candidate (in the order of `candidates`) what the operator would see happen if they chose it. `tabs deck ask` writes them and no other write does."""
 
     id: int | None = None
     level: Level = Level.TASK
@@ -67,6 +69,9 @@ class Item:
     work_path: str | None = None
     question_due: str | None = None
     done_check: str | None = None
+    since_last: str | None = None
+    now_state: str | None = None
+    outcomes: tuple[str, ...] = ()
 
     def with_changes(self, **changes: Any) -> Item:
         """A copy with the named fields replaced."""
@@ -79,7 +84,7 @@ FIELD_NAMES: tuple[str, ...] = tuple(field.name for field in fields(Item))
 # a request (`request_text`) are written once and kept; the place of the row's writing (`work_path`) moves with `set_work_path`.
 EDITABLE_FIELDS: frozenset[str] = frozenset(FIELD_NAMES) - {
     "id", "level", "parent_id", "state", "cancel_reason", "position", "permanent_key", "source_name", "source_id",
-    "created_at", "updated_at", "request_text", "work_path", "question_due",
+    "created_at", "updated_at", "request_text", "work_path", "question_due", "since_last", "now_state", "outcomes",
 }
 ESTIMATE_FIELDS = ("estimate_head_pct", "estimate_children_pct", "estimate_hours")
 ACTUAL_FIELDS = ("actual_head_pct", "actual_children_pct", "actual_hours")

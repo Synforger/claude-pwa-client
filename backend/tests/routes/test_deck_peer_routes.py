@@ -190,7 +190,7 @@ def test_a_row_the_other_machine_gives_with_a_mark_of_its_own_or_a_broken_key_is
 
 def _propose(env, book: str, tab: str, title: str, *, summary: str = "Put one task in") -> int:
     """A proposal of one provisional task in `book`, put forward by `tab` as `tabs deck` does. → the id of the bundle."""
-    return env.client.post(f"/deck/proposals/{book}/rows", json={"tab": tab, "proposal": "p1", "summary": summary, "reason": "why", "context": "the talk", "fields": {
+    return env.client.post(f"/deck/proposals/{book}/rows", json={"tab": tab, "proposal": "p1", "summary": summary, "reason": "why", "context": "the talk", "since_last": "last", "now_state": "now", "if_passed": "then", "fields": {
         "level": "task", "parent_id": holding_project(env, tab, book), "title": title, "assignee": "me", "done_condition": "x",
         "start_planned": "2099-01-01", "due": "2099-12-01"}}).json()["proposal"]
 

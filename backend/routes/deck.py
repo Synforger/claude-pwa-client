@@ -425,10 +425,13 @@ async def post_ask(request: Request, book: str, item: int, body: PostDeckItemsBo
     one that holds the question (`needs_human` makes it one only a human answers)."""
     caller = await _serve(request, body.tab)
     declaration, database = await _book(caller, book)
-    words = {"wait_condition": body.question, "recommendation": body.recommendation, "candidates": body.candidates, "conclusion": body.conclusion}
+    outcomes = body.outcomes or []
+    words = {"wait_condition": body.question, "recommendation": body.recommendation, "candidates": body.candidates, "conclusion": body.conclusion,
+             "since_last": body.since_last, "now_state": body.now_state, "outcomes": outcomes}
     result = await _write(declaration, judged_text(words), lambda: question_service.ask_item(
         database, caller.writer, item, question=body.question, recommendation=body.recommendation, candidates=body.candidates, due=body.due,
-        conclusion=body.conclusion, needs_human=bool(body.needs_human), at=body.at))
+        conclusion=body.conclusion, since_last=body.since_last, now_state=body.now_state, outcomes=outcomes,
+        needs_human=bool(body.needs_human), rewrite=bool(body.rewrite), at=body.at))
     _tell(caller, declaration, database, result)
     return {"ok": True, "item": await _in_thread(_row, declaration, database, item)}
 
@@ -517,8 +520,8 @@ async def post_proposed_row(request: Request, book: str, body: PostDeckProposals
     caller = await _serve(request, body.tab)
     declaration, database = await _book(caller, book)
     fields = {**await _fields_of(body.fields, caller, declaration), "state": State.PROVISIONAL.value}
-    words = ProposalWords(body.reason, body.summary, body.context)
-    result = await _write(declaration, judged_text(fields, body.reason, body.summary, body.context, parties=database.parties), lambda: item_service.make_item(
+    words = ProposalWords(body.reason, body.summary, body.context, body.since_last, body.now_state, body.if_passed)
+    result = await _write(declaration, judged_text(fields, body.reason, body.summary, body.context, body.since_last, body.now_state, body.if_passed, parties=database.parties), lambda: item_service.make_item(
         database, caller.writer, item_service.item_from_fields(fields), at=body.at, proposal=body.proposal or "", words=words))
     _tell(caller, declaration, database, result)
     bundle = await _in_thread(_proposal_of_row, database, caller.tab_id, result.item.id or 0)
@@ -540,8 +543,8 @@ async def post_proposed_change(request: Request, book: str, body: PostDeckPropos
     caller = await _serve(request, body.tab)
     declaration, database = await _book(caller, book)
     words = [value for value in body.changes.values() if isinstance(value, str)]
-    texts = ProposalWords(body.reason, body.summary, body.context)
-    bundle, entry = await _write(declaration, judged_text({}, *words, body.reason, body.summary, body.context), lambda: proposal_service.propose_change(
+    texts = ProposalWords(body.reason, body.summary, body.context, body.since_last, body.now_state, body.if_passed)
+    bundle, entry = await _write(declaration, judged_text({}, *words, body.reason, body.summary, body.context, body.since_last, body.now_state, body.if_passed), lambda: proposal_service.propose_change(
         database, caller.writer, body.item_id, body.changes, proposal=body.proposal, words=texts, at=body.at))
     return {"ok": True, "proposal": bundle.id, "entry": entry.id}
 
@@ -554,8 +557,8 @@ async def post_back_to_provisional(request: Request, book: str, body: PostDeckPr
     writer, said = await _writer_on_words(caller, body.operator_said, body.operator_quote)
     if not writer.answers_for_human:
         raise_refused(Refused(["needs_approval:back_to_provisional"]))
-    words = ProposalWords(body.reason, body.summary, body.context)
-    done = await _write(declaration, judged_text({}, said, body.reason, body.summary, body.context), lambda: proposal_service.put_back(
+    words = ProposalWords(body.reason, body.summary, body.context, body.since_last, body.now_state, body.if_passed)
+    done = await _write(declaration, judged_text({}, said, body.reason, body.summary, body.context, body.since_last, body.now_state, body.if_passed), lambda: proposal_service.put_back(
         database, writer, body.item_ids, proposal=body.proposal, words=words, at=body.at, book=declaration.name))
     return {"ok": True, "proposal": done.proposal.id if done.proposal else None, "proposals": [bundle.id for bundle in done.proposals],
             "moved": list(done.moved), "already": list(done.already), "kept": list(done.kept)}

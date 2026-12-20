@@ -9,20 +9,17 @@ import {
   getSnapshot as getUiSnapshot,
   setOverlay,
 } from '../../state/ui.js'
+import { isHomeFolder, shortenHomePath } from '../../_common/homeFolder.js'
 import './FileTreePanel.css'
 
 const HOME = '~'
 const FAVS_OPEN_KEY = 'cpc.fileTree.favsOpen'
 
-function displayShort(path) {
-  return path.replace(/^\/Users\/[^/]+/, '~')
-}
-
 function parentPath(p) {
   if (!p || p === '~' || p === '/') return null
-  // HOME (= the macOS home dir) は `~` と等価。 backend は HOME 外を 403 で弾くので、
+  // HOME (= the home dir of macOS or Linux) は `~` と等価。 backend は HOME 外を 403 で弾くので、
   // これ以上遡ろうとすると「読み込みエラー」 が出てしまう。
-  if (/^\/Users\/[^/]+\/?$/.test(p)) return null
+  if (isHomeFolder(p)) return null
   // backend が解決済みの絶対 path も `~` 起点の表示も両方扱う
   const trimmed = p.replace(/\/+$/, '')
   const idx = trimmed.lastIndexOf('/')
@@ -123,7 +120,7 @@ function FileTreePanelBody({ onOpenFile, onClose, initialPath }) {
     }
   }
 
-  const displayPath = displayShort(currentPath)
+  const displayPath = shortenHomePath(currentPath)
   const currentIsFav = isFav(currentPath)
 
   return (
@@ -166,7 +163,7 @@ function FileTreePanelBody({ onOpenFile, onClose, initialPath }) {
                       <span className="tree-icon">{fav.is_dir ? '📁' : '📄'}</span>
                       <div className="tree-fav-text">
                         <div className="tree-fav-name">{fav.name}</div>
-                        <div className="tree-fav-path">{displayShort(fav.path)}</div>
+                        <div className="tree-fav-path">{shortenHomePath(fav.path)}</div>
                       </div>
                     </div>
                     <button

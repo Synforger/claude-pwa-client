@@ -18,7 +18,7 @@ PEER_ADDRESS = "203.0.113.9"
 PEER_URL = "http://company.test:8766"
 DECIDE = peer_carry.PEER_DECIDE_PATH
 SUMMARY = "puts the map screen under the project"
-TEXTS = {"reason": "the map is missing", "summary": SUMMARY, "context": "the operator: we need a map"}
+TEXTS = {"reason": "the map is missing", "summary": SUMMARY, "context": "the operator: we need a map", "since_last": "last", "now_state": "now", "if_passed": "then"}
 NOTE = "go, but keep the legend small"
 
 

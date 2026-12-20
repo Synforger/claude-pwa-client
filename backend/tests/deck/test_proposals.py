@@ -26,7 +26,7 @@ BETA = tab("beta", "tab-beta")
 
 def words_of(reason: str = "why") -> ProposalWords:
     """The three texts a new bundle comes with."""
-    return ProposalWords(reason, "moves the rows under the project", "the operator asked for it")
+    return ProposalWords(reason, "moves the rows under the project", "the operator asked for it", "last", "now", "then")
 
 
 def put(database: DeckDatabase, ids: dict, title: str, *, proposal: str | None = None, reason: str | None = None, writer=ALPHA,

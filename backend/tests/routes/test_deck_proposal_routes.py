@@ -16,7 +16,7 @@ def _codes(response) -> list[str]:
 
 
 # The two texts, besides the reason, that a bundle that is not there yet is made with.
-TEXTS = {"summary": "puts the map screen forward", "context": "the operator: \"we need a map\""}
+TEXTS = {"summary": "puts the map screen forward", "context": "the operator: \"we need a map\"", "since_last": "last", "now_state": "now", "if_passed": "then"}
 
 
 def _row(deck_env, ids, title: str, **more) -> dict:
@@ -41,14 +41,17 @@ def test_a_tab_puts_rows_forward_as_provisional_and_the_screen_reads_them_in_one
     assert [step["title"] for step in bundle["entries"][0]["path"]] == ["Goal", "Project"] and bundle["entries"][0]["kind"] == "add"
 
 
-def test_a_new_bundle_without_its_three_texts_is_refused_with_their_codes_and_nothing_is_kept(deck_env):
+def test_a_new_bundle_without_its_six_texts_is_refused_with_their_codes_and_nothing_is_kept(deck_env):
     ids = make_tree(deck_env)
     fields = {"level": "task", "parent_id": ids["project"], "title": "Map screen", "assignee": "me", "due": "2099-12-10", "done_condition": "it works"}
     bare = deck_env.client.post("/deck/proposals/personal/rows", json={"tab": "ses_deck", "proposal": "map", "reason": "asked for a map", "fields": fields})
-    assert bare.status_code == 400 and _codes(bare) == ["proposal_summary_missing", "proposal_context_missing"]
-    assert "--summary" in bare.json()["detail"]["message"] and "--context" in bare.json()["detail"]["message"]
+    assert bare.status_code == 400 and _codes(bare) == ["proposal_summary_missing", "proposal_context_missing", "proposal_since_last_missing",
+                                                          "proposal_now_state_missing", "proposal_if_passed_missing"]
+    message = bare.json()["detail"]["message"]
+    assert all(option in message for option in ("--summary", "--context", "--since-last", "--now", "--if-passed"))
     change = deck_env.client.post("/deck/proposals/personal/changes", json={"tab": "ses_deck", "item_id": ids["task"], "changes": {"title": "Renamed"}, "proposal": "rename"})
-    assert change.status_code == 400 and _codes(change) == ["proposal_summary_missing", "proposal_reason_missing", "proposal_context_missing"]
+    assert change.status_code == 400 and _codes(change) == ["proposal_summary_missing", "proposal_reason_missing", "proposal_context_missing",
+                                                              "proposal_since_last_missing", "proposal_now_state_missing", "proposal_if_passed_missing"]
     assert _proposals(deck_env) == []
     made = _row(deck_env, ids, "Map screen")
     assert made.status_code == 200
@@ -240,7 +243,7 @@ def test_a_decision_the_rules_refuse_writes_nothing_even_on_the_operators_words(
 
 def _bundle_as(deck_env, ids, tab: str, name: str, titles: list[str]) -> int:
     for title in titles:
-        put = deck_env.client.post("/deck/proposals/personal/rows", json={"tab": tab, "proposal": name, "reason": "needs one", "summary": f"adds {name}", "context": "asked", "fields": {
+        put = deck_env.client.post("/deck/proposals/personal/rows", json={"tab": tab, "proposal": name, "reason": "needs one", "summary": f"adds {name}", "context": "asked", "since_last": "last", "now_state": "now", "if_passed": "then", "fields": {
             "level": "task", "parent_id": ids["project"], "title": title, "assignee": "me", "owner": "me", "start_planned": "2099-12-01", "due": "2099-12-10", "done_condition": "it works"}})
         assert put.status_code == 200, put.text
     return put.json()["proposal"]
@@ -296,7 +299,7 @@ def test_mine_lists_a_bundle_with_no_summary_and_leaves_out_one_that_is_settled_
 
 def _back(deck_env, ids: list[int], **more):
     body = {"tab": "ses_deck", "item_ids": ids, "proposal": "back", "reason": "the operator wants to look at each", "summary": "puts the rows back to provisional",
-            "context": "the operator: put them all back", **more}
+            "context": "the operator: put them all back", "since_last": "last", "now_state": "now", "if_passed": "then", **more}
     return deck_env.client.post("/deck/proposals/personal/provisional", json=body)
 
 
