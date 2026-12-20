@@ -7,14 +7,16 @@ from __future__ import annotations
 import asyncio
 import json
 import sqlite3
+import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
-from backend.deck.doors import assignee_book, book_parties, tier_folders
+from backend.deck.doors import assignee_book, book_parties, open_books, tier_folders
 from backend.deck.rules.party_form import IDENTITY, PartyForm
 from backend.deck.store.book_declarations import read_declarations
-from backend.tests.deck.deck_env import AGENT, DECK_TIER, deck_env  # noqa: F401
+from backend.tests.deck.deck_env import AGENT, DECK_TIER, deck_env, wait_for  # noqa: F401
 
 SECRET = "tiers/Secret"
 SECRET_ID = f"{AGENT}:{SECRET}"
@@ -136,18 +138,19 @@ def test_a_guard_that_names_nothing_or_cannot_answer_leaves_the_tier_as_it_is(de
     assert book_parties.form_of_book(read_declarations().find("company")) is IDENTITY
 
 
-def test_the_names_are_asked_again_only_after_a_while(deck_env, secret_tier, monkeypatch):
+def test_the_names_are_asked_again_only_after_a_while_and_the_old_form_is_used_meanwhile(deck_env, secret_tier, monkeypatch):
     _outward(deck_env, secret_tier)
     company = read_declarations().find("company")
     first = book_parties.form_of_book(company)
     assert book_parties.form_of_book(company) is first and len(deck_env.guard.calls("roles")) == 1
-    clock = {"now": 0.0}
-    monkeypatch.setattr(book_parties.time, "monotonic", lambda: clock["now"])
+    clock = {"now": 1000.0}
+    monkeypatch.setattr(book_parties, "time", SimpleNamespace(monotonic=lambda: clock["now"]))
     book_parties.forget_all()
     book_parties.form_of_book(company)
-    clock["now"] = book_parties.NAMES_TTL_SEC + 1
+    clock["now"] += book_parties.NAMES_TTL_SEC + 1
     deck_env.guard.answer(roles={"names": {}})
-    assert book_parties.form_of_book(company).is_plain
+    assert book_parties.form_of_book(company) is not None
+    assert wait_for(lambda: book_parties.form_of_book(company).is_plain)
 
 
 # --- the form itself ---
@@ -182,3 +185,64 @@ def test_an_outward_name_is_read_back_only_where_its_folder_is(tmp_path):
 def test_a_name_that_cannot_stand_in_one_word_of_a_path_is_not_used(tmp_path):
     form = _form(tmp_path, **{"a/b": "tiers/Co/tiers/Acme", "a:b": "tiers/Co/tiers/Other"})
     assert form.is_plain and form.written("a:tiers/Co/tiers/Acme") == "a:tiers/Co/tiers/Acme"
+
+
+# --- the event loop never waits for the guard ---
+
+SLOW_SEC = 1.5
+QUICK_SEC = 0.5
+
+
+def _opened_on_the_loop(deck_env, seconds: float = 6.0):
+    """Open the company's book from the event loop (as `deck_feed` and the push look do), then wait until the answer of the guard has landed
+    (the form of the book is not the plain one). → (how long the first open took, the form it gave)."""
+    company = read_declarations().find("company")
+
+    async def run():
+        started = time.monotonic()
+        first = open_books.database_of(company).parties
+        took = time.monotonic() - started
+        deadline = time.monotonic() + seconds
+        while open_books.database_of(company).parties.is_plain and time.monotonic() < deadline:
+            await asyncio.sleep(0.05)
+        return took, first, open_books.database_of(company).parties
+
+    return asyncio.run(run())
+
+
+def test_a_book_never_asked_is_opened_from_the_event_loop_without_waiting_for_a_slow_guard(deck_env, secret_tier):
+    deck_env.guard.answer(roles={"names": {OUTWARD: str(secret_tier)}, "sleep": SLOW_SEC})
+    took, first, landed = _opened_on_the_loop(deck_env)
+    assert took < QUICK_SEC and first.is_plain
+    assert not landed.is_plain and landed.written(SECRET_ID) == OUTWARD_ID
+
+
+def test_an_answer_gone_stale_is_asked_again_behind_and_the_old_form_is_used_until_it_lands(deck_env, secret_tier, monkeypatch):
+    _outward(deck_env, secret_tier)
+    company = read_declarations().find("company")
+    clock = {"now": 1000.0}
+    monkeypatch.setattr(book_parties, "time", SimpleNamespace(monotonic=lambda: clock["now"]))
+    old = open_books.database_of(company).parties
+    assert not old.is_plain
+    clock["now"] += book_parties.NAMES_TTL_SEC + 1
+    deck_env.guard.answer(roles={"names": {}, "sleep": SLOW_SEC})
+
+    async def run():
+        started = time.perf_counter()
+        used = open_books.database_of(company).parties
+        took = time.perf_counter() - started
+        for _ in range(100):
+            if open_books.database_of(company).parties is not used:
+                break
+            await asyncio.sleep(0.05)
+        return took, used, open_books.database_of(company).parties
+
+    took, used, landed = asyncio.run(run())
+    assert took < QUICK_SEC and used is old
+    assert landed.is_plain and len(deck_env.guard.calls("roles")) == 2
+
+
+def test_a_thread_that_opens_a_book_never_asked_waits_for_the_answer_and_gets_the_form(deck_env, secret_tier):
+    _outward(deck_env, secret_tier)
+    company = read_declarations().find("company")
+    assert not asyncio.run(asyncio.to_thread(open_books.database_of, company)).parties.is_plain
