@@ -47,7 +47,6 @@ class E2eSeedRequest(BaseModel):
     notify_mode: str = Field("both", description="off | banner | both")
     parent_id: str | None = Field(None, description="the tab this one hangs under in the drawer (= a fork or a child)")
     child: bool = Field(False, description="a child tab (= opened by another tab's agent)")
-    deck_fork: str | None = Field(None, description="`<book>:<row id>` of the row a fork made by Deck holds (= what `SessionDef.deck_fork` keeps)")
     tier: str | None = Field(None, description="the tier the tab's agent started in (= what its AGENT_TIER would say)")
     claude_sid: str | None = Field(
         None,
@@ -135,8 +134,6 @@ async def post_e2e_seed(request: Request, body: E2eSeedRequest) -> E2eSeedRespon
         child=body.child,
     )
     set_tier(body.sid, parse_tier(body.tier))
-    if body.deck_fork:
-        sessions_meta[body.sid].deck_fork = body.deck_fork
     # notify_mode override (register_session leaves it at "both" by default).
     if body.notify_mode in {"off", "banner", "both"}:
         sessions_meta[body.sid].notify_mode = body.notify_mode

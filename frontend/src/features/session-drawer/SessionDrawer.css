@@ -317,12 +317,6 @@
   font-size: 12px;
   opacity: 0.8;
 }
-/* Deck が操作者への問いを持たせたフォーク: 同じ ⑂ を濃く太くして、操作者が自分で作ったフォークと見分ける (色は足さない)。 */
-.drawer-item-fork-mark-deck {
-  color: var(--text, inherit);
-  font-weight: 700;
-  opacity: 1;
-}
 /* 子を持つタブの畳む / 開く印 (= ▸ / ▾)。 子を持たない行は同じ幅を空けて題の位置を揃える。 */
 .drawer-item-fold {
   flex: 0 0 32px;

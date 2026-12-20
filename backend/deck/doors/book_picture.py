@@ -9,7 +9,6 @@ from typing import Any
 from backend._common.state import sessions_meta
 from backend.deck.book_declaration import BookDeclaration
 from backend.deck.doors import book_reader
-from backend.deck.doors.fork_view import forks_of
 from backend.deck.doors.row_view import link_json
 from backend.deck.service import read_service
 from backend.deck.store.deck_database import DeckDatabase
@@ -24,7 +23,7 @@ def _is_working_child(session_id: str) -> bool:
 
 def book_picture(book: BookDeclaration, database: DeckDatabase) -> dict[str, Any]:
     rows = book_reader.read_rows(database, book.name)
-    return {"name": book.name, "items": rows, "forks": forks_of(rows),
+    return {"name": book.name, "items": rows,
             "links": [link_json(link) for link in read_service.list_links(database)],
             "health_advice": {str(item_id): health.value for item_id, health in read_service.health_advice(database).items()},
             "obstacles": {str(item_id): titles for item_id, titles in read_service.late_task_titles(database).items()},

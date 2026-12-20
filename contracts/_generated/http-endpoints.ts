@@ -32,8 +32,6 @@ export interface GetSessionsResponseItem {
   pin?: number | null
   /** the key the screen gives the folder the tab is pinned in; null when it is not pinned. The pin counts only while the list shows the tab in that folder */
   pin_folder?: string | null
-  /** for a fork that Deck made to hold a question of the operator's, before it stopped making them: `<book>:<row id>` of the row it holds (the fork sleeps while it waits, and is closed a week after its row was done or cancelled, or when the row is gone from its book); null for every other tab, a fork the operator made included */
-  deck_fork?: string | null
   /** true while the tab's claude is put to sleep (= it starts again in the same conversation when the tab is opened or written to) */
   asleep?: boolean
   /** for a sleeping tab, the account it runs on once it is woken (= what the account fallback decides when it wakes it, which can differ from account_id); null for a tab that is awake */
@@ -3109,7 +3107,6 @@ export interface GetAgentMessagesDeckItemsResponse {
           /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
           open_url?: string
         })[]
-      forks: Record<string, unknown>
       links: (Record<string, unknown>)[]
       health_advice: Record<string, string>
       obstacles: Record<string, string[]>
@@ -3609,11 +3606,6 @@ export interface GetDeckOperatorItemsResponse {
       health_advice: Record<string, string>
       /** by row id of a goal or project that has late tasks (open, past their due) under it: their titles, by the ids of the tasks */
       obstacles: Record<string, string[]>
-      /** by row id of a question of the operator's that a fork Deck made (before it stopped making them) holds: the fork's tab and its title (whether the tab sleeps is read from the list's row of the tab) */
-      forks: Record<string, {
-          tab: string
-          title: string
-        }>
       /** by row id of an open subtask: how many child tabs that took it up (a `started` line of its record) are working now; a subtask with none is left out */
       working_children: Record<string, number>
     })[]
@@ -3695,7 +3687,6 @@ export interface GetDeckOperatorItemsResponse {
               /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
               open_url: string
             })[]
-          forks?: Record<string, unknown>
           links?: (Record<string, unknown>)[]
           health_advice?: Record<string, string>
           obstacles?: Record<string, string[]>
@@ -3881,8 +3872,6 @@ export interface PostDeckOperatorTabsTabOpenResponse {
   was: "asleep" | "running"
   /** true when a claude was started for the tab by this call */
   opened: boolean
-  /** true for a fork Deck made before it stopped making them */
-  fork: boolean
 }
 
 /** POST /deck/operator/items/{book}/{item}/conversation response */
@@ -3895,8 +3884,6 @@ export interface PostDeckOperatorItemsBookItemConversationResponse {
   was: "asleep" | "running"
   /** true when a claude was started for the tab by this call */
   opened: boolean
-  /** true for a fork Deck made before it stopped making them (it is the row's tab while it is kept) */
-  fork: boolean
   /** true when the row is open, its own tab was gone or there was none, and the tab that holds the row took the row over (it is the row's counterpart tab from now on); false for an answered or cancelled row, which is handed to no one */
   taken_over: boolean
 }
@@ -3909,7 +3896,6 @@ export interface PostDeckOperatorProposalsBookProposalConversationResponse {
   title: string
   was: "asleep" | "running"
   opened: boolean
-  fork: boolean
 }
 
 /** POST /deck/operator/proposals/{book}/{proposal}/withdraw response */

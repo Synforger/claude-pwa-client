@@ -73,14 +73,13 @@ const questionRow = (page, number) => page.locator(`[data-testid=deck-row][data-
   .filter({ has: page.locator('[data-testid=deck-row-title]', { hasText: new RegExp(`^問い ${number}$`) }) })
 
 /** Press the "Talk ›" of the row and return the tab the screen is on once it moved (never the tab it left), and how long that took. */
-async function pressAndArrive(page, request, press) {
+async function pressAndArrive(page, press) {
   const started = Date.now()
   await press()
   await expect(page.locator('.cpc-chat-panel')).not.toHaveAttribute('data-sid', HOME, { timeout: REACH_MS })
   const took = Date.now() - started
   const sid = await page.locator('.cpc-chat-panel').getAttribute('data-sid')
-  const row = (await sessionRows(request)).find((session) => session.id === sid)
-  return { sid, row, took }
+  return { sid, took }
 }
 
 test.describe('regression: Talk › reaches the tab that asked the question at once, with no fork', () => {
@@ -101,10 +100,9 @@ test.describe('regression: Talk › reaches the tab that asked the question at o
     const sent = countSends(page)
     const tabsBefore = (await sessionRows(request)).length
     await setWakeSeconds(request, SLOW_WAKE_SECONDS)
-    const { sid, row, took } = await pressAndArrive(page, request, () => questionRow(page, 1).locator('[data-testid=deck-row-go]').click())
+    const { sid, took } = await pressAndArrive(page, () => questionRow(page, 1).locator('[data-testid=deck-row-go]').click())
     expect(took, 'the press reaches the conversation').toBeLessThan(REACH_MS)
     expect(sid, 'the tab that asked, not a fork of it').toBe(TABS.sleeping.id)
-    expect(row.deck_fork ?? null).toBeNull()
     await expect(inputOf(page), 'the question\'s sentence is written in the field').toHaveValue('問い『問い 1』について: ')
     expect(sent.count, 'what is written in the field is not sent').toBe(0)
     await expect(byId(page, 'tab-waking-note')).toHaveAttribute('data-wake', 'waking')
@@ -123,10 +121,9 @@ test.describe('regression: Talk › reaches the tab that asked the question at o
       await openYourTurn(page, request)
       await setWakeSeconds(request, 3)
       const tabsBefore = (await sessionRows(request)).length
-      const { sid, row, took } = await pressAndArrive(page, request, () => questionRow(page, number).locator('[data-testid=deck-row-go]').click())
+      const { sid, took } = await pressAndArrive(page, () => questionRow(page, number).locator('[data-testid=deck-row-go]').click())
       expect(took).toBeLessThan(REACH_MS)
       expect(sid).toBe(tab)
-      expect(row.deck_fork ?? null).toBeNull()
       await expect(byId(page, 'deck-question-band-title')).toHaveText(`問い『問い ${number}』について話しに来ました`)
       expect((await sessionRows(request)).length, 'no tab was made').toBe(tabsBefore)
     })
@@ -135,7 +132,7 @@ test.describe('regression: Talk › reaches the tab that asked the question at o
   test('an answered row goes to the same tab and writes the answer in the field, and sends nothing', async ({ page, request }) => {
     await openYourTurn(page, request)
     const sent = countSends(page)
-    const first = await pressAndArrive(page, request, () => questionRow(page, 3).locator('[data-testid=deck-row-go]').click())
+    const first = await pressAndArrive(page, () => questionRow(page, 3).locator('[data-testid=deck-row-go]').click())
     // the question's sentence stays in the field, as a field that holds words keeps them: the operator clears it before the next press
     await expect(inputOf(page)).toHaveValue('問い『問い 3』について: ')
     await inputOf(page).fill('')
@@ -154,7 +151,7 @@ test.describe('regression: Talk › reaches the tab that asked the question at o
 
   test('pressing the same question again goes to the same tab and makes no tab', async ({ page, request }) => {
     await openYourTurn(page, request)
-    const first = await pressAndArrive(page, request, () => questionRow(page, 3).locator('[data-testid=deck-row-go]').click())
+    const first = await pressAndArrive(page, () => questionRow(page, 3).locator('[data-testid=deck-row-go]').click())
     const tabsBefore = (await sessionRows(request)).length
     await byId(page, 'deck-open-button').click()
     await byId(page, 'deck-nav-your_turn').click()
@@ -174,10 +171,9 @@ test.describe('regression: Talk › reaches the tab that asked the question at o
     await row.locator('[data-testid=deck-row-toggle]').click()
     await expect(row.locator('[data-testid=deck-drawer-summary-ask]')).toContainText('タスク『席を買う』で『どの席を買いますか』を訊いています')
     const tabsBefore = (await sessionRows(request)).length
-    const { sid, row: arrived, took } = await pressAndArrive(page, request, () => row.locator('[data-testid=deck-row-go]').click())
+    const { sid, took } = await pressAndArrive(page, () => row.locator('[data-testid=deck-row-go]').click())
     expect(took).toBeLessThan(REACH_MS)
     expect(sid, 'the tab that asked').toBe(TABS.resting.id)
-    expect(arrived.deck_fork ?? null).toBeNull()
     await expect(inputOf(page)).toHaveValue('問い『席を買う』について: ')
     await expect(byId(page, 'deck-question-band-question')).toHaveText('問い: どの席を買いますか')
     await expect(byId(page, 'deck-question-band-recommendation')).toHaveText('推奨: 小さい方')
@@ -211,10 +207,9 @@ test.describe('regression: Talk › of a proposal reaches the tab that put it fo
     await byId(page, 'deck-proposal').first().waitFor({ state: 'visible' })
     const sent = countSends(page)
     await setWakeSeconds(request, SLOW_WAKE_SECONDS)
-    const { sid, row, took } = await pressAndArrive(page, request, () => card(page, /提案の画面を/).locator('[data-testid=deck-proposal-go]').click())
+    const { sid, took } = await pressAndArrive(page, () => card(page, /提案の画面を/).locator('[data-testid=deck-proposal-go]').click())
     expect(took).toBeLessThan(REACH_MS)
     expect(sid, 'the tab that put the proposal forward, not a fork').toBe(TABS.sleeping.id)
-    expect(row.deck_fork ?? null).toBeNull()
     await expect(byId(page, 'deck-question-band'), 'a proposal has no question band').toHaveCount(0)
     await expect(inputOf(page)).toHaveValue(/^提案『提案の画面を「見出し・理由・木」の形に直す仕事を 2 本足し、「票からの移し」を『Deck を作る』へ移す』について: $/)
     expect(sent.count, 'what is written in the field is not sent').toBe(0)
