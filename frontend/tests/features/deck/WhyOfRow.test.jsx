@@ -3,7 +3,7 @@
 // The why of a row on the opened card of "your turn": where the row came from (a link the operator presses: the conversation it was asked in, or the address of the
 // meeting or thread), its purpose when it is the row above's, and whom it is for (the operator named for a book of their own). A row from a backend that sends no why
 // draws none of the three.
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, fireEvent, screen, act } from '@testing-library/react'
 
 const api = vi.hoisted(() => ({
@@ -13,6 +13,7 @@ const api = vi.hoisted(() => ({
 vi.mock('../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
 
 import YourTurn from '../../../src/features/deck/YourTurn.jsx'
+import SheetFields from '../../../src/features/deck/SheetFields.jsx'
 import { applyDeckFrame, resetDeck } from '../../../src/features/deck/deckState.js'
 import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetSeats } from '../../../src/features/deck/seatState.js'
@@ -21,7 +22,11 @@ import { setOverlay } from '../../../src/state/ui.js'
 import { setSessions } from '../../../src/state/sessions.js'
 import { FORM_QUESTION, SAMPLE_RESPONSE } from './sampleYourTurn.js'
 
-const WHY = { origin: '/?ses=ses_deck&at=2026-12-21T03%3A36%3A00%2B09%3A00', purpose: 'so the team can look the records up', for_whom: 'the lead', from_above: ['purpose', 'for_whom'], for_whom_is_operator: false }
+// The time of this machine is Japan's, so that a time the backend gives in UTC is read as it would be on the operator's.
+beforeAll(() => vi.stubEnv('TZ', 'Asia/Tokyo'))
+afterAll(() => vi.unstubAllEnvs())
+
+const WHY = { origin: '/?ses=ses_deck&at=2026-12-20T18%3A36%3A00%2B00%3A00', purpose: 'so the team can look the records up', for_whom: 'the lead', from_above: ['purpose', 'for_whom'], for_whom_is_operator: false }
 const withWhy = (why) => ({ ...FORM_QUESTION, item: { ...FORM_QUESTION.item, why } })
 
 beforeEach(() => {
@@ -56,7 +61,9 @@ describe('the why on the opened card of a row', () => {
     const drawer = await opened(withWhy(WHY))
     const link = drawer.querySelector('[data-testid="deck-drawer-origin-link"]')
     expect(link.getAttribute('href')).toBe(WHY.origin)
+    // The time the backend wrote in UTC is told in the time of the screen, as the other times are; the conversation opens in the same window
     expect(link.textContent).toBe('The conversation this row was asked in (12/21 03:36)')
+    expect(link.hasAttribute('target')).toBe(false)
     expect(textOf(drawer, 'deck-drawer-purpose')).toBe('Purposeso the team can look the records up (from the row above)')
     expect(textOf(drawer, 'deck-drawer-for-whom')).toBe('For whomthe lead (from the row above)')
   })
@@ -71,5 +78,23 @@ describe('the why on the opened card of a row', () => {
   it('draws none of the three for a row of a backend that sends no why', async () => {
     const drawer = await opened(FORM_QUESTION)
     for (const name of ['origin', 'purpose', 'for-whom']) expect(drawer.querySelector(`[data-testid="deck-drawer-${name}"]`)).toBeNull()
+  })
+
+  it('opens an address of the outside (a meeting, a thread) in a new window and a conversation in the same one', async () => {
+    const outside = await opened(withWhy({ ...WHY, origin: 'https://meet.example/notes/1', from_above: [] }))
+    const link = outside.querySelector('[data-testid="deck-drawer-origin-link"]')
+    expect(link.getAttribute('target')).toBe('_blank')
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer')
+  })
+})
+
+describe('the origin on the sheet of a row', () => {
+  it('opens a conversation link in the same window and an address of the outside in a new one', () => {
+    const t = (key) => key
+    const fields = [{ key: 'origin', lines: [{ text: 'talk', href: '/?ses=ses_deck', external: false }, { text: 'meeting', href: 'https://meet.example/1', external: true }] }]
+    render(<SheetFields fields={fields} t={t} />)
+    const [talk, meeting] = screen.getAllByTestId('deck-sheet-link')
+    expect(talk.hasAttribute('target')).toBe(false)
+    expect(meeting.getAttribute('target')).toBe('_blank')
   })
 })

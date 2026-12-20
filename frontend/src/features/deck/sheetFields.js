@@ -10,7 +10,7 @@ import { parseTierId, tierLabel } from './tierId.js'
 const OPERATOR = 'operator'
 const SEPARATOR = ' › '
 
-/** @typedef {{ key: string, lines: (string | { text: string, href: string })[], scroll?: boolean }} SheetField `lines` are the lines of the value, none for a field with nothing in it; a line given as `{ text, href }` is a link to a web address; `scroll` keeps a long value inside the field */
+/** @typedef {{ key: string, lines: (string | { text: string, href: string })[], scroll?: boolean }} SheetField `lines` are the lines of the value, none for a field with nothing in it; a line given as `{ text, href }` is a link (to a web address, or a conversation: `external: false` opens in the same window); `scroll` keeps a long value inside the field */
 
 const lines = (value) => (value === null || value === undefined || value === '' ? [] : [String(value)])
 
@@ -54,7 +54,7 @@ function whyFields(item, t) {
   const forWhom = why.for_whom ?? item.for_whom ?? (why.for_whom_is_operator ? t('deck.assignee_operator') : '')
   return {
     purpose: lines(mark('purpose', why.purpose ?? item.purpose)),
-    origin: !origin ? [] : [origin.href ? { text: mark('origin', origin.text), href: origin.href } : mark('origin', origin.text)],
+    origin: !origin ? [] : [origin.href ? { text: mark('origin', origin.text), href: origin.href, external: origin.external } : mark('origin', origin.text)],
     forWhom: lines(mark('for_whom', forWhom)),
   }
 }

@@ -148,8 +148,8 @@ describe('the why of a row on its sheet', () => {
   const asked = (why, extra = {}) => fieldsOf(row(9, 'task', 2, 3, 'Asked', { ...extra, why: { origin: null, purpose: null, for_whom: null, from_above: [], for_whom_is_operator: false, ...why } }))
 
   it('gives the origin as a link when it is an address, the conversation link with its time, and as a plain line when it is no address', () => {
-    expect(asked({ origin: 'https://meet.example/notes/1' }).origin).toEqual([{ text: 'https://meet.example/notes/1', href: 'https://meet.example/notes/1' }])
-    expect(asked({ origin: '/?ses=ses_a&at=2026-12-21T03%3A36%3A00%2B09%3A00' }).origin).toEqual([{ text: 'deck.origin_conversation_at{"time":"12/21 03:36"}', href: '/?ses=ses_a&at=2026-12-21T03%3A36%3A00%2B09%3A00' }])
+    expect(asked({ origin: 'https://meet.example/notes/1' }).origin).toEqual([{ text: 'https://meet.example/notes/1', href: 'https://meet.example/notes/1', external: true }])
+    expect(asked({ origin: '/?ses=ses_a&at=2026-12-20T18%3A36%3A00%2B00%3A00' }).origin).toEqual([{ text: 'deck.origin_conversation_at{"time":"12/21 03:36"}', href: '/?ses=ses_a&at=2026-12-20T18%3A36%3A00%2B00%3A00', external: false }])
     expect(asked({ origin: 'the minutes of the Monday meeting' }).origin).toEqual(['the minutes of the Monday meeting'])
     expect(asked({}).origin).toEqual([])
   })
@@ -158,7 +158,7 @@ describe('the why of a row on its sheet', () => {
     const above = asked({ purpose: 'so the team can look it up', origin: 'https://meet.example/notes/1', for_whom: 'the lead', from_above: ['purpose', 'origin', 'for_whom'] })
     expect(above.purpose).toEqual(['so the team can look it up deck.from_above'])
     expect(above.for_whom).toEqual(['the lead deck.from_above'])
-    expect(above.origin).toEqual([{ text: 'https://meet.example/notes/1 deck.from_above', href: 'https://meet.example/notes/1' }])
+    expect(above.origin).toEqual([{ text: 'https://meet.example/notes/1 deck.from_above', href: 'https://meet.example/notes/1', external: true }])
     expect(asked({ for_whom_is_operator: true }).for_whom).toEqual(['deck.assignee_operator'])
     expect(asked({ purpose: 'its own', from_above: [] }).purpose).toEqual(['its own'])
   })

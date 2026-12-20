@@ -39,7 +39,9 @@ function WhyFields({ row, t }) {
     <>
       {origin && (
         <Field name={t('deck.turn_d_origin')} testid="deck-drawer-origin">
-          {origin.href ? <a href={origin.href} target="_blank" rel="noopener noreferrer" data-testid="deck-drawer-origin-link">{origin.text}</a> : origin.text}
+          {origin.href
+            ? <a href={origin.href} {...(origin.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})} data-testid="deck-drawer-origin-link">{origin.text}</a>
+            : origin.text}
           {row.fromAbove.includes('origin') && ` ${t('deck.from_above')}`}
         </Field>
       )}
