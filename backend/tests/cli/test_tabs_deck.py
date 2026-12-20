@@ -66,6 +66,7 @@ def test_the_words_of_a_proposal_make_the_calls_of_the_proposal_doors() -> None:
     assert plan("withdraw", "4", "--book", "personal") == ("POST", "/deck/proposals/personal/4/withdraw", {"tab": "ses_a"})
     assert plan("proposals", "--book", "personal") == ("GET", "/deck/proposals?tab=ses_a&book=personal", None)
     assert plan("decide", "4", "--operator-said") == ("POST", "/deck/proposals/{book}/4/decide", {"tab": "ses_a", "operator_said": True})
+    assert plan("answer", "5", "yes", "--operator-quote", "go with it")[2] == {"tab": "ses_a", "answer": "yes", "operator_quote": "go with it"}
     assert plan("decide", "4", "--book", "personal", "--operator-quote", "go with the recommendations") == (
         "POST", "/deck/proposals/personal/4/decide", {"tab": "ses_a", "operator_quote": "go with the recommendations"})
     assert plan("decide", "4", "--entry", "9", "--operator-said") == ("POST", "/deck/proposals/{book}/4/entries/9/confirm", {"tab": "ses_a", "operator_said": True})
@@ -471,15 +472,18 @@ def test_a_request_kept_with_add_is_not_changed_and_a_box3_question_is_not_answe
     assert code == 1 and "human_answer_required" in err
 
 
-def test_answer_with_operator_said_asks_the_backend_to_read_the_operators_words(deck_env, monkeypatch, capsys) -> None:
+def test_answer_of_a_row_that_needs_a_human_goes_with_a_quote_of_the_operator_and_not_with_their_last_words(deck_env, monkeypatch, capsys) -> None:
     make_tree(deck_env)
-    monkeypatch.setattr("backend.routes.deck.operator_words_of", lambda tab: "no, keep it")
+    monkeypatch.setattr("backend.routes.deck.operator_words_of", lambda tab: "tidy the notes")
+    monkeypatch.setattr("backend.routes.deck.operator_quote_is_said", lambda tab, quote: quote == "no, keep it")
     call = _through(deck_env, "ses_deck", monkeypatch)
     code, _, err = _run(call, capsys, "ask", "Spend the money?", "--under", _waiting_task(deck_env, call, capsys), "--due", "2099-12-01", "--recommendation", "yes", "--candidates", "yes,no",
                         "--box3")
     assert (code, err) == (0, "")
     (waiting,) = [entry["item"] for entry in deck_env.screen.get("/deck/operator/your-turn").json()["open"]]
     code, _, err = _run(call, capsys, "answer", str(waiting["id"]), "no", "--operator-said")
+    assert code == 1 and "human_answer_required" in err and "--operator-quote" in err
+    code, _, err = _run(call, capsys, "answer", str(waiting["id"]), "no", "--operator-quote", "no, keep it")
     assert (code, err) == (0, "")
     (answered,) = deck_env.screen.get("/deck/operator/your-turn").json()["answered"]
     assert (answered["item"]["answer"], answered["item"]["state"], answered["item"]["needs_human"]) == ("no", "doing", False)

@@ -2537,7 +2537,7 @@ endpoints:
         source: { type: string, nullable: true, description: "`<name>:<id>`, cut at the first colon: the key of the row in an outside list. A row with that key is mended in the fields given (its state is kept unless `state` is given); there is none, it is made, and with no `state` given it is made `provisional`" }
         at:     { type: string, nullable: true, description: "an ISO 8601 time with its offset: the time the record keeps, for a row moved from another list that keeps the day it was written there" }
         operator_said: { type: boolean, nullable: true, description: "write on the operator's own words: the backend reads what the operator last typed in the tab's conversation (the reader `tabs send --operator-said` uses; `no_operator_words` when it holds none) and the write carries it. What waits for the operator (box 3 of the approval line: a deadline, the goals, the words and the cancel of a row the operator asked for) is refused as 403 deck_refused `needs_approval:<field or move>` without words" }
-        operator_quote: { type: string, nullable: true, description: "write on the operator's own words that the tab quotes: the backend looks for the quote (3 characters or more, white space not compared) in what a person typed in the tab's conversation in the words other tabs carried to it with `tabs send --operator-said`, and in the `<operator-last>` of the envelope the client wrote to start the conversation after a rollover; not found is 409 deck_refused `operator_quote_not_found`. The words, found or read, are judged by the guard with the other words of the write" }
+        operator_quote: { type: string, nullable: true, description: "write on the operator's own words that the tab quotes: the backend looks for the quote (white space not compared; shorter than 3 characters only when it is a whole utterance) in what a person typed in the tab's conversation in the words other tabs carried to it with `tabs send --operator-said`, and in the `<operator-last>` of the envelope the client wrote to start the conversation after a rollover; not found is 409 deck_refused `operator_quote_not_found`. The words, found or read, are judged by the guard with the other words of the write" }
       required: [tab, fields]
     response:
       type: object
@@ -2575,7 +2575,7 @@ endpoints:
         changes: { type: object, description: "only the fields that change; the level, the parent, the state, the position and the key of an outside list are not fields to change" }
         at:      { type: string, nullable: true, description: "the time the record keeps" }
         operator_said: { type: boolean, nullable: true, description: "write on the operator's own words: the backend reads what the operator last typed in the tab's conversation (the reader `tabs send --operator-said` uses; `no_operator_words` when it holds none) and the write carries it. What waits for the operator (box 3 of the approval line: a deadline, the goals, the words and the cancel of a row the operator asked for) is refused as 403 deck_refused `needs_approval:<field or move>` without words" }
-        operator_quote: { type: string, nullable: true, description: "write on the operator's own words that the tab quotes: the backend looks for the quote (3 characters or more, white space not compared) in what a person typed in the tab's conversation in the words other tabs carried to it with `tabs send --operator-said`, and in the `<operator-last>` of the envelope the client wrote to start the conversation after a rollover; not found is 409 deck_refused `operator_quote_not_found`. The words, found or read, are judged by the guard with the other words of the write" }
+        operator_quote: { type: string, nullable: true, description: "write on the operator's own words that the tab quotes: the backend looks for the quote (white space not compared; shorter than 3 characters only when it is a whole utterance) in what a person typed in the tab's conversation in the words other tabs carried to it with `tabs send --operator-said`, and in the `<operator-last>` of the envelope the client wrote to start the conversation after a rollover; not found is 409 deck_refused `operator_quote_not_found`. The words, found or read, are judged by the guard with the other words of the write" }
       required: [tab, changes]
     response:
       type: object
@@ -2587,7 +2587,7 @@ endpoints:
     auth: localhost
     caller: agent
     invariants:
-      - "judged by the guard as the make door is; a tab may not write the answer of a row that needs a human answer, nor take its flag off (403 deck_refused human_answer_required)"
+      - "judged by the guard as the make door is; a tab writes the answer of a row that needs a human answer, or moves it to done, only with `operator_quote`, and never takes its flag off (403 deck_refused human_answer_required, human_only:needs_human)"
       - "each field that changed is a line of the record with its old and new value"
       - "an assignee changed to a tier other than the writer's own (not the operator) tells that tier's tab in one message, as a made row does"
       - "`request_text` is not changed by any write: naming it is 400 or 409 deck_refused `request_text_fixed`"
@@ -2608,7 +2608,7 @@ endpoints:
         due:      { type: string, nullable: true, description: "the due day (YYYY-MM-DD) the move writes with it, for a row brought back from someday; not with a done (400 deck_refused `due_not_with_done`)" }
         at:       { type: string, nullable: true }
         operator_said: { type: boolean, nullable: true, description: "write on the operator's own words: the backend reads what the operator last typed in the tab's conversation (the reader `tabs send --operator-said` uses; `no_operator_words` when it holds none) and the write carries it. What waits for the operator (box 3 of the approval line: a deadline, the goals, the words and the cancel of a row the operator asked for) is refused as 403 deck_refused `needs_approval:<field or move>` without words" }
-        operator_quote: { type: string, nullable: true, description: "write on the operator's own words that the tab quotes: the backend looks for the quote (3 characters or more, white space not compared) in what a person typed in the tab's conversation in the words other tabs carried to it with `tabs send --operator-said`, and in the `<operator-last>` of the envelope the client wrote to start the conversation after a rollover; not found is 409 deck_refused `operator_quote_not_found`. The words, found or read, are judged by the guard with the other words of the write" }
+        operator_quote: { type: string, nullable: true, description: "write on the operator's own words that the tab quotes: the backend looks for the quote (white space not compared; shorter than 3 characters only when it is a whole utterance) in what a person typed in the tab's conversation in the words other tabs carried to it with `tabs send --operator-said`, and in the `<operator-last>` of the envelope the client wrote to start the conversation after a rollover; not found is 409 deck_refused `operator_quote_not_found`. The words, found or read, are judged by the guard with the other words of the write" }
       required: [tab, to]
     response:
       type: object
@@ -2777,7 +2777,8 @@ endpoints:
         tab:    { type: string }
         answer: { type: string }
         at:     { type: string, nullable: true }
-        operator_said: { type: boolean, nullable: true, description: "keep with the row what the operator last typed in the tab's conversation, which the backend reads from the record (= `tabs deck answer --operator-said`)" }
+        operator_said: { type: boolean, nullable: true, description: "keep with the row what the operator last typed in the tab's conversation, which the backend reads from the record (= `tabs deck answer --operator-said`); it does not answer a row that needs a human answer" }
+        operator_quote: { type: string, nullable: true, description: "the words the operator answered with, quoted by the tab and found by the backend in the record of the conversation as the make door does (= `tabs deck answer --operator-quote`; a quote shorter than 3 characters only when it is a whole utterance); not found is 409 deck_refused `operator_quote_not_found`" }
       required: [tab, answer]
     response:
       type: object
@@ -2789,8 +2790,8 @@ endpoints:
     auth: localhost
     caller: agent
     invariants:
-      - "a row that needs a human answer (a box-3 row: money, what reaches others, the guard's yes) is refused 403 deck_refused human_answer_required: only the operator's screen writes its answer, or a tab that writes it with `operator_said`"
-      - "with operator_said the backend reads what a person last typed in the tab's conversation (the reader `tabs send --operator-said` uses) and keeps it in the row's done_evidence as `operator said: ...` (for a task, in the line of the record that wrote the answer); the conversation holding none (the work was begun by a message of another tab, or the record cannot be read) is 409 deck_refused no_operator_words and nothing is written; the words are judged by the guard with the answer; only the tab that holds the question (counterpart_tab), or the tier that holds the task, may answer it (403 deck_refused not_the_asker); a task that asks nothing is not_asking; a task with a folder gets the entry `問い: … / 答え: …` in its `log.md`"
+      - "a row that needs a human answer (a box-3 row: money, what reaches others, the guard's yes) is refused 403 deck_refused human_answer_required: only the operator's screen writes its answer, or a tab that writes it with `operator_quote` (`operator_said` is refused: the last thing typed may be about anything)"
+      - "with operator_said the backend reads what a person last typed in the tab's conversation (the reader `tabs send --operator-said` uses), with operator_quote it finds the quote there, and keeps the words in the row's done_evidence as `operator said: ...` (for a task, in the line of the record that wrote the answer); the conversation holding none (the work was begun by a message of another tab, or the record cannot be read) is 409 deck_refused no_operator_words and nothing is written; the words are judged by the guard with the answer; only the tab that holds the question (counterpart_tab), or the tier that holds the task, may answer it (403 deck_refused not_the_asker); a task that asks nothing is not_asking; a task with a folder gets the entry `問い: … / 答え: …` in its `log.md`"
       - "judged by the guard as the make door is"
     implementation: backend/routes/deck.py
 
@@ -2805,7 +2806,7 @@ endpoints:
         ids:       { type: array, items: { type: integer }, description: "every row under the parent, once each, in the new order" }
         at:        { type: string, nullable: true }
         operator_said: { type: boolean, nullable: true, description: "write on the operator's own words: the backend reads what the operator last typed in the tab's conversation (the reader `tabs send --operator-said` uses; `no_operator_words` when it holds none) and the write carries it. What waits for the operator (box 3 of the approval line: a deadline, the goals, the words and the cancel of a row the operator asked for) is refused as 403 deck_refused `needs_approval:<field or move>` without words" }
-        operator_quote: { type: string, nullable: true, description: "write on the operator's own words that the tab quotes: the backend looks for the quote (3 characters or more, white space not compared) in what a person typed in the tab's conversation in the words other tabs carried to it with `tabs send --operator-said`, and in the `<operator-last>` of the envelope the client wrote to start the conversation after a rollover; not found is 409 deck_refused `operator_quote_not_found`. The words, found or read, are judged by the guard with the other words of the write" }
+        operator_quote: { type: string, nullable: true, description: "write on the operator's own words that the tab quotes: the backend looks for the quote (white space not compared; shorter than 3 characters only when it is a whole utterance) in what a person typed in the tab's conversation in the words other tabs carried to it with `tabs send --operator-said`, and in the `<operator-last>` of the envelope the client wrote to start the conversation after a rollover; not found is 409 deck_refused `operator_quote_not_found`. The words, found or read, are judged by the guard with the other words of the write" }
       required: [tab, ids]
     response:
       type: object

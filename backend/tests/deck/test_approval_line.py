@@ -44,6 +44,9 @@ def test_a_write_is_on_the_operators_word_when_it_is_the_operators_or_a_tab_carr
     assert has_grounds(HUMAN) and has_grounds(ALPHA_SAID)
     assert not has_grounds(ALPHA) and not has_grounds(ALPHA.with_operator_said("   ")) and not has_grounds(ALPHA.with_operator_said(None))
     assert ALPHA.with_operator_said("  go  ").operator_said == "go"
+    assert has_grounds(ALPHA.with_operator_said("go")) and not ALPHA.with_operator_said("go").answers_human_row
+    quote = ALPHA.with_operator_said("go", quoted=True)
+    assert has_grounds(quote) and quote.answers_human_row
 
 
 def test_a_tab_makes_neither_a_goal_nor_a_project_without_the_operators_word_but_may_put_one_forward(database: DeckDatabase) -> None:

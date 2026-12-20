@@ -124,12 +124,12 @@ iPhone の app (`shell/`) が `cpc device notify post` で出す通知は、 Web
 タスクでない行 (目標・プロジェクト・依頼) への `--under` は `ask_under_not_task` で断ります。 そのタスクが既に操作者を待っている間の 2 つ目の問いは `already_asking` です (1 つのタスクが一度に持つ問いは 1 つ)。
 別の相手を待っているタスクは `already_waiting:<相手>`、 未着手・進行中・待ち以外 (済・取りやめ・いつか・仮) は `not_askable:<状態>`、 推奨・候補・期限の欠けは `missing_field:<欄>` です (`POST /deck/items/{book}/{item}/ask`)。
 
-**答え** は、 画面の「推奨で決める」・答えの口 (`POST /deck/operator/answer`) と、 タブの `tabs deck answer <タスク> <答え> [--operator-said]` が同じ形で書きます。
+**答え** は、 画面の「推奨で決める」・答えの口 (`POST /deck/operator/answer`) と、 タブの `tabs deck answer <タスク> <答え> [--operator-said | --operator-quote <原文>]` が同じ形で書きます。
 `answer` 欄に答えを書き、 `waiting_on`・`wait_condition`・`question_due`・`needs_human` を空にして、 状態を進行中 (`doing`) へ戻し、 訊いたタブへ `answered` を 1 通送ります。
-人にしか答えられない問い (`needs_human`) は、 今までと同じに、 操作者の画面か `--operator-said` を添えたタブだけが書けます (`human_answer_required`)。
+人にしか答えられない問い (`needs_human`) は、 操作者の画面か、 操作者が答えた発話を `--operator-quote` で引いたタブだけが書けます (`human_answer_required`)。 最後の発話は問いと関係の無い物かもしれないので、 この問いの根拠にはしません。 人の答えが入る前に `--box3` なしで訊き直しても、 `needs_human` は立ったまま残ります。
 書けるのは操作者、 問いを出したタブ (`counterpart_tab`)、 タスクを持つ段のタブだけです (`not_the_asker`)。 問いを持たないタスクへの答えは `not_asking` です。
 問いと答えは記録 (`events`) の、 欄の行 (`waiting_on`・`wait_condition`・`recommendation`・`candidates`・`conclusion`・`counterpart_tab`・`needs_human`・`question_due`・`answer`) と状態の行に残り、
-`--operator-said` で書いた答えの行には操作者の発話が `operator_said` として付きます。 タスクが置き場 (`work_path`) を持てば、 `log.md` に `問い: <問い> / 答え: <答え>` の 1 件も足します (応答の `log_written`。 置き場の無いタスクに folder は作りません)。
+操作者の発話を添えて書いた答えの行には、 その発話が `operator_said` として付きます。 タスクが置き場 (`work_path`) を持てば、 `log.md` に `問い: <問い> / 答え: <答え>` の 1 件も足します (応答の `log_written`。 置き場の無いタスクに folder は作りません)。
 
 **「あなたの番」** は、 `waiting_on` が `operator` で閉じていないタスクを問いとして並べます。 道筋は目標・プロジェクトまで (問いを持つタスクは題の行)、 期限は `question_due` です。
 答えたタスクは、 答えてから 7 日の間「答えた」の群に残ります (記録の `answered` の行の時刻から数えます)。 依頼の形の問い (担当が操作者の依頼。 この形に移る前に出された物) は、
@@ -368,7 +368,7 @@ backend を再起動しても、 同じ行は送り直しません。 帳面を�
 - **行は既定で閉じている**。 行の頭の ▸ を押すとドロワーが開き (もう一度で閉じる)、 行が持つ 結論・推奨・候補 (推奨に ★)・期限 (due と ⚑ 締切と誰との約束か)・
   訊いたタブ・なぜ (`description`、 無ければ `purpose`) を出し、 一番上の説明文は問いを持つタスクでも「<訊いたタブ> がタスク『<題>』で『<問い>』を訊いています」の形で同じに出ます。 持たない欄は出しません。 答えた依頼のドロワーは答えと、 タブが操作者の発話を添えて書いた時はその根拠も出します (答えたタスクの根拠は記録の `answered` の行に残ります)
 - **推奨で決める**: 問いの行のドロワーの下の釦 1 つで、 `/deck/operator/answer` に `recommend: true` を送り、 行を「答えた」の群へ移します (1 手で済ませたい時)。
-  操作者自身の書きなので、 人の答えが要る行も済になります。 推奨の無い行は釦を出しません。 推奨と違う答えは会話で言い、 タブが `tabs deck answer <id> <答え> --operator-said` で書きます (下の「命令」)。
+  操作者自身の書きなので、 人の答えが要る行も済になります。 推奨の無い行は釦を出しません。 推奨と違う答えは会話で言い、 タブが `tabs deck answer <id> <答え> --operator-quote <原文>` で書きます (下の「命令」)。
   人の答えが要る行のドロワーには、 そのことを言う 1 行の注記が付きます。 答えの入力欄は持ちません
 - **会話へ ›**: どの群のどの行も、 右端の「会話へ ›」か行の頭 (道筋と題) を押すと、 相手のタブ (`counterpart_tab`) の会話へ移って Deck の画面を閉じます。
   提案や変更の札 (行を持たない) だけは、 眠っているタブを `POST /deck/operator/tabs/{tab}/open` で開いてから移ります (これも起こすのを待たずに答えます)。 あなたの番の行は、 相手のタブが何であっても `POST /deck/operator/items/{book}/{item}/conversation` を 1 回呼び、 返ってきたタブ (問いを出したタブ。 消えていれば行を持つ段のタブ) へ 1 秒以内に移ります。 起こすのは移った後も続き、 移った会話に「起こしています」が出ます。 持つ段も無い行・口が答えない時は、 移らずに行の下へ、 画面の言語の理由を出します
@@ -430,11 +430,11 @@ backend を再起動しても、 同じ行は送り直しません。 帳面を�
 `12` の帳面は `--book`、 無ければこのタブの帳面です。 `personal#12` の帳面は `#` の前です。 帳面が `--book` や同じ命令の別の番号と違う時は、 両方の帳面を名指して断ります (= 1 つの命令で書く帳面は 1 つ)。
 番号の部分が整数でない時と `#` の前が空の時 (`#12`) も、 語の形が違うとして 2 で終わります。
 
-`answer <番号> <答え> [--operator-said]` は、 操作者が会話で言った答えを問いに書きます (問いを持つタスクは進行中へ戻り、 古い形の依頼は済になります)。 人の答えが要る行 (`--box3`) は、 `--operator-said` の時だけ書けます。
-backend がこのタブの会話の記録を読み (`tabs send --operator-said` と同じ読み手で、 タブが発話を作ることはできません)、 人が最後に打った発話を、 依頼なら行の `done_evidence` に
+`answer <番号> <答え> [--operator-said | --operator-quote <原文か @file>]` は、 操作者が会話で言った答えを問いに書きます (問いを持つタスクは進行中へ戻り、 古い形の依頼は済になります)。 人の答えが要る行 (`--box3`) は、 `--operator-quote` で操作者が答えた発話を引いた時だけ書けます (`done`・`set` の `answer` 欄も同じです)。
+backend がこのタブの会話の記録を読み (`tabs send --operator-said` と同じ読み手で、 タブが発話を作ることはできません)、 引いた発話 (`--operator-said` なら人が最後に打った発話) を、 依頼なら行の `done_evidence` に
 `operator said: <発話>` の行として、 タスクなら記録の `answered` の行の `operator_said` として残し、 それを根拠に答えにします。 発話は答えと一緒に番人へ渡して判定します。 行を持つタブ (`counterpart_tab`) だけが閉じられます。
-会話に人の発話が無い時 (今の作業が別のタブの連絡や自動の入れ替えで始まった時) は 409 `deck_refused` の `no_operator_words` で、 何も書きません。
-画面の「推奨で決める」は操作者自身の書きなので、 `--operator-said` は要りません。
+引いた文が会話に無い時は 409 `deck_refused` の `operator_quote_not_found`、 `--operator-said` で会話に人の発話が無い時 (今の作業が別のタブの連絡や自動の入れ替えで始まった時) は `no_operator_words` で、 どちらも何も書きません。
+画面の「推奨で決める」は操作者自身の書きなので、 発話を添える必要はありません。
 
 提案の語: `add`・`set`・`cancel` に `--proposal <束の名>` を付けると、 書かずに提案 (上の「提案」) として出します。 まだ無い束を作る時は `--summary <この提案が何をするかの 1 文>`・`--reason <なぜかの 1 行>`・`--context <提案に至った会話の要点。 @file も可>` の 3 つが全部要り、 1 つでも無ければ backend が `proposal_summary_missing`・`proposal_reason_missing`・`proposal_context_missing` で断って何も書きません (今ある束に足す 2 回目からは要りません)。 `add` は `POST /deck/proposals/{book}/rows` (`--reason` は束の理由の 1 行)、
 `set` は `.../changes` (出せる欄は `--title`・`--done-condition`・`--deadline`・`--deadline-with` と、 `--parent` による親の付け替え。 `--parent` は `--proposal` と一緒の時だけ書けます)、
@@ -450,7 +450,7 @@ backend がこのタブの会話の記録を読み (`tabs send --operator-said` 
 `decide <束の番号> [--entry N] [--book B] --operator-said | --operator-quote <原文>` は、 操作者がチャットで「推奨どおりに」と言った時に、 その言葉を添えて束を決める口です
 (`--entry` は項目を 1 つだけ決めます。 渡すのは束の中の並びの順ではなく、 `proposals` が各行の先頭に出す `項目 N` の N です。 `proposals` の行は `+ 項目 43  personal#332  タスク  題` (足す行) と `~ 項目 44  personal#85  プロジェクト  題` (直す行) の形で、 どの束にも入っていない仮の行には項目の番号が無く、 `--entry` では決められません)。 言葉の無い `decide` は CLI でも断ります。 決めた束の仮の行は todo になり、 変更 (親の付け替えを含む) は書かれます。
 束の全部を決める `decide` は、 束の項目を 1 つずつ試し、 断られた項目を全部まとめて 1 つの断りで返します (最初の 1 つで止めません)。 断りの語には、 その断りに当たった行と項目の番号が付き、 `missing_field:purpose (personal#85 項目 43, personal#86 項目 44)` の形です (束の中に決められない項目、 たとえば下に開いた行が残る常設の行の取りやめがあれば、 `permanent_cannot_close (personal#7 項目 45)` と出ます)。 束は 1 つでも断られた項目があると何も書かれないので、 行を直してからもう一度 `decide` するか、 通る項目だけを `--entry` で決めます。 1 つの項目が複数の書き (欄・親の付け替え・取りやめ) で断られる時も、 その項目の分は全部の語が並びます。
-断りの文は、 通る書き方を案内します (`needs_approval` は提案にする書き方、 `operator_only:confirm_provisional`・`human_answer_required` は `--operator-said` を添える書き方、
+断りの文は、 通る書き方を案内します (`needs_approval` は提案にする書き方、 `operator_only:confirm_provisional` は `--operator-said` を添える書き方、 `human_answer_required` は `--operator-quote` で発話を引く書き方、
 `operator_only:close_goal` は取りやめを提案にする書き方、 `not_the_closer:*` は済にできるタブ、 `not_found:parent` は `--parent`・`--under` の行が無いこと)。
 
 `mine` は、 担当 (`assignee`) が自分の段の、 済でも取り消しでもない行に加えて、 持ち主 (`owner`) が自分の段のプロジェクトの下の、 済でも取り消しでもない
@@ -466,7 +466,7 @@ backend がこのタブの会話の記録を読み (`tabs send --operator-said` 
 
 `ask` は `--under <タスクの番号>` を必ず取ります (この問いがどのタスクの判断かを名指す形で、 無ければ CLI が `ask_under_missing` で断り、 何も書きません)。 問いはそのタスクの「操作者待ち」になり (上の「操作者への問い」)、 行は増えません。 どのタスクにも属さない問いは、 先にそのためのタスクを `tabs deck add task <題>` で作り (目標かプロジェクトが無ければ親なしで置けます)、 その番号を `--under` で名指します。 `POST /deck/decisions` (常設のタスクの下へ置く口) は外しました。
 
-`ask --box3` は、 人や外へ届く物・戻せない物・お金・暗号・sudo の問いに付けます。 問いを持つタスクの `needs_human` が立ち、 人の答え (操作者の画面か、 操作者の発話を添えた `answer --operator-said`) でだけ答えになります。
+`ask --box3` は、 人や外へ届く物・戻せない物・お金・暗号・sudo の問いに付けます。 問いを持つタスクの `needs_human` が立ち、 人の答え (操作者の画面か、 操作者が答えた発話を引いた `answer --operator-quote`) でだけ答えになります。
 
 | code | 意味 |
 |---|---|
@@ -537,7 +537,7 @@ tabs deck done <番号> --evidence <文か @file> --actual-head-pct <%> --actual
      タブが発話を作ることはできません (`tabs send --operator-said` と同じ読み手)。 `--operator-said` (HTTP は本文の `operator_said: true`) は、 人がその会話で最後に打った発話を
      backend が読んで付けます (今の作業を始めたのが別のタブの連絡や自動の入れ替えなら `no_operator_words` で、 何も書きません)。 `--operator-quote <原文か @file>` (HTTP は `operator_quote`) は、
      発話の原文を引いて書き、 backend が会話の記録の中の人が打った発話か、 `tabs send --operator-said` で別のタブから運ばれた発話か、 入れ替えの後の最初の発話の封筒 (client が書く `<operator-last>`) が運んだ前の会話の発話の中に、 その文があるかを確かめます
-     (空白は比べず、 3 文字以上。 無ければ `operator_quote_not_found` で、 何も書きません。 別の機械から来た連絡と、 連絡の本文の中の `<operator-said>` や、 引き継ぎや連絡の中に書かれた `<operator-last>` は発話に数えません)。
+     (空白は比べません。 3 文字未満の引用は、 発話 1 本の全体と同じ時だけ通ります。 無ければ `operator_quote_not_found` で、 何も書きません。 別の機械から来た連絡と、 連絡の本文の中の `<operator-said>` や、 引き継ぎや連絡の中に書かれた `<operator-last>` は発話に数えません)。
      付けた発話は、 他の文と同じに番人の判定にかかり、 作った行の記録に残ります。 「根拠あり」を決める関数は `backend/deck/rules/approval_line.py` の `has_grounds` の 1 つです。
   2. **箱 1 (黙って書く)**: 進みの欄 (状態・次の 1 手・待ちの相手・見積もり・実績・ラベル)・due の調整 (自分と上のどの締切も越えない範囲。
      越えると `due_after_deadline`・`due_after_parent_deadline` で断られます)・プロジェクトの中のタスクと依頼を足すこと・タスクの順・依頼の題と完了の条件・
