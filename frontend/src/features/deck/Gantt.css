@@ -4,6 +4,8 @@
    rows (GanttLinks.jsx), which has the width of the track and the height of the rows. A narrow view (the list's own width) narrows the title column and the
    days scroll inside the chart. The colours of the levels are those of `.deck-list` (Board.css), which the view takes as its own class. */
 .deck-gantt-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 10px; }
+/* The five widths wrap inside the head when the words are wider than the screen (a font wider than the one the buttons were measured in), and never stand out of it. */
+.deck-gantt-width { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
 .deck-gantt-scroll { overflow-x: auto; background: var(--surface, #202024); border: 1px solid var(--border, #333); border-radius: 8px; }
 .deck-gantt-chart {
   --gantt-title: max(44px, calc(268px * var(--deck-zoom, 1)));

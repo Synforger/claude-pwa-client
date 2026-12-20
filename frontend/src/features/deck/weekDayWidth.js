@@ -4,6 +4,8 @@
 // the grid's host, and FullCalendar is asked to measure its tables again after each change (its own `dayMinWidth` is of its paid scroll-grid plugin, so it is not used).
 // Called by `WeekGrid.jsx` after the events are drawn and when the size of the screen changes.
 
+import { setFrameHeight } from './weekZoom.js'
+
 const DAY_WIDTH_VAR = '--deck-week-day-px'
 const SLOT_HEIGHT_VAR = '--deck-week-slot-px'
 // A half hour is never made taller than this: a title that is still cut at that (many events at the same time) is cut, not given a screen of its own.
@@ -80,6 +82,11 @@ async function narrowestWhole(low, high, precision, isWhole, isStale) {
 async function searchSize(calendar, host, isStale) {
   host.style.removeProperty(DAY_WIDTH_VAR)
   host.style.removeProperty(SLOT_HEIGHT_VAR)
+  // The grid is fitted in the frame it is drawn in at zoom 1: a frame taller than the hours stretches the half hours, and the fit would take that height for the grid's own,
+  // then the frame is made as tall as the hours and the boxes shrink under titles that were whole.
+  setFrameHeight(host.parentElement, 1)
+  calendar.updateSize()
+  for (let frame = 0; frame < SETTLE_FRAMES; frame += 1) await nextFrame()
   const narrowest = parseFloat(getComputedStyle(host).getPropertyValue(DAY_WIDTH_VAR))
   if (await isWholeAt(calendar, host, {})) return
   const frame = host.querySelector('.fc-view-harness').clientWidth
