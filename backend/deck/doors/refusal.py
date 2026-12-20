@@ -168,7 +168,7 @@ def _assignee_words(codes: list[str]) -> str:
 
 # What to do for each refusal of the folder a row writes in (`work_door.py`).
 _WORK_WORDS = {
-    "work_not_for_level": "置き場を持つのはプロジェクトとタスクだけです (サブタスクは親のタスクの log.md に書き、 目標は持ちません)",
+    "work_not_for_level": "置き場を持つのはプロジェクトとタスクだけです (依頼は親のタスクの log.md に書き、 目標は持ちません)",
     "work_name_required": "題に日本語があるので短い名前を作れません。 --name <英小文字と数字を - でつないだ名前> で渡してください",
     "work_name_invalid": "--name は英小文字と数字を - でつないだ 40 字までの名前にしてください (例 c1-c2)",
     "work_holder_not_here": "この行を持つ段 (タスクは担当、 プロジェクトは持ち主) がこの機械の段ではありません。 担当か持ち主を、 この機械にある段にしてから打ってください",

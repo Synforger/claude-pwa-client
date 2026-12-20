@@ -836,7 +836,7 @@
   "deck.list_waiting": "待ち: {text}",
   "deck.list_blocked_by_holder": "待ち: {title} ({holder})",
   "deck.list_next_step": "今の一手: {text}",
-  "deck.list_subtask_progress": "依頼 済 {done} / {total}",
+  "deck.list_subtask_progress": "下の依頼 {done}/{total} 済",
   "deck.list_working_children": "動いている子 {count}",
   "deck.list_fork": "⑂ {title}",
   "deck.list_fork_asleep": "眠り",

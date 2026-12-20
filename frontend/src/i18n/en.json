@@ -836,7 +836,7 @@
   "deck.list_waiting": "Waiting: {text}",
   "deck.list_blocked_by_holder": "Waiting for: {title} ({holder})",
   "deck.list_next_step": "Next: {text}",
-  "deck.list_subtask_progress": "Requests {done} / {total} done",
+  "deck.list_subtask_progress": "Requests below {done}/{total} done",
   "deck.list_working_children": "{count} child tabs working",
   "deck.list_fork": "⑂ {title}",
   "deck.list_fork_asleep": "asleep",

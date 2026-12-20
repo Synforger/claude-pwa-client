@@ -37,11 +37,11 @@
                                              or cancel of a row the operator asked for or made, a goal or a project made, a goal's words, the order of goals); the
                                              other words and cancels it writes and the operator is told: put the first kind forward with `ask`
     tabs deck start <id> [--session S] [--estimate-head-pct %] [--estimate-children-pct %] [--estimate-hours H]
-                                             take a row up (this conversation is written in the record). A task or subtask is taken
+                                             take a row up (this conversation is written in the record). A task or request is taken
                                              up only with its three estimates: written before with `set`, or given here
     tabs deck done <id> --evidence <text|@file> [--actual-head-pct %] [--actual-children-pct %] [--actual-hours H]
-                                             close a task or subtask, only with its three actuals: written before with `actual`, given here, or left out, when
-                                             they are counted from the cost records of the tab that took the row up; a row (a subtask: its task) that has a
+                                             close a task or request, only with its three actuals: written before with `actual`, given here, or left out, when
+                                             they are counted from the cost records of the tab that took the row up; a row (a request: its task) that has a
                                              folder gets the entry `済: <the first line of the proof>` in its `log.md`
     tabs deck wait <id> | todo <id> | someday <id> | cancel <id> --reason <text>   move the state
     tabs deck work <id> [--name <short name>]
@@ -51,7 +51,7 @@
                                              joined with `-`) is made from a title that is plain ASCII; a title with Japanese words asks for --name
     tabs deck log <id> --what <what happened> [--decided <decision>] [--next <next step>] [--name <short name>]
                                              add one entry (the time, then the lines of what happened, decided and the next step) at the end of the row's
-                                             `log.md`; a subtask's goes to its task's, headed with its number; the folder is made first when there is none
+                                             `log.md`; a request's goes to its task's, headed with its number; the folder is made first when there is none
     tabs deck ask <title> --under <task id> --due D --recommendation R --candidates a,b [--conclusion C] [--box3]
                                              put a decision in front of the operator (it shows on their `your turn`) under the task it is a
                                              decision of; --under is required (`ask_under_missing`), and a decision of no task is put under a task
