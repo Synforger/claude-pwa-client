@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Callable, Iterator, Sequence
 
 from backend.deck.refused import Refused
+from backend.deck.rules.party_form import IDENTITY, PartyForm
 from backend.deck.rules.dates import format_time, parse_time
 from backend.deck.store import migrations
 from backend.deck.store.before_step_copy import take_before_step_copy
@@ -28,11 +29,23 @@ def utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+class BookConnection(sqlite3.Connection):
+    """The connection of a book: it carries the form tiers are written in that book (`parties`), which the readers and writers of rows
+    (`store/item_rows.py`, `store/event_log.py`) turn tier ids with."""
+
+    parties: PartyForm = IDENTITY
+
+
+def parties_of(connection: sqlite3.Connection) -> PartyForm:
+    """The form tiers are written in the book `connection` is of (no word changed for a connection that is not a book's)."""
+    return getattr(connection, "parties", IDENTITY)
+
+
 class DeckDatabase:
     """Open one with `DeckDatabase.open(path)`; close it with `close()` or use it in a `with`."""
 
     def __init__(self, connection: sqlite3.Connection, path: str, clock: Clock) -> None:
-        self._connection = connection
+        self._connection: BookConnection = connection  # type: ignore[assignment]
         self._path = path
         self._clock = clock
         self._lock = threading.RLock()
@@ -46,7 +59,7 @@ class DeckDatabase:
         text = str(path)
         if text != MEMORY_PATH:
             Path(text).parent.mkdir(parents=True, exist_ok=True)
-        connection = sqlite3.connect(text, timeout=BUSY_TIMEOUT_SEC, isolation_level=None, check_same_thread=False)
+        connection = sqlite3.connect(text, timeout=BUSY_TIMEOUT_SEC, isolation_level=None, check_same_thread=False, factory=BookConnection)
         connection.row_factory = sqlite3.Row
         try:
             connection.execute("PRAGMA foreign_keys = ON")
@@ -64,6 +77,16 @@ class DeckDatabase:
     @property
     def path(self) -> str:
         return self._path
+
+    @property
+    def parties(self) -> PartyForm:
+        """The form tiers are written in this book (no word changed for a book with no boundary)."""
+        return self._connection.parties
+
+    def use_parties(self, form: PartyForm) -> None:
+        """Write and read tier ids in `form` from now on (`doors/book_parties.py` gives the form of a book with a boundary)."""
+        with self._lock:
+            self._connection.parties = form
 
     def now(self) -> str:
         """The time a write is stamped with, as the text Deck stores."""

@@ -73,8 +73,8 @@ backend が、 呼んだタブから書き手を作ります。 呼び手は書�
 (`peers.py --to-place <置き場> --text <file>`)。 0 で通り、 1 は断り (`403 deck_refused`、 理由と当たった行を返す)、 それ以外は
 判定できず `503 deck_check_failed` で、 何も書きません。 UTF-8 にできない文字 (対になっていない surrogate。 シェルや貼り付けが文字を壊した時に残ります) を含む文は、 番人に尋ねる前に
 `400 deck_text_unwritable` で断ります (`params.position` は何文字目か、 `params.around` はその近くの文字を `\udcc2` の形で見せます)。 操作者の書く文は判定しません。 設定 `deck_write_check`・
-`deck_covers_check` (言葉の並び。 `{place}` `{text_file}` `{session}` `{folder}` が入る) で番人の命令を差し替えられ、 書かなければ番人の
-`peers.py` を使います。 番人が連絡を判定する機械でどちらも使えない時は `503 deck_check_missing` で Deck を使えません (票と同じ)。
+`deck_covers_check`・`deck_roles_check` (言葉の並び。 `{place}` `{text_file}` `{session}` `{folder}` が入る) で番人の命令を差し替えられ、 書かなければ番人の
+`peers.py` を使います。 番人が連絡を判定する機械でどれも使えない時は `503 deck_check_missing` で Deck を使えません (票と同じ)。
 
 ## 知らせ
 
@@ -559,6 +559,12 @@ tabs deck done <番号> --evidence <文か @file> --actual-head-pct <%> --actual
   担当の段のタブには `assigned` の知らせが届くのに、 その段は帳面を読めず、 何を頼まれたか見えないためです。 断りの文は、 行を作らずに `tabs send <段> <本文の file>` の伝言で頼むよう言います。
   境界の無い帳面・担当が段の id でない値 (`operator` など)・エージェントか段の folder がこの機械に無い段は、 判定できないので通します。 番人の命令が設定にも番人の場所にも無い機械、
   または番人が答えない (動かない・時間切れ) 時は、 段の folder が境界の中にある段だけが読めるとして判定します。 操作者の問いを持ち替える段 (`holder_tab`) も、 同じ判定で読めない段を除きます。
+- **境界のある帳面の担当・持ち主の欄には、 段の path の語を番人が帳面の読み手に見せてよい名前 (外向きの名前) に置き換えて書きます**。 番人は、 帳面の読み手が知らない境界の名前が書く文に載ると止めます (`403 deck_refused`)。
+  段の id は段の folder の path の語を含むので、 path の語が境界の名前に当たる段 (まとめの階層が読む会社の帳面で、 会社の段の folder の名前が当たります) を担当にすると、 担当の欄の 1 語で止まっていました。
+  帳面に境界がある時、 backend は番人の `--roles` (`deck_roles_check`。 帳面の置き場の folder から見せてよい外向きの名前と、 その名前が指す段の folder を答えます) を聞き、 段の id の path の語のうち folder が外向きの名前を持つ語を、 その名前に置き換えて
+  `items.owner`・`items.assignee` と行の記録 (`events` の担当・持ち主の変わり・書いた段 `by_tier`) に書きます。 番人に通す文も同じ形です。 読む時は外向きの名前を元の段の id に戻して返すので、 `tabs deck mine`・`--assignee`・担当の判定 (`tier_reads_book`)・
+  担当だけが済にできる決まり・知らせの宛先は、 今まで通り段の id で働き、 口の答えに外向きの名前は出ません。 番人が名前を答えない (動かない・時間切れ・名前が 0 件) 時は、 帳面にその時までの形のまま書き (答えは 60 秒、 失敗は 15 秒覚えます)、
+  境界の無い帳面は番人に聞かず今まで通りに書きます。 外向きの名前が後で変わると、 古い名前で書かれた行は元の段に戻らず、 名前のまま読めます。
 - **上の段のどれかに開始か due か締切がある時、 下の段 (プロジェクト・タスク・依頼) は開始 (`start_planned`) と due を持ち、 上の期間の中に収まります**。 上の段は親・その親…目標までで、 日付の無いプロジェクトの下でも、 目標に日付があれば同じです。 作る書きと、 開始・due・締切に触る書きだけが、 次の code で断られます (触らない書きと今ある行は通ります)。
   - `missing_field:start_planned` / `missing_field:due`: 開始か due が無い。 担当が操作者の依頼 (操作者への問い) は開始を求めません。
   - `start_before_parent_start`: 開始が、 上の開始のうち一番遅い物より前。 `start_after_parent_deadline`: 開始が、 上の締切のうち一番早い物より後。
@@ -672,7 +678,7 @@ deadline が 3 日以内の物 (止めている行は、 止められている�
 | key | 意味 |
 |---|---|
 | `deck_books_dir` | 帳面の宣言の folder (無ければ、 器の根の下で動く backend だけ、 器の config の下の deck/books folder) |
-| `deck_write_check` / `deck_covers_check` | 番人の 2 つの命令の言葉 (無ければ番人の `peers.py`) |
+| `deck_write_check` / `deck_covers_check` / `deck_roles_check` | 番人の 3 つの命令の言葉 (無ければ番人の `peers.py`。 `deck_roles_check` は `peers.py --roles --folder {folder}`) |
 | `deck_move_tickets_on_start` | `true` の時だけ、 起動で閉じていない票を行に移す (既定は切り。 上の「票から行への移し」)。 印があれば何もしない |
 | `deck_push` | `false` と書いた時だけ、 操作者の端末への通知を切る (既定は送る。 下の「端末への通知」) |
 | `usage_yardstick` | 物差しの JSON の path (本番は `~/agent-platform/state/token-usage/yardstick-now.json`)。 中身は口座ごとの「7 日枠の 1% に当たる $」 (自動で埋める実績の % と、 帳面の移行 (step 10) の $ → % に使う。 file か口座の値が無い時、 実績は埋めず、 移行は理由を出して止まります) |
