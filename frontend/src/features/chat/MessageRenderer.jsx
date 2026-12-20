@@ -12,6 +12,7 @@ import CodeBlock from './code/CodeBlock.jsx'
 import ReplyImage from './images/ReplyImage.jsx'
 import RelativeFileLink from './RelativeFileLink.jsx'
 import { RELATIVE_PATH_SOURCE, RELATIVE_PATH_WHOLE } from './writtenPath.js'
+import { HOME_PATH_START } from '../../_common/homeFolder.js'
 import MathTex from './math/MathTex.jsx'
 import { mathFences } from './math/mathFences.js'
 import remarkTexSyntax from './math/texSyntax.js'
@@ -29,11 +30,12 @@ const IMAGE_EXTENSION = String.raw`\.(?:png|jpe?g|gif|webp)`
 // (writtenPath.js), and a plain word before that and when it does not.
 // (\x60 is the backtick, which a template string cannot hold.)
 const PATH_RE = new RegExp(
-  String.raw`(?<![(\x60])(~\/[^\s\x60"')\]]+|\/Users\/[^\s\x60"')\]]+|`
+  String.raw`(?<![(\x60])(~\/[^\s\x60"')\]]+|${HOME_PATH_START}[^\s\x60"')\]]+|`
   + String.raw`${SCRATCHPAD_PREFIX}[^\s\x60"')\]]+?${IMAGE_EXTENSION}(?![\w/-]|\.\w))`
   + `|${RELATIVE_PATH_SOURCE}`,
   'gi',
 )
+const FROM_HOME_PATH = new RegExp(String.raw`^(?:~\/|${HOME_PATH_START})`)
 const HOST_PATH_START = /^(~\/|\/)/
 const RELATIVE_SCHEME = 'cpc-rel://'
 // The link a path becomes: one the screen opens as it is, or (for a path without its start) one that is asked about first.
@@ -274,7 +276,7 @@ function remarkFilePaths() {
     // インラインコード（`~/...`）もリンクに変換
     visit(tree, 'inlineCode', (node, index, parent) => {
       if (!parent || index == null) return
-      if (!/^(~\/|\/Users\/)/.test(node.value) && !SCRATCHPAD_IMAGE_PATH.test(node.value)
+      if (!FROM_HOME_PATH.test(node.value) && !SCRATCHPAD_IMAGE_PATH.test(node.value)
         && !RELATIVE_PATH_WHOLE.test(node.value)) return
       parent.children.splice(index, 1, pathLink(node.value))
     })
@@ -290,7 +292,7 @@ const isHostPath = (url) => url.startsWith('~/') || (url.startsWith('/') && !url
 // scratchpad the harness gives a session (`/tmp/claude-<uid>/s/<session>/scratchpad/`, which macOS spells with `/private` in front;
 // the backend reads a picture there too, in the same form), up to an image's extension. The three ways an image path is
 // drawn (a line of its own, a line of its own in backticks, inside a sentence) all read it from here.
-const IMAGE_PATH_START = String.raw`(?:~\/|\/Users\/|${SCRATCHPAD_PREFIX})`
+const IMAGE_PATH_START = String.raw`(?:~\/|${HOME_PATH_START}|${SCRATCHPAD_PREFIX})`
 const IMAGE_PATH = String.raw`${IMAGE_PATH_START}\S*?${IMAGE_EXTENSION}`
 const IMAGE_PATH_LINE = new RegExp(`^${IMAGE_PATH}$`, 'i')
 // A line that is only a path may hold blanks (half-width or full-width) in it, since nothing else on the line can be told

@@ -14,6 +14,7 @@ import pytest
 from backend._common.state import SessionDef
 from backend.deck.doors import row_conversation, tab_opener, tier_holder
 from backend.routes import tab_waking
+from backend.tests.deck.builders import asked_form
 from backend.tests.deck.deck_env import AGENT, DECK_TIER, DECK_TIER_ID, add_child_tab, deck_env, make_tree, wait_for  # noqa: F401
 from backend.tests.deck.holder_env import PLACE_TIER, agent_tree, put_tab_in_tier, record_placing, stand_book_in
 
@@ -226,7 +227,8 @@ def _task_question(deck_env, *, counterpart: str = "ses_gone") -> int:
     """A question the task of the Deck tier asks the operator, whose asking tab is `counterpart`."""
     task = make_tree(deck_env)["task"]
     asked = deck_env.client.post(f"/deck/items/personal/{task}/ask", json={
-        "tab": "ses_deck", "question": "Which one?", "recommendation": "a", "candidates": ["a", "b"], "due": "2099-12-01"})
+        "tab": "ses_deck", "question": "Which one?", "recommendation": "a", "candidates": ["a", "b"], "due": "2099-12-01",
+        **asked_form(["a", "b"])})
     assert asked.status_code == 200, asked.text
     moved = deck_env.screen.patch(f"/deck/operator/items/personal/{task}", json={"changes": {"counterpart_tab": counterpart}})
     assert moved.status_code == 200, moved.text

@@ -64,6 +64,9 @@ def _off_rule_text(notice: Notice, book: str) -> str:
             f"Deck の決まりに合わなくなった行があります (帳面 {book})。 行と、 断られる理由のコードです:\n{notice.detail}\n"
             f"直し方: `tabs deck show <番号> --book {book}` で読み、 `missing_field:<欄>` は `tabs deck set <番号> --<欄> <値>` で欄を埋めてください。 "
             "`parent_must_be:*` と `parent_closed:*` は付け先の親が合いません: 本物の親を決め直すか、 その項目を取り下げて出し直してください。 "
+            "行の後ろが (問い) の行は、 操作者を待っている問いが今の形でない物です。 `missing_field:since_last|now_state|outcomes|conclusion` は欄が無く、 "
+            "`unreadable_words:<欄>:<語>` は行の番号・commit の hash・棚卸しの番号・票の名前が入っています。 番号を使わない普通の文で、 `tabs deck ask <問い> --under <番号> --rewrite "
+            "--since-last <その後の流れ> --now <今どうなっているか> --outcome \"<候補>: <選ぶと起きる事>\" (候補の数だけ) --recommendation <推奨> --conclusion <理由> --candidates <a,b> --due <日>` で書き直します。 "
             "直るまで、 `tabs deck mine` の末尾に「決まりに合わない行」と出ます\n</" + TAG + ">")
 
 

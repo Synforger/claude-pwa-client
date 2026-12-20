@@ -3,11 +3,8 @@ import { loadFavs, removeFav, subscribeFavs } from './favorites.js'
 import { setOverlay } from '../../state/ui.js'
 import { useT } from '../../i18n/t.js'
 import { openPath } from '../file-preview/openPath.js'
+import { shortenHomePath } from '../../_common/homeFolder.js'
 import './FileTreePanel.css'
-
-function displayShort(path) {
-  return path.replace(/^\/Users\/[^/]+/, '~')
-}
 
 // ⭐ ボタンから開くポップアップ。 ファイルツリーを経由せずお気に入りだけを縦並び表示し、
 // タップで dir なら FileTreePanel に、 file なら FilePreviewModal に飛ばす。
@@ -52,7 +49,7 @@ export default function FavoritesQuickPicker() {
                 <span className="tree-icon">{fav.is_dir ? '📁' : '📄'}</span>
                 <div className="tree-fav-text">
                   <div className="tree-fav-name">{fav.name}</div>
-                  <div className="tree-fav-path">{displayShort(fav.path)}</div>
+                  <div className="tree-fav-path">{shortenHomePath(fav.path)}</div>
                 </div>
               </div>
               <button

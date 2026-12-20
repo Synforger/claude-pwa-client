@@ -92,7 +92,7 @@ backend が、 呼んだタブから書き手を作ります。 呼び手は書�
 
 次の 3 つは、 Deck を配備した時 (backend の起動の 30 秒後に 1 回) にも送ります。
 
-- 決まりに合わなくなった行や項目 (`off_rule`): 配備で、 この機械の backend が読める帳面の開いた行・仮の行・生きている項目を、 今の決まり (下の「提案」の「決まりに合うかの 1 本の関数」) で当て、 合わない物を持ち主のタブ (仮の行と項目は出したタブ。 そのタブが居なければ段) へ、 行の番号と断られる理由のコードで送ります (1 通 25 行まで)。 送った行は同じ形の `pending_notices` に残り、 同じ行と同じコードは 2 回送りません。 別の機械の帳面は読みません (その機械の backend が読んで送ります)。 直るまで、 `tabs deck mine` の末尾にも「決まりに合わない行」と出ます (`GET /deck/mine` の `off_rule`)。 5 分ごとの見回りも同じ当てをして、 付け先が閉じた等で新しく通らなくなった項目を、 出したタブへ送ります
+- 決まりに合わなくなった行や項目 (`off_rule`): 配備で、 この機械の backend が読める帳面の開いた行・仮の行・生きている項目を、 今の決まり (下の「提案」の「決まりに合うかの 1 本の関数」と、 問いの「読める形」) で当て、 合わない物を持ち主のタブ (仮の行と項目は出したタブ。 そのタブが居なければ段) へ、 行の番号と断られる理由のコードで送ります (1 通 25 行まで)。 送った行は同じ形の `pending_notices` に残り、 同じ行と同じコードは 2 回送りません。 別の機械の帳面は読みません (その機械の backend が読んで送ります)。 直るまで、 `tabs deck mine` の末尾にも「決まりに合わない行」と出ます (`GET /deck/mine` の `off_rule`。 今の形でない問いは行の後ろに `(問い)` が付き、 `tabs deck ask --rewrite` で書き直します)。 5 分ごとの見回りも同じ当てをして、 付け先が閉じた等で新しく通らなくなった項目を、 出したタブへ送ります
 - Deck の変更の知らせ (`changed`): repo の `backend/deck/changes/deck_changes.json` に版ごとの宣言 (`id`・`title`・`what` 何が変わったか・`do` タブがする事) を書き、 配備で backend が読み、 この機械で まだ送っていない物を全タブへ 1 回だけ送ります。 claude が走っているタブには起こさずに 1 通送り、 眠っているタブは起きた時の `tabs deck mine` (`GET /deck/mine` の `changes`) が 1 回だけ読ませます (全タブを起こして負荷を出さないため)。 子のタブには送りません。 もう 1 台の機械へは `POST /agent-messages/deck/change-notices` で渡し、 向こうの backend が自分のタブへ同じ形で送ります (答えが無い時は次の配備で渡し直します)。 送った記録は state の `deck_change_notices.json` (note の `id` ごとに、 送ったタブと機械) に残り、 再起動しても 2 回送りません
 - 操作者が束を決めた・取り下げた知らせ (`decided`・`withdrawn`。 上の提案の節)
 
@@ -117,7 +117,7 @@ iPhone の app (`shell/`) が `cpc device notify post` で出す通知は、 Web
 
 ## 操作者への問い
 
-**問いはタスクの「操作者待ち」で持ちます** (問いのための行は作りません)。 `tabs deck ask <問い> --under <タスク> --due <日> --recommendation <文> --candidates <a,b> [--conclusion <文>] [--box3]` は、
+**問いはタスクの「操作者待ち」で持ちます** (問いのための行は作りません)。 `tabs deck ask <問い> --under <タスク> --due <日> --since-last <文> --now <文> --outcome "<候補>: <起きる事>" (候補の数だけ) --recommendation <文> --conclusion <文> --candidates <a,b> [--rewrite] [--box3]` は、
 `--under` のタスクに次を書きます。 打ち方は、 問いが依頼の行だった頃と同じです。
 
 | 欄 | 書く値 |
@@ -125,19 +125,27 @@ iPhone の app (`shell/`) が `cpc device notify post` で出す通知は、 Web
 | `state` | `waiting` (待ち) |
 | `waiting_on` | `operator` |
 | `wait_condition` | 問いの文 |
-| `recommendation`・`candidates`・`conclusion` | `--recommendation`・`--candidates`・`--conclusion` |
+| `recommendation`・`candidates`・`conclusion` | `--recommendation`・`--candidates`・`--conclusion` (推奨と、 その理由) |
+| `since_last` | `--since-last` (前回操作者が触れた後に何が起きて、 なぜ今また訊くのか。 1〜3 行) |
+| `now_state` | `--now` (今どうなっているか) |
+| `outcomes` | `--outcome "<候補>: <選ぶと操作者から見て何が起きるか>"` を候補の数だけ。 候補と同じ数・同じ順の文の並びで、 `<候補>:` の後ろの文を書きます |
 | `counterpart_tab` | 訊いたタブ。 操作者の答えはこのタブへ届き、 「会話へ ›」の移り先もこのタブです |
 | `needs_human` | `--box3` の時 (人にしか答えられない問い) |
 | `question_due` | `--due` (問いの期限)。 タスクの `due` は動きません (`items.question_due`。 `ask` だけが書き、 答えが空にします) |
 
 タスクでない行 (目標・プロジェクト・依頼) への `--under` は `ask_under_not_task` で断ります。 そのタスクが既に操作者を待っている間の 2 つ目の問いは `already_asking` です (1 つのタスクが一度に持つ問いは 1 つ)。
-別の相手を待っているタスクは `already_waiting:<相手>`、 未着手・進行中・待ち以外 (済・取りやめ・いつか・仮) は `not_askable:<状態>`、 推奨・候補・期限の欠けは `missing_field:<欄>` です (`POST /deck/items/{book}/{item}/ask`)。
+別の相手を待っているタスクは `already_waiting:<相手>`、 未着手・進行中・待ち以外 (済・取りやめ・いつか・仮) は `not_askable:<状態>`、 推奨・候補・期限・結論 (推奨の理由)・その後の流れ・今の状態・候補ごとの起きる事の欠けは `missing_field:<欄>`、 起きる事の数が候補と違う時は `outcomes_per_candidate:<文の数>/<候補の数>` です (`POST /deck/items/{book}/{item}/ask`)。
+
+**読める形** (操作者が何の話か思い出せる形でしか出せません)。 問いは次の 4 つを必ず持ちます: その後の流れ (`since_last`)・今どうなっているか (`now_state`)・候補ごとに選ぶと起きる事 (`outcomes`)・推奨と理由 (`recommendation` と `conclusion`)。 問いの題・この 4 つの欄 (`outcomes` は 1 文ごと) に次の語が入ると、 `unreadable_words:<欄>:<当たった語>` で断ります (断りの文は当たった語を挙げて、 普通の文で書き直すよう言います)。
+行の番号 (`<帳面の名>#<数>` と `#<数>`。 例 `personal#87`・`#325`)・7 字以上の 16 進の並び (commit の hash。 数字と a〜f の両方を含む物。 例 `89af0a9`)・棚卸しの番号 (`P<数>-<数>`。 例 `P3-76`)・票の名前 (`<company|home>-<6 桁>-<数>`。 例 `company-261212-28`)。 日付 (`12-20`)・時刻・版 (`v1.12.0`)・port の数は断りません。 判定は `backend/deck/rules/readable_words.py` の 1 本の純粋な関数で、 提案の `summary`・`reason`・`context`・`since_last`・`now_state`・`if_passed` も同じ関数が見ます。
+今ある問い (4 つの欄が無い・読めない語が入っている) は、 書き直すまで古い形のまま「あなたの番」に並び (消しません)、 持ち主のタブへ `決まりに合わない行` (`off_rule`。 行の後ろに `(問い)`。 配備の知らせと `tabs deck mine`) で知らせます。 `tabs deck ask ... --rewrite` は、 そのタスクが今訊いている問いを同じ形で書き直します (答えは待ったまま。 書けるのは問いを出したタブ・その段・操作者。 問いが無ければ `not_asking`)。
+**前回触れた所**: 「あなたの番」の各行 (問いも提案の束も) は、 Deck が行とその親 (上へ 1 段) の記録 (提案の束は、 入っている行とその親の記録) から、 操作者の最後の行を引いて `last_touch` (`{at, words}`。 無ければ `null`) として渡します。 操作者の行は、 書き手が操作者の行、 または `--operator-said` の言葉を添えて書かれた行で、 言葉は 添えられた言葉、 無ければ決めに添えた文 (通す・取り下げる)、 無ければ答えです (`backend/deck/rules/last_touch.py`)。
 
 **答え** は、 画面の「推奨で決める」・答えの口 (`POST /deck/operator/answer`) と、 タブの `tabs deck answer <タスク> <答え> [--operator-said | --operator-quote <原文>]` が同じ形で書きます。
 `answer` 欄に答えを書き、 `waiting_on`・`wait_condition`・`question_due`・`needs_human` を空にして、 状態を進行中 (`doing`) へ戻し、 訊いたタブへ `answered` を 1 通送ります。
 人にしか答えられない問い (`needs_human`) は、 操作者の画面か、 操作者が答えた発話を `--operator-quote` で引いたタブだけが書けます (`human_answer_required`)。 最後の発話は問いと関係の無い物かもしれないので、 この問いの根拠にはしません。 人の答えが入る前に `--box3` なしで訊き直しても、 `needs_human` は立ったまま残ります。
 書けるのは操作者、 問いを出したタブ (`counterpart_tab`)、 タスクを持つ段のタブだけです (`not_the_asker`)。 問いを持たないタスクへの答えは `not_asking` です。
-問いと答えは記録 (`events`) の、 欄の行 (`waiting_on`・`wait_condition`・`recommendation`・`candidates`・`conclusion`・`counterpart_tab`・`needs_human`・`question_due`・`answer`) と状態の行に残り、
+問いと答えは記録 (`events`) の、 欄の行 (`waiting_on`・`wait_condition`・`recommendation`・`candidates`・`conclusion`・`since_last`・`now_state`・`outcomes`・`counterpart_tab`・`needs_human`・`question_due`・`answer`) と状態の行に残り、
 操作者の発話を添えて書いた答えの行には、 その発話が `operator_said` として付きます。 タスクが置き場 (`work_path`) を持てば、 `log.md` に `問い: <問い> / 答え: <答え>` の 1 件も足します (応答の `log_written`。 置き場の無いタスクに folder は作りません)。
 
 **「あなたの番」** は、 `waiting_on` が `operator` で閉じていないタスクを問いとして並べます。 道筋は目標・プロジェクトまで (問いを持つタスクは題の行)、 期限は `question_due` です。
@@ -381,6 +389,9 @@ backend を再起動しても、 同じ行は送り直しません。 帳面を�
   道筋は常設の行も畳まずに全部出します (「単発の用事」「単発の用事と判断待ち」「判断待ち」の 3 段も)。 どの問いも、 目標とプロジェクトまで見えます。
   問いを持つタスクは、 タスクの題の下に「訊いていること: <問い>」の 1 行を出し、 期限の列は問いの期限 (`question_due`) です。 待ちの依頼は題の下に「待ち: <待ちの条件>」の 1 行を出します。
   問いの印は 1 つだけで、 「PC の前が要る」の 🔒 です。 人の答えが要る問い (`needs_human`) の題の前にだけ付き、 画面の語と「?」の説明は同じ言葉です
+- **札の頭の「前回」**: 問いの行も提案の枚も、 題の下の 1 行に、 操作者が前回触れた所を出します (`last_touch`。 `frontend/src/features/deck/lastTouch.js`): 「前回: 12/7 に『<言葉の頭 60 字>』」 (月/日と、 言葉は 1 行にして 60 字で切り、 切れたら `…`)、 無ければ「あなたはまだ触れていません」。 言葉が空の行は触れた事にしません。 もう 1 台の機械の行も同じです (その機械の backend が引いた `last_touch` をそのまま読みます)。
+- **開いた問いの札**: 4 つの欄を上から、 その後の流れ (`since_last`) → 今どうなっているか (`now_state`) → 候補ごとに何が起きるか (候補に `outcomes` の文を 1 行ずつ並べ、 推奨に ★) → 推奨と理由 (`recommendation`・`conclusion`) の順に出し (`RowForm.jsx`)、 その下に今までの説明文と期限・訊いたタブ・なぜが続きます (推奨・候補・結論は上で言っているので下では繰り返しません)。 4 つの欄が無い古い形の問いは、 今までの形のまま出します。
+- **開いた提案の枚**: 束の中身の木の上に、 その後の流れ (`since_last`) → 今どうなっているか (`now_state`) → 通すと何が起きるか (`if_passed`) → 理由 (`reason`) の順に出し (`ProposalForm.jsx`)、 この時は理由の 1 行を頭から外します。 3 つの文が無い古い束は、 理由を頭に残して今までの形のまま出します。
 - **行は既定で閉じている**。 行の頭の ▸ を押すとドロワーが開き (もう一度で閉じる)、 行が持つ 結論・推奨・候補 (推奨に ★)・期限 (due と ⚑ 締切と誰との約束か)・
   訊いたタブ・なぜ (`description`、 無ければ `purpose`) を出し、 一番上の説明文は問いを持つタスクでも「<訊いたタブ> がタスク『<題>』で『<問い>』を訊いています」の形で同じに出ます。 持たない欄は出しません。 答えた依頼のドロワーは答えと、 タブが操作者の発話を添えて書いた時はその根拠も出します (答えたタスクの根拠は記録の `answered` の行に残ります)
 - **推奨で決める**: 問いの行のドロワーの下の釦 1 つで、 `/deck/operator/answer` に `recommend: true` を送り、 行を「答えた」の群へ移します (1 手で済ませたい時)。
@@ -549,12 +560,12 @@ backend がこのタブの会話の記録を読み (`tabs send --operator-said` 
 引いた文が会話に無い時は 409 `deck_refused` の `operator_quote_not_found`、 `--operator-said` で会話に人の発話が無い時 (今の作業が別のタブの連絡や自動の入れ替えで始まった時) は `no_operator_words` で、 どちらも何も書きません。
 画面の「推奨で決める」は操作者自身の書きなので、 発話を添える必要はありません。
 
-提案の語: `add`・`set`・`cancel` に `--proposal <束の名>` を付けると、 書かずに提案 (上の「提案」) として出します。 まだ無い束を作る時は `--summary <この提案が何をするかの 1 文>`・`--reason <なぜかの 1 行>`・`--context <提案に至った会話の要点。 @file も可>` の 3 つが全部要り、 1 つでも無ければ backend が `proposal_summary_missing`・`proposal_reason_missing`・`proposal_context_missing` で断って何も書きません (今ある束に足す 2 回目からは要りません)。 `add` は `POST /deck/proposals/{book}/rows` (`--reason` は束の理由の 1 行)、
+提案の語: `add`・`set`・`cancel` に `--proposal <束の名>` を付けると、 書かずに提案 (上の「提案」) として出します。 まだ無い束を作る時は `--summary <この提案が何をするかの 1 文>`・`--reason <なぜかの 1 行>`・`--context <提案に至った会話の要点。 @file も可>`・`--since-last <前回操作者が触れた後に何が起きて、 なぜ今出すか>`・`--now <今どうなっているか>`・`--if-passed <通すと操作者から見て何が起きるか>` の 6 つが全部要り、 1 つでも無ければ backend が `proposal_summary_missing`・`proposal_reason_missing`・`proposal_context_missing`・`proposal_since_last_missing`・`proposal_now_state_missing`・`proposal_if_passed_missing` で断って何も書きません (今ある束に足す 2 回目からは要りません)。 `add` は `POST /deck/proposals/{book}/rows` (`--reason` は束の理由の 1 行)、
 `set` は `.../changes` (出せる欄は `--title`・`--done-condition`・`--deadline`・`--deadline-with` と、 `--parent` による親の付け替え。 `--parent` は `--proposal` と一緒の時だけ書けます)、
 `cancel` は `.../changes` に取りやめの理由 (`--reason`。 必須) を載せます。 提案は操作者の言葉に頼らないので、 `--operator-said` と `--operator-quote` は付けられません。
 `proposals [--book B]` はこのタブの段が出してまだ決まっていない束 (同じ段の別のタブが出した物も) を (`proposals --count-missing-summary` は、 読める帳面の全部の段の、 要約の無い束の数だけを 1 行で出し、 ほかの語とは使えません)、 `withdraw <束の番号>` はその段のタブが束を取り下げる口です
 (束は `proposals` が出す `束 personal/2` の形でも、 番号の `2` だけでも書けます。 `decide` も同じです。 仮の目標を含む束も取り下げられます)。
-`provisional <番号>... [--book B] --proposal <名> --summary <文> --reason <行> --context <要点> --operator-said | --operator-quote <原文>` は、 開いている行 (未着手・進行中・待ち・いつか) を仮へ戻す口です。
+`provisional <番号>... [--book B] --proposal <名> --summary <文> --reason <行> --context <要点> --since-last <文> --now <文> --if-passed <文> --operator-said | --operator-quote <原文>` は、 開いている行 (未着手・進行中・待ち・いつか) を仮へ戻す口です。
 操作者が「仮へ戻せ」と言った時に、 その言葉を添えて打ちます (言葉が無いと `403` の `needs_approval:back_to_provisional`)。 番号は何百本でも 1 回で渡せ、 1 つの transaction で、 束 (`--proposal`。 束が無ければ 3 欄が要ります) の項目として入ります。 束は行を持つ段ごとに 1 本で (プロジェクトは持ち主、 タスクは担当、 無ければ持ち主の段。 目標と段を持たない行は打ったタブの段)、 名と 3 欄は呼んだ時の物が全部の束に入ります。 ほかの段の束は、 その段が出した束と同じ扱いで、 その段のタブが取り下げられ、 決まった知らせもその段へ届きます。
 動くのは状態だけで、 番号・親子・題・条件・期日・担当・経緯は変わりません (経緯には「戻した」行が 1 本足されます)。 項目は戻す前の状態を覚え、 操作者が確定 (束ごとにも 1 項目ずつにも) すると、 その状態へ戻ります (進行中だった行は未着手に落ちません)。 確定は、 まだ仮の行を戻す前の状態へ戻すだけで、 欄は新しく求めません (戻す前に通っていた行が、 戻して確定しただけで断られることはありません)。 行がもう進んでいれば項目を決めた扱いにするだけです。
 束を取り下げると、 取り消しにはならず、 戻す前の状態へ戻ります。 操作者の言葉を添えれば、 その帳面を読めるタブなら、 行を持たない段のタブからも打てます (言葉は打ったタブの会話で言われた物で、 行を持つ段の物ではないため)。 経緯の行には、 打ったタブの段 (`by_tier`) と操作者の言葉 (`operator_said`) が残ります。 言葉が無い書き込みは、 どの段の行でも `needs_approval:back_to_provisional` で断ります。 済・取りやめの行 (`back_row_closed`)・常設の行 (`permanent_cannot_go_back`) が 1 行でもあれば、
@@ -580,7 +591,7 @@ backend がこのタブの会話の記録を読み (`tabs send --operator-said` 
 `mine` は自分の段の開いた束のうち要約 (`summary`) の空いた物も、 応答の `missing_summary` に 1 束ずつ (帳面の名 `book`・束の番号 `id`・束の名 `name`・決める行の数 `entry_count`) 載せます。
 自分の段の束かどうかは `proposals` と同じ判定です (段が同じ束か、 このタブが出した束。 どの束にも入っていない仮の行は束ではないので載せません)。
 端末は束ごとに 1 行 `要約の無い束 <帳面>/<番号>  <名>  (N 行)  直し方: ...` を出し、 行の中に直し方の命令を入れます
-(`tabs deck withdraw <帳面>/<番号>` で取り下げ、 同じ行を `--proposal <名> --summary <何をする提案かの 1 文> --reason <なぜ> --context <会話の要点>` つきで出し直す)。
+(`tabs deck withdraw <帳面>/<番号>` で取り下げ、 同じ行を `--proposal <名> --summary <何をする提案かの 1 文> --reason <なぜ> --context <会話の要点> --since-last <その後の流れ> --now <今どうなっているか> --if-passed <通すと何が起きるか>` つきで出し直す)。
 束の行は担当の行の後、 `仮 N 件` の前に出ます。 担当の行が 0 本でも、 要約の空いた束があれば出します。 要約の空いた束が無い段には何も足しません。
 
 `ask` は `--under <タスクの番号>` を必ず取ります (この問いがどのタスクの判断かを名指す形で、 無ければ CLI が `ask_under_missing` で断り、 何も書きません)。 問いはそのタスクの「操作者待ち」になり (上の「操作者への問い」)、 行は増えません。 どのタスクにも属さない問いは、 先にそのためのタスクを `tabs deck add task <題>` で作り (目標かプロジェクトが無ければ親なしで置けます)、 その番号を `--under` で名指します。 `POST /deck/decisions` (常設のタスクの下へ置く口) は外しました。
@@ -784,10 +795,10 @@ deadline が 3 日以内の物 (止めている行は、 止められている�
 
 - **束**: 段ごと・名前ごとに 1 つです (名を省くとその日の日付)。 同じ段の子のタブ・入れ替えの後の会話が同じ名で出した物は、 1 つの束に入ります。 別の段は同じ名でも別の束です。 束は最後に足したタブ (`tab`。 「会話へ ›」の行き先。 今も居るかは `tab_alive`)・名前・理由の 1 行 (`reason`)・何をする提案かの 1 文 (`summary`。 画面の見出し)・提案に至った会話の要点 (`context`。 操作者の言葉があれば原文の引用、
   無ければタブがなぜ要ると見たかの 2〜3 行)・出したタブの段の id (`tier`。 束を作る時に backend が出したタブの段から書き、 タブには書かせません)・出した時刻を持ち、 中に項目 (entry) が入ります。
-  `summary`・`reason`・`context` は、 まだ無い束を作る口 (`POST /deck/proposals/{book}/rows` と `.../changes`) が 3 つとも要求し、 無ければ `400 deck_refused` の `proposal_summary_missing`・`proposal_reason_missing`・`proposal_context_missing` で断ります。 前から在る束は 3 欄とも空のまま読めます
+  `summary`・`reason`・`context`・`since_last` (前回操作者が触れた後に何が起きて、 なぜ今出すのか)・`now_state` (今どうなっているか)・`if_passed` (通すと操作者から見て何が起きるか) は、 まだ無い束を作る口 (`POST /deck/proposals/{book}/rows`・`.../changes`・`.../provisional`) が 6 つとも要求し、 無ければ `400 deck_refused` の `proposal_summary_missing`・`proposal_reason_missing`・`proposal_context_missing`・`proposal_since_last_missing`・`proposal_now_state_missing`・`proposal_if_passed_missing` で断ります。 6 つのどれかに行の番号・commit の hash・棚卸しの番号・票の名前が入ると、 束がある時も `unreadable_words:<欄>:<語>` で断ります (問いの「読める形」と同じ関数)。 前から在る束は 3 欄・6 欄とも空のまま読めます
   項目は 2 種類で、 足す行 (`add`。 状態が仮の行) と、 今ある行の変更 (`change`。 題・完了の条件・親・締切・誰との約束・取りやめの理由の中から、 変えたい欄だけ) です。
   1 つの束で同じ行に 2 回変更を出すと、 後の変更が前の変更に足されます。 項目の変更が行と同じになった時と、 決めた時・行が済か取り消しになった時は、 その項目はもう決める物ではありません。
-  表は `proposals` と `proposal_entries` (`backend/deck/store/migration_steps/step_007_proposals.py`。 3 欄は `step_008_proposal_words.py`) で、 束に入っていなかった仮の行 (移し前のタブの仮の行) は migration が日付の束に入れます
+  表は `proposals` と `proposal_entries` (`backend/deck/store/migration_steps/step_007_proposals.py`。 3 欄は `step_008_proposal_words.py`、 `since_last`・`now_state`・`if_passed` の 3 欄は `step_017_question_form.py`) で、 束に入っていなかった仮の行 (移し前のタブの仮の行) は migration が日付の束に入れます
 - **タブの口** (`/deck/*`): `POST /deck/proposals/{book}/rows` (行を仮で出す。 `proposal` で束の名、 `reason` で理由。 `item_service.make_item` が行と項目を同じ transaction で書きます)、
   `POST /deck/proposals/{book}/changes` (`item_id` と `changes` と `proposal`・`reason`。 行は書き換えません。 締切を出す時は `deadline_with` も要ります)、
   `POST /deck/proposals/{book}/provisional` (開いている行を仮へ戻す。 `item_ids` と `proposal`・`reason`・`summary`・`context` と、 操作者の言葉 `operator_said` か `operator_quote`。 言葉が無ければ `403 deck_refused` の `needs_approval:back_to_provisional`。
@@ -805,7 +816,7 @@ deadline が 3 日以内の物 (止めている行は、 止められている�
   `POST /deck/operator/proposals/{book}/{proposal}/entries/{entry}/confirm` (項目を 1 つだけ決める)。 答えは `{ok, settled, left, told}` で、 `left` は束にまだ決める項目がいくつ残るかです。
   親の付け替えは、 承認された提案だけが行います (行に親を直す書きの口は無い)
 - **知らせ**: 束の項目が全部決まった時、 出したタブへ 1 通 (`decided`。 帳面・行の番号・束の名だけで、 題も中身も載せません)。 操作者が文を添えた時は、 「操作者が提案『<summary>』を通した: <文>」の 1 文 (`summary` が無い束は束の名) に変わります。 操作者が束を取り下げた時は、 出したタブへ 1 通 (`withdrawn`。 「あなたが出した提案 <summary> (帳面 <帳面>) を操作者が取り下げました」、 文があれば「操作者が提案『<summary>』を取り下げた: <文>」)。 タブ自身の取り下げは、 文を添えない限り誰にも知らせません
-- **読み** (`GET /deck/operator/your-turn` の `proposals`): 束は `{id, book, name, tab, reason, summary, context, tier, created_at, entries}` (`tier` は古い束では最初の行の持ち主の段) で、 項目は `{id, kind, item, path, changes, cancel}` です (`id` は `--entry` に渡す項目の番号で、 どの束にも入っていない仮の行の項目は `null`)。
+- **読み** (`GET /deck/operator/your-turn` の `proposals`): 束は `{id, book, name, tab, reason, summary, since_last, now_state, if_passed, context, tier, last_touch, created_at, entries}` (`tier` は古い束では最初の行の持ち主の段) で、 項目は `{id, kind, item, path, changes, cancel}` です (`id` は `--entry` に渡す項目の番号で、 どの束にも入っていない仮の行の項目は `null`)。
   `changes` は欄ごとの `{from, to}` (親は題で `{id, level, title}`)、 `cancel` は取りやめの理由です。 どの束にも入らない仮の行 (操作者が自分で作った仮の行など) は `id` が null の束 1 つに入り、 項目の `id` も null です
 - **画面**: 「あなたの番」の [提案] に、 束を 1 束 1 枚で古い順に並べます。 PR を読む形で、 閉じた枚は、 見出し (`summary` の 1 文。 束の名は出さず、 `summary` の無い古い束は、 最初の 2 行の題と残りの件数と「足す N・移す N・取りやめ N」。 例「「A」「B」 ほか 2 件 (足す 4)」)、
   その下に件数の内訳 (足す・移す・取りやめ・直す。 0 の物は出さない) と行き先の道筋 (目標 › PJ)・出した人 (段の名前 `AP / Deck` とタブの題。 フォークは「⑂ <題>」。 タブが消えていれば段の名前だけで、 タブの id は出さない)、
