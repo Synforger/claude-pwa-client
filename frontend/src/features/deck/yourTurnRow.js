@@ -2,7 +2,7 @@
 // columns, the tab it talks with, and what its drawer shows. A pure function, so the screen only draws it.
 
 import { dayText } from './listFormat.js'
-import { touchOf } from './lastTouch.js'
+import { touchIsKnown, touchOf } from './lastTouch.js'
 import { ownTierOf } from './tierId.js'
 
 /** The ` › ` that stands between the steps of the way. */
@@ -114,6 +114,7 @@ export function rowOf(entry, today = null) {
     outcomes: (Array.isArray(item.outcomes) ? item.outcomes : []).map(clean),
     // What the operator last said about the row or the row above it, read by the backend from the record: `{ day, words }`, or null when they have not touched it.
     touch: touchOf(entry.last_touch),
+    touchKnown: touchIsKnown(entry),
     deadlineWith: clean(item.deadline_with),
     // Why the row was asked: what the asking tab wrote about it.
     why: clean(item.description) || clean(item.purpose),

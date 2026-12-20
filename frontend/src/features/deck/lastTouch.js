@@ -31,3 +31,6 @@ export function touchOf(touch) {
 
 /** The sentence of the head of a card: what they said last, or that they have not touched it. @param {ReturnType<typeof touchOf>} touch */
 export const touchText = (touch, t) => (touch ? t('deck.turn_touch', touch) : t('deck.turn_touch_none'))
+
+/** Whether the backend said anything of the touch (`last_touch` is there, null or not): a machine of an older version does not carry it, and its cards say nothing rather than that the operator has not touched them. */
+export const touchIsKnown = (entry) => entry !== null && typeof entry === 'object' && 'last_touch' in entry

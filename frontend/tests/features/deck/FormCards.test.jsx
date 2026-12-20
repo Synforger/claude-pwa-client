@@ -25,7 +25,7 @@ import { FORM_PROPOSAL, FORM_QUESTION, FORM_QUESTION_UNTOUCHED, OLD_FORM_QUESTIO
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-12-13T10:00:00'))
-  api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, open: [FORM_QUESTION, FORM_QUESTION_UNTOUCHED, OLD_FORM_QUESTION], proposals: [FORM_PROPOSAL, PROPOSAL] })
+  api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, open: [FORM_QUESTION, FORM_QUESTION_UNTOUCHED, OLD_FORM_QUESTION], proposals: [FORM_PROPOSAL, { ...PROPOSAL, last_touch: null }] })
   api.fetchChanges.mockResolvedValue({ ok: true, changes: [] })
   api.fetchItems.mockResolvedValue({ ok: true, today: '2026-12-13', books: [], machines: [], peer_machines: [], peer_unreachable: [], peer_down: {} })
   setSessions([{ id: 'tab-deck', title: 'Deck tab', created_at: 1 }])
@@ -56,6 +56,13 @@ describe('the head of a question', () => {
       "Last: 12/7, you said 'はい、それでやって。ただし両方のコピーは消さずに残しておいてください。確認してから消します。それまでは触らない。'")
     expect(textOf(rowOf('Rename the screen'), 'deck-row-touch')).toBe('You have not touched this yet')
     expect(textOf(rowOf('Old-form seat'), 'deck-row-touch')).toBe('You have not touched this yet')
+  })
+
+  it('says nothing of the touch for a row of a machine of an older version, which does not carry `last_touch` at all', async () => {
+    const { last_touch: _left, ...older } = FORM_QUESTION
+    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, open: [older], proposals: [] })
+    await show()
+    expect(part(rowOf('Move the conversation records'), 'deck-row-touch')).toBeNull()
   })
 
   it('keeps the touch line to 60 letters of the words', async () => {
