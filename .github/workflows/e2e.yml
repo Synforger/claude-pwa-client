@@ -2,16 +2,15 @@ name: E2E
 
 # The end-to-end scenarios of tests/e2e/ in full, in both Playwright projects (chromium-desktop and webkit-mobile).
 # They are not part of `task ci` and a pull request into the base branch does not run them (scripts/ci/related_tests.py
-# leaves tests/e2e/ out of what it selects); they run before a release, on the pull request that promotes the base
-# branch into main, and by hand:
-#   gh workflow run e2e.yml --ref <branch>
+# leaves tests/e2e/ out of what it selects). They run only when a version is cut: on the pull request that promotes the
+# base branch into main from a `release/v<version>` branch (titled `release: v<version>`). Any other pull request into
+# main skips the job, and there is no start by hand.
 # The browser is an axis of the matrix, so each browser's time shows on its own jobs; each of them is split into
 # SHARD_COUNT shards, and a shard that fails keeps its Playwright report and test results as an artifact.
 
 on:
   pull_request:
     branches: [main]
-  workflow_dispatch:
 
 # A newer push to the same pull request makes the older run stale.
 concurrency:
@@ -28,7 +27,8 @@ jobs:
   # themselves without the CPC_E2E_* variables (see voice-conversation.spec.js), so none is left out here.
   e2e:
     name: e2e (${{ matrix.browser }} ${{ matrix.shard }})
-    if: ${{ !github.event.repository.private }}
+    # Only the promotion pull request of a release (its branch `release/v<version>`), and not in a private copy.
+    if: ${{ !github.event.repository.private && startsWith(github.head_ref, 'release/v') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
