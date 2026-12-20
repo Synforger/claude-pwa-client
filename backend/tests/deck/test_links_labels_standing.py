@@ -7,6 +7,7 @@ from backend.deck.item import Item
 from backend.deck.refused import Refused
 from backend.deck.service import item_service, label_service, link_service, read_service
 from backend.deck.sample import legacy_standing
+from backend.deck.store import item_rows
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import OPERATOR, EventKind, Level, LinkKind, NoticeKind, State
 from backend.tests.deck.builders import HUMAN, build_tree, tab, task
@@ -157,9 +158,44 @@ def test_a_decision_without_a_due_a_recommendation_or_candidates_is_refused_and_
     assert read_service.list_items(database) == []
 
 
-@pytest.mark.parametrize("to", [State.DONE, State.CANCELLED])
-def test_a_standing_row_cannot_be_closed_by_anyone(database: DeckDatabase, to: State) -> None:
+def standing_with_a_decision(database: DeckDatabase) -> tuple[legacy_standing.StandingRows, int]:
+    """The three standing rows of a tab, the goal confirmed, and one open decision under the waiting task."""
     rows = legacy_standing.ensure_standing_rows(database, ALPHA, tab_name="deck", tier_id="alpha")
     item_service.move_state(database, HUMAN, rows.goal_id, State.TODO)
+    decision = Item(title="Spend?", counterpart_tab="tab-alpha", needs_human=True, due="2026-12-15", recommendation="yes",
+                    candidates=("yes", "no"), done_condition="decided")
+    made = legacy_standing.add_decision_without_parent(database, ALPHA, tab_name="deck", tier_id="alpha", item=decision)
+    return rows, made.id or 0
+
+
+@pytest.mark.parametrize("to", [State.DONE, State.CANCELLED])
+def test_a_standing_row_with_an_open_row_below_cannot_be_closed_by_anyone(database: DeckDatabase, to: State) -> None:
+    rows, _ = standing_with_a_decision(database)
     for item_id in (rows.goal_id, rows.project_id, rows.waiting_task_id):
         assert codes(lambda: item_service.move_state(database, HUMAN, item_id, to, reason="r", evidence="e")) == ["permanent_cannot_close"]
+        assert read_service.get_item(database, item_id).state not in (State.DONE, State.CANCELLED)
+
+
+def test_the_standing_rows_are_cancelled_one_by_one_from_the_bottom_once_nothing_is_open_below(database: DeckDatabase) -> None:
+    rows, decision = standing_with_a_decision(database)
+    item_service.move_state(database, HUMAN, decision, State.CANCELLED, reason="moved to a real parent")
+    for item_id in (rows.waiting_task_id, rows.project_id, rows.goal_id):
+        assert item_service.move_state(database, HUMAN, item_id, State.CANCELLED, reason="standing rows are closed").item.state is State.CANCELLED
+    assert [read_service.get_item(database, i).state for i in (rows.goal_id, rows.project_id, rows.waiting_task_id)] == [State.CANCELLED] * 3
+
+
+def test_a_standing_project_and_task_that_nothing_is_open_under_may_be_done(database: DeckDatabase) -> None:
+    rows = legacy_standing.ensure_standing_rows(database, ALPHA, tab_name="deck", tier_id="alpha")
+    item_service.move_state(database, HUMAN, rows.goal_id, State.TODO)
+    assert codes(lambda: item_service.move_state(database, HUMAN, rows.project_id, State.DONE, evidence="e")) == ["permanent_cannot_close"]
+    assert item_service.move_state(database, HUMAN, rows.waiting_task_id, State.DONE, evidence="e").item.state is State.DONE
+    assert item_service.move_state(database, HUMAN, rows.project_id, State.DONE, evidence="e").item.state is State.DONE
+
+
+def test_a_closed_row_below_is_not_an_open_row_and_a_hidden_one_is_not_read(database: DeckDatabase) -> None:
+    rows, decision = standing_with_a_decision(database)
+    with database.reading() as connection:
+        assert [row.id for row in item_rows.open_rows_below(connection, rows.goal_id)] == [rows.project_id, rows.waiting_task_id, decision]
+    item_service.move_state(database, HUMAN, decision, State.CANCELLED, reason="r")
+    with database.reading() as connection:
+        assert [row.id for row in item_rows.open_rows_below(connection, rows.project_id)] == [rows.waiting_task_id]

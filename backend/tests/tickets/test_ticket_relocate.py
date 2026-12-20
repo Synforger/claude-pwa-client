@@ -13,9 +13,15 @@ from backend.tests.async_run import run
 from backend._common import paths
 from backend._common.state import sessions_meta
 from backend.tests.tickets.samples import make_ticket, ticket_env, writer  # noqa: F401
-from backend.tickets import ticket_checks, ticket_entry, ticket_file, ticket_index, ticket_places, ticket_relocate, ticket_service
+from backend.tickets import relocate_memory, ticket_checks, ticket_entry, ticket_file, ticket_index, ticket_places, ticket_relocate, ticket_service
 
 SECRET = "a line copied from inside a boundary"
+
+
+@pytest.fixture(autouse=True)
+def _memory_in_tmp(monkeypatch, tmp_path):
+    """The remembered judgements are written under the test's own folder, not the machine's data folder."""
+    monkeypatch.setattr(paths, "DATA_DIR", tmp_path / "data")
 
 
 def _boundary(env) -> str:
@@ -43,7 +49,7 @@ def test_a_ticket_that_may_not_stay_outside_moves_to_its_openers_place_with_ever
     place = _boundary(ticket_env)
     _judge(ticket_env, place)
     outcomes = run(ticket_relocate.relocate_outside_tickets())
-    assert outcomes[ticket].startswith("moved")
+    assert outcomes[ticket] == relocate_memory.MOVED
     assert not ticket_file.path_of(ticket_env.tickets, ticket).exists()
     assert ticket_file.path_of(ticket_env.root / "company" / "tickets", ticket).read_text() == before
     key = ticket_index.get(ticket).place_key
@@ -55,13 +61,13 @@ def test_the_ticket_is_judged_by_its_lines_as_written_with_the_writers_names(tic
     ticket = _unjudged_ticket("nothing secret")
     place = _boundary(ticket_env)
     _judge(ticket_env, place, refuse_at={str(ticket_env.tickets): "client work"})   # = the opening tab's name
-    assert run(ticket_relocate.relocate_outside_tickets())[ticket].startswith("moved")
+    assert run(ticket_relocate.relocate_outside_tickets())[ticket] == relocate_memory.MOVED
 
 
 def test_a_ticket_that_may_stay_outside_stays(ticket_env):
     ticket = _unjudged_ticket("nothing secret")
     _judge(ticket_env, _boundary(ticket_env))
-    assert run(ticket_relocate.relocate_outside_tickets()) == {ticket: "fits"}
+    assert run(ticket_relocate.relocate_outside_tickets()) == {ticket: relocate_memory.FITS}
     assert ticket_file.path_of(ticket_env.tickets, ticket).exists()
     assert ticket_index.get(ticket).place_key == ticket_places.outside_key()
 
@@ -69,7 +75,7 @@ def test_a_ticket_that_may_stay_outside_stays(ticket_env):
 def test_a_ticket_whose_opener_has_no_place_inside_a_boundary_stays_and_is_named(ticket_env, caplog):
     ticket = _unjudged_ticket()
     _judge(ticket_env, str(ticket_env.tickets))
-    assert run(ticket_relocate.relocate_outside_tickets())[ticket].startswith("stays")
+    assert run(ticket_relocate.relocate_outside_tickets())[ticket] == relocate_memory.OUTSIDE_BOUNDARY
     assert ticket_file.path_of(ticket_env.tickets, ticket).exists()
     assert ticket in caplog.text
 
@@ -77,14 +83,14 @@ def test_a_ticket_whose_opener_has_no_place_inside_a_boundary_stays_and_is_named
 def test_a_ticket_the_guard_cannot_place_stays(ticket_env):
     ticket = _unjudged_ticket()
     _judge(ticket_env, "", place_answer={"status": 1, "stderr": "two boundaries"})
-    assert run(ticket_relocate.relocate_outside_tickets())[ticket].startswith("stays")
+    assert run(ticket_relocate.relocate_outside_tickets())[ticket] == relocate_memory.PLACE_SPLIT
 
 
 def test_a_ticket_that_does_not_fit_its_openers_place_either_stays(ticket_env):
     ticket = _unjudged_ticket()
     place = _boundary(ticket_env)
     _judge(ticket_env, place, refuse_at={str(ticket_env.tickets): SECRET, place: SECRET})
-    assert run(ticket_relocate.relocate_outside_tickets())[ticket].startswith("stays")
+    assert run(ticket_relocate.relocate_outside_tickets())[ticket] == relocate_memory.NOT_FIT
     assert ticket_file.path_of(ticket_env.tickets, ticket).exists()
 
 
@@ -117,8 +123,8 @@ def test_a_ticket_whose_opener_is_gone_from_the_tab_list_is_skipped_with_a_warni
     _judge(ticket_env, place)
     with caplog.at_level(logging.WARNING, logger=ticket_relocate.logger.name):
         outcomes = run(ticket_relocate.relocate_outside_tickets())
-    assert "tab list" in outcomes[gone]
-    assert outcomes[later].startswith("moved")
+    assert outcomes[gone] == relocate_memory.OPENER_REMOVED
+    assert outcomes[later] == relocate_memory.MOVED
     assert ticket_file.path_of(ticket_env.tickets, gone).exists()
     assert [record.levelno for record in caplog.records if gone in record.getMessage()] == [logging.WARNING]
     assert not any(record.exc_info for record in caplog.records)
@@ -138,8 +144,8 @@ def test_one_ticket_failing_unexpectedly_is_logged_with_its_traceback_and_the_ne
     monkeypatch.setattr(ticket_checks, "decide_place", failing_for_the_first)
     with caplog.at_level(logging.WARNING, logger=ticket_relocate.logger.name):
         outcomes = run(ticket_relocate.relocate_outside_tickets())
-    assert outcomes[broken].startswith("stays: failed")
-    assert outcomes[later].startswith("moved")
+    assert outcomes[broken] == relocate_memory.JUDGE_FAILED
+    assert outcomes[later] == relocate_memory.MOVED
     assert any(record.exc_info and broken in record.getMessage() for record in caplog.records)
 
 

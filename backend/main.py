@@ -145,6 +145,7 @@ import backend.routes.tier_close as tier_close_routes  # noqa: E402
 import backend.routes.usage_cost as usage_cost_routes  # noqa: E402
 import backend.tier_tabs.tier_tabs as tier_tabs  # noqa: E402
 import backend.deck.doors.open_books as deck_open_books  # noqa: E402
+import backend.deck.doors.book_parties as deck_book_parties  # noqa: E402
 import backend.deck.doors.child_agent_tiers as deck_child_agent_tiers  # noqa: E402
 import backend.deck.doors.stray_standing as deck_stray_standing  # noqa: E402
 import backend.deck.doors.ticket_mover as deck_ticket_mover  # noqa: E402
@@ -373,7 +374,7 @@ async def lifespan(app: FastAPI):
     # The tier ids a child tab wrote with the child agent's id (`agent_sub:tiers/X`) take the id of the parent agent, after the strays
     # are hidden, since both write the same books (= `backend/deck/doors/child_agent_tiers.py`).
     child_agent_tiers_task = asyncio.create_task(deck_child_agent_tiers.rewrite_on_start(after=stray_standing_task))
-    deck_tasks = deck_loops.start_loops()
+    deck_tasks = [*deck_loops.start_loops(), asyncio.create_task(deck_book_parties.warm_declared())]
 
     # The load line: measure the machine every interval of its settings, decide its state and write the state file;
     # above the line tell the tabs that own long heavy runs, under it wake the stopped tabs one at a time

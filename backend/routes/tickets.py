@@ -1,5 +1,6 @@
 """The doors of the tickets (`docs/reference/tickets.md`). A ticket is a record that is only read now: `GET /tickets/held` (what
-a tab holds, `tabs ticket mine`), `GET /tickets/{ticket}` (`tabs ticket show`) and `GET /tickets` (the list). Every door that wrote
+a tab holds, `tabs ticket mine`), `GET /tickets/relocate-stays` (what the start's move left for a person to decide,
+`tabs ticket stays`), `GET /tickets/{ticket}` (`tabs ticket show`) and `GET /tickets` (the list). Every door that wrote
 (opening, adding, handing on, asking the operator, taking the question back, the operator's answer and what reads or marks it, the
 undoing of a decision, closing) answers `ticket_moved_to_deck` (`ticket_moved_to_deck.py`), naming what to use in Deck. The work is
 `backend/tickets/`; this file reads the forms and checks the values. `tabs ticket` calls the local doors, and they answer calls
@@ -14,13 +15,15 @@ A stop of the backend ends the waits of the doors that read, and each answers `t
 """
 from __future__ import annotations
 
+import time
+
 from fastapi import APIRouter, Form, Request
 
 from backend._common.local_door import LOCAL_ONLY_MESSAGE, from_this_machine_or_its_screen, require_this_machine
 from backend._common.errors import raise_error
 from backend._common.state import sessions_meta
 from backend.routes.agent_messages import require_peer
-from backend.tickets import relay_home, ticket_held, ticket_id, ticket_moved_to_deck, ticket_relay, ticket_service, ticket_view
+from backend.tickets import relay_home, relocate_memory, ticket_held, ticket_index, ticket_id, ticket_moved_to_deck, ticket_relay, ticket_service, ticket_view
 from backend.tickets.ticket_stop import StopAnsweringRoute
 
 router = APIRouter(route_class=StopAnsweringRoute)
@@ -146,6 +149,23 @@ async def get_held(request: Request, tab: str, since: str | None = None) -> dict
     if since is not None and ticket_view.parse_time(since) is None:
         raise_error(400, "ticket_bad_since", f"since は ISO の時刻で書いてください: {since}")
     return await ticket_held.held_by(_known_tab(tab), since)
+
+
+@router.get("/tickets/relocate-stays")
+async def get_relocate_stays(request: Request) -> dict:
+    """The tickets the start's move left outside every boundary for a person to decide, by the code of the judgement, each
+    with its status in the index (`tabs ticket stays`), and the time of the newest judgement. Read from what the move remembers; no judgement runs here.
+    Declared before `/tickets/{ticket}`, which would take `relocate-stays` for an id."""
+    _from_this_machine(request)
+    rows, _problems = relocate_memory.load(time.time())
+    return {"ok": True, "stays": relocate_memory.stays_of(rows, _index_status),
+            "judged_at": relocate_memory.judged_at_of(rows)}
+
+
+def _index_status(ticket: str) -> str | None:
+    """The ticket's status in the index (`open`, `closed`), None when the index has no row of it."""
+    row = ticket_index.get(ticket)
+    return None if row is None else row.status
 
 
 @router.get("/tickets/{ticket}")

@@ -8,6 +8,7 @@ import threading
 from pathlib import Path
 
 from backend.deck.book_declaration import BookDeclaration
+from backend.deck.doors import book_parties
 from backend.deck.doors.yardstick import Yardstick
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.store.open_book import open_declared
@@ -17,12 +18,13 @@ _opened: dict[Path, DeckDatabase] = {}
 
 
 def database_of(declaration: BookDeclaration) -> DeckDatabase:
-    """The open file of the book (opened, and its folders made, on the first call)."""
+    """The open file of the book (opened, and its folders made, on the first call), writing and reading tiers in the form of its boundary."""
     with _lock:
         found = _opened.get(declaration.database_file)
         if found is None:
             found = _opened[declaration.database_file] = open_declared(declaration, scale_source=Yardstick.read)
-        return found
+    found.use_parties(book_parties.form_of_book(declaration))
+    return found
 
 
 def close_all() -> None:
@@ -31,3 +33,4 @@ def close_all() -> None:
         for database in _opened.values():
             database.close()
         _opened.clear()
+    book_parties.forget_all()

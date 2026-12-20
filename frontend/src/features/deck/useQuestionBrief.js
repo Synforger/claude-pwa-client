@@ -1,5 +1,5 @@
-// The brief of the question the active conversation is about (`questionBrief.js`): the row a fork of Deck made before forks stopped holds (`deck_fork`), or the row the
-// operator was sent to the active tab about (`questionTalk.js`, kept until the screen leaves the tab); null for any other conversation. The row is looked for in
+// The brief of the question the active conversation is about (`questionBrief.js`): the row the operator was sent to the active tab about
+// (`questionTalk.js`, kept until the screen leaves the tab); null for any other conversation. The row is looked for in
 // the rows "your turn" already holds, then read from the book (once for each row: the band is drawn from the first moment the screen is in the conversation).
 
 import { useEffect, useState, useSyncExternalStore } from 'react'
@@ -11,11 +11,10 @@ import { briefOf, parseRowMark } from './questionBrief.js'
 
 const read = new Map()
 
-/** The mark of the row the active conversation is about: the fork's own, else the one the operator came about to this tab. */
+/** The mark of the row the active conversation is about: the one the operator came about to this tab, else none. */
 function markOf() {
-  const { sessions, activeId } = getSessionsSnapshot()
   const talk = getTalk()
-  return sessions.find((session) => session.id === activeId)?.deck_fork ?? (talk && talk.tab === activeId ? talk.mark : null)
+  return talk && talk.tab === getSessionsSnapshot().activeId ? talk.mark : null
 }
 
 const subscribe = (listener) => {

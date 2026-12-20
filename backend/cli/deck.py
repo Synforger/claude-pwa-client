@@ -47,8 +47,11 @@
     tabs deck work <id> [--name <short name>]
                                              make the folder of a project or a task (`work/<number>-<short name>/` in the folder of the tier that
                                              holds it, or inside its project's folder) with its `log.md`, and keep the path in the row (`work_path`);
-                                             a row that has one is answered with it and nothing is made. The short name (lower case letters and digits
-                                             joined with `-`) is made from a title that is plain ASCII; a title with Japanese words asks for --name
+                                             a row that has one is answered with it and nothing is made, unless --name is given: the folder is then moved to
+                                             that name (with its `log.md` and the folders inside it) and the paths are written again. Only the tab of the
+                                             tier that holds the row (a task's assignee, a project's owner) may; another is refused (`not_your_row`). The
+                                             short name (lower case letters and digits joined with `-`) is made from a title that is plain ASCII; a title
+                                             with Japanese words asks for --name
     tabs deck log <id> --what <what happened> [--decided <decision>] [--next <next step>] [--name <short name>]
                                              add one entry (the time, then the lines of what happened, decided and the next step) at the end of the row's
                                              `log.md`; a request's goes to its task's, headed with its number; the folder is made first when there is none

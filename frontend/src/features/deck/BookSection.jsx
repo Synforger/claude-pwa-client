@@ -44,10 +44,10 @@ export default function BookSection({ book, facts, nodes, today, withAgent, canD
   const shared = useMemo(
     () => ({
       t, today, withAgent, facts, advice: book.health_advice, obstacles: book.obstacles || NONE,
-      workingChildren: book.working_children || NONE, forks: book.forks || NONE, handlers, canDrag: canDrag && !readOnly, readOnly, drag, dropAt, toggle,
+      workingChildren: book.working_children || NONE, handlers, canDrag: canDrag && !readOnly, readOnly, drag, dropAt, toggle,
       ask: readOnly ? undefined : write.ask,
     }),
-    [t, today, withAgent, facts, book.health_advice, book.obstacles, book.working_children, book.forks, handlers, canDrag, readOnly, drag, dropAt, toggle, write.ask],
+    [t, today, withAgent, facts, book.health_advice, book.obstacles, book.working_children, handlers, canDrag, readOnly, drag, dropAt, toggle, write.ask],
   )
 
   if (nodes.length === 0) return null

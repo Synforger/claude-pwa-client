@@ -1,6 +1,6 @@
 """Where a row keeps its writing: the short name of its folder, the path of the folder (under the project's folder when the project has
 one, else in the `work/` of the tier that holds the row), and which rows may have one (a project and a task; a subtask writes in its
-task's, a goal in none). Pure. Used by `doors/work_door.py`.
+task's, a goal in none), and the path a folder has after its short name is changed. Pure. Used by `doors/work_door.py`.
 """
 from __future__ import annotations
 
@@ -51,3 +51,15 @@ def work_path_of(*, tier_folder: str, parent_path: str | None, item_id: int, nam
     has one, else under the `work/` of the tier whose folder is `tier_folder` (from the agent's folder; empty for the agent's own folder)."""
     base = parent_path if parent_path else f"{tier_folder + '/' if tier_folder else ''}{WORK_FOLDER}/"
     return f"{base}{item_id}-{name}/"
+
+
+def renamed_path(work_path: str, item_id: int, name: str) -> str:
+    """`work_path` with its last folder (`<id>-<short name>/`) named `name` instead: the same place, only the short name changes."""
+    *above, _last = work_path.rstrip("/").split("/")
+    return "/".join([*above, f"{item_id}-{name}"]) + "/"
+
+
+def path_after_move(work_path: str, old: str, new: str) -> str | None:
+    """Where `work_path` lies after the folder `old` is moved to `new` (both end with `/`): the same path with `old` at its head replaced by `new`;
+    None when `work_path` is not `old` or inside it (a folder is moved with the folders of the rows written inside it)."""
+    return new + work_path[len(old):] if work_path.startswith(old) else None

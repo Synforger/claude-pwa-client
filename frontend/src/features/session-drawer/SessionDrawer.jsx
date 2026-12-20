@@ -561,13 +561,7 @@ export default function SessionDrawer() {
                   >
                     {isFork && (s.child
                       ? <span className="drawer-item-fork-mark" title={t('drawer.child')}>↳</span>
-                      : (
-                        <span
-                          className={`drawer-item-fork-mark${s.deck_fork ? ' drawer-item-fork-mark-deck' : ''}`}
-                          title={t(s.deck_fork ? 'drawer.deck_fork' : 'drawer.fork')}
-                          data-testid={s.deck_fork ? 'session-deck-fork-mark' : 'session-fork-mark'}
-                        >⑂</span>
-                      ))}
+                      : <span className="drawer-item-fork-mark" title={t('drawer.fork')}>⑂</span>)}
                     <span className="drawer-item-title">{s.title}</span>
                     {/* The tab of a tier folds its forks (⑂N) and its child tabs (↳N) each on its own and apart from its
                         folder, so either opens with one press whatever else is folded. The marks sit in the button that

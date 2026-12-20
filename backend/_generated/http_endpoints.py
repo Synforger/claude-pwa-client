@@ -30,7 +30,6 @@ class GetSessionsResponseItem(BaseModel):
     landed_at: Optional[float] = None  # when (epoch seconds) the tab last landed: its turn ended (a warm's turn does not count) or the operator sent to it. The list orders the tabs of a folder by it, newest first; null for a tab that has not landed since this was first kept (the list uses created_at)
     pin: Optional[int] = None  # the tab's place among the tabs the operator pinned to the top of their folder in the list (0 = the top); null when it is not pinned. Kept in a file of this machine's state folder, so each machine has its own
     pin_folder: Optional[str] = None  # the key the screen gives the folder the tab is pinned in; null when it is not pinned. The pin counts only while the list shows the tab in that folder
-    deck_fork: Optional[str] = None  # for a fork that Deck made to hold a question of the operator's, before it stopped making them: `<book>:<row id>` of the row it holds (the fork sleeps while it waits, and is closed a week after its row was done or cancelled, or when the row is gone from its book); null for every other tab, a fork the operator made included
     asleep: Optional[bool] = None  # true while the tab's claude is put to sleep (= it starts again in the same conversation when the tab is opened or written to)
     account_on_wake: Optional[str] = None  # for a sleeping tab, the account it runs on once it is woken (= what the account fallback decides when it wakes it, which can differ from account_id); null for a tab that is awake
     kind: Optional[Literal["api"]] = None  # api = a tab with no Claude Code whose conversation a program outside the client writes to a record file and the client only shows (id api_<name>, account_id = its wallet, tier null, never asleep). A Claude tab's row has no kind
@@ -834,6 +833,14 @@ class GetTicketsHeldResponse(BaseModel):
     peer_unreachable: list[str]  # the machines that did not answer; their tickets are left out
 
 
+class GetTicketsRelocateStaysResponse(BaseModel):
+    """GET /tickets/relocate-stays response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    stays: dict[str, Any]  # the codes outside_boundary / opener_removed / place_split / not_fit, each with the tickets left for it (sorted by id); a code with no ticket is not there. A closed ticket is a record that went to Deck: only an open one leaves something for a person to decide
+    judged_at: Optional[float] = None  # the time (epoch seconds) of the newest remembered judgement; null when none is remembered
+
+
 class GetTicketsTicketResponse(BaseModel):
     """GET /tickets/{ticket} response"""
     model_config = ConfigDict(extra="forbid")
@@ -1131,7 +1138,7 @@ class PostDeckItemsBookItemWorkRequest(BaseModel):
     """POST /deck/items/{book}/{item}/work request body"""
     model_config = ConfigDict(extra="forbid")
     tab: str
-    name: Optional[str] = None  # the short name of the folder: lower case letters and digits joined with `-`, 40 characters at most; left out, it is made from the title when the title is plain ASCII
+    name: Optional[str] = None  # the short name of the folder: lower case letters and digits joined with `-`, 40 characters at most; left out, it is made from the title when the title is plain ASCII; given for a row that has a folder, it is the new short name the folder is moved to
     at: Optional[str] = None
 
 
@@ -1141,6 +1148,7 @@ class PostDeckItemsBookItemWorkResponse(BaseModel):
     ok: bool
     made: bool  # whether this call made the folder (false for a row that had one)
     work_path: str
+    moved_from: Optional[str] = None  # the path the folder had when this call moved it to a new short name; null otherwise
     item: dict[str, Any]
 
 
@@ -1527,7 +1535,6 @@ class PostDeckOperatorTabsTabOpenResponse(BaseModel):
     title: str
     was: Literal["asleep", "running"]  # asleep = the tab was asleep or had no claude running (it starts the same way), running = it was open already
     opened: bool  # true when a claude was started for the tab by this call
-    fork: bool  # true for a fork Deck made before it stopped making them
 
 
 class PostDeckOperatorItemsBookItemConversationResponse(BaseModel):
@@ -1538,7 +1545,6 @@ class PostDeckOperatorItemsBookItemConversationResponse(BaseModel):
     title: str
     was: Literal["asleep", "running"]  # asleep = the tab was asleep or had no claude running (it starts the same way), running = it was open already
     opened: bool  # true when a claude was started for the tab by this call
-    fork: bool  # true for a fork Deck made before it stopped making them (it is the row's tab while it is kept)
     taken_over: bool  # true when the row is open, its own tab was gone or there was none, and the tab that holds the row took the row over (it is the row's counterpart tab from now on); false for an answered or cancelled row, which is handed to no one
 
 
@@ -1550,7 +1556,6 @@ class PostDeckOperatorProposalsBookProposalConversationResponse(BaseModel):
     title: str
     was: Literal["asleep", "running"]
     opened: bool
-    fork: bool
 
 
 class PostDeckOperatorProposalsBookProposalWithdrawResponse(BaseModel):
@@ -2044,6 +2049,7 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "POST", "/tickets/{ticket}/close"): "agent",
     ("main", "POST", "/tickets/{ticket}/pass"): "agent",
     ("main", "GET", "/tickets/held"): "agent",
+    ("main", "GET", "/tickets/relocate-stays"): "agent",
     ("main", "GET", "/tickets/{ticket}"): "agent",
     ("main", "GET", "/tickets"): "operator",
     ("main", "POST", "/agent-messages/tickets/{ticket}/entries"): "agent",

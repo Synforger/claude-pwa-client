@@ -23,3 +23,9 @@ all | Taskfile.yml .tooling/** .githooks/** .github/workflows/** .github/actions
 all | tests/helpers.bash tests/fixtures/** tests/**/conftest.py
 all | **/pyproject.toml **/uv.lock **/package.json **/pnpm-lock.yaml **/package-lock.json requirements*.txt
 docs | **/*.md docs/** LICENSE* .github/ISSUE_TEMPLATE/** .github/PULL_REQUEST_TEMPLATE.md
+
+# The backend's and the browser tests' areas are written from the root, so they are held by these paths.
+# Swift code of the iPhone app (shell/) and the speech engine (engines/) has no area: the backend's tests read them.
+input backend/tests/contracts.txt | backend/** bin/** scripts/** contracts/** configs/** shell/** engines/**
+# The browser tests run on what the screen is built from and on the HTTP surface it calls, not on every backend change.
+input tests/e2e/contracts.txt | tests/e2e/** frontend/src/** frontend/public/** frontend/index.html frontend/vite.config.js backend/routes/** backend/main.py contracts/** bin/** scripts/ci/**

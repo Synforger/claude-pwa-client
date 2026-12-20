@@ -309,6 +309,16 @@ def test_a_queue_that_an_older_version_wrote_is_read_with_no_senders_and_no_mark
     assert len(loaded.kept_times) == 2 and loaded.kept_head_typed is None
 
 
+def test_a_record_that_an_older_version_marked_with_deck_fork_is_read_and_the_mark_is_not_written_again(monkeypatch, tmp_path):
+    path = tmp_path / "meta.json"
+    monkeypatch.setattr(state, "SESSION_META_PATH", path)
+    monkeypatch.setattr(state, "_agents", lambda: {"agent_a": {}})
+    old = {**state.SessionDef(id="s1", agent_id="agent_a", title="t", created_at=1).to_dict(), "deck_fork": "personal:7"}
+    path.write_text(json.dumps([old]))
+    loaded = state._load_sessions_meta()["s1"]
+    assert loaded.title == "t" and "deck_fork" not in loaded.to_dict()
+
+
 def test_holding_a_tab_on_its_account_tells_the_open_lists(isolated_state, monkeypatch):
     # 意図: 別の端末で口座への固定の印を変えた時、 開いている一覧の札が次の通知を待たずに変わる (= overview)
     state.sessions_meta["s1"] = state.SessionDef(id="s1", agent_id="a", title="t", created_at=0)

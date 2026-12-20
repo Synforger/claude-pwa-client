@@ -19,11 +19,11 @@ _NOT_FILLED = {
     "unpriced_answers": "単価の無い応答があり cost を数えきれなかった ({n} 件)",
     "unplaced_records": "区間の中に親の分からない会話の記録がある ({n} 本)",
 }
-_FORBIDDEN_PREFIXES = ("operator_only", "human_answer_required", "human_only", "not_the_closer", "needs_approval", "not_the_requester", "not_the_proposer", "not_the_asker")
+_FORBIDDEN_PREFIXES = ("operator_only", "human_answer_required", "human_only", "not_the_closer", "needs_approval", "not_the_requester", "not_the_proposer", "not_the_asker", "not_your_row")
 _CONFLICT_PREFIXES = ("move_not_allowed", "already_in_state", "permanent_cannot_close", "not_exactly_the_children",
                       "dependency_loop", "dependency_open", "wait_loop", "no_recommendation", "not_the_operators", "no_operator_words",
                       "operator_quote_not_found", "assignee_cannot_read_book", "ask_under_not_task", "already_asking", "already_waiting", "not_askable",
-                      "not_asking")
+                      "not_asking", "work_target_exists")
 
 
 def status_of(codes: list[str]) -> int:
@@ -112,7 +112,7 @@ _CLOSERS = {
 
 def _move_words(codes: list[str]) -> str:
     """` (…)` that says what to do for a move a tab was refused: the operator's words that confirm a provisional row or answer a question
-    only a human answers, the proposal that asks the operator to cancel a goal, and who may close a row. Also the row that a `parent` names
+    only a human answers, the proposal that asks the operator to cancel a goal, a standing row that still has open rows below it, and who may close a row. Also the row that a `parent` names
     and is not there."""
     words = []
     if "operator_only:confirm_provisional" in codes:
@@ -130,6 +130,10 @@ def _move_words(codes: list[str]) -> str:
         head, _, level = code.partition(":")
         if head == "not_the_closer":
             words.append(f"{_CLOSERS.get(level, '済にできるのは、 持ち主か担当のタブだけです')}。 `show <番号>` で持ち主と担当が見えます。 そのタブに頼んでください")
+    if "permanent_cannot_close" in codes:
+        words.append("常設の行は、 下に開いた行が 1 本でも残る間は閉じられません。 下の開いた行を先に移してください "
+                     "(別の親の下へ付け替える提案にするか、 済・取りやめにします。 `list` で下の行を確かめられます)。 "
+                     "下に開いた行が無くなれば、 `cancel` で取りやめられます")
     if "not_found:parent" in codes:
         words.append("親に書いた行 (--parent・--under) がこの帳面にありません。 `list` で番号を確かめ、 別の帳面の行なら --book を付けてください")
     return f" ({'。 '.join(words)})" if words else ""
@@ -173,6 +177,9 @@ _WORK_WORDS = {
     "work_name_invalid": "--name は英小文字と数字を - でつないだ 40 字までの名前にしてください (例 c1-c2)",
     "work_holder_not_here": "この行を持つ段 (タスクは担当、 プロジェクトは持ち主) がこの機械の段ではありません。 担当か持ち主を、 この機械にある段にしてから打ってください",
     "work_folder_outside": "置き場の path が、 エージェントの folder か帳面の境界の外です",
+    "not_your_row": "置き場を作るのも名前を直すのも、 その行を持つ段 (タスクは担当、 プロジェクトは持ち主) のタブだけです。 番号を `show <番号>` で確かめてください。 "
+                    "その段に頼みたい時は、 行の担当か持ち主のタブへ伝言を送ってください",
+    "work_target_exists": "その名前の置き場がもう在ります。 別の名前にするか、 在る folder を先に片付けてください (中身は上書きしません)",
 }
 
 

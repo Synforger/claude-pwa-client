@@ -295,12 +295,12 @@ async def _writer_on_words(caller: Caller, last_said: bool | None, quote: str | 
     return caller.writer.with_operator_said(words), words
 
 
-def _fields_of(fields: dict[str, Any], caller: Caller, declaration: BookDeclaration) -> dict[str, Any]:
+async def _fields_of(fields: dict[str, Any], caller: Caller, declaration: BookDeclaration) -> dict[str, Any]:
     """The fields of a row a tab wrote in the book `declaration`: the parties resolved (a name no tab answers to is refused, and so is
     a tier that cannot read the book as the assignee), and a question of the operator's given the tab that asks it."""
     try:
         resolved = parties_of_a_write(fields, caller)
-        refuse_assignee_who_cannot_read(resolved, declaration)
+        await refuse_assignee_who_cannot_read(resolved, declaration)
     except Refused as error:
         raise_refused(error)
     if resolved.get("assignee") == OPERATOR and not resolved.get("counterpart_tab"):
@@ -313,7 +313,7 @@ async def post_item(request: Request, body: PostDeckItemsRequest) -> dict:
     """Make a row, or mend the row of an outside list (`source`)."""
     caller = await _serve(request, body.tab)
     declaration, database = await _book(caller, body.book or default_book_name(caller))
-    fields = _fields_of(body.fields, caller, declaration)
+    fields = await _fields_of(body.fields, caller, declaration)
     writer, said = await _writer_on_words(caller, body.operator_said, body.operator_quote)
 
     def work() -> ChangeResult:
@@ -322,7 +322,7 @@ async def post_item(request: Request, body: PostDeckItemsRequest) -> dict:
             return item_service.upsert_by_source(database, writer, name, source_id, fields, at=body.at)
         return item_service.make_item(database, writer, item_service.item_from_fields(fields), at=body.at)
 
-    result = await _write(declaration, judged_text(fields, said), work)
+    result = await _write(declaration, judged_text(fields, said, parties=database.parties), work)
     _tell(caller, declaration, database, result)
     return {"ok": True, "book": declaration.name, "created": result.created,
             "item": await _in_thread(_row, declaration, database, result.item.id or 0)}
@@ -333,9 +333,9 @@ async def patch_item(request: Request, book: str, item: int, body: PatchDeckItem
     """Change fields of a row."""
     caller = await _serve(request, body.tab)
     declaration, database = await _book(caller, book)
-    changes = _fields_of(body.changes, caller, declaration)
+    changes = await _fields_of(body.changes, caller, declaration)
     writer, said = await _writer_on_words(caller, body.operator_said, body.operator_quote)
-    result = await _write(declaration, judged_text(changes, said),
+    result = await _write(declaration, judged_text(changes, said, parties=database.parties),
                           lambda: item_service.update_item(database, writer, item, changes, at=body.at))
     _tell(caller, declaration, database, result)
     return {"ok": True, "item": await _in_thread(_row, declaration, database, item)}
@@ -388,11 +388,12 @@ async def post_actual(request: Request, book: str, item: int, body: PostDeckItem
 
 @router.post("/deck/items/{book}/{item}/work")
 async def post_work(request: Request, book: str, item: int, body: PostDeckItemsBookItemWorkRequest) -> dict:
-    """Make the folder of a project or a task, with its `log.md`; a row that has one is answered with it."""
+    """Make the folder of a project or a task, with its `log.md`; a row that has one is answered with it, or its folder is given the new `name` (`moved_from`
+    is the path it had). Only the tier that holds the row."""
     caller = await _serve(request, body.tab)
     declaration, database = await _book(caller, book)
     opened = await _write(declaration, body.name or "", lambda: work_door.open_work(database, declaration, caller.writer, item, body.name))
-    return {"ok": True, "made": opened.made, "work_path": opened.item.work_path, "item": await _in_thread(_row, declaration, database, item)}
+    return {"ok": True, "made": opened.made, "work_path": opened.item.work_path, "moved_from": opened.moved_from, "item": await _in_thread(_row, declaration, database, item)}
 
 
 @router.post("/deck/items/{book}/{item}/log")
@@ -506,9 +507,9 @@ async def post_proposed_row(request: Request, book: str, body: PostDeckProposals
     """Put a row forward as provisional, in the proposal the tab names (its bundle of the day when it names none)."""
     caller = await _serve(request, body.tab)
     declaration, database = await _book(caller, book)
-    fields = {**_fields_of(body.fields, caller, declaration), "state": State.PROVISIONAL.value}
+    fields = {**await _fields_of(body.fields, caller, declaration), "state": State.PROVISIONAL.value}
     words = ProposalWords(body.reason, body.summary, body.context)
-    result = await _write(declaration, judged_text(fields, body.reason, body.summary, body.context), lambda: item_service.make_item(
+    result = await _write(declaration, judged_text(fields, body.reason, body.summary, body.context, parties=database.parties), lambda: item_service.make_item(
         database, caller.writer, item_service.item_from_fields(fields), at=body.at, proposal=body.proposal or "", words=words))
     _tell(caller, declaration, database, result)
     bundle = await _in_thread(_proposal_of_row, database, caller.tab_id, result.item.id or 0)

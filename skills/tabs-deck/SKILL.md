@@ -34,6 +34,9 @@ tabs deck done <id> --evidence <text|@file> [--actual-head-pct %] [--actual-chil
 tabs deck wait <id> | todo <id> | someday <id> | cancel <id> --reason "..."
 tabs deck work <id> [--name <short name>]
                                        make the folder of a project or a task (`work/<number>-<short name>/`, with its `log.md`) and keep its path in the row (`work_path`)
+                                       only a tab of the tier that holds the row (a task's assignee, a project's owner) may: any other is refused (`not_your_row`),
+                                       so check the number. A row that has a folder is answered with it; with --name the holder moves the folder to that
+                                       name (its `log.md` goes with it) and its `work_path` is written again (refused when that name is a folder already)
 tabs deck log <id> --what "..." [--decided "..."] [--next "..."]
                                        add one entry (the time, what happened, what was decided, the next step) to the row's `log.md`; a `done` adds its own
 tabs deck ask <question> --under <task id> --due D --recommendation R --candidates a,b [--conclusion C] [--box3]
@@ -140,7 +143,7 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
   project, task or request you make (or whose start, due day or deadline you write) needs `--start-planned` and `--due` (`missing_field:start_planned`, `missing_field:due`; a request held by the operator needs no start),
   and both stay inside the span above: not before the latest start above (`start_before_parent_start`, `due_before_parent_start`), not after the earliest
   deadline above (`start_after_parent_deadline`, `due_after_parent_deadline`). A due day after the due day above is only marked.
-- **Where a row sits.** A project sits under a goal, a task under a project or a goal, or under none (`add task <title>` with no `--parent`, when no goal or project holds it), a request under a task. Give a task its real parent when there is one; never make a row only to hold others. Deck no longer makes standing rows ("単発の用事", "判断待ち"); the ones already in a book stay as they are.
+- **Where a row sits.** A project sits under a goal, a task under a project or a goal, or under none (`add task <title>` with no `--parent`, when no goal or project holds it), a request under a task. Give a task its real parent when there is one; never make a row only to hold others. Deck no longer makes standing rows ("単発の用事", "判断待ち"); the ones already in a book stay as they are, until you close them: a standing row is closed (`cancel <id> --reason "..."`, or a `cancel` proposal the operator decides) only when no open row is left below it, otherwise Deck refuses with `permanent_cannot_close` ("move the open rows below it first": put them under a real parent by a proposal, or close them). A closed standing row is never made again.
 - **Putting a row away drops its due day; bringing it back asks for one.** `someday` drops the row's due day (a row that holds a deadline cannot go,
   `someday_has_no_dates`, since only the operator moves a deadline). Back from `someday` to `todo`, a row under a dated row needs the day
   with the move: `tabs deck todo <id> --due <day>` (then `start` it for `doing`).
@@ -179,6 +182,7 @@ for an answer, `tabs deck done` to close, with a `tabs send` for the news). A ti
 ```
 tabs ticket show <id> [--since-mine]      read all of it, by time (--since-mine: only what came after this tab's last line)
 tabs ticket mine [--json] [--unsettled]   the tickets this tab holds that are not closed
+tabs ticket stays [--json]                the tickets the backend's start left outside every boundary for a person to decide, by code
 ```
 
 A ticket passed to you before is read with `show`; do what it asks as a Deck row. The backend moves a ticket that is still open into a Deck
