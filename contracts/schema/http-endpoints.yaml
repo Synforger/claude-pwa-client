@@ -3317,6 +3317,7 @@ endpoints:
           type: array
           items: { type: object }
           description: "as `GET /deck/operator/your-turn` gives `proposals`, for those books only: what the tabs of this machine put forward, for the other machine's screen to read (it decides none of them)"
+        agents: { type: object, additionalProperties: { type: string }, description: "by the id of each agent of this machine's settings: the name the other machine's screen writes for it (a version before this gave none: the screen then says it does not know the agent)" }
       required: [ok, machine, open, answered, proposals]
     response_kind: json
     auth: peer
@@ -3349,6 +3350,7 @@ endpoints:
               obstacles: { type: object, additionalProperties: { type: array, items: { type: string } } }
               working_children: { type: object, additionalProperties: { type: integer } }
             required: [name, kind, items, links, health_advice, obstacles, working_children]
+        agents: { type: object, additionalProperties: { type: string }, description: "by the id of each agent of this machine's settings: the name the other machine's screen writes for it (a version before this gave none: the screen then says it does not know the agent)" }
       required: [ok, machine, today, books]
     response_kind: json
     auth: peer
@@ -3489,7 +3491,10 @@ endpoints:
               last_seen: { type: string, nullable: true, description: "an ISO time: when the tailnet last saw the machine (only for `asleep`, and only when it says)" }
             required: [reason, last_seen]
           description: "by machine in `peer_unreachable`: why it gave no picture"
-      required: [ok, open, answered, proposals, changed_count, count, book_kinds, peer_machines, peer_unreachable, peer_down]
+        machine: { type: string, description: "this machine's own name (`machine_name` of the settings), which the screen heads the rows of this machine with when it puts every machine's rows in one list" }
+        agents: { type: object, additionalProperties: { type: string }, description: "by the id of each agent of this machine's settings (`agents.<id>`, the first part of a tier id): the name the screen writes for it (`display_name`, the id in capitals when none is set)" }
+        peer_agents: { type: object, additionalProperties: { type: object, additionalProperties: { type: string } }, description: "by machine that gave its picture: that machine's table of agent names, as `agents` (an agent id is that machine's own, so a row of that machine is named by this table, never by this machine's)" }
+      required: [ok, open, answered, proposals, changed_count, count, book_kinds, peer_machines, peer_unreachable, peer_down, machine, agents, peer_agents]
     response_kind: json
     auth: tailnet
     caller: operator
@@ -3620,7 +3625,10 @@ endpoints:
               last_seen: { type: string, nullable: true, description: "an ISO time: when the tailnet last saw the machine (only for `asleep`, and only when it says)" }
             required: [reason, last_seen]
           description: "by machine in `peer_unreachable`: why it gave no picture"
-      required: [ok, today, books, machines, peer_machines, peer_unreachable, peer_down]
+        machine: { type: string, description: "this machine's own name (`machine_name` of the settings), which the screen heads the rows of this machine with when it puts every machine's rows in one list" }
+        agents: { type: object, additionalProperties: { type: string }, description: "by the id of each agent of this machine's settings (`agents.<id>`, the first part of a tier id): the name the screen writes for it (`display_name`, the id in capitals when none is set)" }
+        peer_agents: { type: object, additionalProperties: { type: object, additionalProperties: { type: string } }, description: "by machine that gave its picture: that machine's table of agent names, as `agents` (an agent id is that machine's own, so a row of that machine is named by this table, never by this machine's)" }
+      required: [ok, today, books, machines, peer_machines, peer_unreachable, peer_down, machine, agents, peer_agents]
     response_kind: json
     auth: tailnet
     caller: operator

@@ -1473,6 +1473,7 @@ class GetAgentMessagesDeckYourTurnResponse(BaseModel):
     open: list[dict[str, Any]]  # as `GET /deck/operator/your-turn` gives `open`, for those books only
     answered: list[dict[str, Any]]  # as `GET /deck/operator/your-turn` gives `answered`, for those books only
     proposals: list[dict[str, Any]]  # as `GET /deck/operator/your-turn` gives `proposals`, for those books only: what the tabs of this machine put forward, for the other machine's screen to read (it decides none of them)
+    agents: Optional[dict[str, Any]] = None  # by the id of each agent of this machine's settings: the name the other machine's screen writes for it (a version before this gave none: the screen then says it does not know the agent)
 
 
 class GetAgentMessagesDeckItemsResponse(BaseModel):
@@ -1482,6 +1483,7 @@ class GetAgentMessagesDeckItemsResponse(BaseModel):
     machine: str  # this machine's name
     today: str  # the day on this machine, YYYY-MM-DD
     books: list[dict[str, Any]]
+    agents: Optional[dict[str, Any]] = None  # by the id of each agent of this machine's settings: the name the other machine's screen writes for it (a version before this gave none: the screen then says it does not know the agent)
 
 
 class PostAgentMessagesDeckDecideRequest(BaseModel):
@@ -1534,6 +1536,9 @@ class GetDeckOperatorYourTurnResponse(BaseModel):
     peer_machines: list[str]  # every other machine this machine's configuration names (`agent_message_peers`), whether it answered or not; empty when there is none
     peer_unreachable: list[str]  # the machines that gave no picture this time (the rows of such a machine are not shown, whatever was read from it before), as the tickets name them
     peer_down: dict[str, Any]  # by machine in `peer_unreachable`: why it gave no picture
+    machine: str  # this machine's own name (`machine_name` of the settings), which the screen heads the rows of this machine with when it puts every machine's rows in one list
+    agents: dict[str, Any]  # by the id of each agent of this machine's settings (`agents.<id>`, the first part of a tier id): the name the screen writes for it (`display_name`, the id in capitals when none is set)
+    peer_agents: dict[str, Any]  # by machine that gave its picture: that machine's table of agent names, as `agents` (an agent id is that machine's own, so a row of that machine is named by this table, never by this machine's)
 
 
 class GetDeckOperatorChangesResponse(BaseModel):
@@ -1567,6 +1572,9 @@ class GetDeckOperatorItemsResponse(BaseModel):
     peer_machines: list[str]  # every other machine this machine's configuration names (`agent_message_peers`), whether it answered or not; empty when there is none
     peer_unreachable: list[str]  # the machines that gave no picture this time (the rows of such a machine are not shown, whatever was read from it before), as the tickets name them
     peer_down: dict[str, Any]  # by machine in `peer_unreachable`: why it gave no picture
+    machine: str  # this machine's own name (`machine_name` of the settings), which the screen heads the rows of this machine with when it puts every machine's rows in one list
+    agents: dict[str, Any]  # by the id of each agent of this machine's settings (`agents.<id>`, the first part of a tier id): the name the screen writes for it (`display_name`, the id in capitals when none is set)
+    peer_agents: dict[str, Any]  # by machine that gave its picture: that machine's table of agent names, as `agents` (an agent id is that machine's own, so a row of that machine is named by this table, never by this machine's)
 
 
 class GetDeckOperatorItemsBookItemRecordResponse(BaseModel):

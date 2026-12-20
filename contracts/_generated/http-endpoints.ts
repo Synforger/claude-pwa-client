@@ -3141,6 +3141,8 @@ export interface GetAgentMessagesDeckYourTurnResponse {
     })[]
   /** as `GET /deck/operator/your-turn` gives `proposals`, for those books only: what the tabs of this machine put forward, for the other machine's screen to read (it decides none of them) */
   proposals: (Record<string, unknown>)[]
+  /** by the id of each agent of this machine's settings: the name the other machine's screen writes for it (a version before this gave none: the screen then says it does not know the agent) */
+  agents?: Record<string, string>
 }
 
 /** GET /agent-messages/deck/items response */
@@ -3232,6 +3234,8 @@ export interface GetAgentMessagesDeckItemsResponse {
       obstacles: Record<string, string[]>
       working_children: Record<string, number>
     })[]
+  /** by the id of each agent of this machine's settings: the name the other machine's screen writes for it (a version before this gave none: the screen then says it does not know the agent) */
+  agents?: Record<string, string>
 }
 
 /** POST /agent-messages/deck/decide request body */
@@ -3600,6 +3604,12 @@ export interface GetDeckOperatorYourTurnResponse {
       /** an ISO time: when the tailnet last saw the machine (only for `asleep`, and only when it says) */
       last_seen?: string | null
     }>
+  /** this machine's own name (`machine_name` of the settings), which the screen heads the rows of this machine with when it puts every machine's rows in one list */
+  machine: string
+  /** by the id of each agent of this machine's settings (`agents.<id>`, the first part of a tier id): the name the screen writes for it (`display_name`, the id in capitals when none is set) */
+  agents: Record<string, string>
+  /** by machine that gave its picture: that machine's table of agent names, as `agents` (an agent id is that machine's own, so a row of that machine is named by this table, never by this machine's) */
+  peer_agents: Record<string, Record<string, string>>
 }
 
 /** GET /deck/operator/changes response */
@@ -3907,6 +3917,12 @@ export interface GetDeckOperatorItemsResponse {
       /** an ISO time: when the tailnet last saw the machine (only for `asleep`, and only when it says) */
       last_seen?: string | null
     }>
+  /** this machine's own name (`machine_name` of the settings), which the screen heads the rows of this machine with when it puts every machine's rows in one list */
+  machine: string
+  /** by the id of each agent of this machine's settings (`agents.<id>`, the first part of a tier id): the name the screen writes for it (`display_name`, the id in capitals when none is set) */
+  agents: Record<string, string>
+  /** by machine that gave its picture: that machine's table of agent names, as `agents` (an agent id is that machine's own, so a row of that machine is named by this table, never by this machine's) */
+  peer_agents: Record<string, Record<string, string>>
 }
 
 /** GET /deck/operator/items/{book}/{item}/record response */
