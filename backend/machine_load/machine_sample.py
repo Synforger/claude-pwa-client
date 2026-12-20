@@ -5,7 +5,9 @@ asks the backend nothing, so it works while the backend is down.
 The process table comes from three `ps` runs of about 20 ms each. `ps -E` appends a process's environment to its command
 line with nothing that tells where the arguments end, so the environment is what the `-E` line has beyond the line
 without it; and the name of the program (`comm`, which may hold spaces, as in `Google Chrome`) can only be read as the
-last column of a run. Programs of the system (`/bin/sleep`, say) show no environment at all.
+last column of a run. Programs of the system (`/bin/sleep`, say) show no environment at all. Linux's `ps` has no
+`-E`: there the environment is read from each process's `/proc/<pid>/environ` and written after its command line in the
+shape `ps -E` gives, and a process whose environment cannot be read (another user's, or one that ended) shows none.
 
 `ps` and `lsof` run with the characters read as UTF-8 and the numbers written the C way (`LC_CTYPE=UTF-8`,
 `LC_NUMERIC=C`, without `LC_ALL`, which would override both): under `LC_ALL=C` they write every byte of a name outside
@@ -60,6 +62,8 @@ _LSOF_CONTROLS = {"\\": b"\\", "b": b"\b", "f": b"\f", "n": b"\n", "r": b"\r", "
 _TABLE = ["ps", "-axww", "-o", "pid=,ppid=,pgid=,%cpu=,rss=,etime=,comm="]
 _COMMANDS = ["ps", "-axww", "-o", "pid=,command="]
 _ENVIRONMENTS = ["ps", "-axEww", "-o", "pid=,command="]
+#: Where Linux keeps each process's environment, read in place of `ps -E`
+PROC_ROOT = Path("/proc")
 _TAB = re.compile(r"(?:^|\s)PWA_SID=(\S+)")
 _PARENT_TAB = re.compile(r"(?:^|\s)PWA_PARENT_SID=(\S+)")
 
@@ -113,8 +117,8 @@ def read_sample() -> MachineSample:
     load1, load5, load15 = os.getloadavg()
     pressure = _pressure()
     try:
-        processes = processes_of(_output(_TABLE, PS_TIMEOUT_SEC), _output(_COMMANDS, PS_TIMEOUT_SEC),
-                                 _output(_ENVIRONMENTS, PS_TIMEOUT_SEC))
+        table, commands = _output(_TABLE, PS_TIMEOUT_SEC), _output(_COMMANDS, PS_TIMEOUT_SEC)
+        processes = processes_of(table, commands, _environments(commands))
     except SampleError:
         if pressure is None or pressure < read_line_config()[0].pressure_stop:
             raise
@@ -193,6 +197,33 @@ def processes_of(table: str, commands: str, environments: str) -> tuple[ProcessF
             command=command_of.get(pid, fields[6].strip()), tab=tab.group(1) if tab else None,
             parent_tab=parent_tab.group(1) if parent_tab else None))
     return tuple(processes)
+
+
+def _environments(commands: str) -> str:
+    """The lines of `ps -E` (`pid command environment`): macOS's `ps` writes them, and on Linux, whose `ps` has no `-E`,
+    they are put together from `/proc` (`environments_of_proc`). Raises `SampleError` when `ps` cannot run."""
+    if sys.platform.startswith("linux"):
+        return environments_of_proc(commands, PROC_ROOT)
+    return _output(_ENVIRONMENTS, PS_TIMEOUT_SEC)
+
+
+def environments_of_proc(commands: str, proc: Path) -> str:
+    """The lines `ps -E` would give for the processes of `commands` (the `pid=,command=` run): each command line followed
+    by the entries of `<proc>/<pid>/environ`, joined by spaces as `ps -E` joins them. A process whose environment cannot
+    be read keeps its command line alone, as a program of the system does under `ps -E`."""
+    lines = []
+    for line in commands.splitlines():
+        found = _pid_and_rest(line)
+        if not found:
+            continue
+        pid, command = found
+        try:
+            raw = (proc / str(pid) / "environ").read_bytes()
+        except OSError:
+            raw = b""
+        entries = [entry.decode("utf-8", "replace").replace("\n", " ") for entry in raw.split(b"\0") if entry]
+        lines.append(" ".join([str(pid), command, *entries]))
+    return "\n".join(lines)
 
 
 def _pid_and_rest(line: str) -> tuple[int, str] | None:
