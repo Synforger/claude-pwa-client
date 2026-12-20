@@ -1,5 +1,5 @@
 // The lines under the title of a row of the list: what the task does next, how many of its subtasks are done, who it waits for, the child
-// tabs that work on a subtask, the fork that holds a question of the operator's, why a row was cancelled, and for a goal or a project the late tasks under it. Each draws nothing when the row has none.
+// tabs that work on a subtask, why a row was cancelled, and for a goal or a project the late tasks under it. Each draws nothing when the row has none.
 
 import { isClosed } from './boardData.js'
 import { holderText } from './holderLabel.js'

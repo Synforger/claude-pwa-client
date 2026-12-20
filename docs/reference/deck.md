@@ -213,7 +213,7 @@ backend を再起動しても、 同じ行は送り直しません。 帳面を�
 - 画面の口は全部 `/deck/operator/`: `your-turn` (あなたの番。 操作者を待つタスクと担当が操作者の依頼 (古い形の問い) と、 道筋・答えた行・タブが出した提案)、 `items` (一覧・週・月の元。
   全行と印と順と線)、 `items/{book}/{item}/record` (1 行の記録。 押して開く 1 枚の経緯)、 `outlook`、 `calendar`、 書く口 (答える・提案を決める・作る・直す・状態・並べ替え)。
 - `POST /deck/operator/tabs/{tab}/open`: 行の相手のタブを開く口。 眠っているか claude が動いていないタブをその会話のまま起こし、 動いているタブはそのままにして、 起こすのを待たずに `{ok, tab, title, was, opened}` を返す (`opened` は「起こしている」で、 起きるまで overview の `wake` が `waking`。 閉じたタブ (操作者が閉じたタブ) は `404 deck_tab_gone`。 画面はこの後で、 そのタブの会話へ移る
-- `POST /deck/operator/items/{book}/{item}/conversation`: 行の会話の口 (「会話へ ›」の 1 本の口)。 フォークは作りません。 相手のタブが在ればそのタブを開き、 無ければ行を持つ段のタブを開きます (開いている問いならそのタブに付け替えて `taken_over: true`、 `asking` の知らせを 1 通。 答えた問い・済・取りやめの行は付け替えず `taken_over: false`)。 起こすのは待たずに答える (上の「「会話へ ›」の動き」)。 返事は `{ok, tab, title, was, opened, fork, taken_over}`。 この機械にどれも無い行だけ `409 deck_no_conversation`、 行が無ければ `404 deck_row_gone`。 返事の `tab` が画面の移る先
+- `POST /deck/operator/items/{book}/{item}/conversation`: 行の会話の口 (「会話へ ›」の 1 本の口)。 フォークは作りません。 相手のタブが在ればそのタブを開き、 無ければ行を持つ段のタブを開きます (開いている問いならそのタブに付け替えて `taken_over: true`、 `asking` の知らせを 1 通。 答えた問い・済・取りやめの行は付け替えず `taken_over: false`)。 起こすのは待たずに答える (上の「「会話へ ›」の動き」)。 返事は `{ok, tab, title, was, opened, taken_over}`。 この機械にどれも無い行だけ `409 deck_no_conversation`、 行が無ければ `404 deck_row_gone`。 返事の `tab` が画面の移る先
 - **`deck` channel** (`/stream/unified`): `{ch: deck, data: {revisions, your_turn}}`。 `revisions` は帳面ごとの、 書きが通るたびに進む数、
   `your_turn` は「あなたの番」の件数。 接続した時と、 書きが通った時 (変わった時だけ) に流れます。 題も本文も載せません。
 - `/deck/outlook` (タブ用) と `/deck/operator/outlook` (画面用): 口座ごとの 7 日の窓 (その口座の `seven_day_resets_at` までの 7 日)。
