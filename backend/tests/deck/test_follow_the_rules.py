@@ -134,3 +134,22 @@ def test_a_second_pass_finds_nothing_to_tell_once_the_notices_are_kept(database)
     assert len(notices) == 1 and notices[0].kind is NoticeKind.OFF_RULE and notices[0].item_id == moved
     pending_notice_service.keep_notices(database, notices)
     assert follow_notice.owed_notices(database) == []
+
+
+def test_the_patrol_tells_the_tab_of_an_entry_that_stopped_fitting_the_rules_since_the_last_look_and_says_it_once(deck_env) -> None:
+    from backend.deck import loops
+
+    ids = make_tree(deck_env)
+    other = deck_env.screen.post("/deck/operator/items", json={"book": "personal", "fields": {
+        "level": "project", "parent_id": ids["goal"], "title": "Other", "owner": "me", "deliverable": "d", "done_condition": "x", "purpose": "p", "start_planned": "2099-12-01", "due": "2099-12-20"}})
+    assert other.status_code == 200, other.text
+    moved = deck_env.client.post(f"/deck/proposals/personal/changes", json={"tab": "ses_deck", "item_id": ids["task"], "changes": {"parent_id": other.json()["item"]["id"]},
+                                                                           "proposal": "move", "reason": "r", "summary": "moves a task", "context": "c"})
+    assert moved.status_code == 200, moved.text
+    assert asyncio.run(loops.resend_owed_notices()) == 0 and deck_env.typed == []
+    closed = deck_env.screen.post(f"/deck/operator/items/personal/{other.json()['item']['id']}/state", json={"to": "cancelled", "reason": "superseded"})
+    assert closed.status_code == 200, closed.text
+    asyncio.run(loops.resend_owed_notices())
+    assert wait_for(lambda: len(deck_env.typed) == 1) and f"parent_closed:{other.json()['item']['id']}" in deck_env.typed[0][1]
+    asyncio.run(loops.resend_owed_notices())
+    assert len(deck_env.typed) == 1
