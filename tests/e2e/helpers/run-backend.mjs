@@ -199,6 +199,8 @@ const config = {
   // The other machines this backend may message (= `agent_message_peers`), as JSON: {"<name>": {"url", "address"}}.
   // `address` is where the other backend's calls come from: 127.0.0.1 when both run on this machine.
   ...(process.env.CPC_E2E_PEERS ? { agent_message_peers: JSON.parse(process.env.CPC_E2E_PEERS) } : {}),
+  // The name the other machine's screen writes for this machine (= `machine_display_name`); without it the host's name is written (= a CI runner's).
+  ...(process.env.CPC_E2E_MACHINE_DISPLAY_NAME ? { machine_display_name: process.env.CPC_E2E_MACHINE_DISPLAY_NAME } : {}),
 }
 Object.assign(config.agents, EXTRA_AGENTS)
 writeFileSync(CONFIG_PATH, JSON.stringify(config, null, 2))

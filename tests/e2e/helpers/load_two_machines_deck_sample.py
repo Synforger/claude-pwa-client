@@ -43,7 +43,9 @@ def build_sample(database: DeckDatabase, label: str, tab: str) -> None:
              due=_day(number), conclusion=f"{label}の問い {number} の結論", recommendation="はい", candidates=("はい", "いいえ"), done_condition="決まる")
     asking = make(OPERATOR_WRITER, level=Level.TASK, parent_id=project, title=f"{label}の席を買う", assignee=TIER, done_condition="買う", due=_day(6))
     question_service.ask_item(database, writer, asking, question=f"{label}はどの席を買いますか", recommendation="小さい方", candidates=("小さい方", "大きい方"),
-                              due=_day(3), conclusion="2 つとも入る", needs_human=True)
+                              due=_day(3), conclusion="2 つとも入る", needs_human=True,
+                              since_last="前に見積もりを見てもらってから、席の値段が出た", now_state="小さい方も大きい方も予算に入る",
+                              outcomes=("小さい方を買って、足りなければ後で足す", "大きい方を買って、当分は買い足さずに済む"))
 
 
 def main(argv: list[str]) -> int:

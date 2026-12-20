@@ -1,7 +1,7 @@
 // Regression: "Talk ›" of a question of "your turn" moves the screen at once, within a second, to the tab that asked the question (the head tab of its tier when
 // that tab is gone), whether that tab sleeps, is at work or at a break, with no fork made. The screen writes the question's sentence in the input field, and says in that conversation that the claude is still being started and stops saying it when it
 // takes input. Before this the door waited for the claude of a sleeping tab (a minute or two) and the screen gave up after ten seconds with "could not connect", so the
-// press came to nothing. The "Talk ›" of a proposal is sent to the tab that put it forward, as quickly; a proposal whose tab is gone has no "Talk ›", and no tab is made for it.
+// press came to nothing. The "Talk ›" of a proposal is sent to the tab that put it forward, as quickly; a proposal whose tab is gone has its "Talk ›" too, which goes to the head tab of its tier, and no tab is made for it.
 
 import { test, expect } from '@playwright/test'
 import { declareTalkDeckBook, declareTalkProposalsDeckBook, declareWithdrawProposalsDeckBook, dropTalkDeckBook, dropTalkProposalsDeckBook, dropWithdrawProposalsDeckBook } from '../../helpers/deck-sample.js'
@@ -208,12 +208,12 @@ test.describe('regression: Talk › of a proposal reaches the tab that put it fo
     await expect(byId(page, 'tab-waking-note')).toHaveCount(0, { timeout: (SLOW_WAKE_SECONDS + 10) * 1000 })
   })
 
-  test('the card of a proposal of a tab that is gone has no "Talk ›" but "Pass" and "Take back", and the card of a tab that is there has "Talk ›" and the same two', async ({ page, request }) => {
+  test('the card of a proposal of a tab that is gone has "Talk ›" (to the head tab of its tier) and "Take back", as the card of a tab that is there has', async ({ page, request }) => {
     await openYourTurn(page, request)
     await byId(page, 'deck-switch-proposals').click()
     await byId(page, 'deck-proposal').first().waitFor({ state: 'visible' })
     const before = (await sessionRows(request)).length
-    await expect(card(page, /「配備」の下に/).locator('[data-testid=deck-proposal-go]')).toHaveCount(0)
+    await expect(card(page, /「配備」の下に/).locator('[data-testid=deck-proposal-go]')).toHaveCount(1)
     await expect(card(page, /「配備」の下に/).locator('[data-testid=deck-proposal-withdraw]')).toHaveCount(1)
     await expect(card(page, /提案の画面を/).locator('[data-testid=deck-proposal-go]')).toHaveCount(1)
     await expect(card(page, /提案の画面を/).locator('[data-testid=deck-proposal-withdraw]')).toHaveCount(1)

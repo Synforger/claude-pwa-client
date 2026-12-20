@@ -40,6 +40,13 @@ async function openDeckAt(page, request, seat) {
   await page.locator(`[data-testid=deck-nav-${seat}]`).click()
 }
 
+// The tree of the list starts in the order of what to do first, and a row is moved among its brothers only in the hand's order (the handle of the other orders is off): the operator chooses it first.
+async function chooseHandsOrder(page) {
+  await page.locator('[data-testid=deck-task-sort-button]').click()
+  await page.locator('[data-testid=deck-task-sort-order]').selectOption('hand')
+  await page.keyboard.press('Escape')
+}
+
 test.describe('Deck screens', () => {
   test.beforeEach(async ({ request }) => {
     loadDeckSample()
@@ -133,6 +140,7 @@ test.describe('Deck screens', () => {
 
   test('a row moved among its brothers in the list keeps its place after a reload', async ({ page, request }) => {
     await openDeckAt(page, request, 'tasks')
+    await chooseHandsOrder(page)
     const goalId = await rowId(listRow(page, GOAL))
     await expect.poll(async () => [...(await titlesUnder(page, goalId))].sort()).toEqual([...PROJECTS].sort())
     const before = await titlesUnder(page, goalId)

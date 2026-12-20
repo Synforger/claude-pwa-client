@@ -64,6 +64,9 @@ def build_proposals_sample(database: DeckDatabase, open_tab: str) -> None:
         summary="提案の画面を「見出し・理由・木」の形に直す仕事を 2 本足し、「票からの移し」を『Deck を作る』へ移す",
         context="操作者: 「予定作成 PR 的なやつを俺が見れる画面にして、確定したいリスト構造がどこに何で入るかと、理由や会話の内容が入ってる形」\n"
                 "タブは、今の画面が束の名と件数しか出さず、何の提案かも中身も読めないと見た",
+        since_last="前回は提案を束の名と件数だけで並べる形のまま、直す話が出ていた",
+        now_state="今の画面は束の名と件数しか出さず、何が入るか開くまで読めない",
+        if_passed="2 本の仕事が入り、提案の画面が見出し・理由・木で読める形に直る",
     )
     for title, condition in (("提案の見出しを 1 文にする", "見出しが束の欄の 1 文になる"), ("提案のドロワーを一覧の部品で描く", "一覧と同じ線・名札・列で出る")):
         item_service.make_item(database, deck, Item(level=Level.TASK, parent_id=core, title=title, assignee=DECK_TIER, owner=DECK_TIER,
@@ -75,7 +78,10 @@ def build_proposals_sample(database: DeckDatabase, open_tab: str) -> None:
 
     # a bundle of a tab that is gone
     gone_words = ProposalWords(reason="配備の前に確かめる物が抜けているため", summary="「配備」の下に、入れ替えの前に確かめる仕事を 2 本足す",
-                               context="タブは、入れ替えの手順に署名と期限の確認が無いと見た")
+                               context="タブは、入れ替えの手順に署名と期限の確認が無いと見た",
+                               since_last="前回の入れ替えで、署名の期限が切れかけていて直前に慌てた",
+                               now_state="入れ替えの手順に、署名と期限を確かめる段が無い",
+                               if_passed="確かめる仕事が 2 本入り、次の入れ替えの前に期限と backup が揃う")
     for title in ("署名の期限を数える", "入れ替えの前に backup を取る"):
         item_service.make_item(database, client, Item(level=Level.TASK, parent_id=deploy, title=title, assignee=CLIENT_TIER, owner=CLIENT_TIER,
                                                       done_condition=f"{title}が済む", due=_day(8), state=State.PROVISIONAL),

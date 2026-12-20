@@ -6,14 +6,14 @@
 // moving up and down, the rest of its hours.
 
 import { test, expect } from '@playwright/test'
-import { declareWeekTitlesDeckBook, dropWeekTitlesDeckBook } from '../../helpers/deck-sample.js'
+import { bringBackSampleDeckBook, declareWeekTitlesDeckBook, dropWeekTitlesDeckBook, holdBackSampleDeckBook } from '../../helpers/deck-sample.js'
 import { seedSession } from '../../helpers/fixture.js'
 import { openClient, openDeck } from '../../helpers/pwa.js'
 
 const SID = 'ses_e2echatgld'
 const WIDTHS = [390, 1280]
 const HEIGHT = 844
-// The events of the helper's notebook that stand in the hours of the week (the all-day row holds the notebook's one and the days of the sample's tasks, which other scenarios move to today).
+// The events of the helper's notebook that stand in the hours of the week (the all-day row holds the notebook's one).
 const TIMED_COUNT = 7
 // What a sub-pixel rounding of a box may add.
 const TOLERANCE_PX = 1
@@ -64,8 +64,16 @@ function readTitles(page) {
 }
 
 test.describe('golden: the week shows every title whole', () => {
-  test.beforeAll(() => declareWeekTitlesDeckBook())
-  test.afterAll(() => dropWeekTitlesDeckBook())
+  // The sample notebook is held back: the rows other scenarios gave today as their day stand in the all-day row too, and an all-day row holds three events before it folds the rest behind "+N more",
+  // where a long title is not drawn to be read.
+  test.beforeAll(() => {
+    holdBackSampleDeckBook()
+    declareWeekTitlesDeckBook()
+  })
+  test.afterAll(() => {
+    dropWeekTitlesDeckBook()
+    bringBackSampleDeckBook()
+  })
 
   for (const width of WIDTHS) {
     test(`every event of the week holds its whole title at ${width} px`, async ({ page, request }, testInfo) => {
