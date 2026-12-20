@@ -1028,8 +1028,8 @@ class GetDeckMineResponse(BaseModel):
     tier: str  # the tier id the rows are held by
     books: list[str]
     items: list[dict[str, Any]]
-    provisional_count: int  # how many provisional rows the tier holds; they wait for the operator's confirmation and are not in `items`
-    back_in_progress: list[dict[str, Any]]  # the provisional rows of the tier that were put back from `doing` and are not confirmed yet (`tabs deck provisional`): not in `items`, named so that the tab that held them does not lose sight of them; they are counted in `provisional_count` too
+    provisional_count: int  # how many provisional rows the tier holds (rows made provisional, not those put back); they wait for the operator's confirmation and are not in `items`
+    back_marked: list[dict[str, Any]]  # the rows of the tier that were put back to provisional (`tabs deck provisional`) and whose shape the operator has not confirmed yet: they are in `items` like any row of the tier (in the state they were put back from, and the tab may start, wait, close or cancel them and mend their fields), named here so that `mine` marks them; a row made provisional (a proposal) is not one, and is only counted in `provisional_count`
     missing_summary: list[dict[str, Any]]  # the open bundles of the tab's tier (those `/deck/proposals` gives it) that have no summary, for the tab to withdraw and put forward again with one; none when every bundle has a summary
 
 

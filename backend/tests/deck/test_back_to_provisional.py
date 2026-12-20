@@ -270,28 +270,24 @@ def test_a_question_under_a_row_that_went_back_stays_on_the_operators_turn_with_
     assert row(database, ids["project"]).state is State.PROVISIONAL
 
 
-def test_mine_leaves_the_rows_that_went_back_out_and_names_those_that_were_in_progress(database: DeckDatabase) -> None:
+def test_mine_holds_the_rows_that_went_back_as_the_rows_they_were_and_names_them_with_the_state_they_went_back_from(database: DeckDatabase) -> None:
     ids = build_tree(database)
     doing, todo = made(database, ids, State.DOING), made(database, ids, State.TODO)
     back(database, [doing, todo])
-    mine = [item.id for item, _ in read_service.list_mine(database, "alpha")]
-    assert doing not in mine and todo not in mine
-    assert [item.id for item in read_service.list_back_in_progress_mine(database, "alpha")] == [doing]
-    assert read_service.count_provisional_mine(database, "alpha") >= 2
+    assert {item.id for item, _ in read_service.list_mine(database, "alpha")} >= {doing, todo}
+    assert {(item.id, state) for item, state in read_service.list_back_marked_mine(database, "alpha")} == {(doing, State.DOING), (todo, State.TODO)}
+    assert read_service.count_provisional_mine(database, "alpha") == 0
     proposal_service.decide(database, HUMAN, proposal_service.live_proposals(database)[0][0].id)
-    assert read_service.list_back_in_progress_mine(database, "alpha") == []
+    assert read_service.list_back_marked_mine(database, "alpha") == []
+    assert {item.id for item, _ in read_service.list_mine(database, "alpha")} >= {doing, todo}
 
 
-def test_a_tab_cannot_take_a_row_that_went_back_up_nor_move_a_row_to_provisional_by_the_ordinary_move(database: DeckDatabase) -> None:
+def test_a_tab_cannot_move_a_row_to_provisional_by_the_ordinary_move(database: DeckDatabase) -> None:
     ids = build_tree(database)
     number = made(database, ids, State.TODO)
     with pytest.raises(Refused) as caught:
         item_service.move_state(database, SAID, number, State.PROVISIONAL)
     assert caught.value.codes == ["move_not_allowed:todo>provisional"]
-    back(database, [number])
-    with pytest.raises(Refused) as caught:
-        item_service.start_item(database, ALPHA, number, "session-1")
-    assert caught.value.codes == ["operator_only:confirm_provisional"]
 
 
 def test_the_entries_the_screen_reads_say_the_state_a_row_goes_back_to(database: DeckDatabase) -> None:

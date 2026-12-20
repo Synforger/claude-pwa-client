@@ -28,7 +28,7 @@ from backend.deck.service.change_result import ChangeResult
 from backend.deck.service.estimate_rollup_service import roll_up_from
 from backend.deck.service.item_insert import checked_insert
 from backend.deck.service.proposal_attach import attach_row
-from backend.deck.store import event_log, item_rows, link_rows
+from backend.deck.store import event_log, item_rows, link_rows, proposal_rows
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import CLOSED_STATES, EventKind, Health, Level, LinkKind, State
 from backend.deck.writer import Writer
@@ -36,6 +36,9 @@ from backend.deck.writer import Writer
 
 # What the line of the record says of a value the client counted itself (`fill_actuals`), in the `auto` key of its details.
 AUTO_FILLED = "cost_record"
+# The key a line of the record carries when a row that was still provisional is closed (done or cancelled) without being confirmed first: it
+# was closed as it stood, and the entries that put it forward are settled, so it leaves its bundle.
+KEPT_PROVISIONAL_KEY = "kept_provisional"
 # What a mouth may not set when it makes a row from the fields it received: the row's own bookkeeping and the keys the service
 # fills in (a standing row of an older book is not made here, an outside list's key through `upsert_by_source`).
 NOT_FROM_FIELDS = frozenset({"id", "position", "created_at", "updated_at", "permanent_key", "source_name", "source_id",
@@ -345,6 +348,9 @@ def _move(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int
     parent = above[0] if above else None
     if session_id is not None and to_state is not State.DOING:
         raise Refused(["session_id_only_when_starting"])
+    back = _back_mark_of(connection, before)
+    if back is not None and to_state is back:
+        return ChangeResult(_restore_marked(connection, now, writer, before, back))
     changes: dict[str, Any] = {"state": to_state, "updated_at": now}
     changes["cancel_reason"] = reason if to_state is State.CANCELLED else None
     if evidence is not None:
@@ -356,16 +362,20 @@ def _move(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int
     if to_state is State.DOING and before.start_actual is None:
         changes["start_actual"] = parse_time(now).astimezone().date().isoformat()
     after = before.with_changes(**changes)
-    brought_back = before.state is State.SOMEDAY and to_state in BROUGHT_BACK_STATES
-    _refuse(move_problems(before, after, parent, writer, _prerequisites_of(connection, before), _open_below_standing(connection, before, to_state))
-            or parent_date_problems(None if brought_back else before, after, above)
-            or _cancel_problems(connection, before, above, writer, to_state, from_outside_list))
+    judged = before.with_changes(state=back) if back is not None else before
+    brought_back = judged.state is State.SOMEDAY and to_state in BROUGHT_BACK_STATES
+    _refuse(move_problems(before, after, parent, writer, _prerequisites_of(connection, before), _open_below_standing(connection, before, to_state), back)
+            or parent_date_problems(None if brought_back else judged, after, above)
+            or _cancel_problems(connection, judged, above, writer, to_state, from_outside_list))
     item_rows.replace(connection, after)
     state_details: dict[str, Any] = {"from": before.state.value, "to": to_state.value}
-    if to_state is State.CANCELLED and not from_outside_list and cancel_is_reviewed(before, writer):
+    if to_state is State.CANCELLED and not from_outside_list and cancel_is_reviewed(judged, writer):
         state_details[REVIEW_KEY] = True
     if to_state is State.CANCELLED:
         state_details["reason"] = reason
+    if before.state is State.PROVISIONAL and to_state in CLOSED_STATES:
+        state_details[KEPT_PROVISIONAL_KEY] = True
+        proposal_rows.settle_adds_of(connection, item_id, now)
     event_log.append(connection, item_id, now, writer, EventKind.STATE_CHANGED, state_details)
     for kind, details in change_events.field_events(before, after, {"done_evidence", "start_actual", "due"}):
         event_log.append(connection, item_id, now, writer, kind, details)
@@ -373,6 +383,38 @@ def _move(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int
         event_log.append(connection, item_id, now, writer, EventKind.STARTED, {"session_id": session_id})
     notices = _resolve_dependents(connection, now, writer, after) if to_state is State.DONE else []
     return ChangeResult(after, tuple(notices))
+
+
+def _back_mark_of(connection: sqlite3.Connection, item: Item) -> State | None:
+    """The state a provisional row was put back from, when it still carries that mark (its shape waits for the operator and nothing else does);
+    None for a row that is not provisional and for a row made provisional (a proposal)."""
+    if item.state is not State.PROVISIONAL:
+        return None
+    kept = proposal_rows.live_back_to(connection, item.id or 0)
+    return State(kept) if kept else None
+
+
+def _restore_marked(connection: sqlite3.Connection, now: str, writer: Writer, before: Item, to_state: State, *, confirmed: bool = False) -> Item:
+    """Take the provisional state off a row that carries the mark of being put back: the row is in the state it was put back from again and nothing
+    else changes (no field is asked for: the row was in that state, and no move into it is judged). The mark stays until the operator decides it."""
+    after = before.with_changes(state=to_state, updated_at=now)
+    item_rows.replace(connection, after)
+    event_log.append(connection, before.id or 0, now, writer, EventKind.STATE_CHANGED,
+                     {"from": State.PROVISIONAL.value, "to": to_state.value, "back_restored": True, **({"confirmed": True} if confirmed else {}), **writer_words(writer)})
+    return after
+
+
+def confirm_back_within(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int) -> None:
+    """The operator confirms a row that was put back, inside a transaction the caller holds: a row that is still provisional is in the state it was put
+    back from again (`operator_only:confirm_provisional` to a writer that carries no word of the operator's), and a row that went on in that state is left as it is.
+    Nothing is asked of its fields, however long ago the row was put back: it was in that state."""
+    before, _ = _load(connection, item_id)
+    back = _back_mark_of(connection, before)
+    if back is None:
+        return
+    if not writer.answers_for_human:
+        raise Refused(["operator_only:confirm_provisional"])
+    _restore_marked(connection, now, writer, before, back, confirmed=True)
 
 
 def _cancel_problems(connection: sqlite3.Connection, before: Item, above: Sequence[Item], writer: Writer, to_state: State,

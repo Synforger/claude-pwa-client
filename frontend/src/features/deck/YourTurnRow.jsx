@@ -3,6 +3,7 @@
 // about. The drawer holds what the row says and the one button that decides by the recommendation, the operator's own write, which also finishes
 // a row only a human's answer can finish; an answer other than the recommendation is said in the conversation.
 
+import { refusedEntries, refusedLine } from './refusedRows.js'
 import { useState } from 'react'
 import { DeckApiError, postAnswer } from './deckApi.js'
 import { applyAnswered } from './deckState.js'
@@ -16,8 +17,12 @@ import { counterpartOf, rowOf } from './yourTurnRow.js'
 // The words of a failure for the screen. The backend's own sentence names the tab that is gone, and a tab's id is not for the operator's eyes.
 const SCREEN_WORDS = { deck_tab_gone: 'deck.error_tab_gone' }
 
-export const errorText = (error, t) => {
+/** A failure in the operator's words. `titleOf(item, entry)` (when the screen can give the title of a row) turns a refusal of a decision into one line for each
+ *  row it is about, never the commands the backend's own sentence tells a tab. */
+export const errorText = (error, t, titleOf = null) => {
   if (!(error instanceof DeckApiError) || error.code === 'network') return t('deck.error_network')
+  const refused = titleOf ? refusedEntries(error, t) : []
+  if (refused.length) return refused.map((one) => refusedLine(one, titleOf, t)).join('\n')
   return SCREEN_WORDS[error.code] ? t(SCREEN_WORDS[error.code]) : error.message
 }
 

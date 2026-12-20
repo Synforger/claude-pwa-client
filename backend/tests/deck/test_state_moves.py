@@ -112,6 +112,13 @@ def test_a_provisional_row_is_also_confirmed_by_a_tab_that_carries_the_operators
     assert move(row, State.TODO, tab("alpha").with_operator_said("  ")) == ["operator_only:confirm_provisional"]
 
 
+def test_a_provisional_row_may_be_closed_without_the_operators_hand() -> None:
+    row = task(state=State.PROVISIONAL, **ACTUALS)
+    assert move(row, State.DONE, tab("alpha"), done_evidence="commit") == []
+    assert move(row, State.DONE, tab("alpha")) == ["evidence_required"]
+    assert move(row, State.TODO, tab("alpha")) == ["operator_only:confirm_provisional"]
+
+
 def test_a_provisional_row_cannot_be_confirmed_while_its_fields_are_empty() -> None:
     row = task(state=State.PROVISIONAL, assignee=None, done_condition=None)
     assert move(row, State.TODO, HUMAN) == ["missing_field:assignee", "missing_field:done_condition"]

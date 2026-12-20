@@ -2472,10 +2472,10 @@ endpoints:
         tier:  { type: string, description: "the tier id the rows are held by" }
         books: { type: array, items: { type: string } }
         items: { type: array, items: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks, held_by] } }
-        provisional_count: { type: integer, description: "how many provisional rows the tier holds; they wait for the operator's confirmation and are not in `items`" }
-        back_in_progress: { type: array, items: { type: object, properties: { book: { type: string }, id: { type: integer }, title: { type: string } }, required: [book, id, title] }, description: "the provisional rows of the tier that were put back from `doing` and are not confirmed yet (`tabs deck provisional`): not in `items`, named so that the tab that held them does not lose sight of them; they are counted in `provisional_count` too" }
+        provisional_count: { type: integer, description: "how many provisional rows the tier holds (rows made provisional, not those put back); they wait for the operator's confirmation and are not in `items`" }
+        back_marked: { type: array, items: { type: object, properties: { book: { type: string }, id: { type: integer }, title: { type: string }, back_to: { type: string, description: "the state the row was put back to provisional from" } }, required: [book, id, title, back_to] }, description: "the rows of the tier that were put back to provisional (`tabs deck provisional`) and whose shape the operator has not confirmed yet: they are in `items` like any row of the tier (in the state they were put back from, and the tab may start, wait, close or cancel them and mend their fields), named here so that `mine` marks them; a row made provisional (a proposal) is not one, and is only counted in `provisional_count`" }
         missing_summary: { type: array, description: "the open bundles of the tab's tier (those `/deck/proposals` gives it) that have no summary, for the tab to withdraw and put forward again with one; none when every bundle has a summary", items: { type: object, properties: { book: { type: string }, id: { type: integer }, name: { type: string }, entry_count: { type: integer, description: "how many rows still wait to be decided in the bundle" } }, required: [book, id, name, entry_count] } }
-      required: [ok, tier, books, items, provisional_count, back_in_progress, missing_summary]
+      required: [ok, tier, books, items, provisional_count, back_marked, missing_summary]
     response_kind: json
     auth: localhost
     caller: agent

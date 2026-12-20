@@ -7,10 +7,11 @@
 // drawn with the parts of the list (ProposalTree), and the one button that decides the whole bundle by what it recommends. The rows of no proposal stand in one card of their own, whose heading says so.
 
 import { useState } from 'react'
-import { postConfirm, postDecideProposal, postWithdrawProposal } from './deckApi.js'
-import { applyBundleDecided } from './deckState.js'
+import { postConfirm, postConfirmEntry, postDecideProposal, postWithdrawProposal } from './deckApi.js'
+import { applyBundleDecided, applyEntryDecided } from './deckState.js'
 import { DrawerToggle } from './RowDrawer.jsx'
-import { bundleKey } from './proposalData.js'
+import { bundleKey, proposalEntryKey } from './proposalData.js'
+import { refusedEntries } from './refusedRows.js'
 import { countsOf, routeOf } from './proposalTree.js'
 import ProposalTree from './ProposalTree.jsx'
 import { parseTierId, tierLabel } from './tierId.js'
@@ -89,6 +90,27 @@ export default function ProposalCard({ bundle, tab, withAgent, bookRows, t }) {
     }
   }
 
+  // The entries a refused decision is about: the rest of the bundle was not written (a bundle is decided whole or not at all), and the ones that
+  // pass can be decided alone.
+  const titleOf = (item, entryId) => (bundle.entries.find((entry) => entry.item.id === item) ?? bundle.entries.find((entry) => entry.id === entryId))?.item.title
+  const refused = loose ? [] : refusedEntries(error, t)
+  const refusedIds = new Set(refused.map((one) => one.entry))
+  const passing = refused.length ? bundle.entries.filter((entry) => entry.id !== null && !refusedIds.has(entry.id)) : []
+
+  const passRest = async () => {
+    setDeciding(true)
+    try {
+      for (const entry of passing) {
+        await postConfirmEntry({ book: bundle.book, proposal: bundle.id, entry: entry.id })
+        applyEntryDecided(bundleKey(bundle), proposalEntryKey(entry))
+      }
+      setDeciding(false)
+    } catch (caught) {
+      setError(caught)
+      setDeciding(false)
+    }
+  }
+
   const shown = error || openError
   return (
     <article className="deck-proposal" data-testid="deck-proposal" data-book={bundle.book} data-proposal={bundle.id ?? ''} data-machine={bundle.machine || undefined}>
@@ -115,7 +137,17 @@ export default function ProposalCard({ bundle, tab, withAgent, bookRows, t }) {
           {!bundle.machine && <button type="button" className="deck-turn-button deck-turn-button-primary" disabled={deciding} onClick={decide} data-testid="deck-proposal-decide">{t('deck.proposal_decide_all')}</button>}
         </div>
       )}
-      {shown && <p className="deck-turn-error" role="alert" data-testid="deck-proposal-error-line">{errorText(shown, t)}</p>}
+      {shown && (
+        <p className="deck-turn-error" role="alert" data-testid="deck-proposal-error-line">
+          {refused.length > 0 && `${t('deck.proposal_refused_head', { count: refused.length })}\n`}
+          {errorText(shown, t, titleOf)}
+        </p>
+      )}
+      {passing.length > 0 && (
+        <button type="button" className="deck-turn-button deck-turn-button-primary" disabled={deciding} onClick={passRest} data-testid="deck-proposal-pass-rest">
+          {t('deck.proposal_pass_rest', { count: passing.length })}
+        </button>
+      )}
     </article>
   )
 }
