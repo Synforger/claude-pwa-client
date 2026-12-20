@@ -66,15 +66,15 @@ def build_sample(database: DeckDatabase) -> SampleRows:
                 due="2026-12-28", done_condition="Deck runs on the real machine and the tabs use it")
     project_deck = make(OPERATOR_WRITER, level=Level.PROJECT, parent_id=goal, title="Deck core", owner=TIER_DECK,
                         deliverable="backend/deck/ in the client repo", done_condition="The core is merged",
-                        purpose="One place for the work of every tab", start_planned="2026-12-10", due="2026-12-20")
+                        purpose="One place for the work of every tab", origin="https://example.test/talks/deck-core", start_planned="2026-12-10", due="2026-12-20")
     project_client = make(OPERATOR_WRITER, level=Level.PROJECT, parent_id=goal, title="Deploy", owner=TIER_CLIENT,
-                          deliverable="the signed app", done_condition="The app runs on the phone", purpose="Put Deck in a hand", start_planned="2026-12-12", due="2026-12-24")
+                          deliverable="the signed app", done_condition="The app runs on the phone", purpose="Put Deck in a hand", origin="https://example.test/talks/deploy", start_planned="2026-12-12", due="2026-12-24")
     task_done = make(DECK_TAB, level=Level.TASK, parent_id=project_deck, title="Write the plan", assignee=TIER_DECK,
                      done_condition="The plan is in the repo", start_planned="2026-12-10", due="2026-12-15", estimate_hours=4.0, estimate_head_pct=0.04,
                      estimate_children_pct=0.07)
     item_service.start_item(database, DECK_TAB, task_done, "session-plan")
     item_service.record_actual(database, DECK_TAB, task_done, head_pct=0.05, children_pct=0.1, hours=3.5)
-    item_service.move_state(database, DECK_TAB, task_done, State.DONE, evidence="commit abc123")
+    item_service.move_state(database, DECK_TAB, task_done, State.DONE, evidence="commit abc1234")
     task_blocking = make(DECK_TAB, level=Level.TASK, parent_id=project_deck, title="Tables and rules", assignee=TIER_DECK,
                          done_condition="The tests pass", estimate_hours=8.0, estimate_head_pct=0.14, estimate_children_pct=0.35,
                          start_planned="2026-12-12", due="2026-12-13")

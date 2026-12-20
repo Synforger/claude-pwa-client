@@ -24,4 +24,6 @@ def open_book(book: str, *, folder: Path | None = None, clock: Clock = utc_now, 
 def open_declared(declaration: BookDeclaration, *, clock: Clock = utc_now, scale_source: ScaleSourceReader | None = None) -> DeckDatabase:
     """Open the book a declaration names, making the folders of its file and of its day's copies when they are not there."""
     (declaration.database_file.parent / BACKUP_FOLDER).mkdir(parents=True, exist_ok=True)
-    return DeckDatabase.open(declaration.database_file, clock=clock, scale_source=scale_source)
+    database = DeckDatabase.open(declaration.database_file, clock=clock, scale_source=scale_source)
+    database.use_company(declaration.boundary is not None)
+    return database

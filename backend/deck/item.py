@@ -23,7 +23,9 @@ class Item:
     (`<kind> <arguments>`, `rules/done_check_rules.py`) that says how the machine sees a request made for the operator is done: the backend of
     the machine that holds the book looks at it and closes the row when it holds. `since_last`, `now_state` and `outcomes` are the three sentences a question is asked
     with besides its recommendation and conclusion: what happened since the operator last touched it and why it is asked again, how things stand now, and for each
-    candidate (in the order of `candidates`) what the operator would see happen if they chose it. `tabs deck ask` writes them and no other write does."""
+    candidate (in the order of `candidates`) what the operator would see happen if they chose it. `tabs deck ask` writes them and no other write does. `origin` is where the row came
+    from, the proof of why it was made: a link to the conversation the operator said it in (Deck writes it for a row made from the operator's words) or the address of the meeting or thread
+    (the tab writes it); `for_whom` is who receives what a project makes. A task and a request that hold neither show the ones of the row above (`rules/why_of.py`)."""
 
     id: int | None = None
     level: Level = Level.TASK
@@ -72,6 +74,8 @@ class Item:
     since_last: str | None = None
     now_state: str | None = None
     outcomes: tuple[str, ...] = ()
+    origin: str | None = None
+    for_whom: str | None = None
 
     def with_changes(self, **changes: Any) -> Item:
         """A copy with the named fields replaced."""

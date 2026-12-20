@@ -65,7 +65,7 @@ def test_a_row_that_needs_a_human_answer_is_not_closed_provisional_without_the_o
 def test_a_done_provisional_row_leaves_its_bundle_and_the_record_says_it_stayed_provisional(database: DeckDatabase) -> None:
     ids = build_tree(database)
     first, second = provisional(database, ids, "first"), provisional(database, ids, "second")
-    done = item_service.move_state(database, ALPHA, first, State.DONE, evidence="commit abc")
+    done = item_service.move_state(database, ALPHA, first, State.DONE, evidence="commit abc https://example.test/proof")
     assert done.item.state is State.DONE and live(database) == {"day": [second]}
     last = [event for event in read_service.events_of(database, first) if event.kind is EventKind.STATE_CHANGED][-1]
     assert last.payload == {"from": "provisional", "to": "done", "kept_provisional": True}
@@ -76,7 +76,7 @@ def test_a_done_provisional_row_leaves_its_bundle_and_the_record_says_it_stayed_
 def test_a_bundle_whose_entries_are_all_closed_provisional_leaves_the_screen(database: DeckDatabase) -> None:
     ids = build_tree(database)
     first, second = provisional(database, ids, "first"), provisional(database, ids, "second")
-    item_service.move_state(database, ALPHA, first, State.DONE, evidence="commit abc")
+    item_service.move_state(database, ALPHA, first, State.DONE, evidence="commit abc https://example.test/proof")
     item_service.move_state(database, ALPHA, second, State.CANCELLED, reason="done elsewhere, taken back")
     assert live(database) == {}
     assert read_service.get_item(database, second).state is State.CANCELLED
@@ -87,14 +87,14 @@ def test_a_row_put_back_to_provisional_is_closed_the_same_way_and_leaves_the_new
     number = item_service.create_item(database, ALPHA, task(parent_id=ids["project"], title="was open", **ESTIMATES, **ACTUALS)).id or 0
     proposal_service.put_back(database, SAID, [number], proposal="back", words=WORDS, book="personal")
     assert live(database) == {"back": [number]}
-    item_service.move_state(database, ALPHA, number, State.DONE, evidence="commit abc")
+    item_service.move_state(database, ALPHA, number, State.DONE, evidence="commit abc https://example.test/proof")
     assert live(database) == {} and read_service.get_item(database, number).state is State.DONE
 
 
 def test_a_done_provisional_row_is_refused_to_a_tab_that_does_not_hold_it_and_nothing_is_written(database: DeckDatabase) -> None:
     ids = build_tree(database)
     number = provisional(database, ids, "first")
-    assert codes(lambda: item_service.move_state(database, BETA, number, State.DONE, evidence="x")) == ["not_the_closer:task"]
+    assert codes(lambda: item_service.move_state(database, BETA, number, State.DONE, evidence="x https://example.test/proof")) == ["not_the_closer:task"]
     assert codes(lambda: item_service.move_state(database, ALPHA, number, State.DONE)) == ["evidence_required"]
     assert read_service.get_item(database, number).state is State.PROVISIONAL and live(database) == {"day": [number]}
 
@@ -102,5 +102,5 @@ def test_a_done_provisional_row_is_refused_to_a_tab_that_does_not_hold_it_and_no
 def test_the_operator_may_close_a_provisional_row_too_and_a_done_one_can_be_taken_up_again(database: DeckDatabase) -> None:
     ids = build_tree(database)
     number = provisional(database, ids, "first")
-    item_service.move_state(database, HUMAN, number, State.DONE, evidence="seen")
+    item_service.move_state(database, HUMAN, number, State.DONE, evidence="seen https://example.test/proof")
     assert item_service.move_state(database, ALPHA, number, State.DOING).item.state is State.DOING and live(database) == {}

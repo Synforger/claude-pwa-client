@@ -38,6 +38,8 @@ RENAMED_TITLE = ("あとから書き換えた長い題名" * 5)[:TITLE_LENGTH]
 UNBROKEN_TITLE = ("UnbrokenTitleOfSixtyCharactersWithNoSpaceAnywhereInIt" * 2)[:TITLE_LENGTH]
 REWORDED_TEXT = ("あとから書き換えた長い完了条件です。" * 6)[:LONG_TEXT_LENGTH]
 LONG_TEXT = ("枠の中で折り返して読めるはずの長い文です。" * 5)[:LONG_TEXT_LENGTH]
+# A purpose of its own: a purpose that repeats the deliverable or the condition is refused (`purpose_restates`).
+LONG_PURPOSE = ("幅を試す。" * 30)[:LONG_TEXT_LENGTH]
 UNBROKEN_LABEL = "label-with-no-break-" + "x" * 20
 LONG_LABEL = ("長いラベル" * 6)[:30]
 
@@ -62,10 +64,10 @@ def build_long_sample(database: DeckDatabase) -> None:
     make = row_maker(database)
     goal = make(OPERATOR_WRITER, level=Level.GOAL, title=LONG_TITLE, deadline=_day(20), deadline_with=LONG_TEXT, due=_day(18),
                 done_condition=LONG_TEXT)
-    project = make(OPERATOR_WRITER, level=Level.PROJECT, parent_id=goal, title=UNBROKEN_TITLE, owner=TIER, deliverable=LONG_TEXT,
-                   done_condition=LONG_TEXT, purpose=LONG_TEXT, start_planned=_day(-2), due=_day(9))
-    other = make(OPERATOR_WRITER, level=Level.PROJECT, parent_id=goal, title=LONG_TITLE, owner=TIER, deliverable=LONG_TEXT, done_condition=LONG_TEXT,
-                 purpose=LONG_TEXT, due=_day(12))
+    project = make(OPERATOR_WRITER, level=Level.PROJECT, origin="https://example.test/talk", parent_id=goal, title=UNBROKEN_TITLE, owner=TIER, deliverable=LONG_TEXT,
+                   done_condition=LONG_TEXT, purpose=LONG_PURPOSE, start_planned=_day(-2), due=_day(9))
+    other = make(OPERATOR_WRITER, level=Level.PROJECT, origin="https://example.test/talk", parent_id=goal, title=LONG_TITLE, owner=TIER, deliverable=LONG_TEXT, done_condition=LONG_TEXT,
+                 purpose=LONG_PURPOSE, due=_day(12))
     todo = make(TAB_WITH_DEADLINE, level=Level.TASK, parent_id=project, title=LONG_TITLE, assignee=TIER, done_condition=LONG_TEXT, due=_day(0),
                 deadline=_day(3), deadline_with=LONG_TEXT, estimate_hours=6.0, estimate_head_pct=3.0, estimate_children_pct=8.0)
     unbroken = make(TAB, level=Level.TASK, parent_id=project, title=UNBROKEN_TITLE, assignee=TIER, done_condition=LONG_TEXT, due=_day(1))
@@ -83,7 +85,7 @@ def build_long_sample(database: DeckDatabase) -> None:
                 estimate_hours=2.0, estimate_head_pct=1.0, estimate_children_pct=1.0)
     item_service.start_item(database, TAB, done, "session-done")
     item_service.record_actual(database, TAB, done, head_pct=1.0, children_pct=1.0, hours=2.0)
-    item_service.move_state(database, TAB, done, State.DONE, evidence=LONG_TEXT)
+    item_service.move_state(database, TAB, done, State.DONE, evidence=f"{LONG_TEXT} https://example.test/proof")
     cancelled = make(TAB, level=Level.TASK, parent_id=other, title=LONG_TITLE, assignee=TIER, done_condition=LONG_TEXT, due=_day(5))
     item_service.move_state(database, OPERATOR_WRITER, cancelled, State.CANCELLED, reason=LONG_TEXT)
     make(TAB, level=Level.TASK, parent_id=other, title=UNBROKEN_TITLE, assignee=TIER, done_condition=LONG_TEXT, state=State.PROVISIONAL)  # a tab puts forward only a row that could be confirmed
@@ -108,7 +110,7 @@ def build_long_sample(database: DeckDatabase) -> None:
                      estimate_hours=2.0, estimate_head_pct=1.0, estimate_children_pct=1.0)
     item_service.start_item(database, TAB, asked_for, "session-asked")
     item_service.record_actual(database, TAB, asked_for, head_pct=1.0, children_pct=1.0, hours=2.0)
-    item_service.move_state(database, TAB, asked_for, State.DONE, evidence=LONG_TEXT)
+    item_service.move_state(database, TAB, asked_for, State.DONE, evidence=f"{LONG_TEXT} https://example.test/proof")
     # A tab rewrites the words of tasks it made itself: the operator is told of each, as a change to look at.
     for item_id, changes in ((unbroken, {"title": RENAMED_TITLE, "done_condition": REWORDED_TEXT}), (waiting, {"done_condition": REWORDED_TEXT}),
                              (doing, {"title": RENAMED_TITLE})):

@@ -19,12 +19,16 @@ from backend.deck.rules.proposal_rules import (BACK_TO, CANCEL, CHANGE_FIELDS, b
 from backend.deck.rules.question_rules import holds_asked_question
 from backend.deck.rules.confirm_rules import confirm_problems, open_below_problems
 from backend.deck.rules.state_moves import back_holder, back_problems
+from backend.deck.rules.why_end_rules import write_problems
 from backend.deck.service import item_service
 from backend.deck.service.proposal_attach import proposal_of, words_of
 from backend.deck.store import event_log, item_rows, proposal_rows
-from backend.deck.store.deck_database import DeckDatabase
+from backend.deck.store.deck_database import DeckDatabase, company_of
 from backend.deck.vocabulary import EventKind, NoticeKind, State, WriterKind
 from backend.deck.writer import Writer
+
+# The fields of a change entry that hold words the rules of why and end judge (a title, a done condition).
+WORDED_FIELDS = ("title", "done_condition")
 
 
 @dataclass(frozen=True, slots=True)
@@ -128,7 +132,7 @@ def propose_change(database: DeckDatabase, writer: Writer, item_id: int, changes
         if not problems and parent_not_found(connection, wanted):
             problems.append("not_found:parent")
         if not problems:
-            problems += written_problems(connection, item, {name: value for name, value in wanted.items() if name != CANCEL})
+            problems += written_problems(connection, item, {name: value for name, value in wanted.items() if name != CANCEL}, writer=writer)
         if not problems and not changes_left(ProposalEntry(0, 0, EntryKind.CHANGE, item_id, now, wanted), item):
             problems.append("proposal_no_change")
         if problems:
@@ -145,16 +149,20 @@ def propose_change(database: DeckDatabase, writer: Writer, item_id: int, changes
         return bundle, entry
 
 
-def written_problems(connection: sqlite3.Connection, item: Item, changes: Mapping[str, Any]) -> list[str]:
+def written_problems(connection: sqlite3.Connection, item: Item, changes: Mapping[str, Any], *, writer: Writer | None = None) -> list[str]:
     """What writing `changes` (the fields of a change entry, a new parent among them) over the open row `item` would be refused for, by the one function
-    that says what a confirming is refused for (`confirm_problems`): asked when a change is put forward, when it is decided, and by the pass over the books."""
+    that says what a confirming is refused for (`confirm_problems`): asked when a change is put forward, when it is decided, and by the pass over the books. The rules of why and end
+    (`write_problems`) are asked only of a tab's write, so only when a tab puts the change forward (`writer`): the operator's decision is never refused for them."""
     fields = {name: value for name, value in changes.items() if name in CHANGE_FIELDS}
     if not fields:
         return []
     parent_changed = "parent_id" in fields and fields["parent_id"] != item.parent_id
     parent_id = fields["parent_id"] if "parent_id" in fields else item.parent_id
     parent = item_rows.get(connection, parent_id) if parent_id is not None else None
-    return confirm_problems(item, parent, changes=fields, parent_changed=parent_changed)
+    after = item.with_changes(**{name: value for name, value in fields.items() if name in WORDED_FIELDS})
+    judged_as_tab = writer is not None and not writer.is_human
+    return list(dict.fromkeys([*confirm_problems(item, parent, changes=fields, parent_changed=parent_changed),
+                               *(write_problems(item, after, company_book=company_of(connection)) if judged_as_tab else [])]))
 
 
 def entry_problems(connection: sqlite3.Connection, entry: ProposalEntry | None, item: Item) -> list[str]:

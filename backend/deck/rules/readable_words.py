@@ -17,11 +17,11 @@ from typing import Iterable, Mapping
 # The number of a row, with the name of its book before it when there is one.
 _ROW_NUMBER = re.compile(r"(?<![A-Za-z0-9_#])(?:[A-Za-z][A-Za-z0-9_-]*)?#\d+(?!\d)")
 # A hash is lower case hexadecimal that holds at least one letter and one digit, not a part of a longer word or number (no `\b`: the letters of Japanese are word letters too).
-_HASH = re.compile(r"(?<![0-9A-Za-z])(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}(?![0-9A-Za-z])")
+HASH_PATTERN = re.compile(r"(?<![0-9A-Za-z])(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}(?![0-9A-Za-z])")
 _STOCKTAKING = re.compile(r"(?<![0-9A-Za-z])P\d+-\d+(?![0-9A-Za-z])")
 _SLIP = re.compile(r"(?<![0-9A-Za-z])(?:company|home)-\d{6}-\d+(?![0-9A-Za-z])")
 
-_KINDS = (_ROW_NUMBER, _HASH, _STOCKTAKING, _SLIP)
+_KINDS = (_ROW_NUMBER, HASH_PATTERN, _STOCKTAKING, _SLIP)
 
 
 def unreadable_words(text: str | None) -> list[str]:

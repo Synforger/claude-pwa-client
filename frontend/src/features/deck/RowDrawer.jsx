@@ -2,6 +2,7 @@
 // (`RowSummary.jsx`), then the conclusion, the recommendation and the candidates, the days, who asked and why, and the one button that decides by the recommendation. A row is shut at first; the rest of
 // the screen stays quiet and the operator opens the rows to look into. Used by the three kinds of row.
 
+import { originOf } from './originView.js'
 import RowForm from './RowForm.jsx'
 import RowSummary from './RowSummary.jsx'
 
@@ -23,6 +24,30 @@ function Field({ name, testid, children }) {
       <dt>{name}</dt>
       <dd>{children}</dd>
     </div>
+  )
+}
+
+/** The name of a field with the mark that it is the row above's, when it is. */
+const aboveMark = (row, name, text, t) => (row.fromAbove.includes(name) ? `${text} ${t('deck.from_above')}` : text)
+
+/** The three lines that say why the row is made: where it came from (a link), its purpose when it is not what the row asks with, and whom it is for. */
+function WhyFields({ row, t }) {
+  const origin = originOf(row.origin, t)
+  const forWhom = row.forWhom || (row.forOperator ? t('deck.assignee_operator') : '')
+  const purpose = row.shownPurpose && row.shownPurpose !== row.why ? row.shownPurpose : ''
+  return (
+    <>
+      {origin && (
+        <Field name={t('deck.turn_d_origin')} testid="deck-drawer-origin">
+          {origin.href
+            ? <a href={origin.href} {...(origin.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})} data-testid="deck-drawer-origin-link">{origin.text}</a>
+            : origin.text}
+          {row.fromAbove.includes('origin') && ` ${t('deck.from_above')}`}
+        </Field>
+      )}
+      {purpose && <Field name={t('deck.turn_d_purpose')} testid="deck-drawer-purpose">{aboveMark(row, 'purpose', purpose, t)}</Field>}
+      {forWhom && <Field name={t('deck.turn_d_for_whom')} testid="deck-drawer-for-whom">{aboveMark(row, 'for_whom', forWhom, t)}</Field>}
+    </>
   )
 }
 
@@ -48,6 +73,7 @@ export function RowDrawer({ row, counterpart, t, children }) {
         {days.length > 0 && <Field name={t('deck.turn_d_days')} testid="deck-drawer-days">{days.join(' · ')}</Field>}
         {counterpart?.name && <Field name={t('deck.turn_d_asked')} testid="deck-drawer-asked">{counterpart.name}</Field>}
         {row.why && <Field name={t('deck.turn_d_why')} testid="deck-drawer-why">{row.why}</Field>}
+        <WhyFields row={row} t={t} />
         {row.answer && <Field name={t('deck.turn_d_answer')} testid="deck-drawer-answer">{row.answer}</Field>}
         {row.evidence && <Field name={t('deck.turn_d_evidence')} testid="deck-drawer-evidence">{row.evidence}</Field>}
       </dl>

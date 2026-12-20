@@ -1,0 +1,31 @@
+# Sentences that name no place and no receiver: a done condition made only of these is refused (`done_condition_formal`).
+# One sentence for each line, as it is said; spaces and marks are not compared. A `*` stands for whoever says it (a few characters: the operator, the lead, a person's
+# name), so that no name is written here. A condition is formal when nothing is left of it once these sentences (and the little words that join them) are taken out.
+# A line that starts with # is a comment.
+*が済と言う
+*が済と言ったら
+*か*が済と言う
+*が確認する
+*が OK と言う
+下のタスクが全部済
+下の行が全部済
+下のタスクが全部済む
+下の行が全部済む
+下のタスクが全て済
+下の行が全て済
+中のタスクが全部済
+中の行が全部済
+子の行が全部済
+全部済
+全て済
+全部済む
+完了する
+完了
+終わる
+終了する
+済む
+済になる
+対応する
+対応済
+決まる
+決まっている

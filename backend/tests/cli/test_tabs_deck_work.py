@@ -69,7 +69,7 @@ def test_a_tab_makes_the_folder_of_a_task_writes_in_its_log_and_closes_it_with_t
     assert (code, err) == (0, "") and out.startswith("経緯に 1 件足しました")
     record = _run(call, capsys, "record", str(task))[1]
     assert "log.md  起きた事: made the door / 決め: one file / 次の 1 手: test it" in record
-    code, out, err = _run(call, capsys, "done", str(task), "--evidence", "commit abc\nmore")
+    code, out, err = _run(call, capsys, "done", str(task), "--evidence", "commit abc\nmore https://example.test/proof")
     assert (code, err) == (0, "") and "置き場の log.md に「済」の 1 件を足しました" in out
     assert "起きた事: 済: commit abc" in _run(call, capsys, "record", str(task))[1]
 

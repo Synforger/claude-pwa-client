@@ -23,7 +23,13 @@
                                              --assignee me|operator|<tier>|<tab>, --owner, --due, --deadline, --done-condition,
                                              --candidates a,b, --needs-human ... A value `@file` is the file's text.
                                              --request <text|@file> keeps the first words of a request as they were said (written
-                                             once, with the row; no later write changes it)
+                                             once, with the row; no later write changes it). A row made with --request (or on the operator's words) is given its origin by
+                                             Deck: the link to this conversation and the time. A row made from a meeting or a thread takes --origin <URL>; a project is refused
+                                             without an origin (`missing_field:origin`) and, in a book of a company, without --for-whom <who receives it> (`missing_field:for_whom`).
+                                             A task and a request show the origin, purpose and for-whom of the row above, and write their own only when they differ. A project's
+                                             purpose that only says its title, deliverable or done condition again is refused (these refusals are for a tab's writes only: what the operator writes on the screen is not refused) (`purpose_restates:<fields>`), and so is a done
+                                             condition that is only a form ("the operator says it is done", "everything below is done": `done_condition_formal`; say what is put where
+                                             and who receives it). Rows made before these rules are never refused for them: `mine` lists them under 決まりに合わない行
                                              What the operator does with their own hands (a request made for them) is made with no --recommendation and no --candidates
                                              (`operator_request_is_a_do`): `add subtask <title> --parent <task> --assignee operator --done-condition C --due D [--check ...]`.
                                              It stays on their your turn under "do" until they press "did it", the --check holds, or you close it with `done <id>`
@@ -56,7 +62,8 @@
                                              take a row up (this conversation is written in the record). A task or request is taken
                                              up only with its three estimates: written before with `set`, or given here
     tabs deck done <id> --evidence <text|@file> [--actual-head-pct %] [--actual-children-pct %] [--actual-hours H]
-                                             close a task or request, only with its three actuals: written before with `actual`, given here, or left out, when
+                                             close a task or request (the proof of a task names a place: a URL, a path, the hash of a commit or the number of a pull request,
+                                             `evidence_without_place`), only with its three actuals: written before with `actual`, given here, or left out, when
                                              they are counted from the cost records of the tab that took the row up; a row (a request: its task) that has a
                                              folder gets the entry `済: <the first line of the proof>` in its `log.md`
     tabs deck wait <id> | todo <id> | someday <id> | cancel <id> --reason <text>   move the state

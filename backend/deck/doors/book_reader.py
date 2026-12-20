@@ -1,4 +1,4 @@
-"""Reading a book into the rows the doors answer: every row with its labels, its marks and its place in the one order, the
+"""Reading a book into the rows the doors answer: every row with its labels, its marks, its why (`rules/why_of.py`) and its place in the one order, the
 path from the goal to a row, and a row's whole picture (its lines, totals and marks). Reads only. Used by `routes/deck.py`,
 `routes/deck_operator.py` and the pictures of the screens.
 """
@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from backend.deck.doors.row_view import link_json, row_json, totals_json
+from backend.deck.doors.row_view import link_json, row_json, totals_json, why_json
 from backend.deck.item import Item
 from backend.deck.refused import Refused
 from backend.deck.service import read_service
@@ -20,9 +20,12 @@ def read_rows(database: DeckDatabase, book: str) -> list[dict[str, Any]]:
     labels = read_service.labels_by_item(database)
     ranks = {item.id: place for place, item in enumerate(read_service.ordered_items(database))}
     done_times = read_service.done_times_of_all(database)
-    return [row_json(book, item, labels.get(item.id or 0, ()), marks.get(item.id or 0, ()), ranks.get(item.id),
-                     done_times.get(item.id or 0) if item.state is State.DONE else None)
-            for item in read_service.list_items(database)]
+    items = read_service.list_items(database)
+    by_id = {item.id: item for item in items}
+    return [{**row_json(book, item, labels.get(item.id or 0, ()), marks.get(item.id or 0, ()), ranks.get(item.id),
+                        done_times.get(item.id or 0) if item.state is State.DONE else None),
+             "why": why_json(item, by_id, company_book=database.is_company)}
+            for item in items]
 
 
 def path_of(item: Item, by_id: dict[int | None, Item]) -> list[dict[str, Any]]:

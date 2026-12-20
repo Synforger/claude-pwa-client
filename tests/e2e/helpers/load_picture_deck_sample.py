@@ -48,7 +48,7 @@ def build_picture_sample(database: DeckDatabase) -> None:
     """Fill an empty file (see the module docstring)."""
     make = lambda writer, **fields: item_service.create_item(database, writer, Item(**fields)).id or 0  # noqa: E731
     goal = make(OPERATOR_WRITER, level=Level.GOAL, title="目標: 絵を撮る", deadline=_day(GOAL_END_DAYS + 10), deadline_with="自分", due=_day(GOAL_END_DAYS), done_condition="絵が揃う")
-    project = make(OPERATOR_WRITER, level=Level.PROJECT, parent_id=goal, title="PJ: 絵の行", owner=DECK, deliverable="絵", done_condition="絵が揃う", purpose="形を見る",
+    project = make(OPERATOR_WRITER, level=Level.PROJECT, origin="https://example.test/talk", parent_id=goal, title="PJ: 絵の行", owner=DECK, deliverable="絵", done_condition="絵が揃う", purpose="形を見る",
                    start_planned=_day(-40), due=_day(PROJECT_END_DAYS))
 
     def task(title, writer=DECK_TAB, assignee=DECK, **fields):
@@ -83,7 +83,7 @@ def build_picture_sample(database: DeckDatabase) -> None:
     done = task("済んだ行", start_planned=_day(-12), due=_day(-3))
     item_service.start_item(database, DECK_TAB, done, "session-done")
     item_service.record_actual(database, DECK_TAB, done, head_pct=0.4, children_pct=0.8, hours=2.5)
-    item_service.move_state(database, DECK_TAB, done, State.DONE, evidence="commit abc")
+    item_service.move_state(database, DECK_TAB, done, State.DONE, evidence="commit abc1234")
 
 
 def main(argv: list[str]) -> int:

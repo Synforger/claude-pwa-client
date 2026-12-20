@@ -53,7 +53,7 @@ def _task(deck_env, assignee: str, book: str = "company", tab: str = "ses_compan
     goal = deck_env.screen.post("/deck/operator/items", json={"book": book, "fields": {
         "level": "goal", "title": "Goal", "deadline": "2099-12-31", "deadline_with": "the operator", "due": "2099-12-28", "done_condition": "shipped"}})
     project = deck_env.client.post("/deck/items", json={"tab": tab, "book": book, "operator_said": True, "fields": {
-        "level": "project", "parent_id": goal.json()["item"]["id"], "title": "Project", "owner": "me", "deliverable": "a repo",
+        "level": "project", "for_whom": "the team", "origin": "https://example.test/talk", "parent_id": goal.json()["item"]["id"], "title": "Project", "owner": "me", "deliverable": "a repo",
         "done_condition": "merged", "purpose": "to ship", "start_planned": "2099-12-01", "due": "2099-12-25"}})
     assert project.status_code == 200, project.json()
     return deck_env.client.post("/deck/items", json={"tab": tab, "book": book, "fields": {
@@ -103,7 +103,7 @@ def test_the_tier_the_row_names_reads_the_book_and_may_close_the_row(deck_env, s
     started = deck_env.client.post(f"/deck/items/company/{item}/state", json={"tab": "ses_secret", "to": "doing"})
     assert started.status_code == 200, started.json()
     assert started.json()["item"]["state"] == "doing"
-    other = deck_env.client.post(f"/deck/items/company/{item}/state", json={"tab": "ses_company", "to": "done", "evidence": "a commit"})
+    other = deck_env.client.post(f"/deck/items/company/{item}/state", json={"tab": "ses_company", "to": "done", "evidence": "a commit https://example.test/proof"})
     assert other.status_code == 403
 
 

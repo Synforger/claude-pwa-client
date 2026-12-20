@@ -12,7 +12,7 @@ from typing import Any, Sequence
 
 from backend.deck.doors.book_reader import path_of
 from backend.deck.doors.proposal_view import proposals_json
-from backend.deck.doors.row_view import row_json
+from backend.deck.doors.row_view import row_json, why_json
 from backend.deck.event import Event
 from backend.deck.item import Item
 from backend.deck.rules.answered_window import is_shown
@@ -55,9 +55,10 @@ def _events_by_row(database: DeckDatabase) -> dict[int, list]:
     return found
 
 
-def _entry(book: str, item: Item, labels: dict[int, Any], by_id: dict[int | None, Item], ranks: dict[int | None, int]) -> dict[str, Any]:
-    """The row as the screen reads it, with its way from the goal."""
-    return {"item": row_json(book, item, labels.get(item.id or 0, ()), rank=ranks.get(item.id)), "path": path_of(item, by_id)}
+def _entry(book: str, item: Item, labels: dict[int, Any], by_id: dict[int | None, Item], ranks: dict[int | None, int], *, company_book: bool) -> dict[str, Any]:
+    """The row as the screen reads it, with its way from the goal and its why (its origin, purpose and whom it is for, from the row above when it holds none)."""
+    return {"item": {**row_json(book, item, labels.get(item.id or 0, ()), rank=ranks.get(item.id)), "why": why_json(item, by_id, company_book=company_book)},
+            "path": path_of(item, by_id)}
 
 
 def _milestones_of(path: Sequence[dict[str, Any]], by_id: dict[int | None, Item], toward: dict[int, list[int]]) -> list[dict[str, Any]]:
@@ -148,7 +149,7 @@ def read_your_turn(books: Sequence[tuple[str, DeckDatabase]]) -> dict[str, Any]:
             if item.state is State.PROVISIONAL:
                 continue
             if _is_waiting_for_operator(item):
-                asked = _entry(name, item, labels, by_id, ranks)
+                asked = _entry(name, item, labels, by_id, ranks, company_book=database.is_company)
                 asked["kind"] = _kind_of(item)
                 asked["order_key"] = order_key(heads.get(item.id, NO_PLACE_HEAD), ranks.get(item.id), asked["item"])
                 asked["waiting_since"] = waiting_since(records.get(item.id or 0, ()), asked["item"]["created_at"])
@@ -157,7 +158,7 @@ def read_your_turn(books: Sequence[tuple[str, DeckDatabase]]) -> dict[str, Any]:
                 asked["last_touch"] = last_touch(records.get(item.id or 0, ()), records.get(item.parent_id or 0, ()))
                 open_rows.append(asked)
             elif item.id in answered_ids and (now is None or _answer_is_shown(item, records.get(item.id or 0, ()), now)):
-                answered.append({**_entry(name, item, labels, by_id, ranks), "dos": dos_under.get(item.id or 0, [])})
+                answered.append({**_entry(name, item, labels, by_id, ranks, company_book=database.is_company), "dos": dos_under.get(item.id or 0, [])})
         proposals.extend({**bundle, "last_touch": _bundle_touch(bundle, by_id, records)} for bundle in shown_proposals)
     open_rows.sort(key=lambda row: row["order_key"])
     answered.sort(key=lambda row: row["item"]["updated_at"], reverse=True)

@@ -95,7 +95,7 @@ def test_a_change_is_recorded_and_writes_nothing_until_the_operator_confirms_it(
 def test_a_cancel_and_a_new_parent_are_written_by_the_decision(database: DeckDatabase) -> None:
     ids = build_tree(database)
     other_project = item_service.create_item(database, HUMAN, task(level=item_service.Level.PROJECT, parent_id=ids["goal"], title="Other project",
-                                                                   owner="alpha", deliverable="d", done_condition="c", purpose="p")).id
+                                                                   owner="alpha", deliverable="d", done_condition="c", purpose="p", origin="https://example.test/talk")).id
     moved = item_service.create_item(database, ALPHA, task(parent_id=ids["project"], title="moves")).id
     gone = item_service.create_item(database, ALPHA, task(parent_id=ids["project"], title="goes")).id
     bundle, _ = proposal_service.propose_change(database, ALPHA, moved, {"parent_id": other_project}, proposal="tidy", words=words_of("belongs there"))

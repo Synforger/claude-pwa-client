@@ -13,6 +13,7 @@ from backend.deck.proposal import EntryKind, Proposal
 from backend.deck.rules.confirm_rules import confirm_problems
 from backend.deck.rules.proposal_rules import entry_is_live
 from backend.deck.rules.question_rules import form_problems, holds_asked_question
+from backend.deck.rules.why_end_rules import standing_problems
 from backend.deck.service import proposal_service
 from backend.deck.store import item_rows, proposal_rows
 from backend.deck.store.deck_database import DeckDatabase
@@ -65,7 +66,7 @@ def rows_off_the_rules(database: DeckDatabase) -> list[OffRule]:
                 continue
             if holds_asked_question(item) and (asked := _question_form_codes(item)):
                 found.append(OffRule(item, tuple(asked), item.counterpart_tab or holder_of(item), holder_of(item), QUESTION_WHERE))
-            codes = confirm_problems(item, items.get(item.parent_id))
+            codes = list(dict.fromkeys([*confirm_problems(item, items.get(item.parent_id)), *standing_problems(item, company_book=database.is_company)]))
             if not codes:
                 continue
             bundle = said_by.get(item.id) if item.state is State.PROVISIONAL else None

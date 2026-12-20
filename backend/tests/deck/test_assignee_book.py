@@ -48,7 +48,7 @@ def _company_task(deck_env, assignee: str = "me") -> int:
     goal = deck_env.screen.post("/deck/operator/items", json={"book": "company", "fields": {
         "level": "goal", "title": "Goal", "deadline": "2099-12-31", "deadline_with": "the operator", "due": "2099-12-28", "done_condition": "shipped"}})
     project = deck_env.client.post("/deck/items", json={**WRITER, "operator_said": True, "fields": {
-        "level": "project", "parent_id": goal.json()["item"]["id"], "title": "Project", "owner": "me", "deliverable": "a repo",
+        "level": "project", "for_whom": "the team", "origin": "https://example.test/talk", "parent_id": goal.json()["item"]["id"], "title": "Project", "owner": "me", "deliverable": "a repo",
         "done_condition": "merged", "purpose": "to ship", "start_planned": "2099-12-01", "due": "2099-12-25"}})
     return _add(deck_env, assignee, parent=project.json()["item"]["id"]).json()["item"]["id"]
 
@@ -99,7 +99,7 @@ def test_a_book_with_no_boundary_takes_any_tier_as_the_assignee(deck_env, agents
     goal = deck_env.screen.post("/deck/operator/items", json={"book": "personal", "fields": {
         "level": "goal", "title": "Goal", "deadline": "2099-12-31", "deadline_with": "the operator", "due": "2099-12-28", "done_condition": "shipped"}})
     project = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "operator_said": True, "fields": {
-        "level": "project", "parent_id": goal.json()["item"]["id"], "title": "Project", "owner": "me", "deliverable": "a repo",
+        "level": "project", "for_whom": "the team", "origin": "https://example.test/talk", "parent_id": goal.json()["item"]["id"], "title": "Project", "owner": "me", "deliverable": "a repo",
         "done_condition": "merged", "purpose": "to ship", "start_planned": "2099-12-01", "due": "2099-12-25"}})
     made = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
         "level": "task", "parent_id": project.json()["item"]["id"], "title": "Anywhere", "assignee": INSIDE, "done_condition": "x", "start_planned": "2099-12-01", "due": "2099-12-20"}})

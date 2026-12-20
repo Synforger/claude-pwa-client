@@ -55,7 +55,7 @@ def test_a_row_waits_no_more_once_everything_it_needed_is_done_or_cut(sample) ->
     for below in item_rows_below(database, rows.task_blocking):
         item_service.move_state(database, HUMAN, below, State.CANCELLED, reason="settled before the task is done")
     item_service.record_actual(database, writer, rows.task_blocking, head_pct=3.0, children_pct=9.0, hours=7.0)
-    item_service.move_state(database, writer, rows.task_blocking, State.DONE, evidence="merged")
+    item_service.move_state(database, writer, rows.task_blocking, State.DONE, evidence="merged https://example.test/proof")
     assert [item.id for item in read_service.ordered_items(database, today=TODAY)][-1] == rows.task_blocked
     outside = next(link for link in read_service.links_of(database, rows.task_blocked) if link.external_db)
     link_service.remove_link(database, writer, outside.id)

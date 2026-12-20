@@ -9,7 +9,7 @@ export default function SheetFields({ fields, t }) {
           <dt>{t(`deck.sheet_f_${key}`)}</dt>
           <dd data-scroll={scroll && lines.length > 0 ? '1' : undefined}>
             {lines.length === 0 ? <span className="deck-sheet-none">{t('deck.proposal_none')}</span> : lines.map((line, at) => (
-              <p key={at}>{typeof line === 'string' ? line : <a href={line.href} target="_blank" rel="noopener noreferrer" data-testid="deck-sheet-link">{line.text}</a>}</p>
+              <p key={at}>{typeof line === 'string' ? line : <a href={line.href} {...(line.external === false ? {} : { target: '_blank', rel: 'noopener noreferrer' })} data-testid="deck-sheet-link">{line.text}</a>}</p>
             ))}
           </dd>
         </div>

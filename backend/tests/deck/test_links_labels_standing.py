@@ -171,7 +171,7 @@ def standing_with_a_decision(database: DeckDatabase) -> tuple[legacy_standing.St
 def test_a_standing_row_with_an_open_row_below_cannot_be_closed_by_anyone(database: DeckDatabase, to: State) -> None:
     rows, _ = standing_with_a_decision(database)
     for item_id in (rows.goal_id, rows.project_id, rows.waiting_task_id):
-        assert codes(lambda: item_service.move_state(database, HUMAN, item_id, to, reason="r", evidence="e")) == ["permanent_cannot_close"]
+        assert codes(lambda: item_service.move_state(database, HUMAN, item_id, to, reason="r", evidence="e https://example.test/proof")) == ["permanent_cannot_close"]
         assert read_service.get_item(database, item_id).state not in (State.DONE, State.CANCELLED)
 
 
@@ -186,9 +186,9 @@ def test_the_standing_rows_are_cancelled_one_by_one_from_the_bottom_once_nothing
 def test_a_standing_project_and_task_that_nothing_is_open_under_may_be_done(database: DeckDatabase) -> None:
     rows = legacy_standing.ensure_standing_rows(database, ALPHA, tab_name="deck", tier_id="alpha")
     item_service.move_state(database, HUMAN, rows.goal_id, State.TODO)
-    assert codes(lambda: item_service.move_state(database, HUMAN, rows.project_id, State.DONE, evidence="e")) == ["permanent_cannot_close"]
-    assert item_service.move_state(database, HUMAN, rows.waiting_task_id, State.DONE, evidence="e").item.state is State.DONE
-    assert item_service.move_state(database, HUMAN, rows.project_id, State.DONE, evidence="e").item.state is State.DONE
+    assert codes(lambda: item_service.move_state(database, HUMAN, rows.project_id, State.DONE, evidence="e https://example.test/proof")) == ["permanent_cannot_close"]
+    assert item_service.move_state(database, HUMAN, rows.waiting_task_id, State.DONE, evidence="e https://example.test/proof").item.state is State.DONE
+    assert item_service.move_state(database, HUMAN, rows.project_id, State.DONE, evidence="e https://example.test/proof").item.state is State.DONE
 
 
 def test_a_closed_row_below_is_not_an_open_row_and_a_hidden_one_is_not_read(database: DeckDatabase) -> None:

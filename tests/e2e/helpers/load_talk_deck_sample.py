@@ -37,13 +37,13 @@ def build_talk_sample(database: DeckDatabase, tabs: list[str]) -> None:
     """Fill an empty file: one question for each of `tabs`, in this order."""
     make = row_maker(database)
     goal = make(OPERATOR_WRITER, level=Level.GOAL, title="会話へ行ける", deadline=_day(20), deadline_with="自分", due=_day(18), done_condition="押せば会話に移る")
-    project = make(OPERATOR_WRITER, level=Level.PROJECT, parent_id=goal, title="会話の口", owner=TIER, deliverable="口", done_condition="動く",
+    project = make(OPERATOR_WRITER, level=Level.PROJECT, origin="https://example.test/talk", parent_id=goal, title="会話の口", owner=TIER, deliverable="口", done_condition="動く",
                    purpose="話せる", due=_day(14))
     task = make(OPERATOR_WRITER, level=Level.TASK, parent_id=project, title="押したら移る", assignee=TIER, done_condition="移る", due=_day(5))
     for number, tab in enumerate(tabs, start=1):
         writer = Writer(WriterKind.TAB, tab, tier=TIER)
         make(writer, level=Level.SUBTASK, parent_id=task, title=f"問い {number}", assignee=OPERATOR, counterpart_tab=tab, needs_human=False,
-             due=_day(1), conclusion=f"問い {number} の結論", recommendation="はい", candidates=("はい", "いいえ"), done_condition="決まる")
+             due=_day(1), conclusion=f"問い {number} の結論", recommendation="はい", candidates=("はい", "いいえ"), done_condition="操作者の答えが行に書かれる")
     if len(tabs) >= ASKING_TAB_NUMBER:
         asking = make(OPERATOR_WRITER, level=Level.TASK, parent_id=project, title="席を買う", assignee=TIER, done_condition="買う", due=_day(6))
         question_service.ask_item(database, Writer(WriterKind.TAB, tabs[ASKING_TAB_NUMBER - 1], tier=TIER), asking, question="どの席を買いますか", recommendation="小さい方",

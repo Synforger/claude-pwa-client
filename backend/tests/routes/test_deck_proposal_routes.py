@@ -218,7 +218,7 @@ def test_a_tab_decides_on_the_operators_last_words_and_one_entry_at_a_time(deck_
 def test_a_decision_on_the_operators_words_writes_the_recorded_changes_and_the_new_parent(deck_env, monkeypatch):
     ids = make_tree(deck_env)
     other = deck_env.screen.post("/deck/operator/items", json={"book": "personal", "fields": {
-        "level": "project", "parent_id": ids["goal"], "title": "Other", "owner": "me", "deliverable": "x", "done_condition": "y", "purpose": "z", "start_planned": "2099-12-01", "due": "2099-12-25"}}).json()["item"]
+        "level": "project", "for_whom": "the team", "origin": "https://example.test/talk", "parent_id": ids["goal"], "title": "Other", "owner": "me", "deliverable": "x", "done_condition": "y", "purpose": "z", "start_planned": "2099-12-01", "due": "2099-12-25"}}).json()["item"]
     put = deck_env.client.post("/deck/proposals/personal/changes", json={
         "tab": "ses_deck", "item_id": ids["task"], "changes": {"title": "Renamed", "parent_id": other["id"]}, "proposal": "move", "reason": "belongs there", **TEXTS})
     assert put.status_code == 200, put.text
@@ -326,7 +326,7 @@ def test_a_provisional_row_is_closed_in_its_state_without_the_operators_words_an
     monkeypatch.setattr("backend.routes.deck.operator_quote_is_said", lambda tab, quote: True)
     assert _back(deck_env, [ids["task"]], operator_quote="put them all back").status_code == 200
     (bundle,) = _proposals(deck_env)
-    done = deck_env.client.post(f"/deck/items/personal/{ids['task']}/state", json={"tab": "ses_deck", "to": "done", "evidence": "shipped"})
+    done = deck_env.client.post(f"/deck/items/personal/{ids['task']}/state", json={"tab": "ses_deck", "to": "done", "evidence": "shipped https://example.test/proof"})
     assert done.status_code == 200, done.text
     assert _states(deck_env)["Task"] == "done" and bundle["name"] == "back" and _proposals(deck_env) == []
 
@@ -334,7 +334,7 @@ def test_a_provisional_row_is_closed_in_its_state_without_the_operators_words_an
 def test_a_closed_row_refuses_the_whole_call_and_says_every_row_and_the_words(deck_env, monkeypatch):
     ids = make_tree(deck_env)
     monkeypatch.setattr("backend.routes.deck.operator_quote_is_said", lambda tab, quote: True)
-    done = deck_env.client.post(f"/deck/items/personal/{ids['task']}/state", json={"tab": "ses_deck", "to": "done", "evidence": "shipped"})
+    done = deck_env.client.post(f"/deck/items/personal/{ids['task']}/state", json={"tab": "ses_deck", "to": "done", "evidence": "shipped https://example.test/proof"})
     assert done.status_code == 200, done.text
     refused = _back(deck_env, [ids["task"], ids["project"]], operator_quote="put them all back")
     assert _codes(refused) == ["back_row_closed"] and refused.json()["detail"]["params"]["rows"] == {"back_row_closed": [f"personal#{ids['task']}"]}
