@@ -8,11 +8,18 @@ runs:
   using: composite
   steps:
     # uv provides the Python of .python-version; `task ci` installs the node dependencies from the lockfiles
-    # (install:frontend and install:contracts).
+    # (install:frontend and install:contracts). The caches are keyed by the lockfiles, so a run whose locks did not
+    # change takes the Python, the wheels and the pnpm store from the cache instead of downloading them.
     - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+      with:
+        cache-dependency-glob: uv.lock
+        cache-python: true
     - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
       with:
         version: 11
+        standalone: true
+        cache: true
+        cache_dependency_path: '**/pnpm-lock.yaml'
     - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
       with:
         node-version: '24'
