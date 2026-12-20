@@ -3,24 +3,16 @@
 // (a due day only, a start day only), of one day or of no day has a small tag that says what its shape stands for; a row of no day has no bar, and its tag stands at
 // the head of the days.
 // With `inline` (a narrow view with no title column) the title moves into the days: beside the bar (to its right, or to its left in the right half of the
-// days), with the tag of the row after it, and moves with the bar as the days scroll; a row with no bar has it at today's line.
+// days; a bar that runs most of the way across carries it on itself, ganttInline.js), with the tag of the row after it, and moves with the bar as the days
+// scroll; a row with no bar has it at today's line. The title and its tag are one label that stands in a holder as wide as the days of the row, after a space
+// (`lead`, or `fill` and `tail` for a label before its bar) that puts it by its bar: that way the label can be held at the edge of what is seen (Gantt.css).
 
 import GanttBar from './GanttBar.jsx'
 import GanttTitle from './GanttTitle.jsx'
+import { inlinePlace } from './ganttInline.js'
 import { rowLabel, tagText } from './ganttLabel.js'
 
-/** Where the title of a row stands among the days when it is written beside the bar: its side and the place of the day it is set against. */
-function inlinePlace(row, range) {
-  const { bar } = row
-  if (!bar) return { side: 'after', at: range.todayAt, edge: null }
-  if (bar.edge === 'before') return { side: 'after', at: 0, edge: 'before' }
-  if (bar.edge === 'after') return { side: 'before', at: range.days.length - 1, edge: 'after' }
-  // A bar that fills the left of the days leaves no room there: the title goes to its right, past the days where it must, and the days scroll to it.
-  if (bar.tagSide === 'before' && bar.from >= 2) return { side: 'before', at: bar.from, edge: null }
-  return { side: 'after', at: bar.to, edge: null }
-}
-
-export default function GanttRow({ row, range, inline, today, toggle, picked, onPick, t }) {
+export default function GanttRow({ row, range, inline, zoom = 1, viewPx = 0, today, toggle, picked, onPick, t }) {
   const { bar, span, kind } = row
   const label = rowLabel(row, today, t)
   const tag = tagText(row, today, t)
@@ -35,7 +27,7 @@ export default function GanttRow({ row, range, inline, today, toggle, picked, on
       {tag}
     </span>
   )
-  const place = inline ? inlinePlace(row, range) : null
+  const place = inline ? inlinePlace(row, range, shown ? tag : '', viewPx, zoom) : null
   return (
     <div
       className={`deck-gantt-row deck-gantt-row-${kind}${row.node.isWay ? ' deck-list-way' : ''}`}
@@ -54,9 +46,14 @@ export default function GanttRow({ row, range, inline, today, toggle, picked, on
             data-testid="deck-gantt-inline"
             data-side={place.side}
           >
-            {place.side === 'before' && tagNode}
-            <GanttTitle row={row} label={label} toggle={toggle} picked={picked} onPick={onPick} inline t={t} />
-            {place.side === 'after' && tagNode}
+            {place.side === 'before' && <i className="deck-gantt-inline-fill" aria-hidden="true" />}
+            {place.side !== 'before' && <i className="deck-gantt-inline-lead" aria-hidden="true" />}
+            <span className="deck-gantt-inline-label">
+              {place.side === 'before' && tagNode}
+              <GanttTitle row={row} label={label} toggle={toggle} picked={picked} onPick={onPick} inline t={t} />
+              {place.side !== 'before' && tagNode}
+            </span>
+            {place.side === 'before' && <i className="deck-gantt-inline-tail" aria-hidden="true" />}
           </span>
         ) : tagNode}
         {bar && bar.deadlineAt !== null && (

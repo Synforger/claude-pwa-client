@@ -50,7 +50,7 @@ npm test
 ### Runs in CI
 
 The full set runs on GitHub as the workflow `.github/workflows/e2e.yml`, in both projects: on the pull request that
-promotes the base branch into `main`, and by hand (`gh workflow run e2e.yml --ref <branch>`). The browser is an axis of
+promotes the base branch into `main` from a `release/v<version>` branch; any other pull request into `main` skips it, and it is not started by hand. The browser is an axis of
 the matrix, so the jobs `e2e (chromium <shard>)` and `e2e (webkit <shard>)` each show their own time; every project is
 split over 4 shards, each on a runner of its own, and a shard that fails keeps its Playwright report and test results as
 the artifact `playwright-report-<project>-<shard>` for 14 days. A pull request into the base branch and a push do not run
