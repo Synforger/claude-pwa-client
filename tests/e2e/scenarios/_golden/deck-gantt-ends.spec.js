@@ -11,8 +11,6 @@ import { openClient } from '../../helpers/pwa.js'
 const SID = 'ses_e2echatgld'
 const WIDTHS = [390, 1280]
 const HEIGHT = 844
-// The widest the list is when the gantt counts it narrow (ganttNarrow.js NARROW_MAX_PX).
-const NARROW_MAX_PX = 680
 
 const byId = (page, testid) => page.locator(`[data-testid=${testid}]`)
 const rowOf = (page, title) => page.locator('[data-testid=deck-gantt-row]').filter({ has: page.locator('[data-testid=deck-gantt-pick]', { hasText: new RegExp(`^${title}$`) }) })
@@ -88,22 +86,15 @@ test.describe('golden: the gantt draws a row of one end', () => {
       await expect(shapeOf('Start only, ahead')).toHaveAttribute('data-shape', 'open')
       expect((await boxOf(shapeOf('Start only, ahead'))).left).toBeGreaterThan((await dayBox(0)).right)
 
-      // No day at all: no bar. A wide view keeps its tag in view at the head of the days while they are moved to their end; a narrow view has no title column and writes the
-      // title with the tag at today's line (G15), where they move with the days.
+      // No day at all: no bar, and a tag that stays in view at the head of the days while they are moved to their end.
       await expect(rowOf(page, 'No days').locator('[data-testid=deck-gantt-bar], [data-testid=deck-gantt-edge]')).toHaveCount(0)
       await expect(tagOf('No days')).toHaveAttribute('data-tag', 'none')
       const frame = await boxOf(byId(page, 'deck-gantt-scroll'))
-      if (width <= NARROW_MAX_PX) {
+      for (const scroll of ['start', 'end']) {
+        await byId(page, 'deck-gantt-scroll').evaluate((region, to) => { region.scrollLeft = to === 'end' ? region.scrollWidth : 0 }, scroll)
         const tag = await boxOf(tagOf('No days'))
-        expect(tag.left, 'the tag of a row of no day stands at today\'s line').toBeGreaterThanOrEqual((await dayBox(0)).left - 1)
-        expect(tag.right, 'the tag of a row of no day, the days at their start').toBeLessThanOrEqual(frame.right + 1)
-      } else {
-        for (const scroll of ['start', 'end']) {
-          await byId(page, 'deck-gantt-scroll').evaluate((region, to) => { region.scrollLeft = to === 'end' ? region.scrollWidth : 0 }, scroll)
-          const tag = await boxOf(tagOf('No days'))
-          expect(tag.left, `the tag of a row of no day, the days at their ${scroll}`).toBeGreaterThanOrEqual(frame.left)
-          expect(tag.right, `the tag of a row of no day, the days at their ${scroll}`).toBeLessThanOrEqual(frame.right + 1)
-        }
+        expect(tag.left, `the tag of a row of no day, the days at their ${scroll}`).toBeGreaterThanOrEqual(frame.left)
+        expect(tag.right, `the tag of a row of no day, the days at their ${scroll}`).toBeLessThanOrEqual(frame.right + 1)
       }
 
       expect(await findOverflows(page), `what sticks out of its frame at ${width} px`).toEqual([])

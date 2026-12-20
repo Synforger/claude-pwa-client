@@ -236,7 +236,7 @@ describe('what each row shows', () => {
 
   it('folds the subtasks into one line with their number, how many wait for the operator and the first question', async () => {
     await show()
-    expect(textOf('Tables and rules', 'deck-list-count')).toBe('2 requests')
+    expect(textOf('Tables and rules', 'deck-list-count')).toBe('Requests: 2')
     expect(textOf('Tables and rules', 'deck-list-your-turn')).toBe('Your turn 1')
     expect(textOf('Tables and rules', 'deck-list-question')).toBe('“Where do the books live?”')
     expect(within(rowOf('Release notes')).queryByTestId('deck-list-count')).toBeNull()

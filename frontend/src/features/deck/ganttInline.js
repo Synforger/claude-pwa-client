@@ -1,6 +1,7 @@
 // Where the title of a row stands among the days when a narrow view writes it beside the bar (no title column). A title never leaves the days: it has the
 // room of the columns on one side of the bar, and a bar that leaves no side room enough for it (it runs most of the way across the days) carries its title on itself.
-// No screen, no request.
+// A title is also always read: the CSS holds it at the edge of what is seen (the left edge, and the right edge too for a title before its bar) when the days are moved
+// past its place, and on the first screen a title after its bar is not set where it would stand beyond the right edge. No screen, no request.
 
 // The width a title takes at the most: `max-width: 12em` of `.deck-gantt-inline .deck-gantt-title-text` at 12px.
 const TITLE_MAX_PX = 144
@@ -14,6 +15,8 @@ const TAG_CHROME_PX = 14
 const GAP_PX = 6
 // The least a title gets beside a bar before it is carried on the bar instead: a title cut shorter than this does not tell one row from another.
 const TITLE_MIN_PX = 80
+// The least of a title after its bar that is to be seen on the first screen: its name tag and some of its words.
+const SEEN_MIN_PX = 120
 
 const isWide = (char) => char.charCodeAt(0) >= 0x2e80
 
@@ -38,15 +41,17 @@ export function leastPx(title, tag) {
 
 /**
  * Where the title of a row stands: `side` `after` (from the day after the bar's last) or `before` (ending at the bar's first), `at` the place of the day it is set
- * against, or `over` (on the bar, held at the left of what is seen while the bar lasts, `from` and `to` its places).
+ * against, or `over` (on the bar, from its first day, `from` and `to` its places).
  * A side is taken when its columns, at the least width of a day, hold the title whole; failing that the side that holds the most, when it holds the least a title
- * may be cut down to; failing that, the bar.
+ * may be cut down to; failing that, the bar. A side after the bar is not taken when its title would stand beyond what the first screen shows (`viewPx` wide, 0 when it is
+ * not measured), since that is where the title is not seen: a title before its bar is held at the right edge by the CSS, one on the bar at the left.
  * @param {import('./ganttRows.js').GanttRow} row
  * @param {ReturnType<import('./ganttRange.js').rangeOf>} range
  * @param {string} tag the words of the row's tag
+ * @param {number} viewPx the width of what is seen of the days at the first, 0 when it is not known
  * @returns {{ side: 'after' | 'before' | 'over', at: number, from?: number, to?: number, edge: 'before' | 'after' | null }}
  */
-export function inlinePlace(row, range, tag) {
+export function inlinePlace(row, range, tag, viewPx = 0) {
   const { bar } = row
   if (!bar) return { side: 'after', at: range.todayAt, edge: null }
   if (bar.edge === 'before') return { side: 'after', at: 0, edge: 'before' }
@@ -54,11 +59,15 @@ export function inlinePlace(row, range, tag) {
   const lastAt = range.days.length - 1
   const room = { after: (lastAt - bar.to) * range.dayPx, before: bar.from * range.dayPx }
   const at = { after: bar.to, before: bar.from }
+  // The days are as wide as the view where the view is wider than their least width.
+  const dayPx = Math.max(range.dayPx, viewPx / range.days.length)
+  const seen = (side) => side === 'before' || viewPx <= 0 || (bar.to + 1) * dayPx + GAP_PX + SEEN_MIN_PX <= viewPx
   const order = bar.tagSide === 'before' ? ['before', 'after'] : ['after', 'before']
   const wanted = wantedPx(row.item.title, tag)
-  const whole = order.find((side) => room[side] >= wanted)
+  const whole = order.find((side) => room[side] >= wanted && seen(side))
   if (whole) return { side: whole, at: at[whole], edge: null }
-  const most = order.reduce((best, side) => (room[side] > room[best] ? side : best))
-  if (room[most] >= leastPx(row.item.title, tag)) return { side: most, at: at[most], edge: null }
+  const usable = order.filter(seen)
+  const most = usable.reduce((best, side) => (best === null || room[side] > room[best] ? side : best), null)
+  if (most && room[most] >= leastPx(row.item.title, tag)) return { side: most, at: at[most], edge: null }
   return { side: 'over', at: bar.from, from: bar.from, to: bar.to, edge: null }
 }

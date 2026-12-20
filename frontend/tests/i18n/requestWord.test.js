@@ -11,6 +11,15 @@ describe('the word the screens use for the level under a task', () => {
     }
   })
 
+  it('is right for one request as for many: a count is not put before a plural noun (there is no plural form in a sentence)', () => {
+    for (const key of ['deck.list_subs_count', 'deck.kanban_subs']) {
+      for (const count of [0, 1, 2]) {
+        const text = en[key].replace('{count}', String(count))
+        expect(text, `${key} for ${count}`).not.toMatch(/\d requests\b/i)
+      }
+    }
+  })
+
   it('leaves "sub", "subtask" and "サブ" out of every sentence of Deck', () => {
     const found = []
     for (const [lang, dict] of [['ja', ja], ['en', en]]) {

@@ -1,4 +1,4 @@
-// Whether the gantt stands in a narrow view (the list's own width, as the CSS's `@container (max-width: 680px)` reads it), and the choice the operator keeps on
+// Whether the gantt stands in a narrow view (the list's own width, as the CSS's `@container (max-width: 680px)` reads it) and how wide that is, and the choice the operator keeps on
 // this device of showing the title column there. A narrow view with no column writes each row's title beside its bar (see GanttRow.jsx).
 
 import { useCallback, useLayoutEffect, useState } from 'react'
@@ -14,15 +14,20 @@ const contentWidth = (element) => {
   return element.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0)
 }
 
-/** Whether the element in `ref` is narrow now and as its width changes; an element that is not measured (width 0) is not narrow. */
-export function useIsNarrow(ref) {
-  const [narrow, setNarrow] = useState(false)
+/**
+ * Whether the element in `ref` is narrow now and as its width changes, and how wide it is (`viewPx`, what a title beside a bar is placed against); an element that is
+ * not measured (width 0) is not narrow.
+ * @returns {{ narrow: boolean, viewPx: number }}
+ */
+export function useNarrowView(ref) {
+  const [view, setView] = useState({ narrow: false, viewPx: 0 })
   useLayoutEffect(() => {
     const element = ref.current
     if (!element) return undefined
     const measure = () => {
       const width = contentWidth(element)
-      setNarrow(width > 0 && width <= NARROW_MAX_PX)
+      const narrow = width > 0 && width <= NARROW_MAX_PX
+      setView((was) => (was.narrow === narrow && was.viewPx === width ? was : { narrow, viewPx: width }))
     }
     measure()
     if (typeof ResizeObserver === 'undefined') return undefined
@@ -30,7 +35,7 @@ export function useIsNarrow(ref) {
     observer.observe(element)
     return () => observer.disconnect()
   }, [ref])
-  return narrow
+  return view
 }
 
 /** → `[shown, set]`: whether the operator chose the title column in a narrow view, kept on this device. */

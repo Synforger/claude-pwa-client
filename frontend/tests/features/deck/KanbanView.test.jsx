@@ -135,7 +135,7 @@ describe('a card', () => {
     expect(card.getByTestId('deck-list-deadline').textContent).toBe('⚑ 12/14')
     expect(card.getByTestId('deck-kanban-mark').getAttribute('data-mark')).toBe('date_soon')
     const subs = within(cardOf('Tables and rules'))
-    expect(subs.getByTestId('deck-kanban-sub-count').textContent).toBe('▸ 3 requests')
+    expect(subs.getByTestId('deck-kanban-sub-count').textContent).toBe('▸ Requests: 3')
     expect(subs.getByTestId('deck-kanban-your-turn').textContent).toBe('Your turn 1')
     expect(within(cardOf('Doors for the tabs')).queryByTestId('deck-kanban-subs')).toBeNull()
   })
@@ -149,7 +149,7 @@ describe('a card', () => {
     expect(within(sub).getByTestId('deck-kanban-parent').textContent).toBe('Tables and rules')
     expect(sub.getAttribute('data-level')).toBe('subtask')
     expect(cardTitles('doing')).toContain('Write the migration')
-    expect(within(cardOf('Tables and rules')).getByTestId('deck-kanban-sub-count').textContent).toBe('▸ 3 requests')
+    expect(within(cardOf('Tables and rules')).getByTestId('deck-kanban-sub-count').textContent).toBe('▸ Requests: 3')
     expect(cardOf('Spend on the extra seat?')).toBeUndefined()
   })
 

@@ -55,6 +55,17 @@ describe('where the title of a row stands among the days', () => {
     expect(inlinePlace(rowOf('Past both edges', -30, 120), range, '')).toMatchObject({ side: 'over', from: 0, to: 90 })
   })
 
+  it('does not set a title after its bar where the first screen does not show it', () => {
+    // a bar from the 7th place to the 40th is in the left half, so the title would go after it, from 330 px on: beyond a view 390 px wide (the least seen is 120 px)
+    const place = (viewPx) => inlinePlace(rowOf('A bar in the left half', 0, 33), range, '', viewPx)
+    expect(place(0)).toMatchObject({ side: 'after', at: 40 })
+    expect(place(390)).toMatchObject({ side: 'over', from: 7, to: 40 })
+    // with room before the bar, the title goes there: it is held at the right edge of what is seen
+    expect(inlinePlace(rowOf('A bar with room before it', 23, 33), range, '', 390)).toMatchObject({ side: 'before', at: 30 })
+    // a view as wide as the days shows the place after the bar
+    expect(inlinePlace(rowOf('A bar in the left half', 0, 33), range, '', 728)).toMatchObject({ side: 'after', at: 40 })
+  })
+
   it('never has a title run past the days: the columns of a side are held by the least width of a day', () => {
     for (let start = -7; start <= 80; start += 3) {
       for (let length = 0; length <= 60; length += 6) {

@@ -97,6 +97,17 @@ test.describe('golden: what the pictures of the Deck screens showed wrong', () =
       expect(await pick.evaluate((button) => button.scrollHeight - button.clientHeight), `how much of "${title}" is cut off below`).toBeLessThanOrEqual(1)
       expect((await boxOf(ganttRow(page, title))).height, `the height of the row of "${title}"`).toBeLessThanOrEqual(rowHeight + 1)
     }
+    // Whatever the days show, the first screen and the days moved to their end, the title of every row is seen (a title is held at the edge of what is seen, or stands
+    // beside its bar there): no row looks empty because its title stands beyond an edge.
+    for (const scroll of ['start', 'end']) {
+      await byId(page, 'deck-gantt-scroll').evaluate((region, to) => { region.scrollLeft = to === 'end' ? region.scrollWidth : 0 }, scroll)
+      await takePicture(page, testInfo, `gantt-titles-390-${scroll}.png`)
+      const unseen = await page.locator('[data-testid=deck-gantt-pick]').evaluateAll((picks) => {
+        const frame = document.querySelector('[data-testid=deck-gantt-scroll]').getBoundingClientRect()
+        return picks.map((pick) => { const box = pick.getBoundingClientRect(); return [pick.textContent, Math.round(Math.min(box.right, frame.right) - Math.max(box.left, frame.left))] }).filter(([, seen]) => seen < 40)
+      })
+      expect(unseen, `the titles seen less than 40 px of, the days at their ${scroll}`).toEqual([])
+    }
     expect(await findOverflows(page), 'what sticks out of its frame at 390 px').toEqual([])
   })
 
