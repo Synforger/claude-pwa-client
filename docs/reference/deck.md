@@ -723,9 +723,9 @@ tabs deck done <番号> --evidence <文か @file> --actual-head-pct <%> --actual
 | `vm_stopped` | VM の名前か UUID | `utmctl status <引数>` が `stopped` |
 | `process_gone` | pid を書いた file の path (絶対か `~/`) | file が無いか、 その pid の process が居ない |
 | `port_closed` | port (1〜65535) | その port で LISTEN が居ない (`lsof`) |
-| `branch_gone` | repo の path (絶対か `~/`)・枝の名前 | repo にその枝が無い (local と `origin` の両方) |
+| `branch_gone` | repo の path (絶対か `~/`)・枝の名前 | repo にその枝が手元の参照で無い (`refs/heads/<枝>` と、 `origin` の追跡 `refs/remotes/origin/<枝>` の両方) |
 
-引数は list で `subprocess` に渡し、 shell は通しません。 空白を含む引数は引用符で囲みます。 `-` で始まる引数は断ります。 種類の外の語・引数の数の違い・形の違いは、 書く時に `invalid_check:<unknown_kind|argument_count|argument_form|unreadable>` で断り、 依頼でない行への確かめは `invalid_check:operator_request_only` で断ります (`backend/deck/rules/done_check_rules.py`)。
+引数は list で `subprocess` に渡し、 shell は通しません。 `branch_gone` は網には出ず、 手元の参照だけを見ます (`origin` の追跡は、 器の更新が 10 分ごとに取り込みます)。 git には `-c core.fsmonitor=false -c core.hooksPath=/dev/null` を付け、 環境に `GIT_CONFIG_NOSYSTEM=1`・`GIT_TERMINAL_PROMPT=0` を渡して、 repo の設定で命令が走らないようにします。 `process_gone` は pid の file の頭の 64 byte だけを読み、 判定の文 (log と証拠) には pid の数だけを書いて、 file の中身は書きません。 空白を含む引数は引用符で囲みます。 `-` で始まる引数は断ります。 種類の外の語・引数の数の違い・形の違いは、 書く時に `invalid_check:<unknown_kind|argument_count|argument_form|unreadable>` で断り、 依頼でない行への確かめは `invalid_check:operator_request_only` で断ります (`backend/deck/rules/done_check_rules.py`)。
 
 **見回り** (`backend/deck/check_loop.py`) は、 backend の起動の 60 秒後に 1 回、 その後 10 分ごとに、 この機械が持つ帳面の開いた依頼 (仮の行は見ません) を見ます (新しい常駐は足さず、 backend の自分の loop で回ります)。 別の機械で作られた依頼は、 その機械の backend だけが見ます。
 

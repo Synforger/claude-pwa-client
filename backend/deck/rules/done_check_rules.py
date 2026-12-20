@@ -19,10 +19,19 @@ BRANCH_GONE = "branch_gone"
 ARGUMENT_COUNTS: dict[str, int] = {VM_STOPPED: 1, PROCESS_GONE: 1, PORT_CLOSED: 1, BRANCH_GONE: 2}
 # What `utmctl status` prints for a machine that is off.
 VM_STOPPED_WORD = "stopped"
+# How much of what `utmctl status` printed a sentence repeats.
+VM_WORD_CHARS = 40
 PORT_MAX = 65535
-# The exit code `git ls-remote --exit-code` gives when no ref matches, and the one `lsof` gives when nothing is found.
-GIT_NO_MATCH_CODE = 2
+# The exit code `lsof` gives when nothing is found, and the one `git rev-parse --verify --quiet` gives when the ref is not there.
 LSOF_NO_MATCH_CODE = 1
+GIT_NO_REF_CODE = 1
+# How many bytes of a pid file are read (a pid is a few digits; the rest of a file is never read, nor said in a sentence), and the largest pid a system gives.
+PID_FILE_BYTES = 64
+PID_MAX = 2**31 - 1
+# What git is told on every look, so that a repository's own configuration cannot make it run anything: no file-system monitor and no hooks. The environment ignores the system's
+# configuration and never asks for a password (`doors/check_probe.py` hands it to the command).
+GIT_SAFE_OPTIONS = ["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"]
+GIT_SAFE_ENVIRONMENT = {"GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,18 +83,17 @@ def check_problems(item: Item) -> list[str]:
     return [f"invalid_check:{found}"] if isinstance(found, str) else []
 
 
-def command_of(check: DoneCheck, *, remote: bool = False) -> list[str]:
-    """The command a kind runs, as a list for `subprocess` (no shell). `process_gone` runs none (it reads a file and asks the system about a pid). `branch_gone` runs two:
-    the local one, and with `remote` the one that asks `origin`."""
+def command_of(check: DoneCheck, *, tracking: bool = False) -> list[str]:
+    """The command a kind runs, as a list for `subprocess` (no shell). `process_gone` runs none (it reads a file and asks the system about a pid). `branch_gone` runs two, both over
+    the repository's own references and never the network: the branch itself, and with `tracking` the branch Deck last saw at `origin` (`refs/remotes/origin/<branch>`)."""
     if check.kind == VM_STOPPED:
         return ["utmctl", "status", check.arguments[0]]
     if check.kind == PORT_CLOSED:
         return ["lsof", "-nP", f"-iTCP:{check.arguments[0]}", "-sTCP:LISTEN", "-t"]
     if check.kind == BRANCH_GONE:
         repo, branch = check.arguments
-        if remote:
-            return ["git", "-C", repo, "ls-remote", "--exit-code", "--heads", "origin", f"refs/heads/{branch}"]
-        return ["git", "-C", repo, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}"]
+        ref = f"refs/remotes/origin/{branch}" if tracking else f"refs/heads/{branch}"
+        return ["git", *GIT_SAFE_OPTIONS, "-C", repo, "rev-parse", "--verify", "--quiet", ref]
     raise ValueError(f"{check.kind} runs no command")
 
 
@@ -94,7 +102,7 @@ def judge_vm(output: str, exit_code: int) -> Verdict:
     word = output.strip().lower()
     if exit_code != 0:
         return Verdict(False, f"utmctl status が終了コード {exit_code} を返した")
-    return Verdict(word == VM_STOPPED_WORD, f"utmctl status = {word or '(空)'}")
+    return Verdict(word == VM_STOPPED_WORD, f"utmctl status = {word[:VM_WORD_CHARS] or '(空)'}")
 
 
 def judge_port(output: str, exit_code: int) -> Verdict:
@@ -107,29 +115,30 @@ def judge_port(output: str, exit_code: int) -> Verdict:
     return Verdict(False, f"lsof が終了コード {exit_code} を返した")
 
 
-def judge_branch(local_exit_code: int, remote_exit_code: int) -> Verdict:
-    """The two looks at a branch: `rev-parse` exits 1 when the local branch is not there, `ls-remote --exit-code` exits `GIT_NO_MATCH_CODE` when `origin` has none. Met when both say so."""
-    if local_exit_code not in (0, 1) or remote_exit_code not in (0, GIT_NO_MATCH_CODE):
-        return Verdict(False, f"git が見られなかった (local={local_exit_code}, origin={remote_exit_code})")
-    if local_exit_code == 0 or remote_exit_code == 0:
-        where = " と ".join(name for name, code in (("local", local_exit_code), ("origin", remote_exit_code)) if code == 0)
+def judge_branch(local_exit_code: int, tracking_exit_code: int) -> Verdict:
+    """The two looks at a branch (`rev-parse` exits `GIT_NO_REF_CODE` when the ref is not there): met when neither the branch nor its trace of `origin` is in the repository, and both looks worked."""
+    if local_exit_code not in (0, GIT_NO_REF_CODE) or tracking_exit_code not in (0, GIT_NO_REF_CODE):
+        return Verdict(False, f"git が見られなかった (local={local_exit_code}, origin の追跡={tracking_exit_code})")
+    if local_exit_code == 0 or tracking_exit_code == 0:
+        where = " と ".join(name for name, code in (("local", local_exit_code), ("origin の追跡", tracking_exit_code)) if code == 0)
         return Verdict(False, f"枝が {where} に在る")
-    return Verdict(True, "local にも origin にも枝が無い")
+    return Verdict(True, "local にも origin の追跡にも枝が無い")
 
 
-def judge_process(pid_text: str | None, *, alive: bool | None) -> Verdict:
-    """`process_gone`: `pid_text` is what the file holds (`None` when the file is not there) and `alive` whether that pid is a process now (`None` when it was not asked)."""
-    if pid_text is None:
+def judge_process(pid: int | None, *, file_found: bool, alive: bool | None) -> Verdict:
+    """`process_gone`: whether the pid file was there, the pid it holds (`None` when it holds no number) and whether that pid is a process now (`None` when it was not asked).
+    The sentence says the number and nothing else of the file: what a file holds is never put into a sentence."""
+    if not file_found:
         return Verdict(True, "pid の file が無い")
-    if alive is None:
-        return Verdict(False, f"pid の file の中身が数でない: {pid_text.strip()[:40]}")
-    return Verdict(not alive, f"pid {pid_text.strip()} は{'居る' if alive else '居ない'}")
+    if pid is None or alive is None:
+        return Verdict(False, "pid の file の中身が数でない")
+    return Verdict(not alive, f"pid {pid} は{'居る' if alive else '居ない'}")
 
 
 def pid_of(text: str) -> int | None:
-    """The pid a file's text holds (its first line, a positive number), or `None`."""
+    """The pid a file's text holds (its first line, a positive number a system can give), or `None`."""
     first = text.strip().splitlines()[0].strip() if text.strip() else ""
-    return int(first) if first.isdigit() and int(first) > 0 else None
+    return int(first) if first.isdigit() and 0 < int(first) <= PID_MAX else None
 
 
 def proof_line(check: DoneCheck, verdict: Verdict, seen_at: str) -> str:

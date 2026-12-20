@@ -4,7 +4,8 @@ from __future__ import annotations
 import pytest
 
 from backend.deck.rules.done_check_rules import (
-    DoneCheck, Verdict, check_problems, command_of, judge_branch, judge_port, judge_process, judge_vm, parse_check, pid_of, proof_line,
+    GIT_SAFE_ENVIRONMENT, GIT_SAFE_OPTIONS, PID_MAX, DoneCheck, Verdict, check_problems, command_of, judge_branch, judge_port, judge_process, judge_vm, parse_check, pid_of,
+    proof_line,
 )
 from backend.deck.vocabulary import OPERATOR
 from backend.tests.deck.builders import operator_subtask, subtask, task
@@ -64,8 +65,16 @@ def test_each_kind_runs_a_list_of_words_and_never_a_shell_line() -> None:
     assert command_of(DoneCheck("vm_stopped", ("Windows 11",))) == ["utmctl", "status", "Windows 11"]
     assert command_of(DoneCheck("port_closed", ("8443",))) == ["lsof", "-nP", "-iTCP:8443", "-sTCP:LISTEN", "-t"]
     branch = DoneCheck("branch_gone", ("/repo", "feature/x"))
-    assert command_of(branch) == ["git", "-C", "/repo", "rev-parse", "--verify", "--quiet", "refs/heads/feature/x"]
-    assert command_of(branch, remote=True) == ["git", "-C", "/repo", "ls-remote", "--exit-code", "--heads", "origin", "refs/heads/feature/x"]
+    assert command_of(branch) == ["git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-C", "/repo", "rev-parse", "--verify", "--quiet", "refs/heads/feature/x"]
+    assert command_of(branch, tracking=True)[-1] == "refs/remotes/origin/feature/x"
+
+
+def test_git_is_never_sent_to_the_network_and_runs_with_the_repositorys_hooks_and_monitor_off() -> None:
+    for tracking in (False, True):
+        command = command_of(DoneCheck("branch_gone", ("/repo", "feature/x")), tracking=tracking)
+        assert command[1:1 + len(GIT_SAFE_OPTIONS)] == GIT_SAFE_OPTIONS
+        assert "ls-remote" not in command and "fetch" not in command and "origin" not in command[:-1]
+    assert GIT_SAFE_ENVIRONMENT == {"GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0"}
     with pytest.raises(ValueError):
         command_of(DoneCheck("process_gone", ("/tmp/x.pid",)))
 
@@ -80,22 +89,28 @@ def test_a_port_is_closed_when_nothing_listens_and_lsof_did_not_fail(output: str
     assert judge_port(output, exit_code).met is met
 
 
-@pytest.mark.parametrize("local, remote, met", [(1, 2, True), (0, 2, False), (1, 0, False), (0, 0, False), (128, 2, False), (1, 128, False)])
-def test_a_branch_is_gone_only_when_neither_the_repo_nor_origin_has_it_and_both_looks_worked(local: int, remote: int, met: bool) -> None:
+@pytest.mark.parametrize("local, remote, met", [(1, 1, True), (0, 1, False), (1, 0, False), (0, 0, False), (128, 1, False), (1, 128, False), (1, 2, False)])
+def test_a_branch_is_gone_only_when_neither_the_repo_nor_its_trace_of_origin_has_it_and_both_looks_worked(local: int, remote: int, met: bool) -> None:
     assert judge_branch(local, remote).met is met
 
 
 def test_a_process_is_gone_when_its_file_is_gone_or_its_pid_is_no_process_and_not_when_the_file_is_unreadable() -> None:
-    assert judge_process(None, alive=None).met
-    assert judge_process("4242\n", alive=False).met
-    assert not judge_process("4242\n", alive=True).met
-    assert not judge_process("not a pid", alive=None).met
+    assert judge_process(None, file_found=False, alive=None).met
+    assert judge_process(4242, file_found=True, alive=False).met
+    assert not judge_process(4242, file_found=True, alive=True).met
+    assert not judge_process(None, file_found=True, alive=None).met
+
+
+def test_the_sentence_of_a_pid_file_says_the_number_and_nothing_else_of_what_the_file_holds() -> None:
+    assert judge_process(4242, file_found=True, alive=True).detail == "pid 4242 は居る"
+    assert judge_process(None, file_found=True, alive=None).detail == "pid の file の中身が数でない"
 
 
 def test_the_pid_a_file_holds_is_its_first_line_when_that_is_a_positive_number() -> None:
     assert pid_of("4242\nmore") == 4242
     assert pid_of("  17  ") == 17
     assert pid_of("0") is None and pid_of("-3") is None and pid_of("abc") is None and pid_of("") is None
+    assert pid_of(str(PID_MAX)) == PID_MAX and pid_of(str(PID_MAX + 1)) is None
 
 
 def test_the_proof_of_a_closed_row_names_the_check_when_it_was_looked_at_and_what_was_seen() -> None:
