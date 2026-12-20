@@ -7,13 +7,15 @@
 // in the record of the rows and told to the tab that put the proposal forward. There is no second step and no undo; a bundle taken back stays as a row that says so. The ▸ opens the tree of what it would do, drawn with the parts of the list (ProposalTree). The rows of no proposal stand in one card of their own,
 // whose heading says so, and have "Pass" only, which decides at once with no line (there is no tab to say a sentence to). A proposal of the other machine has the same buttons: its decision is carried to
 // that machine, which writes it in its book and tells its tab (proposalDecide.js); a machine that does not answer is said in the card and nothing is written.
+// An entry the rules would refuse now (`problems`, said by the backend before anything is pressed) is marked on its row and in the head ("N entries cannot be passed"), and "Pass" decides only the entries
+// that pass (each alone, the sentence with the last; none to pass: it cannot be pressed): the card stays with the ones left for the tab that put them forward to mend, and a bundle that has some is not in the count.
 
 import { useState } from 'react'
 import { applyBundleDecided, applyEntryDecided } from './deckState.js'
 import { DrawerToggle } from './RowDrawer.jsx'
 import { bundleKey, proposalEntryKey } from './proposalData.js'
 import { refusedEntries } from './refusedRows.js'
-import { confirmBundleEntry, decideBundle, withdrawBundle } from './proposalDecide.js'
+import { confirmBundleEntry, decideBundle, decidePassing, withdrawBundle } from './proposalDecide.js'
 import { countsOf, routeOf } from './proposalTree.js'
 import ProposalNote from './ProposalNote.jsx'
 import ProposalTree from './ProposalTree.jsx'
@@ -66,10 +68,20 @@ export default function ProposalCard({ bundle, tab, withAgent, bookRows, t }) {
   const places = routeOf(bundle.entries, bookRows)
   const who = whoText(bundle, counterpart, withAgent)
 
+  const blocked = bundle.entries.filter((entry) => entry.problems?.length).length
+  const nothingPasses = blocked > 0 && blocked === bundle.entries.length
+
   const decide = async () => {
     setDeciding(true)
     setError(null)
     try {
+      if (blocked > 0) {
+        // Entries the rules would refuse are left for the tab that put them forward: only the ones that pass are decided, and the card stays with the rest
+        await decidePassing(bundle, note.trim(), (entry) => applyEntryDecided(bundleKey(bundle), proposalEntryKey(entry)))
+        setNote('')
+        setDeciding(false)
+        return
+      }
       await decideBundle(bundle, note.trim())
       applyBundleDecided(bundleKey(bundle))
     } catch (caught) {
@@ -120,7 +132,7 @@ export default function ProposalCard({ bundle, tab, withAgent, bookRows, t }) {
         <span className="deck-proposal-actions" data-testid="deck-proposal-actions">
           {!bundle.machine && go && !loose && <button type="button" className="deck-turn-link" disabled={opening} onClick={go} data-testid="deck-proposal-go">{t('deck.turn_go')}</button>}
           {bundle.machine && bundle.talk_url && <a className="deck-turn-link" href={bundle.talk_url} target="_blank" rel="noopener noreferrer" data-testid="deck-proposal-talk-there">{t('deck.turn_go')}</a>}
-          <button type="button" className="deck-turn-button deck-turn-button-primary" disabled={busy} onClick={decide} data-testid="deck-proposal-decide">{t('deck.proposal_decide')}</button>
+          <button type="button" className="deck-turn-button deck-turn-button-primary" disabled={busy || nothingPasses} onClick={decide} data-testid="deck-proposal-decide">{t('deck.proposal_decide')}</button>
           {!loose && <button type="button" className="deck-turn-button" disabled={busy} onClick={withdraw} data-testid="deck-proposal-withdraw">{t('deck.proposal_withdraw')}</button>}
           {!loose && <ProposalNote value={note} busy={busy} onChange={setNote} t={t} />}
         </span>
@@ -130,6 +142,7 @@ export default function ProposalCard({ bundle, tab, withAgent, bookRows, t }) {
           {bundle.machine && <span className="deck-tag deck-tag-machine" title={bundle.machine} data-testid="deck-proposal-machine">{machineLabel(bundle.machine)}</span>}
           {who && <span className="deck-tag" title={who} data-testid="deck-proposal-by">{who}</span>}
         </span>
+        {blocked > 0 && <span className="deck-turn-error deck-proposal-blocked" data-testid="deck-proposal-blocked">{t('deck.proposal_blocked_head', { count: blocked })}</span>}
         {bundle.reason && <span className="deck-proposal-reason" data-testid="deck-proposal-reason">{t('deck.proposal_reason_line', { text: bundle.reason })}</span>}
         {bundle.context && <span className="deck-proposal-context" data-testid="deck-proposal-context">{t('deck.proposal_context_line', { text: bundle.context })}</span>}
       </div>

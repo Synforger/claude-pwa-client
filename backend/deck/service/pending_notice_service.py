@@ -13,6 +13,7 @@ from backend.deck.pending_notice import PendingNotice
 from backend.deck.rules.dates import parse_time
 from backend.deck.store import pending_notice_rows
 from backend.deck.store.deck_database import DeckDatabase
+from backend.deck.vocabulary import NoticeKind
 
 # How long a notice is tried: a week is the longest a tab is left alone in a normal run of work.
 MAX_AGE = timedelta(days=7)
@@ -31,6 +32,12 @@ def owed_notices(database: DeckDatabase) -> list[PendingNotice]:
     """The notices neither delivered nor given up, oldest first."""
     with database.reading() as connection:
         return pending_notice_rows.list_open(connection)
+
+
+def sent_details(database: DeckDatabase, kind: NoticeKind) -> list[tuple[str, str]]:
+    """The (tab, detail) of every notice of `kind` ever kept, whatever became of it."""
+    with database.reading() as connection:
+        return pending_notice_rows.sent_details(connection, kind)
 
 
 def mark_delivered(database: DeckDatabase, notice_id: int) -> None:

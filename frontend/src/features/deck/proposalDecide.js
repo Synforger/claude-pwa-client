@@ -17,8 +17,22 @@ export function withdrawBundle(bundle, note) {
   return machine ? postDecideOnPeer({ machine, kind: 'withdraw', book, proposal: bundle.id, note }) : postWithdrawProposal({ book, proposal: bundle.id, note })
 }
 
-/** Decide one entry of the proposal. */
-export function confirmBundleEntry(bundle, entry) {
+/** Decide one entry of the proposal, with the sentence when there is one. */
+export function confirmBundleEntry(bundle, entry, note) {
   const { machine, book } = bundle
-  return machine ? postDecideOnPeer({ machine, kind: 'entry', book, proposal: bundle.id, entry: entry.id }) : postConfirmEntry({ book, proposal: bundle.id, entry: entry.id })
+  return machine ? postDecideOnPeer({ machine, kind: 'entry', book, proposal: bundle.id, entry: entry.id, note }) : postConfirmEntry({ book, proposal: bundle.id, entry: entry.id, note })
+}
+
+/**
+ * The entries of a bundle the rules would not refuse now (`problems` of the entry is empty), which "Pass" decides when others are refused: each alone, the sentence with the last. The ones
+ * that would be refused stay for the tab that put them forward to mend. `decided(entry)` is called after each one is written. A bundle of the other machine is carried there the same way.
+ */
+export async function decidePassing(bundle, note, decided) {
+  const passing = bundle.entries.filter((entry) => !entry.problems?.length)
+  for (const [index, entry] of passing.entries()) {
+    const sentence = index === passing.length - 1 ? note : undefined
+    if (entry.id === null) await (bundle.machine ? postDecideOnPeer({ machine: bundle.machine, kind: 'confirm', book: bundle.book, item: entry.item.id }) : postConfirm({ book: bundle.book, id: entry.item.id }))
+    else await confirmBundleEntry(bundle, entry, sentence)
+    decided(entry)
+  }
 }

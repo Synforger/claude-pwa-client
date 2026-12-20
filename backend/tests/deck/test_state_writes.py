@@ -7,7 +7,7 @@ from backend.deck.refused import Refused
 from backend.deck.service import item_service, label_service, link_service, read_service
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import OPERATOR, EventKind, LinkKind, NoticeKind, State
-from backend.tests.deck.builders import ACTUALS, ESTIMATES, HUMAN, build_tree, subtask, tab, task
+from backend.tests.deck.builders import ACTUALS, ESTIMATES, HUMAN, build_tree, emptied, subtask, tab, task
 
 ALPHA = tab("alpha", "tab-alpha")
 ALPHA_SAID = ALPHA.with_operator_said("drop it")
@@ -90,8 +90,8 @@ def test_a_cancel_keeps_its_reason_and_leaving_the_cancel_clears_it(database: De
 
 def test_a_provisional_row_is_confirmed_only_by_the_human_and_a_tab_may_cancel_it(database: DeckDatabase) -> None:
     ids = build_tree(database)
-    provisional = item_service.create_item(database, ALPHA, task(
-        parent_id=ids["project"], assignee=None, done_condition=None, state=State.PROVISIONAL)).id
+    provisional = item_service.create_item(database, ALPHA, task(parent_id=ids["project"], state=State.PROVISIONAL)).id
+    emptied(database, provisional, "assignee", "done_condition")
     assert codes(lambda: item_service.move_state(database, ALPHA, provisional, State.TODO)) == ["operator_only:confirm_provisional"]
     assert codes(lambda: item_service.move_state(database, HUMAN, provisional, State.TODO)) == [
         "missing_field:assignee", "missing_field:done_condition"]
@@ -101,8 +101,8 @@ def test_a_provisional_row_is_confirmed_only_by_the_human_and_a_tab_may_cancel_i
 
 def test_a_tab_cancels_its_own_provisional_row_with_a_reason(database: DeckDatabase) -> None:
     ids = build_tree(database)
-    provisional = item_service.create_item(database, ALPHA, task(
-        parent_id=ids["project"], assignee=None, done_condition=None, state=State.PROVISIONAL)).id
+    provisional = item_service.create_item(database, ALPHA, task(parent_id=ids["project"], state=State.PROVISIONAL)).id
+    emptied(database, provisional, "assignee", "done_condition")
     assert item_service.move_state(database, ALPHA, provisional, State.CANCELLED, reason="mistake").item.state is State.CANCELLED
 
 

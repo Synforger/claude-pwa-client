@@ -95,6 +95,34 @@ describe('the head of a proposal of the other machine', () => {
   })
 })
 
+describe('the entries the other machine says it would refuse', () => {
+  // The other machine says (`problems`) that moving "Week on a phone" would be refused there; a machine of an older version says nothing.
+  const blockedTheirs = (problems) => ({
+    ...THEIRS,
+    blocked: 1,
+    entries: THEIRS.entries.map((entry) => ({ ...entry, problems: entry.id === 13 ? problems : [] })),
+  })
+
+  it('marks the entry and the head as one of its own, in the count it is left out, and carries only the entries that pass, the sentence with the last', async () => {
+    await show({ ...RESPONSE, proposals: [blockedTheirs(['parent_must_be:project'])] })
+    expect(card().querySelector('[data-testid="deck-proposal-blocked"]').textContent).toContain('1 entries cannot be passed')
+    expect(screen.getByTestId('deck-switch-count-proposals').textContent).toBe('0')
+    api.postDecideOnPeer.mockResolvedValue({ ok: true, machine: 'home', settled: 1, left: 1, told: [] })
+    await press('deck-proposal-decide', 'the rest when it is mended')
+    expect(api.postDecideOnPeer.mock.calls.map(([call]) => [call.kind, call.entry, call.note])).toEqual([
+      ['entry', 11, undefined], ['entry', 12, undefined], ['entry', 14, 'the rest when it is mended']])
+    expect(screen.getAllByTestId('deck-proposal')).toHaveLength(1)
+  })
+
+  it('shows no mark and carries the whole decision when the other machine says nothing of its entries', async () => {
+    await show()
+    expect(within('deck-proposal-blocked')).toBeNull()
+    expect(screen.getByTestId('deck-switch-count-proposals').textContent).toBe('1')
+    await press('deck-proposal-decide')
+    expect(api.postDecideOnPeer).toHaveBeenCalledWith({ machine: 'home', kind: 'decide', book: 'personal', proposal: 9, note: '' })
+  })
+})
+
 describe('what comes back', () => {
   it('has the words in Japanese as the operator reads them: the machine does not answer and nothing was written, the version is old', () => {
     expect(ja['deck.error_peer_no_answer']).toContain('向こうの機械が答えません')

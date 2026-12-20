@@ -3,7 +3,7 @@ them. That is the day's copy of each book file (`store/daily_backup.py`), checke
 yet, and the patrol that sends again the notices still owed to tabs (`doors/notice_sender.py`), once soon after the start and
 then every few minutes, the reading of the calendars of each book that has a key file (`calendar_loop.py`) and the writing of Deck's own
 events to the CalDAV calendar of each book that has a CalDAV key file (`caldav_loop.py`) and the push to the operator's device of what is new
-in "your turn" or done (`push_loop.py`). The backend
+in "your turn" or done (`push_loop.py`), and the one look after the start that tells the tabs what a deploy changed (`after_deploy`). The backend
 calls `start_loops()` once at start (`main.py` holds that one line). No new resident is added: the tasks run in the backend's
 own loop.
 """
@@ -75,9 +75,20 @@ async def backup_loop(book_files: BookFiles = declared_book_files, interval_sec:
 
 
 async def resend_owed_notices() -> int:
-    """Send again the notices owed in every declared book (the mouth is loaded here, when first needed). → how many notices were delivered."""
+    """Send again the notices owed in every declared book, and tell the tab that put a row or an entry forward of one that has stopped fitting the rules since the last look
+    (a parent that closed: `doors/follow_notice.py`, which says each fault once). The mouths are loaded here, when first needed. → how many notices were delivered."""
+    from backend.deck.doors.follow_notice import follow_books  # noqa: PLC0415
     from backend.deck.doors.notice_sender import resend_owed  # noqa: PLC0415
-    return await resend_owed()
+    delivered = await resend_owed()
+    await follow_books()
+    return delivered
+
+
+async def after_deploy() -> int:
+    """What Deck does once after the backend starts, which is when a deploy takes effect: tell the tabs of the changes of Deck it has not told yet (`doors/change_notice.py`), then tell the
+    owners of the rows that no longer fit the rules (`doors/follow_notice.py`). → how many notices it kept or delivered."""
+    from backend.deck.doors import change_notice, follow_notice  # noqa: PLC0415
+    return await change_notice.announce() + await follow_notice.follow_books()
 
 
 async def look_in_declared_books() -> int:
@@ -86,6 +97,19 @@ async def look_in_declared_books() -> int:
     from backend.deck.doors import push_look, push_sender  # noqa: PLC0415
     books = await asyncio.to_thread(push_look.declared_open_books)
     return await push_look.look_for_pushes(books, push_sender.send_deck_push, enabled=push_sender.is_enabled())
+
+
+async def deploy_pass(follow: Callable[[], Awaitable[int]] = after_deploy, first_look_sec: float = NOTICE_FIRST_LOOK_SEC) -> None:
+    """Look once, `first_look_sec` after the start (the tabs of the backend are known by then): `follow` is what a deploy owes the tabs."""
+    try:
+        await asyncio.sleep(first_look_sec)
+        done = await follow()
+        if done:
+            logger.info("deck after deploy: %d notices", done)
+    except asyncio.CancelledError:
+        raise
+    except Exception:
+        logger.exception("deck after deploy failed")
 
 
 async def notice_loop(resend: ResendNotices = resend_owed_notices, first_look_sec: float = NOTICE_FIRST_LOOK_SEC,
@@ -112,11 +136,11 @@ async def notice_loop(resend: ResendNotices = resend_owed_notices, first_look_se
 def start_loops(book_files: BookFiles = declared_book_files, resend: ResendNotices = resend_owed_notices,
                 calendar_books: calendar_loop.CalendarBooks = calendar_loop.declared_calendar_books,
                 caldav_books: caldav_loop.CaldavBooks = caldav_loop.declared_caldav_books,
-                push_look: push_loop.Look = look_in_declared_books) -> list[asyncio.Task]:
+                push_look: push_loop.Look = look_in_declared_books, follow: Callable[[], Awaitable[int]] = after_deploy) -> list[asyncio.Task]:
     """Start Deck's timers in the running event loop. → their tasks, for the backend to cancel at stop. `book_files` lists
     the files to copy (every declared book's by default); `resend` sends the owed notices again; `calendar_books` lists the
-    books whose calendars are read; `caldav_books` lists the books whose CalDAV calendar is written; `push_look` tells the operator's device what is new."""
+    books whose calendars are read; `caldav_books` lists the books whose CalDAV calendar is written; `push_look` tells the operator's device what is new; `follow` is what a deploy owes the tabs (once after the start)."""
     return [asyncio.create_task(backup_loop(book_files)), asyncio.create_task(notice_loop(resend)),
             asyncio.create_task(calendar_loop.calendar_loop(calendar_books, open_book=_open_with_yardstick)),
             asyncio.create_task(caldav_loop.caldav_loop(caldav_books, open_book=_open_with_yardstick)),
-            asyncio.create_task(push_loop.push_loop(push_look))]
+            asyncio.create_task(push_loop.push_loop(push_look)), asyncio.create_task(deploy_pass(follow))]

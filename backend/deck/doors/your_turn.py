@@ -68,7 +68,7 @@ def _answer_is_shown(item: Item, events: Sequence[Event], now: datetime) -> bool
 
 
 def read_your_turn(books: Sequence[tuple[str, DeckDatabase]]) -> dict[str, Any]:
-    """`{open, answered, proposals, changed_count, count}` over the books; `count` is what waits for the operator: the open questions, the bundles of proposals and the sittings of unseen changes. `open` is in the one order of what to do, each row with its
+    """`{open, answered, proposals, changed_count, count}` over the books; `count` is what waits for the operator: the open questions, the bundles of proposals (a bundle that holds an entry the rules would refuse now, `blocked`, waits for its tab to mend it and is not counted) and the sittings of unseen changes. `open` is in the one order of what to do, each row with its
     `order_key` (the screen puts the rows of books it read at different times together by the same key). `answered` is the rows answered
     within the last `ANSWERED_KEEP_DAYS` days (`rules/answered_window.py`), newest first."""
     open_rows: list[dict[str, Any]] = []
@@ -100,4 +100,4 @@ def read_your_turn(books: Sequence[tuple[str, DeckDatabase]]) -> dict[str, Any]:
     open_rows.sort(key=lambda row: row["order_key"])
     answered.sort(key=lambda row: row["item"]["updated_at"], reverse=True)
     return {"ok": True, "open": open_rows, "answered": answered, "proposals": proposals, "changed_count": changed_count,
-            "count": len(open_rows) + len(proposals) + changed_count}
+            "count": len(open_rows) + sum(1 for bundle in proposals if not bundle.get("blocked")) + changed_count}

@@ -237,3 +237,26 @@ def test_a_row_of_the_other_machine_carries_the_page_that_takes_to_its_conversat
     assert theirs["talk_url"] == f"{PEER_URL}/?deck=talk&book=personal&id={asked}&title=Where%3F"
     (block,) = machines.screen.get("/deck/operator/items").json()["machines"]
     assert all(row["talk_url"].startswith(f"{PEER_URL}/?deck=talk&book=personal&id=") for row in block["books"][0]["items"])
+
+
+def test_the_entries_the_other_machine_would_refuse_are_marked_here_as_one_of_our_own_and_the_bundle_is_not_in_the_count(machines):
+    from backend.tests.deck.deck_env import made_before_the_rule
+
+    bundle = _propose(machines, "personal", "ses_deck", "Legacy there")
+    made_before_the_rule(machines, "Legacy there", "assignee")
+    given = machines.other.get(DOOR_YOUR_TURN).json()["proposals"][0]
+    assert given["blocked"] == 1 and given["entries"][0]["problems"] == ["missing_field:assignee"]
+    turn = machines.screen.get("/deck/operator/your-turn").json()
+    theirs = next(one for one in turn["proposals"] if one.get("machine") == "company")
+    assert theirs["id"] == bundle and theirs["blocked"] == 1 and theirs["entries"][0]["problems"] == ["missing_field:assignee"]
+
+
+def test_what_the_other_machine_says_of_its_entries_is_read_only_when_well_formed_and_a_machine_of_an_older_version_gives_no_mark(machines):
+    entry = {"item": {"id": 1, "book": "personal"}, "path": []}
+    body = {"ok": True, "open": [], "answered": [], "proposals": [
+        {"id": 3, "book": "personal", "blocked": 99, "entries": [{**entry, "problems": ["parent_must_be:project"]}, {**entry, "problems": "junk"}, {**entry, "problems": [1]}, entry]},
+        {"id": 4, "book": "personal", "blocked": 5, "entries": [entry]}]}
+    merged = peer_books.merge_your_turn({"open": [], "answered": [], "proposals": [], "count": 0}, peer_books.PeerRead(names=["company"], answers={"company": body}))
+    marked, older = merged["proposals"]
+    assert marked["blocked"] == 1 and [entry.get("problems") for entry in marked["entries"]] == [["parent_must_be:project"], None, None, None]
+    assert "blocked" not in older and "problems" not in older["entries"][0]

@@ -14,6 +14,9 @@ function reasonOf(code, t) {
   if (head === 'dependency_open') return { kind: 'other', text: t('deck.refused_dependency', { id: rest }) }
   if (head === 'evidence_required') return { kind: 'other', text: t('deck.refused_evidence') }
   if (head === 'waiting_on_left') return { kind: 'other', text: t('deck.refused_waiting') }
+  if (head === 'parent_must_be') return { kind: 'other', text: t('deck.refused_parent_must_be') }
+  if (head === 'parent_closed') return { kind: 'other', text: t('deck.refused_parent_closed', { id: rest }) }
+  if (head === 'open_row_below') return { kind: 'other', text: t('deck.refused_open_below', { id: rest }) }
   return { kind: 'other', text: t('deck.refused_other', { code }) }
 }
 
@@ -40,6 +43,19 @@ export function refusedEntries(error, t) {
     }
   }
   return [...found.values()]
+}
+
+/**
+ * What an entry's decision would be refused for now, in words (the codes the backend lists in `problems` of the entry): "推奨が空・親がプロジェクトではありません".
+ * @param {string[]} codes
+ * @param {Function} t
+ * @returns {string}
+ */
+export function blockedWhy(codes, t) {
+  const reasons = codes.map((code) => reasonOf(code, t))
+  const fields = reasons.filter((reason) => reason.kind === 'field').map((reason) => reason.text)
+  const others = reasons.filter((reason) => reason.kind !== 'field').map((reason) => reason.text)
+  return [...(fields.length ? [t('deck.refused_empty', { fields: fields.join(t('deck.refused_sep')) })] : []), ...others].join(t('deck.refused_sep'))
 }
 
 /** One line for a refused entry: "『題』は 推奨・期限が空なので確定できません". `titleOf(item, entry)` gives the title of its row. */

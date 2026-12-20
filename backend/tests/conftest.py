@@ -226,9 +226,11 @@ def isolated_state(monkeypatch, tmp_path):
     があり、 実機 backend/session_meta.json に test 用の "Chat" / "Chat fork" が
     書き込まれて UI ドロワーにゴーストタブが残る事故が起きた (2026-06-04 観測)。
     永続化先そのものを tmp に向けることで bind 経路に関係なく実機を汚さない。"""
-    from backend._common import state
+    from backend._common import paths, state
 
     monkeypatch.setattr(state, "SESSION_META_PATH", tmp_path / "session_meta.json")
+    # Deck keeps what it told the tabs in a file of the data folder (`doors/change_notice.py`, read through `paths.DATA_DIR` when it is used): a test that reads `mine` must not write the real one.
+    monkeypatch.setattr(paths, "DATA_DIR", tmp_path / "data")
     snapshots = {name: copy.deepcopy(getattr(state, name)) for name in _STATE_GLOBALS}
     # sessions_meta は import 時に実 session_meta.json から読み込まれる唯一の disk 由来
     # global。 snapshot 復元だけだと test 中は実機の prod セッションが居座り、 全 sid を

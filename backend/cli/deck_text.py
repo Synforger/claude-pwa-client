@@ -54,9 +54,20 @@ def waiting_rows_text(body: dict[str, Any], empty: str) -> str:
     count = body.get("provisional_count") or 0
     if count:
         lines.append(f"仮 {count} 件 (操作者の確定待ち。 着手しない)")
+    lines += [f"Deck の変更 [{note['id']}] {note['title']}\n  何が変わったか: {note['what']}\n  あなたがする事: {note['do']}" for note in body.get("changes") or []]
+    off = body.get("off_rule") or []
+    if off:
+        lines.append(f"決まりに合わない行 {len(off)} 本 (今の決まりだと断られます。 `tabs deck show <番号>` で読んで直します。 直るまで出続けます):")
+        lines += [_off_rule_line(one) for one in off]
     if marked:
         lines.append(f"仮へ戻した行 {len(marked)} 件 (上の行の [{BACK_MARK_WORD}] の印。 形を操作者が確定していないだけで、 着手・待ち・済・取りやめ・欄の直しは今まで通り)")
     return "\n".join(lines)
+
+
+def _off_rule_line(found: dict[str, Any]) -> str:
+    """One row of `mine` that the rules would refuse now: its book and number, where it stands when it is an entry of a proposal, and the codes."""
+    where = f" ({found['where']})" if found.get("where") else ""
+    return f"  {found['book']}#{found['id']}{where}: {', '.join(found['codes'])}"
 
 
 def one_text(body: dict[str, Any]) -> str:
@@ -112,6 +123,7 @@ def proposals_text(body: dict[str, Any]) -> str:
     if "count" in body:
         return f"要約の無い束: {body['count']}"
     lines: list[str] = []
+    blocked = 0
     for bundle in body.get("proposals") or []:
         lines.append(f"束 {bundle['book']}/{bundle['id']}  {bundle['name']}  {bundle.get('summary') or _holds(bundle['entries'])}")
         if bundle.get("reason"):
@@ -123,11 +135,18 @@ def proposals_text(body: dict[str, Any]) -> str:
             row = f"{number}{entry['item']['book']}#{entry['item']['id']}  {LEVEL_WORDS.get(entry['item']['level'], entry['item']['level'])}  {entry['item']['title']}"
             if entry["kind"] == "add":
                 lines.append(f"  + {row}")
-                continue
-            lines.append(f"  ~ {row}")
-            lines += [f"      {name}: {_side(value['from'])} → {_side(value['to'])}" for name, value in entry["changes"].items()]
-            if entry.get("cancel"):
-                lines.append(f"      取りやめ: {entry['cancel']}")
+            else:
+                lines.append(f"  ~ {row}")
+                lines += [f"      {name}: {_side(value['from'])} → {_side(value['to'])}" for name, value in entry["changes"].items()]
+                if entry.get("cancel"):
+                    lines.append(f"      取りやめ: {entry['cancel']}")
+            if entry.get("problems"):
+                blocked += 1
+                lines.append(f"      ! 通らない項目: {', '.join(entry['problems'])}  (直すか、 `tabs deck withdraw {bundle['book']}/{bundle['id']}` で取り下げて出し直す)")
+    if blocked:
+        lines.append(f"通らない項目 {blocked} 件: 操作者が押しても断られます。 出したタブが直すまで、 この束は操作者の「あなたの番」の数に入りません")
+    if body.get("check") and not blocked:
+        return "通らない項目はありません"
     return "\n".join(lines) if lines else "決まっていない提案はありません"
 
 

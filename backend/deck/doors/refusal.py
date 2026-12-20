@@ -45,7 +45,7 @@ def raise_refused(error: Refused) -> NoReturn:
     if len(codes) == 1 and codes[0] in _NOT_FOUND:
         raise_error(404, _NOT_FOUND[codes[0]], "その行はありません" if codes[0] == "not_found" else "その帳面はありません", codes=codes)
     raise_error(status_of(codes), "deck_refused",
-                f"Deck が書きを断りました: {', '.join(error.said())}{_rows_words(rows)}{_not_filled_words(codes)}{_no_words_hint(codes)}{_approval_words(codes)}{_move_words(codes)}{_proposal_words(codes)}{_entry_words(codes)}{_assignee_words(codes)}{_estimate_words(codes)}{_span_words(codes)}{_work_words(codes)}{_task_parent_words(codes)}",
+                f"Deck が書きを断りました: {', '.join(error.said())}{_rows_words(rows)}{_not_filled_words(codes)}{_no_words_hint(codes)}{_approval_words(codes)}{_move_words(codes)}{_proposal_words(codes)}{_entry_words(codes)}{_assignee_words(codes)}{_estimate_words(codes)}{_span_words(codes)}{_work_words(codes)}{_task_parent_words(codes)}{_required_words(codes)}",
                 codes=codes, **({"rows": rows} if rows else {}))
     raise AssertionError("raise_error always raises")
 
@@ -222,6 +222,36 @@ def _work_words(codes: list[str]) -> str:
 
 _TASK_PARENT_WORDS = ("タスクは必ずプロジェクトの下に置きます。 本物のプロジェクトを探して --parent に渡すか、 成果物 1 つのプロジェクトを作って "
                       "(目標の下に) その下に置いてください")
+
+
+# What each field a row is confirmed with is, said to a tab that left it empty (the option of the field is its name with `-`).
+_REQUIRED_MEANING = {
+    "done_condition": "何が出来たら終わりかの 1 文",
+    "owner": "持ち主の段か me",
+    "deliverable": "成果物 1 つ",
+    "purpose": "何のためかの 1 文",
+    "assignee": "担当の段か me",
+    "recommendation": "あなたの推奨 1 つ",
+    "candidates": "候補を , でつないだ並び",
+}
+
+
+def _required_words(codes: list[str]) -> str:
+    """` (…)` that names, for each required field a row lacks, the option to write it with and what goes in it, so that a tab mends the row in one more call:
+    a provisional row is asked for them when it is put forward, as the operator's confirming asks for them."""
+    words = []
+    for code in dict.fromkeys(codes):
+        name = code.partition(":")[2] if code.startswith("missing_field:") else ""
+        if name == "deadline_or_due":
+            words.append("--due <期日 (YYYY-MM-DD)> か --deadline <締切 (YYYY-MM-DD)>")
+        elif name in _REQUIRED_MEANING:
+            words.append(f"--{name.replace('_', '-')} <{_REQUIRED_MEANING[name]}>")
+        elif code == "deadline_needs_due":
+            words.append("--due <期日 (YYYY-MM-DD)> (締切があれば期日も要ります)")
+    if not words:
+        return ""
+    return (f" (この行を確定する時に要る欄が空です。 次の欄を同じ呼びに足して、 もう一度打ってください: {'、 '.join(words)}。 "
+            "仮の行も、 出す時に確定の時と同じ欄を持ちます)")
 
 
 def _task_parent_words(codes: list[str]) -> str:

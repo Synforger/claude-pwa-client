@@ -37,6 +37,7 @@ SENTENCES = {
     NoticeKind.ASSIGNED: "Deck の行 {item} (帳面 {book}) があなたの段の担当になりました",
     NoticeKind.DECIDED: "あなたが出した提案 {detail} (帳面 {book}) を操作者が決めました",
     NoticeKind.WITHDRAWN: "あなたが出した提案 {detail} (帳面 {book}) を操作者が取り下げました",
+    NoticeKind.OFF_RULE: "",
     NoticeKind.ASKING: ("操作者が Deck の行 {item} (帳面 {book}) の問いについて話しに来ました。 その問いを出したタブはもう無いので、 "
                         "あなたの段の担当としてこの行を引き継ぎ、 操作者と話して、 答えが決まったら `tabs deck answer` で記録してください"),
     NoticeKind.PROPOSAL_ASKING: ("操作者が Deck の提案 {detail} (帳面 {book}) について話しに来ました。 その提案を出したタブはもう無いので、 "
@@ -54,9 +55,20 @@ NOTED_SENTENCES = {
 }
 
 
+def _off_rule_text(notice: Notice, book: str) -> str:
+    """The message of rows that no longer fit the rules: the lines (`#<row> : <codes>`) and how each kind of code is mended."""
+    return (f'{CLIENT_NOTICE_OPENING}\n<{TAG} kind="{notice.kind.value}" book="{book}" item="{notice.item_id}">\n'
+            f"Deck の決まりに合わなくなった行があります (帳面 {book})。 行と、 断られる理由のコードです:\n{notice.detail}\n"
+            f"直し方: `tabs deck show <番号> --book {book}` で読み、 `missing_field:<欄>` は `tabs deck set <番号> --<欄> <値>` で欄を埋めてください。 "
+            "`parent_must_be:*` と `parent_closed:*` は付け先の親が合いません: 本物の親を決め直すか、 その項目を取り下げて出し直してください。 "
+            "直るまで、 `tabs deck mine` の末尾に「決まりに合わない行」と出ます\n</" + TAG + ">")
+
+
 def notice_text(notice: Notice, book: str) -> str:
     """The message a notice is sent as: the client's opening line, then a block that names the kind, the book and the row. A decision of a proposal
     that carries the operator's sentence (after `NOTE_BREAK` in the detail) says the proposal and the sentence."""
+    if notice.kind is NoticeKind.OFF_RULE:
+        return _off_rule_text(notice, book)
     detail, has_note, note = notice.detail.partition(NOTE_BREAK)
     if has_note and notice.kind in NOTED_SENTENCES:
         sentence = NOTED_SENTENCES[notice.kind].format(detail=detail, note=note)
@@ -105,23 +117,31 @@ async def send_one(book: str, database: DeckDatabase, pending: PendingNotice) ->
         return False
     _in_flight.add(key)
     try:
-        await deliver_or_keep(tab_id, notice_text(pending.notice, book))
-    except BackendStopping:
-        return False
-    except Exception as error:  # noqa: BLE001 (a failed send is counted and tried again by the patrol, whatever it was)
-        if not _may_have_arrived(error):
-            logger.warning("deck notice not delivered book=%s notice=%s to=%s: %s", book, pending.id, tab_id, error)
-            await asyncio.to_thread(pending_notice_service.count_failed_try, database, pending.id)
+        try:
+            await deliver_or_keep(tab_id, notice_text(pending.notice, book))
+        except BackendStopping:
             return False
-        # Typed, and its row did not show: it may be in the tab, and a notice sent again would be read twice, while one
-        # that did not arrive is made up for by the next notice or the tab's own reading of the row.
-        logger.warning("deck notice typed but its arrival was not confirmed, counted as delivered book=%s notice=%s to=%s",
-                       book, pending.id, tab_id)
+        except Exception as error:  # noqa: BLE001 (a failed send is counted and tried again by the patrol, whatever it was)
+            if not _may_have_arrived(error):
+                logger.warning("deck notice not delivered book=%s notice=%s to=%s: %s", book, pending.id, tab_id, error)
+                await asyncio.to_thread(pending_notice_service.count_failed_try, database, pending.id)
+                return False
+            # Typed, and its row did not show: it may be in the tab, and a notice sent again would be read twice, while one
+            # that did not arrive is made up for by the next notice or the tab's own reading of the row.
+            logger.warning("deck notice typed but its arrival was not confirmed, counted as delivered book=%s notice=%s to=%s",
+                           book, pending.id, tab_id)
+        await _mark_delivered_for_sure(database, pending.id)
     finally:
         _in_flight.discard(key)
-    await asyncio.to_thread(pending_notice_service.mark_delivered, database, pending.id)
     logger.info("deck notice delivered book=%s notice=%s kind=%s to=%s", book, pending.id, pending.notice.kind.value, tab_id)
     return True
+
+
+async def _mark_delivered_for_sure(database: DeckDatabase, notice_id: int) -> None:
+    """Mark a notice delivered so that the end of the loop (the end of a pass of `asyncio.run`, the stop of the backend) cannot drop the mark of a message that is in the tab.
+    The mark is put to the pool at once, with no wait before it, and shielded: a cancel that comes while it is queued or running leaves it to go on, and the notice is
+    not owed again (and typed a second time) by the next pass."""
+    await asyncio.shield(asyncio.get_running_loop().run_in_executor(None, pending_notice_service.mark_delivered, database, notice_id))
 
 
 def _may_have_arrived(error: Exception) -> bool:

@@ -49,9 +49,9 @@ async def decide(declaration: BookDeclaration, database: DeckDatabase, writer: W
     return {"ok": True, "settled": decision.settled, "left": decision.left, "told": told}
 
 
-async def decide_entry(declaration: BookDeclaration, database: DeckDatabase, writer: Writer, proposal: int, entry: int) -> dict[str, Any]:
-    """Decide one entry of a proposal."""
-    decision = await _write(declaration, lambda: proposal_service.decide_entry(database, writer, proposal, entry, book=declaration.name))
+async def decide_entry(declaration: BookDeclaration, database: DeckDatabase, writer: Writer, proposal: int, entry: int, note: str | None = None) -> dict[str, Any]:
+    """Decide one entry of a proposal, with the operator's sentence when there is one (the screen decides the entries that pass one by one, the sentence with the last)."""
+    decision = await _write(declaration, lambda: proposal_service.decide_entry(database, writer, proposal, entry, book=declaration.name, note=note))
     told = notice_sender.tell(declaration.name, database, decision.notices)
     return {"ok": True, "settled": decision.settled, "left": decision.left, "told": told}
 

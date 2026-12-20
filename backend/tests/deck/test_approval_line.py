@@ -112,6 +112,9 @@ def test_a_cancel_of_a_row_the_operator_asked_for_or_made_waits_for_their_word(d
         assert codes(lambda: cancel(database, ALPHA, item_id)) == ["needs_approval:cancel"]
         assert read_service.get_item(database, item_id).state is not State.CANCELLED
     assert cancel(database, ALPHA_SAID, asked).item.state is State.CANCELLED
+    assert codes(lambda: cancel(database, HUMAN, ids["project"])) == sorted(f"open_row_below:{row}" for row in (ids["task"], asked_sub))
+    for below in (asked_sub, ids["task"]):
+        assert cancel(database, HUMAN, below).item.state is State.CANCELLED
     assert cancel(database, HUMAN, ids["project"]).item.state is State.CANCELLED
     assert told(database, asked) == [] and told(database, ids["project"]) == []
 

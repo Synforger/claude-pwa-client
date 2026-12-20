@@ -135,8 +135,17 @@ def talk_to_proposal_url(machine: str, book: str, proposal: int, summary: str | 
     return f"{base}/?{urllib.parse.urlencode(query)}"
 
 
+def _problems_of(entry: dict) -> dict:
+    """What the other machine says deciding the entry would be refused for now (`problems`, a list of codes): kept when it is well formed, so that the screen marks the entry as it does
+    one of its own; nothing for a machine of an older version that does not say (the entry is then shown as before, with no mark)."""
+    found = entry.get("problems")
+    if isinstance(found, list) and all(isinstance(code, str) for code in found):
+        return {"problems": found}
+    return {}
+
+
 def _bundles(machine: str, bundles: object) -> list[dict]:
-    """The proposals the other machine gave that are well formed, each marked with the machine (and, with an id, the page of its conversation there), its entries' rows marked as that machine's rows."""
+    """The proposals the other machine gave that are well formed (an entry's `problems` is read when it is a list of codes, and the bundle's `blocked` is counted here from them, so a machine of an older version that gives none has no mark), each marked with the machine (and, with an id, the page of its conversation there), its entries' rows marked as that machine's rows."""
     taken: list[dict] = []
     for bundle in bundles if isinstance(bundles, list) else []:
         if not isinstance(bundle, dict) or not isinstance(bundle.get("book"), str) or not isinstance(bundle.get("entries"), list):
@@ -145,10 +154,12 @@ def _bundles(machine: str, bundles: object) -> list[dict]:
         for entry in bundle["entries"]:
             item = _row_of(machine, entry.get("item")) if isinstance(entry, dict) else None
             if item is not None and isinstance(entry.get("path"), list):
-                entries.append({**entry, "item": item})
+                entries.append({**{name: value for name, value in entry.items() if name != "problems"}, "item": item, **_problems_of(entry)})
         if not entries:
             continue
-        marked = {**bundle, "machine": machine, "entries": entries}
+        marked = {**{name: value for name, value in bundle.items() if name != "blocked"}, "machine": machine, "entries": entries}
+        if any("problems" in entry for entry in entries):
+            marked["blocked"] = sum(1 for entry in entries if entry.get("problems"))
         marked.pop("talk_url", None)
         if isinstance(bundle.get("id"), int):
             marked["talk_url"] = talk_to_proposal_url(machine, bundle["book"], bundle["id"], bundle.get("summary") if isinstance(bundle.get("summary"), str) else None)

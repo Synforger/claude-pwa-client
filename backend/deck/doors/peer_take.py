@@ -67,7 +67,7 @@ async def take(machine: str, peer: dict, body: dict) -> dict[str, Any]:
     if kind == "decide":
         return await decision_door.decide(declaration, database, writer, decision["proposal"], note)
     if kind == "entry":
-        return await decision_door.decide_entry(declaration, database, writer, decision["proposal"], decision["entry"])
+        return await decision_door.decide_entry(declaration, database, writer, decision["proposal"], decision["entry"], note)
     if kind == "withdraw":
         return await decision_door.withdraw(declaration, database, writer, decision["proposal"], note)
     return await decision_door.confirm_row(declaration, database, writer, decision["item"])

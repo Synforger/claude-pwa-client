@@ -11,7 +11,7 @@ from backend.cli import deck
 from backend.cli.deck_plan import BadWords, plan_of
 from backend.cli.deck_text import MARK_WORDS, one_text, row_line, waiting_rows_text
 from backend.deck.vocabulary import Mark
-from backend.tests.deck.deck_env import CLIENT_TIER_ID, deck_env, holding_project, make_tree, wait_for  # noqa: F401
+from backend.tests.deck.deck_env import CLIENT_TIER_ID, deck_env, holding_project, made_before_the_rule, make_tree, wait_for  # noqa: F401
 
 
 def test_every_mark_of_deck_has_its_words() -> None:
@@ -93,6 +93,10 @@ def test_a_tab_puts_work_forward_and_takes_it_back_with_the_words_against_the_re
     ids = make_tree(deck_env)
     code, out, err = _run(call, capsys, "add", "task", "Map screen", "--parent", str(ids["project"]), "--proposal", "map", "--reason", "asked for a map",
                           "--summary", "puts the map screen forward", "--context", "the operator asked for a map")
+    assert code == 1 and "missing_field:assignee" in err and "--assignee <" in err and "--done-condition <" in err
+    code, out, err = _run(call, capsys, "add", "task", "Map screen", "--parent", str(ids["project"]), "--proposal", "map", "--reason", "asked for a map",
+                          "--summary", "puts the map screen forward", "--context", "the operator asked for a map", "--assignee", "me", "--done-condition", "it works",
+                          "--start-planned", "2099-12-01", "--due", "2099-12-10")
     assert (code, err) == (0, "") and out.startswith("提案しました: personal#") and "束 " in out
     code, out, err = _run(call, capsys, "set", str(ids["task"]), "--title", "Renamed", "--proposal", "map")
     assert (code, err) == (0, "") and out.startswith("提案しました  (束 ")
@@ -126,8 +130,11 @@ def test_a_decision_refused_for_rows_says_them_with_their_entries_and_proposals_
     call = _through(deck_env, "ses_deck", monkeypatch)
     ids = make_tree(deck_env)
     for title in ("Bare one", "Bare two"):
-        deck_env.client.post("/deck/proposals/personal/rows", json={"tab": "ses_deck", "proposal": "map", "reason": "r", "summary": "s", "context": "c",
-                                                                    "fields": {"level": "task", "parent_id": ids["project"], "title": title}})
+        made = deck_env.client.post("/deck/proposals/personal/rows", json={"tab": "ses_deck", "proposal": "map", "reason": "r", "summary": "s", "context": "c",
+                                                                           "fields": {"level": "task", "parent_id": ids["project"], "title": title, "assignee": "me",
+                                                                                      "done_condition": "x", "start_planned": "2099-12-01", "due": "2099-12-10"}})
+        assert made.status_code == 200, made.text
+        made_before_the_rule(deck_env, title, "assignee")
     code, out, err = _run(call, capsys, "proposals")
     numbers = [line.split()[2] for line in out.splitlines() if line.startswith("  + 項目 ")]
     assert code == 0 and len(numbers) == 2
@@ -138,6 +145,31 @@ def test_a_decision_refused_for_rows_says_them_with_their_entries_and_proposals_
     assert all(f"項目 {number}" in err for number in numbers) and err.count("personal#") >= 2 and "missing_field:" in err
     code, out, err = _run(call, capsys, "decide", str(bundle), "--entry", "9999", "--operator-quote", "go")
     assert code == 1 and "not_found:proposal_entry" in err and "項目 N" in err
+
+
+def test_proposals_marks_the_entry_the_operators_confirming_would_refuse_and_check_lists_only_those_and_mine_lists_the_rows_off_the_rules(deck_env, monkeypatch, capsys) -> None:
+    import asyncio
+
+    from backend.deck.doors import change_notice, follow_notice
+
+    call = _through(deck_env, "ses_deck", monkeypatch)
+    ids = make_tree(deck_env)
+    for title in ("Fine", "Legacy"):
+        made = deck_env.client.post("/deck/proposals/personal/rows", json={"tab": "ses_deck", "proposal": "map", "reason": "r", "summary": "s", "context": "c",
+                                                                           "fields": {"level": "task", "parent_id": ids["project"], "title": title, "assignee": "me",
+                                                                                      "done_condition": "x", "start_planned": "2099-12-01", "due": "2099-12-10"}})
+        assert made.status_code == 200, made.text
+    made_before_the_rule(deck_env, "Legacy", "assignee")
+    code, out, err = _run(call, capsys, "proposals")
+    assert code == 0 and out.count("! 通らない項目: missing_field:assignee") == 1 and "通らない項目 1 件" in out and "Fine" in out
+    code, out, err = _run(call, capsys, "proposals", "--check")
+    assert code == 0 and "Legacy" in out and "Fine" not in out and "! 通らない項目: missing_field:assignee" in out
+    monkeypatch.setattr(change_notice, "DECLARATION_PATH", change_notice.REPO_DECLARATION_PATH)
+    asyncio.run(follow_notice.follow_books())
+    code, out, err = _run(call, capsys, "mine")
+    assert code == 0 and "決まりに合わない行 1 本" in out and "missing_field:assignee" in out
+    assert "Deck の変更 [2026-12-20-ask-at-put-forward]" in out
+    assert "Deck の変更" not in _run(call, capsys, "mine")[1]
 
 
 def test_a_row_is_named_by_its_number_or_by_its_book_and_number() -> None:
@@ -534,10 +566,11 @@ def test_a_bundle_named_wrongly_is_refused_with_the_use(words, monkeypatch, caps
 def test_a_tab_takes_back_a_bundle_of_a_goal_and_a_project_by_the_name_proposals_printed(deck_env, monkeypatch, capsys) -> None:
     call = _through(deck_env, "ses_deck", monkeypatch)
     code, out, err = _run(call, capsys, "add", "goal", "Maybe a goal", "--proposal", "plan", "--reason", "from a stock-taking",
-                          "--summary", "puts the goals forward", "--context", "the operator listed them")
+                          "--summary", "puts the goals forward", "--context", "the operator listed them", "--done-condition", "it is done", "--due", "2099-12-30")
     assert (code, err) == (0, ""), err
     goal = int(out.split("#")[1].split()[0])
-    code, _, err = _run(call, capsys, "add", "project", "Maybe a project", "--parent", str(goal), "--proposal", "plan")
+    code, _, err = _run(call, capsys, "add", "project", "Maybe a project", "--parent", str(goal), "--proposal", "plan", "--owner", "me", "--deliverable", "a repo",
+                        "--done-condition", "merged", "--purpose", "to ship", "--start-planned", "2099-12-01", "--due", "2099-12-20")
     assert (code, err) == (0, ""), err
     code, out, err = _run(call, capsys, "proposals")
     bundle_name = next(line.split()[1] for line in out.splitlines() if line.startswith("束 ") and "plan" in line)

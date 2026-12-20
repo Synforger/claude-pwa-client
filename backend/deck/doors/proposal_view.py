@@ -1,5 +1,6 @@
 """The proposals of a book as the JSON the operator's screen reads: each bundle with the tab and whether it is alive (`tab_alive`, which decides whether the screen offers "Talk ›" or the button that takes the proposal back), its tier, the summary, the reason, the context and its live entries, each entry
-with the row it is about, the way from the goal to that row and, for a change, what it would write (`from` and `to` for each field, the
+with the row it is about, the way from the goal to that row, what its decision would be refused for now (`problems`, codes: the one function that says what a confirming is
+refused for, `confirm_problems`; the bundle's `blocked` counts the entries that have some) and, for a change, what it would write (`from` and `to` for each field, the
 parents by name) and the reason of a cancel. The provisional rows that are in no proposal stand in one bundle of their own with no id.
 Used by `doors/your_turn.py` and `routes/deck.py`.
 """
@@ -22,10 +23,11 @@ def _parent(by_id: Mapping[int | None, Item], parent_id: int | None) -> dict[str
     return None if found is None else {"id": found.id, "level": found.level.value, "title": found.title}
 
 
-def _entry_json(book: str, entry: ProposalEntry | None, item: Item, by_id: Mapping[int | None, Item], labels: Mapping[int, Sequence[str]]) -> dict[str, Any]:
+def _entry_json(book: str, entry: ProposalEntry | None, item: Item, by_id: Mapping[int | None, Item], labels: Mapping[int, Sequence[str]],
+                problems: Sequence[str] = ()) -> dict[str, Any]:
     shown: dict[str, Any] = {"id": entry.id if entry else None, "kind": (entry.kind if entry else EntryKind.ADD).value,
                              "item": row_json(book, item, labels.get(item.id or 0, ())), "path": path_of(item, by_id),
-                             "changes": {}, "cancel": None, "back_to": None}
+                             "changes": {}, "cancel": None, "back_to": None, "problems": list(problems)}
     if entry is not None and (back := back_to_of(entry)) is not None:
         shown["back_to"] = back.value
     if entry is not None and entry.kind is EntryKind.CHANGE:
@@ -42,14 +44,21 @@ def _entry_json(book: str, entry: ProposalEntry | None, item: Item, by_id: Mappi
 def proposals_json(book: str, database: DeckDatabase, items: Sequence[Item], labels: Mapping[int, Sequence[str]]) -> list[dict[str, Any]]:
     """The proposals of the book that still have something to decide, oldest first, and last the provisional rows that are in none."""
     by_id: Mapping[int | None, Item] = {item.id: item for item in items}
+    live_bundles = proposal_service.live_proposals(database)
+    loose = proposal_service.unbundled_provisional(database)
+    with database.reading() as connection:
+        refused = {(entry.id if entry else None, item.id): proposal_service.entry_problems(connection, entry, item)
+                   for _, live in live_bundles for entry, item in live}
+        refused.update({(None, item.id): proposal_service.entry_problems(connection, None, item) for item in loose})
     shown = [{"id": bundle.id, "book": book, "name": bundle.name, "tab": bundle.tab, "tab_alive": tab_is_alive(bundle.tab), "reason": bundle.reason, "summary": bundle.summary,
               "context": bundle.context, "tier": tier_of(bundle, live[0][1].owner), "created_at": bundle.created_at,
-              "entries": [_entry_json(book, entry, item, by_id, labels) for entry, item in live]}
-             for bundle, live in proposal_service.live_proposals(database)]
-    loose = proposal_service.unbundled_provisional(database)
+              "entries": [_entry_json(book, entry, item, by_id, labels, refused[(entry.id, item.id)]) for entry, item in live]}
+             for bundle, live in live_bundles]
     if loose:
         shown.append({"id": None, "book": book, "name": "", "tab": None, "tab_alive": False, "reason": "", "summary": "", "context": "", "tier": loose[0].owner or None,
-                      "created_at": min(item.created_at for item in loose), "entries": [_entry_json(book, None, item, by_id, labels) for item in loose]})
+                      "created_at": min(item.created_at for item in loose), "entries": [_entry_json(book, None, item, by_id, labels, refused[(None, item.id)]) for item in loose]})
+    for bundle in shown:
+        bundle["blocked"] = sum(1 for entry in bundle["entries"] if entry["problems"])
     return shown
 
 

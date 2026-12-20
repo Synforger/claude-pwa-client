@@ -21,6 +21,7 @@ from backend.deck.rules.dates import parse_time
 from backend.deck.rules.deadline_rules import BROUGHT_BACK_STATES, parent_date_problems
 from backend.deck.rules.edit_rules import edit_problems, unknown_or_fixed_fields
 from backend.deck.rules.notices import answer_notice, assigned_notice, dependents_of, unblocked_notices
+from backend.deck.rules.confirm_rules import CLOSED_WITH_ROWS_BELOW, confirm_problems, open_below_problems
 from backend.deck.rules.required_fields import given_parent_problems, item_problems
 from backend.deck.rules.said_evidence import evidence_with_said
 from backend.deck.rules.state_moves import back_problems, move_problems
@@ -161,7 +162,7 @@ def upsert_by_source(database: DeckDatabase, writer: Writer, source_name: str, s
         existing = item_rows.find_by_source(connection, source_name, source_id)
         if existing is None:
             made_from = {**fields, "state": fields.get("state") or State.PROVISIONAL.value}
-            made = checked_insert(connection, now, writer, Item(source_name=source_name, source_id=source_id, **_coerce_values(made_from)))
+            made = checked_insert(connection, now, writer, Item(source_name=source_name, source_id=source_id, **_coerce_values(made_from)), from_outside_list=True)
             return _inserted(made, writer)
         return _mend(connection, now, writer, existing, dict(fields))
 
@@ -319,6 +320,8 @@ def _update(connection: sqlite3.Connection, now: str, writer: Writer, item_id: i
     _refuse(edit_problems(before, after, above, writer, requester, item_rows.list_children(connection, item_id),
                           from_outside_list=from_outside_list))
     told = frozenset() if from_outside_list else reviewed_fields(before, after, requester, writer)
+    if after.state is State.PROVISIONAL and not writer.is_human and not from_outside_list and _back_mark_of(connection, before) is None:
+        _refuse(confirm_problems(after, parent))
     after = after.with_changes(updated_at=now)
     item_rows.replace(connection, after)
     for kind, details in change_events.field_events(before, after, frozenset(values)):
@@ -364,9 +367,12 @@ def _move(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int
     after = before.with_changes(**changes)
     judged = before.with_changes(state=back) if back is not None else before
     brought_back = judged.state is State.SOMEDAY and to_state in BROUGHT_BACK_STATES
+    confirming = back is None and before.state is State.PROVISIONAL and to_state not in CLOSED_STATES
     _refuse(move_problems(before, after, parent, writer, _prerequisites_of(connection, before), _open_below_standing(connection, before, to_state), back)
+            or (confirm_problems(before, parent) if confirming else [])
             or parent_date_problems(None if brought_back else judged, after, above)
-            or _cancel_problems(connection, judged, above, writer, to_state, from_outside_list))
+            or _cancel_problems(connection, judged, above, writer, to_state, from_outside_list)
+            or _open_below_cancelled(connection, before, to_state))
     item_rows.replace(connection, after)
     state_details: dict[str, Any] = {"from": before.state.value, "to": to_state.value}
     if to_state is State.CANCELLED and not from_outside_list and cancel_is_reviewed(judged, writer):
@@ -431,6 +437,13 @@ def _open_below_standing(connection: sqlite3.Connection, item: Item, to_state: S
     if item.permanent_key is None or to_state not in CLOSED_STATES:
         return []
     return item_rows.open_rows_below(connection, item.id or 0)
+
+
+def _open_below_cancelled(connection: sqlite3.Connection, item: Item, to_state: State) -> list[str]:
+    """`open_row_below:<number>` for each open row left under a project or a task that is cancelled (asked after the approval line: who may cancel comes first)."""
+    if to_state is not State.CANCELLED or item.level not in CLOSED_WITH_ROWS_BELOW or item.permanent_key is not None:
+        return []
+    return open_below_problems(item, item_rows.open_rows_below(connection, item.id or 0))
 
 
 def _prerequisites_of(connection: sqlite3.Connection, item: Item) -> list[Item]:

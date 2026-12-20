@@ -17,7 +17,7 @@ from backend.deck.refused import Refused
 from backend.deck.rules.proposal_rules import (BACK_TO, CANCEL, CHANGE_FIELDS, back_to_of, change_problems, changes_left, default_name, entry_is_live,
                                                is_proposer, missing_words, one_line)
 from backend.deck.rules.question_rules import holds_asked_question
-from backend.deck.rules.required_fields import given_parent_problems
+from backend.deck.rules.confirm_rules import confirm_problems, open_below_problems
 from backend.deck.rules.state_moves import back_holder, back_problems
 from backend.deck.service import item_service
 from backend.deck.service.proposal_attach import proposal_of
@@ -127,8 +127,8 @@ def propose_change(database: DeckDatabase, writer: Writer, item_id: int, changes
         problems = change_problems(item, wanted)
         if not problems and parent_not_found(connection, wanted):
             problems.append("not_found:parent")
-        if not problems and "parent_id" in wanted:
-            problems += moved_parent_problems(connection, item, wanted["parent_id"])
+        if not problems:
+            problems += written_problems(connection, item, {name: value for name, value in wanted.items() if name != CANCEL})
         if not problems and not changes_left(ProposalEntry(0, 0, EntryKind.CHANGE, item_id, now, wanted), item):
             problems.append("proposal_no_change")
         if problems:
@@ -145,11 +145,38 @@ def propose_change(database: DeckDatabase, writer: Writer, item_id: int, changes
         return bundle, entry
 
 
-def moved_parent_problems(connection: sqlite3.Connection, item: Item, parent_id: int | None) -> list[str]:
-    """What is wrong with the parent a change puts `item` under, said when the change is put forward (the decision says it again)."""
-    if parent_id == item.parent_id:
+def written_problems(connection: sqlite3.Connection, item: Item, changes: Mapping[str, Any]) -> list[str]:
+    """What writing `changes` (the fields of a change entry, a new parent among them) over the open row `item` would be refused for, by the one function
+    that says what a confirming is refused for (`confirm_problems`): asked when a change is put forward, when it is decided, and by the pass over the books."""
+    fields = {name: value for name, value in changes.items() if name in CHANGE_FIELDS}
+    if not fields:
         return []
-    return given_parent_problems(item.with_changes(parent_id=parent_id), item_rows.get(connection, parent_id) if parent_id is not None else None)
+    parent_changed = "parent_id" in fields and fields["parent_id"] != item.parent_id
+    parent_id = fields["parent_id"] if "parent_id" in fields else item.parent_id
+    parent = item_rows.get(connection, parent_id) if parent_id is not None else None
+    return confirm_problems(item, parent, changes=fields, parent_changed=parent_changed)
+
+
+def entry_problems(connection: sqlite3.Connection, entry: ProposalEntry | None, item: Item) -> list[str]:
+    """What deciding `entry` now would be refused for: a row put forward as provisional is judged as confirmed (a row put back to provisional is not: it was in its
+    state), a change as written over the row, a cancel by the rows left open below it. `entry` None is a provisional row that is in no proposal (judged as confirmed).
+    Asked when a change is put forward, when the operator decides, when the screen and `tabs deck proposals` list the proposals, and by the pass over the books."""
+    if entry is None or entry.kind is EntryKind.ADD:
+        if entry is not None and back_to_of(entry) is not None:
+            return []
+        above = item_rows.ancestors_of(connection, item.parent_id)
+        return confirm_problems(item, above[0] if above else None)
+    left = changes_left(entry, item)
+    problems = written_problems(connection, item, {name: value for name, value in left.items() if name != CANCEL})
+    if CANCEL in left:
+        problems += open_below_problems(item, item_rows.open_rows_below(connection, item.id or 0))
+    return list(dict.fromkeys(problems))
+
+
+def _depth(connection: sqlite3.Connection, item_id: int) -> int:
+    """How many rows stand above the row `item_id` (0 for a goal, and for a row that is not there)."""
+    item = item_rows.get(connection, item_id)
+    return len(item_rows.ancestors_of(connection, item.parent_id)) if item is not None else 0
 
 
 def parent_not_found(connection: sqlite3.Connection, changes: Mapping[str, Any]) -> bool:
@@ -166,9 +193,10 @@ def decide(database: DeckDatabase, writer: Writer, proposal_id: int, *, at: str 
     return _decide(database, writer, proposal_id, None, at, book, note)
 
 
-def decide_entry(database: DeckDatabase, writer: Writer, proposal_id: int, entry_id: int, *, at: str | None = None, book: str = "") -> Decision:
-    """Decide one entry of a proposal."""
-    return _decide(database, writer, proposal_id, entry_id, at, book, None)
+def decide_entry(database: DeckDatabase, writer: Writer, proposal_id: int, entry_id: int, *, at: str | None = None, book: str = "", note: str | None = None) -> Decision:
+    """Decide one entry of a proposal. A `note` (the sentence written with it) is kept in the record of the row and told to the tab that put the proposal forward, also while
+    other entries are left to decide (the screen decides the entries that pass one by one, the sentence with the last)."""
+    return _decide(database, writer, proposal_id, entry_id, at, book, note)
 
 
 def _label_of(bundle: Proposal) -> str:
@@ -192,12 +220,17 @@ def _decide(database: DeckDatabase, writer: Writer, proposal_id: int, only: int 
         entries = [entry for entry in proposal_rows.entries_of(connection, proposal_id) if only in (None, entry.id)]
         if only is not None and not entries:
             raise Refused(["not_found:proposal_entry"])
+        entries.sort(key=lambda found: -_depth(connection, found.item_id))
         settled = 0
         written: list[int] = []
         faults: dict[str, list[str]] = {}
         for entry in entries:
             item = item_rows.get(connection, entry.item_id)
             if item is None or not entry_is_live(entry, item):
+                continue
+            if problems := entry_problems(connection, entry, item):
+                for code in problems:
+                    faults.setdefault(code, []).append(f"{book}#{item.id} 項目 {entry.id}")
                 continue
             try:
                 _write_entry(connection, now, writer, entry, item)
@@ -213,7 +246,7 @@ def _decide(database: DeckDatabase, writer: Writer, proposal_id: int, only: int 
             _noted(connection, now, writer, bundle, written, "decided", words)
         left = _live_count(connection, proposal_id)
         detail = f"{_label_of(bundle)}{NOTE_BREAK}{words}" if words else bundle.name
-        notices = (Notice(NoticeKind.DECIDED, bundle.tab, _first_item(connection, proposal_id), detail),) if settled and not left else ()
+        notices = (Notice(NoticeKind.DECIDED, bundle.tab, _first_item(connection, proposal_id), detail),) if settled and (not left or words) else ()
         return Decision(bundle, settled, left, notices)
 
 
@@ -282,7 +315,7 @@ def withdraw_noted(database: DeckDatabase, writer: Writer, proposal_id: int, *, 
             raise Refused(["not_the_proposer"])
         taken = 0
         gone: list[int] = []
-        for entry in entries:
+        for entry in sorted(entries, key=lambda found: -_depth(connection, found.item_id)):
             item = item_rows.get(connection, entry.item_id)
             if item is None or not entry_is_live(entry, item):
                 continue

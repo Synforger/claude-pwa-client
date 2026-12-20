@@ -34,6 +34,11 @@ def list_open(connection: sqlite3.Connection) -> list[PendingNotice]:
     ]
 
 
+def sent_details(connection: sqlite3.Connection, kind: NoticeKind) -> list[tuple[str, str]]:
+    """The (tab, detail) of every notice of `kind` that was ever kept, delivered or not: what was said is not said twice."""
+    return [(row["to_party"], row["detail"]) for row in connection.execute("SELECT to_party, detail FROM pending_notices WHERE kind = ? ORDER BY id", (kind.value,))]
+
+
 def mark_delivered(connection: sqlite3.Connection, notice_id: int, at: str) -> None:
     connection.execute("UPDATE pending_notices SET delivered_at = ?, last_attempt_at = ? WHERE id = ?", (at, at, notice_id))
 

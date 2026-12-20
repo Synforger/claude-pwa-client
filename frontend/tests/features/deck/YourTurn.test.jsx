@@ -673,6 +673,49 @@ describe('the proposals', () => {
     expect(entryOf('Tables and rules')).toBeUndefined()
   })
 
+  // The entry that moves "Week on a phone" under another project is one the rules would refuse now (the backend says so in `problems`, before anyone presses anything).
+  const withBlocked = (problems = ['parent_must_be:project']) => ({
+    ...PROPOSAL,
+    blocked: 1,
+    entries: PROPOSAL.entries.map((entry) => (entry.id === 13 ? { ...entry, problems } : { ...entry, problems: [] })),
+  })
+
+  it('says in the head of the card and on the entry that cannot be passed why, before any button is pressed, and offers no button for that entry', async () => {
+    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, proposals: [withBlocked(['parent_must_be:project', 'missing_field:purpose'])] })
+    await openCard()
+    expect(textOf(card(), 'deck-proposal-blocked')).toBe('1 entries cannot be passed. The bundle is not in the count until the tab that put it forward mends them')
+    expect(textOf(entryOf('Week on a phone'), 'deck-proposal-entry-blocked')).toMatch(/^This entry cannot be passed: .*Purpose.*the parent it goes under is not a project$/)
+    expect(part(entryOf('Week on a phone'), 'deck-proposal-confirm')).toBeNull()
+    expect(part(entryOf('Tables and rules'), 'deck-proposal-confirm')).not.toBeNull()
+    expect(part(entryOf('Tables and rules'), 'deck-proposal-entry-blocked')).toBeNull()
+  })
+
+  it('does not count a bundle that holds an entry the rules would refuse in the proposals of the switch', async () => {
+    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, proposals: [withBlocked()] })
+    await show()
+    expect(textOf(screen.getByTestId('deck-turn-switch'), 'deck-switch-count-proposals')).toBe('0')
+  })
+
+  it('decides only the entries that pass with "Pass", the sentence going with the last, and keeps the bundle with the entry that is left', async () => {
+    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, proposals: [withBlocked()] })
+    api.postConfirmEntry.mockResolvedValue({ ok: true, settled: 1, left: 1, told: [] })
+    await proposalsView()
+    fireEvent.change(part(card(), 'deck-proposal-note-input'), { target: { value: 'the rest when it is mended' } })
+    fireEvent.click(part(card(), 'deck-proposal-decide'))
+    await waitFor(() => expect(api.postConfirmEntry).toHaveBeenCalledTimes(3))
+    expect(api.postDecideProposal).not.toHaveBeenCalled()
+    expect(api.postConfirmEntry.mock.calls.map(([call]) => [call.entry, call.note])).toEqual([[11, undefined], [12, undefined], [14, 'the rest when it is mended']])
+    await waitFor(() => expect(part(card(), 'deck-proposal-note-input').value).toBe(''))
+    expect(screen.getByTestId('deck-proposal')).not.toBeNull()
+  })
+
+  it('offers no "Pass" for a bundle in which no entry passes', async () => {
+    const none = { ...PROPOSAL, blocked: PROPOSAL.entries.length, entries: PROPOSAL.entries.map((entry) => ({ ...entry, problems: ['missing_field:purpose'] })) }
+    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, proposals: [none] })
+    await proposalsView()
+    expect(part(card(), 'deck-proposal-decide').disabled).toBe(true)
+  })
+
   it('words the button of an entry "Pass only this row" and the button of the head "Pass", apart from the "Decide by the recommendation" of a question', async () => {
     await openCard()
     expect(textOf(entryOf('Maybe a map screen'), 'deck-proposal-confirm')).toBe('Pass only this row')
