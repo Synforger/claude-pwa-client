@@ -54,8 +54,13 @@ jobs:
           node: always      # the screen is built and a browser is driven whatever the change is
       # The test backend runs the tabs in a tmux server of its own socket (helpers/run-backend.mjs), and a tab's
       # terminal starts the login shell zsh in it (PTY_INITIAL_ARGV of backend/terminal/runner.py), which the runner lacks.
+      # Ubuntu's zsh runs its new-user menu (/usr/share/zsh/<version>/scripts/newuser) in an interactive shell of a home
+      # without zsh startup files, and the menu reads the keys a scenario types into the terminal. An empty ~/.zshrc is a
+      # startup file, so the shell goes straight to its prompt.
       - name: Install tmux and zsh
-        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends tmux zsh
+        run: |
+          sudo apt-get update && sudo apt-get install --yes --no-install-recommends tmux zsh
+          touch ~/.zshrc
       # run-backend.mjs starts <repo>/.venv/bin/python3, which `uv sync` builds from uv.lock.
       - name: Install the backend's Python dependencies
         run: uv sync --frozen
