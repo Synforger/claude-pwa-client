@@ -21,7 +21,7 @@ from backend.deck.rules.dates import parse_time
 from backend.deck.rules.deadline_rules import BROUGHT_BACK_STATES, parent_date_problems
 from backend.deck.rules.edit_rules import edit_problems, unknown_or_fixed_fields
 from backend.deck.rules.notices import answer_notice, assigned_notice, dependents_of, unblocked_notices
-from backend.deck.rules.required_fields import item_problems
+from backend.deck.rules.required_fields import given_parent_problems, item_problems
 from backend.deck.rules.said_evidence import evidence_with_said
 from backend.deck.rules.state_moves import move_problems
 from backend.deck.service.change_result import ChangeResult
@@ -224,7 +224,7 @@ def reparent_within(connection: sqlite3.Connection, now: str, writer: Writer, it
     if parent is not None and (parent.id == item_id or any(row.id == item_id for row in above)):
         raise Refused(["parent_loop"])
     after = before.with_changes(parent_id=parent_id, position=item_rows.next_position(connection, parent_id), updated_at=now)
-    _refuse(item_problems(after, parent) or parent_date_problems(before, after, above))
+    _refuse(item_problems(after, parent) or given_parent_problems(after, parent) or parent_date_problems(before, after, above))
     item_rows.replace(connection, after)
     event_log.append(connection, item_id, now, writer, EventKind.FIELDS_CHANGED, {"parent_id": {"from": before.parent_id, "to": parent_id}})
     roll_up_from(connection, now, writer, before.parent_id)

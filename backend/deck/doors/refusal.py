@@ -45,7 +45,7 @@ def raise_refused(error: Refused) -> NoReturn:
     if len(codes) == 1 and codes[0] in _NOT_FOUND:
         raise_error(404, _NOT_FOUND[codes[0]], "その行はありません" if codes[0] == "not_found" else "その帳面はありません", codes=codes)
     raise_error(status_of(codes), "deck_refused",
-                f"Deck が書きを断りました: {', '.join(error.said())}{_rows_words(rows)}{_not_filled_words(codes)}{_no_words_hint(codes)}{_approval_words(codes)}{_move_words(codes)}{_proposal_words(codes)}{_entry_words(codes)}{_assignee_words(codes)}{_estimate_words(codes)}{_span_words(codes)}{_work_words(codes)}",
+                f"Deck が書きを断りました: {', '.join(error.said())}{_rows_words(rows)}{_not_filled_words(codes)}{_no_words_hint(codes)}{_approval_words(codes)}{_move_words(codes)}{_proposal_words(codes)}{_entry_words(codes)}{_assignee_words(codes)}{_estimate_words(codes)}{_span_words(codes)}{_work_words(codes)}{_task_parent_words(codes)}",
                 codes=codes, **({"rows": rows} if rows else {}))
     raise AssertionError("raise_error always raises")
 
@@ -204,3 +204,12 @@ _WORK_WORDS = {
 def _work_words(codes: list[str]) -> str:
     """` (…)` that says what to do for a refusal of the folder a row writes in, else nothing."""
     return "".join(f" ({_WORK_WORDS[code]})" for code in codes if code in _WORK_WORDS)
+
+
+_TASK_PARENT_WORDS = ("タスクは必ずプロジェクトの下に置きます。 本物のプロジェクトを探して --parent に渡すか、 成果物 1 つのプロジェクトを作って "
+                      "(目標の下に) その下に置いてください")
+
+
+def _task_parent_words(codes: list[str]) -> str:
+    """` (…)` that says a task goes under a real project, for a task with no parent or under a row that is not a project."""
+    return f" ({_TASK_PARENT_WORDS})" if "missing_field:parent" in codes or "parent_must_be:project" in codes else ""

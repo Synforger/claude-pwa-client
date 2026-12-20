@@ -135,12 +135,27 @@ def add_child_tab(env, tab_id: str = "ses_child", parent: str | None = "ses_deck
     return tab_id
 
 
+def holding_project(env, tab: str = "ses_deck", book: str = "personal") -> int:
+    """A project that holds the tasks of a test (a task is made only under a project): made once per test and book, with a goal of
+    its own above it. → the project's id."""
+    held = env.__dict__.setdefault("_holding_projects", {})
+    if book not in held:
+        goal = env.screen.post("/deck/operator/items", json={"book": book, "fields": {
+            "level": "goal", "title": "Holding goal", "deadline": "2099-12-31", "deadline_with": "the operator", "due": "2099-12-28",
+            "done_condition": "shipped"}}).json()["item"]["id"]
+        held[book] = env.client.post("/deck/items", json={"tab": tab, "book": book, "operator_said": True, "fields": {
+            "level": "project", "parent_id": goal, "title": "Holding project", "owner": "me", "deliverable": "a repo",
+            "done_condition": "merged", "purpose": "to hold tasks", "start_planned": "2099-01-01", "due": "2099-12-27"}}).json()["item"]["id"]
+    return held[book]
+
+
 def ask_decision(env, fields: dict, *, tab: str = "ses_deck", book: str = "personal", under: int | None = None):
-    """A decision for the operator as `tabs deck ask` writes it: a request held by the operator under a task (`under`; a task of no
-    parent that the tab makes for it when none is named), the writing tab its counterpart. → the answer of the door."""
+    """A decision for the operator as `tabs deck ask` writes it: a request held by the operator under a task (`under`; a task under
+    the holding project that the tab makes for it when none is named), the writing tab its counterpart. → the answer of the door."""
     if under is None:
         under = env.client.post("/deck/items", json={"tab": tab, "book": book, "fields": {
-            "level": "task", "title": "Decisions", "assignee": "me", "done_condition": "answered"}}).json()["item"]["id"]
+            "level": "task", "parent_id": holding_project(env, tab, book), "title": "Decisions", "assignee": "me",
+            "done_condition": "answered", "start_planned": "2099-01-01", "due": "2099-12-27"}}).json()["item"]["id"]
     return env.client.post("/deck/items", json={"tab": tab, "book": book, "fields": {
         "level": "subtask", "parent_id": under, "assignee": "operator", **fields}})
 

@@ -121,6 +121,8 @@ def test_a_change_that_cannot_be_recorded_is_refused_with_its_code(database: Dec
     assert code({"deadline": "tomorrow"}) == ["invalid_date:deadline"]
     assert code({"cancel": " "}) == ["cancel_reason_required"]
     assert code({"parent_id": 9999}) == ["not_found:parent"]
+    assert code({"parent_id": None}) == ["missing_field:parent"]
+    assert code({"parent_id": ids["goal"]}) == ["parent_must_be:project"]
     with pytest.raises(Refused) as refused:
         proposal_service.propose_change(database, ALPHA, 9999, {"title": "x"})
     assert refused.value.codes == ["not_found"]
@@ -317,3 +319,18 @@ def test_the_bundles_a_file_is_taken_up_with_are_named_by_the_day_on_this_machin
             kept = [entry.item_id for entry in proposal_rows.all_entries(connection)]
     assert (bundle.name, bundle.tab, [entry.item_id for entry, _ in live]) == ("2026-12-14", "tab-a", [1])
     assert kept == [1]      # the step left the hidden row out of the table, not only the list
+
+
+def test_a_task_is_not_moved_to_no_parent_or_a_goal_when_a_decision_writes_it(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    with pytest.raises(Refused) as bare:
+        _reparent(database, ids["task"], None)
+    assert bare.value.codes == ["missing_field:parent"]
+    with pytest.raises(Refused) as goal:
+        _reparent(database, ids["task"], ids["goal"])
+    assert goal.value.codes == ["parent_must_be:project"]
+
+
+def _reparent(database: DeckDatabase, item_id: int, parent_id: int | None) -> None:
+    with database.transaction() as connection:
+        item_service.reparent_within(connection, database.stamp(), HUMAN, item_id, parent_id)
