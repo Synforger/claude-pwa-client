@@ -2652,12 +2652,12 @@ endpoints:
 
   - method: POST
     path: /deck/items/{book}/{item}/work
-    description: "a tab makes the folder of a project or a task, with its `log.md`, and the row keeps its path (`work_path`): `work/<number>-<short name>/` in the folder of the tier that holds the row, or inside the folder of its project when the project has one of the same agent (= `tabs deck work`). A row that has one is left as it is"
+    description: "a tab makes the folder of a project or a task, with its `log.md`, and the row keeps its path (`work_path`): `work/<number>-<short name>/` in the folder of the tier that holds the row, or inside the folder of its project when the project has one of the same agent (= `tabs deck work`). A row that has one is left as it is, unless a `name` is given: its folder is then moved to that short name. Only a tab of the tier that holds the row may"
     request_body:
       type: object
       properties:
         tab:  { type: string }
-        name: { type: string, nullable: true, description: "the short name of the folder: lower case letters and digits joined with `-`, 40 characters at most; left out, it is made from the title when the title is plain ASCII" }
+        name: { type: string, nullable: true, description: "the short name of the folder: lower case letters and digits joined with `-`, 40 characters at most; left out, it is made from the title when the title is plain ASCII; given for a row that has a folder, it is the new short name the folder is moved to" }
         at:   { type: string, nullable: true }
       required: [tab]
     response:
@@ -2666,6 +2666,7 @@ endpoints:
         ok:        { type: boolean }
         made:      { type: boolean, description: "whether this call made the folder (false for a row that had one)" }
         work_path: { type: string }
+        moved_from: { type: string, nullable: true, description: "the path the folder had when this call moved it to a new short name; null otherwise" }
         item:      { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] }
       required: [ok, made, work_path, item]
     response_kind: json
@@ -2673,6 +2674,8 @@ endpoints:
     caller: agent
     invariants:
       - "only a project and a task have a folder: a goal or a subtask is refused as 400 deck_refused `work_not_for_level` (a subtask writes in its task's)"
+      - "only a tab of the tier that holds the row (the assignee of a task, the owner of a project) makes or moves its folder: another is refused as 403 deck_refused `not_your_row`, also for a row that has a folder already"
+      - "a `name` given for a row that has a folder moves the folder (with its `log.md` and the folders of the rows inside it) to `<number>-<name>/` beside it and writes the paths again, a line of the record for each; the same name changes nothing, a name that is already a folder is refused as 409 `work_target_exists`, and the folder is put back when a path cannot be written"
       - "the tier whose folder it is is the assignee of a task and the owner of a project; one that names no tier of this machine is refused as `work_holder_not_here`; a title with a word that is not ASCII gives no name (`work_name_required`) and a name that is not of the form is refused (`work_name_invalid`)"
       - "the folder is made only inside the folder of the agent and, for a book with a boundary, inside its boundary (`work_folder_outside`)"
     implementation: backend/routes/deck.py

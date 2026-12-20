@@ -388,11 +388,12 @@ async def post_actual(request: Request, book: str, item: int, body: PostDeckItem
 
 @router.post("/deck/items/{book}/{item}/work")
 async def post_work(request: Request, book: str, item: int, body: PostDeckItemsBookItemWorkRequest) -> dict:
-    """Make the folder of a project or a task, with its `log.md`; a row that has one is answered with it."""
+    """Make the folder of a project or a task, with its `log.md`; a row that has one is answered with it, or its folder is given the new `name` (`moved_from`
+    is the path it had). Only the tier that holds the row."""
     caller = await _serve(request, body.tab)
     declaration, database = await _book(caller, book)
     opened = await _write(declaration, body.name or "", lambda: work_door.open_work(database, declaration, caller.writer, item, body.name))
-    return {"ok": True, "made": opened.made, "work_path": opened.item.work_path, "item": await _in_thread(_row, declaration, database, item)}
+    return {"ok": True, "made": opened.made, "work_path": opened.item.work_path, "moved_from": opened.moved_from, "item": await _in_thread(_row, declaration, database, item)}
 
 
 @router.post("/deck/items/{book}/{item}/log")
