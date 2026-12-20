@@ -1190,6 +1190,18 @@ export interface GetRemoteRunsMachineRunIdResponse {
   log_path: string
 }
 
+/** POST /agent-messages/peer-update response */
+export interface PostAgentMessagesPeerUpdateResponse {
+  ok: boolean
+  kicked: boolean
+}
+
+/** POST /peer-update/{machine} response */
+export interface PostPeerUpdateMachineResponse {
+  ok: boolean
+  kicked: boolean
+}
+
 /** GET /deck/books response */
 export interface GetDeckBooksResponse {
   ok: boolean

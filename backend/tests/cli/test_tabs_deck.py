@@ -11,7 +11,7 @@ from backend.cli import deck
 from backend.cli.deck_plan import BadWords, plan_of
 from backend.cli.deck_text import MARK_WORDS, one_text, row_line, waiting_rows_text
 from backend.deck.vocabulary import Mark
-from backend.tests.deck.deck_env import CLIENT_TIER_ID, deck_env, make_tree, wait_for  # noqa: F401
+from backend.tests.deck.deck_env import CLIENT_TIER_ID, deck_env, holding_project, make_tree, wait_for  # noqa: F401
 
 
 def test_every_mark_of_deck_has_its_words() -> None:
@@ -345,9 +345,10 @@ def _through(env, tab: str, monkeypatch):
 
 
 def _waiting_task(env, call, capsys) -> str:
-    """The number of a task of no parent that the tab makes for the questions it asks (Deck makes no standing task `判断待ち` now)."""
+    """The number of a task under a holding project that the tab makes for the questions it asks (Deck makes no standing task `判断待ち` now)."""
     made = env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
-        "level": "task", "title": "Questions for the operator", "assignee": "me", "done_condition": "answered"}})
+        "level": "task", "parent_id": holding_project(env), "title": "Questions for the operator", "assignee": "me", "done_condition": "answered",
+        "start_planned": "2099-12-02", "due": "2099-12-20"}})
     return str(made.json()["item"]["id"])
 
 
@@ -399,7 +400,7 @@ def test_a_decision_asked_with_the_words_shows_on_the_operators_screen_and_its_a
     turn = deck_env.screen.get("/deck/operator/your-turn").json()
     (waiting,) = [entry["item"] for entry in turn["open"]]
     assert waiting["title"] == "Questions for the operator" and waiting["wait_condition"] == "Which one?" and waiting["counterpart_tab"] == "ses_deck"
-    assert (waiting["state"], waiting["waiting_on"], waiting["question_due"], waiting["due"]) == ("waiting", "operator", "2099-12-01", None)
+    assert (waiting["state"], waiting["waiting_on"], waiting["question_due"], waiting["due"]) == ("waiting", "operator", "2099-12-01", "2099-12-20")
     deck_env.screen.post("/deck/operator/answer", json={"book": "personal", "item_id": waiting["id"], "recommend": True})
     assert wait_for(lambda: deck_env.typed)
     code, out, _ = _run(call, capsys, "show", str(waiting["id"]))

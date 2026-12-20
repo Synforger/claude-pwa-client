@@ -17,6 +17,7 @@ from backend.deck.refused import Refused
 from backend.deck.rules.proposal_rules import (BACK_TO, CANCEL, CHANGE_FIELDS, back_to_of, change_problems, changes_left, default_name, entry_is_live,
                                                is_proposer, missing_words, one_line)
 from backend.deck.rules.question_rules import holds_asked_question
+from backend.deck.rules.required_fields import given_parent_problems
 from backend.deck.rules.state_moves import back_holder, back_problems
 from backend.deck.service import item_service
 from backend.deck.service.proposal_attach import proposal_of
@@ -118,6 +119,8 @@ def propose_change(database: DeckDatabase, writer: Writer, item_id: int, changes
         problems = change_problems(item, wanted)
         if not problems and parent_not_found(connection, wanted):
             problems.append("not_found:parent")
+        if not problems and "parent_id" in wanted:
+            problems += moved_parent_problems(connection, item, wanted["parent_id"])
         if not problems and not changes_left(ProposalEntry(0, 0, EntryKind.CHANGE, item_id, now, wanted), item):
             problems.append("proposal_no_change")
         if problems:
@@ -132,6 +135,13 @@ def propose_change(database: DeckDatabase, writer: Writer, item_id: int, changes
         entry = proposal_rows.get_entry(connection, entry_id)
         assert entry is not None
         return bundle, entry
+
+
+def moved_parent_problems(connection: sqlite3.Connection, item: Item, parent_id: int | None) -> list[str]:
+    """What is wrong with the parent a change puts `item` under, said when the change is put forward (the decision says it again)."""
+    if parent_id == item.parent_id:
+        return []
+    return given_parent_problems(item.with_changes(parent_id=parent_id), item_rows.get(connection, parent_id) if parent_id is not None else None)
 
 
 def parent_not_found(connection: sqlite3.Connection, changes: Mapping[str, Any]) -> bool:

@@ -403,6 +403,38 @@ Message from a session on another machine, relayed by the client (the operator d
 - backend どうしの通信に、 この機能は鍵や合言葉を足しません。 **両方の backend が、 信頼できる機械だけの
   ネットワーク (= Tailscale の tailnet など) の中に在ること**が前提です
 
+### 相手の機械の更新を起こす
+
+```sh
+tabs peer-update home
+```
+
+相手の機械の器の更新 (= launchd の `com.synforger.platform-update`) を、 10 分の見回りを待たずに今起こします。
+この機械の backend が、 相手の `POST /agent-messages/peer-update` を呼びます (= 会社の機械の公開の口は
+`/agent-messages` の下だけを通すので、 この path です)。 受けるのは、 設定された相手の接続元からの呼び出しだけです。
+
+- **受けた機械が打つ命令は 1 本だけ**です: `launchctl kickstart gui/<uid>/com.synforger.platform-update`。 本文は読まず、
+  何を送られても命令は変わりません (= 任意の命令は受けません)。 `-k` は付けないので、 更新が走っている最中なら何も起こさず、
+  起こした扱いで答えます
+- **起こす前に、 器の印 `<器の根>/state/platform/update-rerun` の時刻を今にします** (= 無ければ作ります。 器の根は `AGENT_PLATFORM_ROOT`、
+  無ければ `~/agent-platform`)。 器の更新は、 回の終わりにこの印がその回の始まりより新しければもう 1 回だけ回すので、 走っている
+  最中の回が merge より前に取り込みの確認を済ませていても、 次の 10 分を待たずに取り込みます。 器の状態の folder (= 印の親) が
+  無い機械では印を作らず、 印を置けない時も起こす命令は打ちます
+- **相手の機械が答えない時も、 10 秒以内に 0 以外で終わります** (= 呼び手は待ちの上限を持たずに、 この命令の返りに任せられます)。
+  この機械の backend は、 相手へ繋ぐのに 6 秒、 答えを待つのに 6 秒までで、 呼び全体は 7 秒で切ります。 命令は自分の backend を
+  9 秒まで待ちます
+- 終了コードは、 起こせた時が 0、 起こせなかった時が 1 です。 標準エラーに `peer-update: <理由> [<code>]` の 1 行が出ます。
+  起こしは今だけ意味があるので、 届かなくても預かりません (= 預かりと送り直しの対象外)
+
+| code | 意味 |
+|---|---|
+| `peer_update_local_only` | この機械の外から `POST /peer-update/<machine>` を呼んだ |
+| `peer_update_unknown_machine` | `agent_message_peers` にその名前の機械が無い |
+| `peer_update_peer_down` | 相手の機械の backend に繋がらなかった (= 何も起きていない) |
+| `peer_update_unconfirmed` | 相手の機械には繋がったが、 答えが時間内に届かなかった (= 更新は起きているかもしれない) |
+| `peer_update_no_label` | (= 相手の機械から返る) 相手の launchd に更新の service が無い (404) |
+| `peer_update_failed` | (= 相手の機械から返る) `launchctl` が失敗した。 理由は `launchctl` の言葉 (502) |
+
 ### 相手の機械が答えない時 (預かりと送り直し)
 
 相手の機械が眠っている・電源か網が落ちている・backend が止まっている間、 送った連絡は失敗にならず、
