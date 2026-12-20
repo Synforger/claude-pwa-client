@@ -23,7 +23,7 @@ from backend.deck.rules.edit_rules import edit_problems, unknown_or_fixed_fields
 from backend.deck.rules.notices import answer_notice, assigned_notice, dependents_of, unblocked_notices
 from backend.deck.rules.required_fields import item_problems
 from backend.deck.rules.said_evidence import evidence_with_said
-from backend.deck.rules.state_moves import move_problems
+from backend.deck.rules.state_moves import back_problems, move_problems
 from backend.deck.service.change_result import ChangeResult
 from backend.deck.service.estimate_rollup_service import roll_up_from
 from backend.deck.service.item_insert import checked_insert
@@ -208,6 +208,29 @@ def update_within(connection: sqlite3.Connection, now: str, writer: Writer, item
 def move_within(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int, to_state: State, reason: str | None = None) -> ChangeResult:
     """`move_state` (with nothing but a reason) inside a transaction the caller holds."""
     return _move(connection, now, writer, item_id, to_state, reason, None, None)
+
+
+def back_to_provisional_within(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int, bundle: str) -> State:
+    """Put an open row back to provisional inside a transaction the caller holds, on the operator's words the writer carries (`back_problems`).
+    Only the state moves: the number, the parent, the title, the condition, the dates, the assignee and the record stay as they were, and the
+    record gets a line that says it went back and in which bundle. → the state the row was in, which the bundle's entry keeps."""
+    before, _ = _load(connection, item_id)
+    _refuse(back_problems(before, writer))
+    item_rows.replace(connection, before.with_changes(state=State.PROVISIONAL, updated_at=now))
+    event_log.append(connection, item_id, now, writer, EventKind.STATE_CHANGED,
+                     {"from": before.state.value, "to": State.PROVISIONAL.value, "back_to_provisional": True, "proposal": bundle, **writer_words(writer)})
+    return before.state
+
+
+def restore_within(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int, to_state: State, bundle: str) -> None:
+    """Undo a `back_to_provisional_within` inside a transaction the caller holds: the bundle that put the row back is taken back, so the row is
+    in the state it was in. Not a confirmation (the operator's word is not asked); only the withdrawal of a bundle calls it."""
+    before, _ = _load(connection, item_id)
+    if before.state is not State.PROVISIONAL:
+        return
+    item_rows.replace(connection, before.with_changes(state=to_state, updated_at=now))
+    event_log.append(connection, item_id, now, writer, EventKind.STATE_CHANGED,
+                     {"from": State.PROVISIONAL.value, "to": to_state.value, "withdrawn": True, "proposal": bundle})
 
 
 def reparent_within(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int, parent_id: int | None) -> ChangeResult:

@@ -44,7 +44,7 @@ from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import CLOSED_STATES, OPERATOR, State
 from backend._generated.http_endpoints import (
     PatchDeckItemsBookItemRequest, PostDeckCalendarRequest, PostDeckProposalsBookChangesRequest, PostDeckProposalsBookProposalDecideRequest,
-    PostDeckProposalsBookProposalEntriesEntryConfirmRequest, PostDeckProposalsBookProposalWithdrawRequest,
+    PostDeckProposalsBookProposalEntriesEntryConfirmRequest, PostDeckProposalsBookProposalWithdrawRequest, PostDeckProposalsBookProvisionalRequest,
     PostDeckProposalsBookRowsRequest, PostDeckItemsBookItemActualRequest,
     PostDeckItemsBookItemAnswerRequest, PostDeckItemsBookItemAskRequest, PostDeckItemsBookItemLabelsRequest, PostDeckItemsBookItemStartRequest,
     PostDeckItemsBookItemLogRequest, PostDeckItemsBookItemStateRequest, PostDeckItemsBookItemWorkRequest, PostDeckItemsBookReorderRequest,
@@ -195,20 +195,24 @@ def _known(database: DeckDatabase, item_id: int) -> None:
 async def get_mine(request: Request, tab: str, book: str | None = None) -> dict:
     """The rows held by the tab's tier that are not done, in the one order of what to do: the rows assigned to it and the tasks under
     a project it owns, each with how it holds it (`held_by`). The provisional rows wait for the operator and are only counted
-    (`provisional_count`). The open bundles of the tier that have no summary are listed (`missing_summary`) so that the tab mends them."""
+    (`provisional_count`), except those put back from `doing`, which are named (`back_in_progress`). The open bundles of the tier that have no summary are listed (`missing_summary`) so that the tab mends them."""
     caller = await _serve(request, tab)
     chosen = await _books(caller, book)
     items: list[dict[str, Any]] = []
     missing_summary: list[dict[str, Any]] = []
     provisional_count = 0
+    back_in_progress: list[dict[str, Any]] = []
     for declaration, database in chosen:
+        back_in_progress += [{"book": declaration.name, "id": found.id, "title": found.title}
+                             for found in await asyncio.to_thread(read_service.list_back_in_progress_mine, database, caller.tier_id)]
         missing_summary += await asyncio.to_thread(_bundles_without_summary, caller, declaration.name, database)
         rows = {row["id"]: row for row in await asyncio.to_thread(_rows, declaration, database)}
         mine = await asyncio.to_thread(read_service.list_mine, database, caller.tier_id)
         items.extend({**rows[found.id], "held_by": [kind.value for kind in held_by]} for found, held_by in mine)
         provisional_count += await asyncio.to_thread(read_service.count_provisional_mine, database, caller.tier_id)
     return {"ok": True, "tier": caller.tier_id, "books": [declaration.name for declaration, _ in chosen], "items": items,
-            "provisional_count": provisional_count, "missing_summary": missing_summary}
+            "provisional_count": provisional_count, "back_in_progress": back_in_progress,
+            "missing_summary": missing_summary}
 
 
 def _bundles_without_summary(caller: Caller, book: str, database: DeckDatabase) -> list[dict[str, Any]]:
@@ -535,6 +539,21 @@ async def post_proposed_change(request: Request, book: str, body: PostDeckPropos
     bundle, entry = await _write(declaration, judged_text({}, *words, body.reason, body.summary, body.context), lambda: proposal_service.propose_change(
         database, caller.writer, body.item_id, body.changes, proposal=body.proposal, words=texts, at=body.at))
     return {"ok": True, "proposal": bundle.id, "entry": entry.id}
+
+
+@router.post("/deck/proposals/{book}/provisional")
+async def post_back_to_provisional(request: Request, book: str, body: PostDeckProposalsBookProvisionalRequest) -> dict:
+    """Put open rows back to provisional, on the operator's own words the tab carries, many at once in one transaction, into one proposal."""
+    caller = await _serve(request, body.tab)
+    declaration, database = await _book(caller, book)
+    writer, said = await _writer_on_words(caller, body.operator_said, body.operator_quote)
+    if not writer.answers_for_human:
+        raise_refused(Refused(["needs_approval:back_to_provisional"]))
+    words = ProposalWords(body.reason, body.summary, body.context)
+    done = await _write(declaration, judged_text({}, said, body.reason, body.summary, body.context), lambda: proposal_service.put_back(
+        database, writer, body.item_ids, proposal=body.proposal, words=words, at=body.at, book=declaration.name))
+    return {"ok": True, "proposal": done.proposal.id if done.proposal else None, "moved": list(done.moved), "already": list(done.already),
+            "kept": list(done.kept)}
 
 
 @router.post("/deck/proposals/{book}/{proposal}/withdraw")

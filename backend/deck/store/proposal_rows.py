@@ -100,3 +100,10 @@ def replace_changes(connection: sqlite3.Connection, entry_id: int, changes: Mapp
 
 def settle(connection: sqlite3.Connection, entry_id: int, now: str) -> None:
     connection.execute("UPDATE proposal_entries SET settled_at = ? WHERE id = ?", (now, entry_id))
+
+
+def settle_adds_of(connection: sqlite3.Connection, item_id: int, now: str, *, except_entry: int = 0) -> None:
+    """Settle every `add` entry of the row `item_id` that is not settled (the bundles that once put it forward and were confirmed): a row put back
+    to provisional is in the new bundle only, and the old entries do not wake up with it."""
+    connection.execute("UPDATE proposal_entries SET settled_at = ? WHERE item_id = ? AND kind = ? AND settled_at IS NULL AND id != ?",
+                       (now, item_id, EntryKind.ADD.value, except_entry))

@@ -294,3 +294,37 @@ def test_mine_lists_a_bundle_with_no_summary_and_leaves_out_one_that_is_settled_
     taken = deck_env.client.post(f"/deck/proposals/personal/{gone}/withdraw", json={"tab": "ses_deck"})
     assert taken.status_code == 200, taken.text
     assert [bundle["name"] for bundle in _missing(deck_env, "ses_deck")] == ["map"]
+
+
+def _back(deck_env, ids: list[int], **more):
+    body = {"tab": "ses_deck", "item_ids": ids, "proposal": "back", "reason": "the operator wants to look at each", "summary": "puts the rows back to provisional",
+            "context": "the operator: put them all back", **more}
+    return deck_env.client.post("/deck/proposals/personal/provisional", json=body)
+
+
+def test_a_tab_puts_rows_back_to_provisional_only_on_the_operators_words_and_the_screen_reads_the_bundle(deck_env, monkeypatch):
+    ids = make_tree(deck_env)
+    bare = _back(deck_env, [ids["task"]])
+    assert _error(bare) == (403, "deck_refused") and _codes(bare) == ["needs_approval:back_to_provisional"]
+    assert "仮へ戻すのは操作者の言葉が要ります" in bare.json()["detail"]["message"] and _states(deck_env)["Task"] == "todo"
+    monkeypatch.setattr("backend.routes.deck.operator_quote_is_said", lambda tab, quote: quote == "put them all back")
+    elsewhere = _back(deck_env, [ids["task"]], operator_quote="nobody said this")
+    assert _error(elsewhere) == (409, "deck_refused") and _codes(elsewhere) == ["operator_quote_not_found"]
+    moved = _back(deck_env, [ids["task"], ids["task"]], operator_quote="put them all back")
+    assert moved.status_code == 200, moved.text
+    assert (moved.json()["moved"], moved.json()["already"], moved.json()["kept"]) == ([ids["task"]], [], [])
+    assert _states(deck_env)["Task"] == "provisional"
+    (bundle,) = _proposals(deck_env)
+    assert (bundle["id"], bundle["name"], [(entry["kind"], entry["back_to"]) for entry in bundle["entries"]]) == (moved.json()["proposal"], "back", [("add", "todo")])
+    decided = _decide(deck_env, bundle["id"], operator_quote="put them all back")
+    assert decided.status_code == 200 and _states(deck_env)["Task"] == "todo" and _proposals(deck_env) == []
+
+
+def test_a_closed_row_refuses_the_whole_call_and_says_every_row_and_the_words(deck_env, monkeypatch):
+    ids = make_tree(deck_env)
+    monkeypatch.setattr("backend.routes.deck.operator_quote_is_said", lambda tab, quote: True)
+    done = deck_env.client.post(f"/deck/items/personal/{ids['task']}/state", json={"tab": "ses_deck", "to": "done", "evidence": "shipped"})
+    assert done.status_code == 200, done.text
+    refused = _back(deck_env, [ids["task"], ids["project"]], operator_quote="put them all back")
+    assert _codes(refused) == ["back_row_closed"] and refused.json()["detail"]["params"]["rows"] == {"back_row_closed": [f"personal#{ids['task']}"]}
+    assert "済と取りやめの行は仮へ戻せません" in refused.json()["detail"]["message"] and _states(deck_env)["Project"] == "todo"
