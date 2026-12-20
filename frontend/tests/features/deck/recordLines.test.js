@@ -72,6 +72,14 @@ describe('the lines of a record', () => {
     ])
   })
 
+  it('say the sentence the operator wrote with looking at the changes of a tab, as seen or as put back', () => {
+    const lines = recordLines([
+      line(1, 'noted', { decision: 'seen', note: 'fine' }),
+      line(2, 'noted', { decision: 'reverted', note: 'not this way' }),
+    ], { t, titleOf })
+    expect(lines.map(({ what }) => what)).toEqual(['deck.sheet_record_noted_seen{"proposal":"","note":"fine"}', 'deck.sheet_record_noted_reverted{"proposal":"","note":"not this way"}'])
+  })
+
   it('put the entries of log.md among the lines of the record by their time, told apart by their source, with what happened, what was decided and the next step as parts', () => {
     const entry = (at, fields) => ({ at, what: null, decided: null, next: null, body: null, ...fields })
     const lines = recordLines([

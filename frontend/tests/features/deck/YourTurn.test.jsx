@@ -365,18 +365,142 @@ describe('the changed column', () => {
     expect(textOf(entryOf('Week on a phone'), 'deck-changed-order')).toBe('Moved from place 3 to place 1')
   })
 
-  it('shows no "Talk ›" on any card of the changes, whether the tab is alive or gone', async () => {
-    await inbox()
-    expect(cards().map((card) => part(card, 'deck-changed-go'))).toEqual([null, null])
+  const head = (card) => part(card, 'deck-changed-actions')
+  const labelOfFirst = '4 rows on 2026-12-13'
+  // A line of the record that a tab wrote, as the backend gives it (the one of the sample is not exported)
+  const changeLine = (eventId, itemId, kind, payload, title, writer = 'tab-deck') => ({
+    book: 'personal', event_id: eventId, item_id: itemId, at: '2026-12-13T09:10:00+09:00', writer_id: writer, writer_alive: writer === 'tab-deck', kind, payload: { ...payload, review: true },
+    item: { id: itemId, book: 'personal', level: 'task', title, state: 'todo', parent_id: 2, position: 0, labels: [] },
   })
 
-  it('takes a card out of the column with "Seen"', async () => {
-    api.postSeenChanges.mockResolvedValue({ ok: true, seen: 5 })
+  it('has "Talk ›", "Seen", "Put back" and the line for a sentence in the head of a shut card, whether the tab is alive or gone', async () => {
+    api.fetchChanges.mockResolvedValue({ ok: true, changes: [...CHANGES, changeLine(50, 12, 'fields_changed', { title: { from: 'a', to: 'b' } }, 'Lost', 'tab-gone')] })
+    await show()
+    await waitFor(() => expect(textOf(screen.getByTestId('deck-turn-switch'), 'deck-switch-count-proposals')).toBe('4'))
+    fireEvent.click(screen.getByTestId('deck-switch-proposals'))
+    expect(cards()).toHaveLength(3)
+    for (const card of cards()) {
+      expect(part(card, 'deck-changed-body')).toBeNull()
+      expect(['deck-changed-go', 'deck-changed-seen', 'deck-changed-revert-all', 'deck-proposal-note-input'].map((id) => !!part(head(card), id))).toEqual([true, true, true, true])
+    }
+    expect(part(cards()[0], 'deck-changed-seen').textContent).toBe('Seen')
+    expect(part(cards()[0], 'deck-changed-go').textContent).toBe('Talk ›')
+    expect(part(cards()[0], 'deck-proposal-note-input').value).toBe('')
+  })
+
+  it('goes to the conversation of the tab that wrote the changes and only writes what they are about in its field', async () => {
     await inbox()
-    fireEvent.click(part(cards()[0], 'deck-row-toggle'))
+    fireEvent.click(part(cards()[0], 'deck-changed-go'))
+    await waitFor(() => expect(getSessionsSnapshot().activeId).toBe('tab-deck'))
+    expect(getPrefills()['tab-deck']).toBe(`About the changes '${labelOfFirst}': `)
+    expect(api.postSeenChanges).not.toHaveBeenCalled()
+    expect(api.postOpenRowConversation).not.toHaveBeenCalled()
+  })
+
+  it('goes by the door of the first row to the tab of the tier when the tab that wrote the changes is gone', async () => {
+    api.fetchChanges.mockResolvedValue({ ok: true, changes: [changeLine(50, 12, 'fields_changed', { title: { from: 'a', to: 'b' } }, 'Lost', 'tab-gone')] })
+    await show()
+    fireEvent.click(screen.getByTestId('deck-switch-proposals'))
+    fireEvent.click(await screen.findByTestId('deck-changed-go'))
+    await waitFor(() => expect(getSessionsSnapshot().activeId).toBe('tab-deck'))
+    expect(api.postOpenRowConversation).toHaveBeenCalledWith({ book: 'personal', id: 12 })
+    expect(api.postOpenTab).not.toHaveBeenCalled()
+    expect(getPrefills()['tab-deck']).toBe("About the changes '1 rows on 2026-12-13': ")
+  })
+
+  it('takes a card out of the column with "Seen" in the head, with the sentence in the line when there is one', async () => {
+    api.postSeenChanges.mockResolvedValue({ ok: true, seen: 5, told: ['tab-deck'] })
+    await inbox()
+    fireEvent.change(part(cards()[0], 'deck-proposal-note-input'), { target: { value: '  looks fine  ' } })
     fireEvent.click(part(cards()[0], 'deck-changed-seen'))
     await waitFor(() => expect(cards()).toHaveLength(1))
-    expect(api.postSeenChanges).toHaveBeenCalledWith({ book: 'personal', eventIds: [31, 32, 33, 34, 35] })
+    expect(api.postSeenChanges).toHaveBeenCalledWith({ book: 'personal', eventIds: [31, 32, 33, 34, 35], decision: 'seen', note: 'looks fine', label: labelOfFirst })
+  })
+
+  it('has no "Seen" inside the open card any more (the one in the head is the only one)', async () => {
+    await inbox()
+    fireEvent.click(part(cards()[0], 'deck-row-toggle'))
+    expect(cards()[0].querySelectorAll('[data-testid="deck-changed-seen"]')).toHaveLength(1)
+    expect(part(part(cards()[0], 'deck-changed-body'), 'deck-changed-seen')).toBeNull()
+  })
+
+  it('puts back every change of the card that has a way back, marks them seen once with the sentence as "reverted" and takes the card out', async () => {
+    api.patchItem.mockResolvedValue({ ok: true })
+    api.postState.mockResolvedValue({ ok: true })
+    api.postReorder.mockResolvedValue({ ok: true })
+    api.postSeenChanges.mockResolvedValue({ ok: true, seen: 5, told: ['tab-deck'] })
+    await inbox()
+    fireEvent.change(part(cards()[0], 'deck-proposal-note-input'), { target: { value: 'not this way' } })
+    fireEvent.click(part(cards()[0], 'deck-changed-revert-all'))
+    await waitFor(() => expect(cards()).toHaveLength(1))
+    expect(api.patchItem).toHaveBeenCalledWith({ book: 'personal', id: 5, changes: { title: 'Tables and rules', done_condition: 'Tests pass' } })
+    expect(api.postState).toHaveBeenCalledWith({ book: 'personal', id: 6, to: 'todo' })
+    expect(api.postState).toHaveBeenCalledWith({ book: 'personal', id: 40, to: 'cancelled', reason: 'put back' })
+    expect(api.postReorder).toHaveBeenCalledTimes(1)
+    expect(api.postSeenChanges).toHaveBeenCalledTimes(1)
+    expect(api.postSeenChanges).toHaveBeenCalledWith({ book: 'personal', eventIds: [31, 32, 33, 34, 35], decision: 'reverted', note: 'not this way', label: labelOfFirst })
+  })
+
+  it('leaves the changes with no way back in the card and says which, marking only the ones put back', async () => {
+    api.patchItem.mockResolvedValue({ ok: true })
+    api.postSeenChanges.mockResolvedValue({ ok: true, seen: 1, told: ['tab-deck'] })
+    api.fetchChanges.mockResolvedValue({ ok: true, changes: [
+      changeLine(61, 7, 'state_changed', { from: 'todo', to: 'doing' }, 'Started it'),
+      changeLine(60, 5, 'fields_changed', { title: { from: 'Old title', to: 'New title' } }, 'New title'),
+    ] })
+    await show()
+    fireEvent.click(screen.getByTestId('deck-switch-proposals'))
+    fireEvent.click(await screen.findByTestId('deck-changed-revert-all'))
+    expect((await screen.findByTestId('deck-changed-left')).textContent).toContain('“Started it”')
+    expect(api.patchItem).toHaveBeenCalledWith({ book: 'personal', id: 5, changes: { title: 'Old title' } })
+    expect(api.postSeenChanges).toHaveBeenCalledWith({ book: 'personal', eventIds: [60], decision: 'reverted', note: '', label: '2 rows on 2026-12-13' })
+    expect(cards()).toHaveLength(1)
+    fireEvent.click(part(cards()[0], 'deck-row-toggle'))
+    expect(screen.getAllByTestId('deck-changed-entry').map((entry) => textOf(entry, 'deck-changed-title'))).toEqual(['Started it'])
+  })
+
+  it('keeps the change of state of a row whose fields were put back, in the card, and says so', async () => {
+    api.patchItem.mockResolvedValue({ ok: true })
+    api.postSeenChanges.mockResolvedValue({ ok: true, seen: 1, told: [] })
+    api.fetchChanges.mockResolvedValue({ ok: true, changes: [
+      changeLine(71, 5, 'state_changed', { from: 'todo', to: 'doing' }, 'Both'),
+      changeLine(70, 5, 'fields_changed', { title: { from: 'Old title', to: 'Both' } }, 'Both'),
+    ] })
+    await show()
+    fireEvent.click(screen.getByTestId('deck-switch-proposals'))
+    fireEvent.click(await screen.findByTestId('deck-changed-revert-all'))
+    expect((await screen.findByTestId('deck-changed-left')).textContent).toContain('“Both”')
+    expect(api.postSeenChanges).toHaveBeenCalledWith(expect.objectContaining({ eventIds: [70], decision: 'reverted' }))
+    expect(cards()).toHaveLength(1)
+  })
+
+  it('cannot put back a card whose changes all have no way back, but can mark it seen', async () => {
+    api.fetchChanges.mockResolvedValue({ ok: true, changes: [changeLine(61, 7, 'state_changed', { from: 'todo', to: 'doing' }, 'Started it')] })
+    await show()
+    fireEvent.click(screen.getByTestId('deck-switch-proposals'))
+    expect((await screen.findByTestId('deck-changed-revert-all')).disabled).toBe(true)
+    expect(screen.getByTestId('deck-changed-seen').disabled).toBe(false)
+  })
+
+  it('keeps the sentence and the card, and says what the backend said, when a change cannot be put back', async () => {
+    api.patchItem.mockRejectedValue(new DeckApiError('deck_refused', 'その題は使えません', 409))
+    await inbox()
+    fireEvent.change(part(cards()[0], 'deck-proposal-note-input'), { target: { value: 'try' } })
+    fireEvent.click(part(cards()[0], 'deck-changed-revert-all'))
+    expect((await screen.findByTestId('deck-changed-error-line')).textContent).toBe('その題は使えません')
+    expect(part(cards()[0], 'deck-proposal-note-input').value).toBe('try')
+    expect(api.postSeenChanges).not.toHaveBeenCalled()
+    expect(cards()).toHaveLength(2)
+  })
+
+  it('cannot be pressed or written in while a press is on its way', async () => {
+    let finish
+    api.postSeenChanges.mockReturnValue(new Promise((resolve) => { finish = resolve }))
+    await inbox()
+    fireEvent.click(part(cards()[0], 'deck-changed-seen'))
+    await waitFor(() => expect(part(cards()[0], 'deck-changed-revert-all').disabled).toBe(true))
+    expect([part(cards()[0], 'deck-changed-seen').disabled, part(cards()[0], 'deck-proposal-note-input').disabled]).toEqual([true, true])
+    await act(async () => finish({ ok: true, seen: 5, told: [] }))
   })
 
   it('puts a row back through the operator\'s own door with the old values, then marks its lines seen and takes the row out of the card', async () => {

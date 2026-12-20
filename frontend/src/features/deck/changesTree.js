@@ -33,7 +33,7 @@ function fieldsOf(payload) {
 function entryFor(card, line) {
   let entry = card.entries.find((found) => found.book === line.book && found.itemId === line.item_id)
   if (!entry) {
-    entry = { key: `${cardKey(card)}:${line.book}:${line.item_id}`, book: line.book, itemId: line.item_id, item: line.item, added: false, diffs: [], cancel: null, cancelFrom: null, order: null, eventIds: [] }
+    entry = { key: `${cardKey(card)}:${line.book}:${line.item_id}`, book: line.book, itemId: line.item_id, item: line.item, added: false, diffs: [], cancel: null, cancelFrom: null, order: null, eventIds: [], stateEventIds: [] }
     card.entries.push(entry)
   }
   entry.eventIds.push(line.event_id)
@@ -51,6 +51,7 @@ function fold(entry, line) {
       entry.cancelFrom = payload.from ?? null
     } else {
       entry.diffs.push({ field: 'state', from: payload.from ?? null, to: payload.to ?? null })
+      entry.stateEventIds.push(line.event_id)
     }
   }
 }
@@ -101,6 +102,9 @@ export function revertPlan(entry) {
   if (entry.order && Number.isInteger(entry.order.from)) steps.push({ op: 'order', from: entry.order.from })
   return steps
 }
+
+/** The lines of an entry that putting it back settles: all of them but the ones that moved its state (a state moves only by the table of moves, which has no way back to the state before, so those lines stay to be seen). */
+export const revertedEventIds = (entry) => entry.eventIds.filter((eventId) => !entry.stateEventIds.includes(eventId))
 
 /** Whether there is a way back for the entry (a change that a plan cannot undo has no "put back"). */
 export const canRevert = (entry) => revertPlan(entry).length > 0

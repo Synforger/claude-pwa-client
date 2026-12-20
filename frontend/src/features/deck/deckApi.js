@@ -182,12 +182,13 @@ export function fetchChanges(signal) {
 }
 
 /**
- * Mark changes as looked at (they leave the column), the lines `eventIds` of one book.
- * @param {{ book: string, eventIds: number[] }} seen
+ * Mark changes as looked at (they leave the column), the lines `eventIds` of one book. `decision` is `reverted` when the operator put the changes back first, and `note` the sentence they wrote
+ * with it (kept in the record of each row and told to the tab that wrote the changes); `label` is what the card is called in that notice.
+ * @param {{ book: string, eventIds: number[], decision?: 'seen' | 'reverted', note?: string, label?: string }} seen
  * @returns {Promise<SeenResponse>}
  */
-export function postSeenChanges({ book, eventIds }) {
-  return call('/deck/operator/changes/seen', postJson({ book, event_ids: eventIds }))
+export function postSeenChanges({ book, eventIds, decision, note, label }) {
+  return call('/deck/operator/changes/seen', postJson({ book, event_ids: eventIds, ...(decision ? { decision } : {}), ...(note ? { note } : {}), ...(label ? { label } : {}) }))
 }
 
 /**

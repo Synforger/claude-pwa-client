@@ -2,27 +2,16 @@
 // one of each field, a cancel with its reason, a new place among the brothers), with the button that puts it back as it was.
 
 import { useState } from 'react'
-import { fetchItems, patchItem, postReorder, postSeenChanges, postState } from './deckApi.js'
-import { applyChangesSeen } from './deckState.js'
+import { applyRevertSteps, markSeen, settledLines } from './changedActions.js'
 import DiffLine from './DiffLine.jsx'
 import LevelTag from './LevelTag.jsx'
-import { brothersWithRowAt, canRevert, revertPlan } from './changesTree.js'
+import { canRevert } from './changesTree.js'
 import { errorText } from './YourTurnRow.jsx'
 
-/** Do the steps that put the entry back, through the operator's own doors, then mark its lines seen. */
+/** Put the entry back through the operator's own doors, then mark the lines it settles seen (no sentence: the card's head is where the operator writes one). */
 async function putBack(entry) {
-  for (const step of revertPlan(entry)) {
-    if (step.op === 'patch') await patchItem({ book: entry.book, id: entry.itemId, changes: step.changes })
-    if (step.op === 'state') await postState({ book: entry.book, id: entry.itemId, to: step.to })
-    if (step.op === 'cancel') await postState({ book: entry.book, id: entry.itemId, to: 'cancelled', reason: 'put back' })
-    if (step.op === 'order') {
-      const { books } = await fetchItems([entry.book])
-      const items = books.find((book) => book.name === entry.book)?.items || []
-      await postReorder({ book: entry.book, parentId: entry.item.parent_id ?? null, ids: brothersWithRowAt(items, entry.item, step.from) })
-    }
-  }
-  await postSeenChanges({ book: entry.book, eventIds: entry.eventIds })
-  applyChangesSeen(entry.eventIds.map((eventId) => ({ book: entry.book, eventId })))
+  await applyRevertSteps(entry)
+  await markSeen(settledLines([entry]))
 }
 
 /** @param {{ entry: object, t: Function }} props */
