@@ -19,5 +19,6 @@
 
 /* The choices of the order, the headings and the tree or flat form (SortMenu.jsx): the two buttons and the switch stand with the "Display ▾" button; a narrow bar has the one button and its face. */
 .deck-sort-shape { display: inline-flex; gap: 4px; flex: 0 0 auto; }
+.deck-task-bar:not(.deck-task-bar-two) .deck-sort-shape { order: 3; } /* on one line the switch of the list stands after "Group ▾", not before the switch of the view */
 .deck-sort-face { flex-direction: column; gap: 10px; }
 .deck-sort-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 4px 0; }
