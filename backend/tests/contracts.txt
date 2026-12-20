@@ -549,6 +549,9 @@ shell/ios/tools/crash-reports/crash-reports.py | backend/tests/tooling/test_ios_
 scripts/ci/python_imports.py | backend/tests/tooling/test_python_imports.py | A file is reached through an import of it, of a module below its package, a relative import or a module's dotted name in a string, however many files apart, and a cycle ends.
 scripts/ci/related_tests.py | backend/tests/tooling/test_related_tests.py | A change runs the tests that reach it and the patrol tests, every test when the path is shared, none for a document, a table or a scenario, and says so when no test names the path.
 scripts/ci/lint_targets.py | backend/tests/tooling/test_lint_targets.py | A change lints only the Python and frontend script files it touched, and every file when a lint's own configuration changed or every test runs.
+scripts/ci/node_needs.py | backend/tests/tooling/test_node_needs.py | A backend change alone runs no node tool; a frontend file runs the frontend's, what contracts:check reads or writes runs it, vscode/ runs the extension's, and a shared path or a run of everything runs all.
+scripts/ci/node_tools.py | backend/tests/tooling/test_node_needs.py | The setup action and the Taskfile read `true` or `false` for node, the frontend's installs and contracts:check from the plan.
+scripts/ci/run_tests.py | backend/tests/tooling/test_shared_plan.py | The plan the setup action picked is the one `task ci` uses when told so under the same environment, a plan picked under other values stops the step, and a pick for the run stops when the base branch cannot be fetched.
 backend/jsonl/session_status.py | backend/tests/jsonl/test_jsonl_merge_helpers.py | A Stop clears the marks of the tools a tab was running, however many times it arrives.
 
 # --- permission window ---

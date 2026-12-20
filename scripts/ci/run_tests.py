@@ -5,7 +5,9 @@
 Run from the repository's root by the Taskfile. `plan` picks the tests and writes the plan to `logs/ci/test-plan.json`;
 `backend`, `frontend` and `vscode` run one stage of that plan (`task test:backend` and the others run `plan` first, so
 the three stages that run at the same time pick once, not three times); `all` picks the tests once and runs the three
-stages one after the other (`task test`).
+stages one after the other (`task test`). In CI the setup action picks once for the whole run (`plan --share`, with the
+system's python3, before node is set up) and `task test:plan` uses that plan, so that scripts/ci/node_tools.py can tell the
+setup action whether the change runs a node tool at all.
 It reads the change from git, picks the tests with related_tests.py, keeps the share of this job (`TEST_SHARD=k/N`, as
 ci.yml and the template's runners read it) and runs it. The change is the paths that differ from the base branch (fetched
 first; `GITHUB_BASE_REF` on a pull request), and after a push to the base branch the paths that differ from the commit the branch was at before the
@@ -51,6 +53,11 @@ TEST_BASE_VARIABLE = "TEST_BASE"
 NO_COMMIT = "0" * 40
 FETCH_FAILURE_PREFIX = "could not fetch"
 PLAN_FILE = "logs/ci/test-plan.json"
+# Set (to this value) for the steps after the setup action, which picked the plan once for the whole run (`plan --share`).
+SHARED_PLAN_VARIABLE = "TEST_PLAN_SHARED"
+SHARED_PLAN_VALUE = "true"
+# What the pick reads from the environment; a shared plan is used only when these are the same as when it was picked.
+PLAN_INPUT_VARIABLES = (FORCE_VARIABLE, TEST_BASE_VARIABLE, BASE_VARIABLE)
 ROW_FIELDS = 3
 # A file without measured seconds weighs its size over this. The value is the total bytes of the files in the seconds
 # file over their total seconds (10 300 for the full run it was last written from), so a file without seconds weighs
@@ -125,7 +132,7 @@ def read_changes_from_base(root: Path, base: str) -> change_source.ChangeSet:
     return read_changes_since(root, base)
 
 
-def read_plan(root: Path) -> related_tests.Plan:
+def read_plan(root: Path, *, shared: bool = False) -> related_tests.Plan:
     """The tests this change needs.
 
     Every test runs when `TEST_SELECT=all` is set by hand, when a run is started by hand or by the night's schedule
@@ -135,7 +142,8 @@ def read_plan(root: Path) -> related_tests.Plan:
 
     The jobs of a run must pick the same tests, since each runs its share of them. A change that cannot be read for
     a reason that is the same in every job (no such commit) runs everything; one that cannot be read because the
-    network failed in this job alone stops the job, so a run that picked differently is run again.
+    network failed in this job alone stops the job, so a run that picked differently is run again. A pick made for
+    the later steps of the run (`shared`) has no `TEST_SHARD` to show that the jobs split the tests, and stops the same way.
     """
     if os.environ.get(FORCE_VARIABLE) == FORCE_VALUE:
         return related_tests.everything_plan(f"{FORCE_VARIABLE}={FORCE_VALUE} is set")
@@ -145,27 +153,56 @@ def read_plan(root: Path) -> related_tests.Plan:
     else:
         base_branch = os.environ.get(BASE_VARIABLE) or change_source.read_base_branch(root)
         read = change_source.read_changes(root, base_branch)
-    if read.unreadable_reason and os.environ.get(SHARD_VARIABLE, "").strip() and read.unreadable_reason.startswith(FETCH_FAILURE_PREFIX):
+    splits_tests = shared or os.environ.get(SHARD_VARIABLE, "").strip()
+    if read.unreadable_reason and splits_tests and read.unreadable_reason.startswith(FETCH_FAILURE_PREFIX):
         raise SystemExit(f"{read.unreadable_reason}: the jobs of a run must pick the same tests, so run this job again")
     if read.unreadable_reason:
         return related_tests.everything_plan(read.unreadable_reason)
     return related_tests.choose(read.paths, read_rules(root), lambda: read_facts(root))
 
 
+def read_plan_inputs() -> dict[str, str]:
+    """The environment values the pick reads, as they are now."""
+    return {name: os.environ.get(name, "") for name in PLAN_INPUT_VARIABLES}
+
+
 def write_plan(root: Path, plan: related_tests.Plan) -> None:
-    """Keep the plan for the stages that run after this."""
+    """Keep the plan for the stages that run after this, with the environment it was picked under."""
     path = root / PLAN_FILE
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(plan._asdict()), encoding="utf-8")
+    path.write_text(json.dumps({"inputs": read_plan_inputs(), "plan": plan._asdict()}), encoding="utf-8")
+
+
+def read_kept_file(root: Path) -> tuple[dict[str, str], related_tests.Plan]:
+    """The environment and the plan `write_plan` kept."""
+    kept = json.loads((root / PLAN_FILE).read_text(encoding="utf-8"))
+    plan = related_tests.Plan(**{name: tuple(value) if isinstance(value, list) else value
+                                 for name, value in kept["plan"].items()})
+    return kept["inputs"], plan
 
 
 def load_plan(root: Path) -> related_tests.Plan:
     """The plan `plan` wrote; one is picked here when none is there (a stage run by hand)."""
-    path = root / PLAN_FILE
-    if not path.is_file():
+    if not (root / PLAN_FILE).is_file():
         return read_plan(root)
-    return related_tests.Plan(**{name: tuple(value) if isinstance(value, list) else value
-                                 for name, value in json.loads(path.read_text(encoding="utf-8")).items()})
+    return read_kept_file(root)[1]
+
+
+def load_shared_plan(root: Path) -> related_tests.Plan | None:
+    """The plan the setup action picked for this run, when this step is told so, else none.
+
+    The setup action left node out on that plan, so a plan picked again here under other values could need what is not
+    installed: the step stops and says which values differ, so that the action's two lines are made the same as ci.yml's.
+    """
+    if os.environ.get(SHARED_PLAN_VARIABLE) != SHARED_PLAN_VALUE:
+        return None
+    if not (root / PLAN_FILE).is_file():
+        raise SystemExit(f"{SHARED_PLAN_VARIABLE}={SHARED_PLAN_VALUE} is set but the setup action kept no plan in {PLAN_FILE}")
+    inputs, plan = read_kept_file(root)
+    if inputs != read_plan_inputs():
+        raise SystemExit(f"the plan of the setup action was picked under {inputs}, this step reads {read_plan_inputs()}: "
+                         "make the env of the plan step of .github/actions/setup/action.yml the same as ci.yml's last step")
+    return plan
 
 
 def read_shard() -> shards.Shard | None:
@@ -264,16 +301,28 @@ def run_vscode(root: Path, plan: related_tests.Plan, shard: shards.Shard | None)
     return 0
 
 
+def pick_plan(root: Path, stage: str, *, shared: bool) -> related_tests.Plan:
+    """The plan a stage runs: `plan` takes the one the setup action picked for this run, or picks; `all` picks; the rest read."""
+    if stage == "plan" and not shared and (kept := load_shared_plan(root)):
+        return kept._replace(notes=(*kept.notes, "the plan the setup action picked for this run"))
+    return read_plan(root, shared=shared) if stage in ("plan", "all") else load_plan(root)
+
+
 def main(arguments: list[str] | None = None) -> int:
     """Pick the tests of this change, keep this job's share, run the stage."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0], allow_abbrev=False)
     parser.add_argument("stage", choices=("plan", "backend", "frontend", "vscode", "all"))
+    parser.add_argument("--share", action="store_true",
+                        help="`plan` only: the later steps of this run use this plan (the setup action, which tells them with "
+                             f"{SHARED_PLAN_VARIABLE}={SHARED_PLAN_VALUE})")
     parser.add_argument("runner_arguments", nargs="*", help="arguments for pytest or vitest, after `--`")
     parsed = parser.parse_args(arguments)
     root = Path.cwd()
     if parsed.stage == "all" and parsed.runner_arguments:
         parser.error("arguments for the runner go to one stage: pytest and vitest take different ones")
-    plan = read_plan(root) if parsed.stage in ("plan", "all") else load_plan(root)
+    if parsed.share and parsed.stage != "plan":
+        parser.error("--share is for the plan stage")
+    plan = pick_plan(root, parsed.stage, shared=parsed.share)
     shard = read_shard()
     print(plan.summary(), *(f"note: {note}" for note in plan.notes), sep="\n")
     if parsed.stage == "plan":
