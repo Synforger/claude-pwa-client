@@ -115,7 +115,7 @@ def _bundle_touch(bundle: dict[str, Any], by_id: dict[int | None, Item], records
 
 
 def read_your_turn(books: Sequence[tuple[str, DeckDatabase]]) -> dict[str, Any]:
-    """`{open, answered, proposals, news, changed_count, count}` over the books (each row of `open` says `recheck` when the tab that made the request is checking whether it is still needed: it is open past its due day and was asked about, `rules/request_recheck.py`); `count` is what waits for the operator: the open questions, the bundles of proposals (a bundle that holds an entry the rules would refuse now, `blocked`, waits for its tab to mend it and is not counted) and the sittings of unseen changes. `open` is in the one order of what to do, each row with its
+    """`{open, answered, proposals, news, changed_count, count}` over the books (each row of `open` says `recheck` when the tab that made the request is checking whether it is still needed: it is open past its due day and was asked about, `rules/request_recheck.py`); `count` is what waits for the operator: the open rows (questions and dos), the bundles of proposals (a bundle that holds an entry the rules would refuse now, `blocked`, waits for its tab to mend it and is not counted) the sittings of unseen changes and the news of rows done. `open` is in the one order of what to do, each row with its
     `order_key` (the screen puts the rows of books it read at different times together by the same key). `answered` is the rows answered
     within the last `ANSWERED_KEEP_DAYS` days (`rules/answered_window.py`), newest first."""
     open_rows: list[dict[str, Any]] = []
