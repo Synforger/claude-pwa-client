@@ -201,6 +201,13 @@ def _list(rest: list[str], tab: str, session: str | None) -> Plan:
     return _read("/deck/items", rest, tab, {"--assignee", "--level", "--state", "--parent", "--label"})
 
 
+def _milestone(rest: list[str], tab: str, session: str | None) -> Plan:
+    """`milestone add <題> --due <日> --done-condition <...> [--owner <段>] ...` makes a milestone (the words of `add`, the level fixed); `milestone [--state S] [--book B]` lists them."""
+    if rest[:1] == ["add"]:
+        return _add(["milestone", *rest[1:]], tab, session)
+    return _read("/deck/items", ["--level", "milestone", *rest], tab, {"--level", "--assignee", "--state", "--label"})
+
+
 def _one(path_tail: str, rest: list[str], tab: str) -> Plan:
     plain, given, _ = _options(rest, {"--book"})
     if len(plain) != 1:
@@ -212,8 +219,8 @@ def _one(path_tail: str, rest: list[str], tab: str) -> Plan:
 def _add(rest: list[str], tab: str, session: str | None) -> Plan:
     valued, switches = _field_flags(creating=True)
     plain, given, on = _options(rest, {"--book", "--source", "--at", "--parent", REQUEST_OPTION, QUOTE_OPTION, PROPOSAL_OPTION, *PROPOSAL_WORDS, *valued}, {*switches, SAID_OPTION})
-    if len(plain) != 2 or plain[0] not in ("goal", "project", "task", "subtask"):
-        raise BadWords("使い方: tabs deck add <goal|project|task|subtask> <題> [--parent <番号>] [--request <頼みの原文>] [--book <名>] "
+    if len(plain) != 2 or plain[0] not in ("goal", "project", "task", "subtask", "milestone"):
+        raise BadWords("使い方: tabs deck add <goal|project|task|subtask|milestone> <題> [--parent <番号>] [--request <頼みの原文>] [--book <名>] "
                        "[--proposal <束の名> --summary <何をする提案か> --reason <なぜ> --context <会話の要点>] ...")
     _proposal_only(given, *PROPOSAL_WORDS)
     parent = {}
@@ -356,7 +363,8 @@ def _link(rest: list[str], tab: str, session: str | None) -> Plan:
     plain, given, _ = _options(rest, {"--book", "--at", "--external"})
     kinds = {kind.value for kind in LinkKind}
     if len(plain) != 2 + ("--external" not in given) or plain[1] not in kinds:
-        raise BadWords("使い方: tabs deck link <番号> <depends|related|duplicate> <相手の番号 | --external <別の帳面の名>> [--book <名>]")
+        raise BadWords("使い方: tabs deck link <番号> <depends|related|duplicate> <相手の番号 | --external <別の帳面の名>> [--book <名>]  /  "
+                       "tabs deck link <プロジェクトの番号> milestone <マイルストーンの番号> [--book <名>]")
     given, (item, *others) = _rows(given, plain[0], *plain[2:])
     other = {"external_db": given["--external"]} if "--external" in given else {"other_id": others[0]}
     return Plan("POST", "/deck/links", {"tab": tab, "item_id": item, "kind": plain[1], **other, **_given(given, book="--book", at="--at")})
@@ -514,6 +522,7 @@ _HANDLERS = {
     "record": lambda rest, tab, session: _one("/record", rest, tab),
     "totals": lambda rest, tab, session: _one("/totals", rest, tab),
     "add": _add,
+    "milestone": _milestone,
     "set": _set,
     "start": _start,
     "actual": _actual,

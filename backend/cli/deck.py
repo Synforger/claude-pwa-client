@@ -86,6 +86,13 @@
                                              with its due day) are left as they are and told; a request assigned to the operator goes back
     tabs deck actual <id> [--head-pct %] [--children-pct %] [--hours H]
     tabs deck link <id> depends|related|duplicate <other id> | --external <book>   /   unlink <line id>
+    tabs deck link <project id> milestone <milestone id>
+                                             tie a project to a milestone it works toward (a project to any number of them; a line of this kind joins a project and a milestone only)
+    tabs deck milestone add <title> --due D --done-condition C [--owner <tier>] [--proposal <name> --summary S --reason R --context C | --operator-said]
+                                             make a milestone: a day by which something is to be done, on an axis of its own (held by no goal). When several projects work toward
+                                             one dated event, make a milestone and tie each project to it with `link <project> milestone <milestone>`. A tab makes it as a proposal
+                                             (or with the operator's words), as a project is made
+    tabs deck milestone [--state S] [--book B]   the milestones, with their due days
     tabs deck label <id> <name>  /  unlabel <id> <name>  /  reorder <parent id|root> <child ids in the new order>
     tabs deck proposals [--book a,b]         the proposals of this tab's tier that are still to decide, with their rows
     tabs deck proposals --count-missing-summary
@@ -116,10 +123,10 @@ from backend.cli.deck_plan import BOOK_HOLE, BadWords, Plan, plan_of
 
 #: The calls that change a book wait as long as a send that wakes a tab can take
 LONG_TIMEOUT_SEC = 300.0
-READING = {"books", "mine", "order", "review", "proposals", "marks", "list", "show", "record", "totals", "outlook", "calendar"}
+READING = {"books", "mine", "order", "review", "proposals", "marks", "list", "milestone", "show", "record", "totals", "outlook", "calendar"}
 JSON_SWITCH = "--json"
 #: What a write says it did, by word
-WROTE = {"add": "書きました", "set": "直しました", "start": "着手しました", "done": "済にしました", "wait": "待ちにしました",
+WROTE = {"add": "書きました", "milestone": "マイルストーンを書きました", "set": "直しました", "start": "着手しました", "done": "済にしました", "wait": "待ちにしました",
          "todo": "未着手にしました", "someday": "いつかにしました", "cancel": "取りやめにしました", "withdraw": "提案を取り下げました", "provisional": "仮へ戻しました", "decide": "提案を決めました", "answer": deck_text.ANSWER_VERB,
          "ask": "操作者に訊きました", "actual": "実績を書きました", "label": "ラベルを付けました", "work": "置き場を用意しました", "log": "経緯に 1 件足しました", "unlabel": "ラベルを外しました",
          "link": "線を引きました", "unlink": "線を切りました", "reorder": "並べ替えました", "calendar": "予定を足しました"}
@@ -128,11 +135,12 @@ READERS: dict[str, Callable[[dict[str, Any]], str]] = {
     "mine": lambda body: deck_text.waiting_rows_text(body, "担当の行はありません"),
     "order": lambda body: deck_text.waiting_rows_text(body, "順に並べる行はありません"),
     "list": lambda body: deck_text.rows_text(body["items"], "行はありません"),
+    "milestone": lambda body: deck_text.rows_text(body["items"], "マイルストーンはありません"),
     "review": deck_text.review_text, "proposals": deck_text.proposals_text, "marks": deck_text.marks_text, "show": deck_text.one_text,
     "record": deck_text.record_text, "totals": deck_text.totals_text, "outlook": deck_text.outlook_text,
     "calendar": deck_text.calendar_text,
 }
-USAGE = "tabs deck <books|mine|order|review|proposals|marks|list|show|record|totals|add|set|start|done|wait|todo|someday|cancel|withdraw|decide|provisional|ask|answer|actual|link|unlink|label|unlabel|reorder|work|log|outlook|calendar|provisional> ... (使い方の全部: backend/cli/deck.py)"
+USAGE = "tabs deck <books|mine|order|review|proposals|marks|list|show|record|totals|add|milestone|set|start|done|wait|todo|someday|cancel|withdraw|decide|provisional|ask|answer|actual|link|unlink|label|unlabel|reorder|work|log|outlook|calendar|provisional> ... (使い方の全部: backend/cli/deck.py)"
 
 #: The backend's call: (path, form, method, timeout, body) → (HTTP status, JSON body); status 0 when nothing answered
 Call = Callable[..., tuple[int, object]]

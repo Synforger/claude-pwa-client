@@ -74,6 +74,8 @@ export default function GanttView() {
               <div className="deck-gantt-picked" data-testid="deck-gantt-picked">
                 <span className="deck-gantt-picked-title">{picked.item.title}</span>
                 {pickedDays && <span className="deck-gantt-picked-days">{pickedDays}</span>}
+                {picked.milestones.map((milestone) => <span key={milestone.id} className="deck-tag deck-tag-milestone" data-testid="deck-gantt-picked-milestone">{t('deck.milestone_to', { title: milestone.title })}</span>)}
+                {picked.projects.length > 0 && <span className="deck-gantt-picked-days" data-testid="deck-gantt-picked-projects">{t('deck.milestone_projects', { titles: picked.projects.map((project) => project.title).join(' / ') })}</span>}
               </div>
             )}
             {narrow && (

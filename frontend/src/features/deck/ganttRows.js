@@ -5,6 +5,7 @@
 import { coverOf, isUndated, placeBar, spanOf } from './ganttBar.js'
 import { listTree } from './listTree.js'
 import { questionsOf } from './listStats.js'
+import { milestoneLines, milestoneRows } from './milestoneData.js'
 
 const LATE_MARKS = ['overdue', 'due_passed']
 const SUMMARY_LEVELS = new Set(['goal', 'project'])
@@ -12,7 +13,7 @@ const SUMMARY_LEVELS = new Set(['goal', 'project'])
 /**
  * @typedef {object} GanttRow
  * @property {string} key `<book>:<id>`, and `<book>:<id>:subs` for the line that holds a task's subtasks
- * @property {'goal' | 'project' | 'task' | 'subs' | 'subtask'} kind
+ * @property {'milestone' | 'goal' | 'project' | 'task' | 'subs' | 'subtask'} kind
  * @property {import('./boardData.js').Item} item the row's own row (the task, for the line of its subtasks)
  * @property {import('./listTree.js').ListNode} node
  * @property {string} book
@@ -23,6 +24,8 @@ const SUMMARY_LEVELS = new Set(['goal', 'project'])
  * @property {boolean} noDate a task or a subtask that has no day at all: no bar, and a tag that says so
  * @property {ReturnType<typeof placeBar> | null} bar
  * @property {{ count: number, first: string | null }} asked on the line of subtasks: how many wait for the operator
+ * @property {import('./boardData.js').Item[]} milestones for a project: the milestones it works toward (the row's tag "→ <milestone>"); empty for any other row
+ * @property {import('./boardData.js').Item[]} projects for a milestone: the projects tied to it; empty for any other row
  */
 
 /** The span of every task and subtask under `node` (shown or folded), the rows left out by the view excepted; a project under a goal gives its rows, not its own days. */
@@ -35,7 +38,7 @@ function spansBelow(node, options) {
 
 const isLate = (item) => item.state !== 'done' && item.marks.some((mark) => LATE_MARKS.includes(mark))
 
-function rowOf(node, book, guides, range, options) {
+function rowOf(node, book, guides, range, options, milestonesOf) {
   const { item } = node
   const isSummary = SUMMARY_LEVELS.has(item.level)
   // A standing row is a holder with no day of its own: it stands in the tree as the list draws it, with no bar.
@@ -43,22 +46,33 @@ function rowOf(node, book, guides, range, options) {
   return {
     key: `${book}:${item.id}`, kind: item.level, item, node, book, guides, isSummary, isLate: !isSummary && isLate(item),
     span, bar: span ? placeBar(span, range) : null, noDate: !isSummary && !item.permanent_key && isUndated(item, options), asked: null,
+    milestones: item.level === 'project' ? milestonesOf.get(item.id) || [] : [], projects: [],
   }
 }
 
 function subsRow(node, book, guides) {
-  return { key: `${book}:${node.item.id}:subs`, kind: 'subs', item: node.item, node, book, guides: [...guides, 'subtask'], isSummary: false, isLate: false, span: null, bar: null, noDate: false, asked: questionsOf(node.children) }
+  return { key: `${book}:${node.item.id}:subs`, kind: 'subs', item: node.item, node, book, guides: [...guides, 'subtask'], isSummary: false, isLate: false, span: null, bar: null, noDate: false, asked: questionsOf(node.children), milestones: [], projects: [] }
 }
 
-function walk(nodes, book, above, range, options, out) {
+/** The row of a milestone: a diamond on its day (it has no start), with the projects tied to it; it stands over the book's goals and holds no fold. */
+function milestoneRow({ item, projects, isWay }, book, range, options) {
+  const span = spanOf(item, options)
+  const node = { item, parent: 'root', tier: null, isWay, open: false, proposalCount: 0, children: [] }
+  return {
+    key: `${book}:${item.id}`, kind: 'milestone', item, node, book, guides: [], isSummary: false, isLate: isLate(item), span, bar: span ? placeBar(span, range) : null,
+    noDate: isUndated(item, options), asked: null, milestones: [], projects,
+  }
+}
+
+function walk(nodes, book, above, range, options, milestonesOf, out) {
   for (const node of nodes) {
     const guides = [...above, node.item.level]
-    out.push(rowOf(node, book, guides, range, options))
+    out.push(rowOf(node, book, guides, range, options, milestonesOf))
     if (node.item.level === 'task' && node.children.length > 0) {
       out.push(subsRow(node, book, guides))
-      if (node.open) walk(node.children, book, above.concat('task'), range, options, out)
+      if (node.open) walk(node.children, book, above.concat('task'), range, options, milestonesOf, out)
     } else if (node.open) {
-      walk(node.children, book, guides, range, options, out)
+      walk(node.children, book, guides, range, options, milestonesOf, out)
     }
   }
 }
@@ -67,11 +81,15 @@ function walk(nodes, book, above, range, options, out) {
  * @param {import('./boardData.js').Book[]} books
  * @param {{ scope: import('./tierId.js').Tier | null, showClosed: boolean, showProvisional?: boolean, pressed: Map<string, boolean> }} view as the list takes them
  * @param {ReturnType<typeof import('./ganttRange.js').rangeOf>} range
- * @returns {GanttRow[]} the rows from the top, the books one after the other; a standing row (one with a `permanent_key`) holds no day and has
+ * @returns {GanttRow[]} the rows from the top, the books one after the other (the milestones of a book first, in the order of their days); a standing row (one with a `permanent_key`) holds no day and has
  *   no bar, and the rows under it are drawn as under any other
  */
 export function ganttRows(books, view, range) {
   const rows = []
-  for (const book of books) walk(listTree(book.items, view), book.name, [], range, { showClosed: view.showClosed }, rows)
+  for (const book of books) {
+    const options = { showClosed: view.showClosed }
+    for (const entry of milestoneRows(book, view)) rows.push(milestoneRow(entry, book.name, range, options))
+    walk(listTree(book.items, view), book.name, [], range, options, milestoneLines(book).milestonesOf, rows)
+  }
   return rows
 }

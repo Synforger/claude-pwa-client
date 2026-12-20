@@ -1,5 +1,5 @@
 """Which lines between rows are allowed: a dependency joins tasks and subtasks only, never closes a loop, and may point at
-another Deck file by its name; related and duplicate may join any two rows. Pure. Used by `service/link_service.py`.
+another Deck file by its name; related and duplicate may join any two rows; a milestone line joins a project to a milestone and nothing else. Pure. Used by `service/link_service.py`.
 """
 from __future__ import annotations
 
@@ -21,6 +21,8 @@ def link_problems(kind: LinkKind, item: Item, other: Item | None, external_db: s
         return [] if kind is LinkKind.DEPENDS and item.level in DEPENDING_LEVELS else ["external_only_depends_of_task_or_subtask"]
     if other.id == item.id:
         return ["link_to_itself"]
+    if kind is LinkKind.MILESTONE:
+        return [] if item.level is Level.PROJECT and other.level is Level.MILESTONE else ["milestone_line_project_to_milestone"]
     if kind is not LinkKind.DEPENDS:
         return []
     if item.level not in DEPENDING_LEVELS or other.level not in DEPENDING_LEVELS:

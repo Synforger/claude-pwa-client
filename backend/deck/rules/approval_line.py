@@ -80,12 +80,14 @@ def _is_the_tabs_own(writer: Writer) -> bool:
 
 
 def create_problems(item: Item, writer: Writer, *, standing: bool) -> list[str]:
-    """`needs_approval:make_goal` or `needs_approval:make_project` for a tab that makes a goal or a project with no word of the
-    operator's, unless it makes it `provisional` (a proposal) or it is a standing row."""
+    """`needs_approval:make_goal`, `needs_approval:make_project` or `needs_approval:make_milestone` for a tab that makes a goal, a project or a milestone
+    with no word of the operator's, unless it makes it `provisional` (a proposal) or it is a standing row."""
     if standing or has_grounds(writer) or item.state is State.PROVISIONAL:
         return []
     if item.level is Level.GOAL:
         return [f"{NEEDS_APPROVAL}:make_goal"]
+    if item.level is Level.MILESTONE:
+        return [f"{NEEDS_APPROVAL}:make_milestone"]
     return [f"{NEEDS_APPROVAL}:make_project"] if item.level is Level.PROJECT else []
 
 

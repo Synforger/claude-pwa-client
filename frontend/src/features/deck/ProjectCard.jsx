@@ -1,5 +1,5 @@
 // A project in the list: a card with a coloured line at its left, its owner, how many of its tasks are done (a bar and the number), its due day, what
-// its leaves estimate and have spent and the late tasks under it; its tasks stand inside.
+// its leaves estimate and have spent and the late tasks under it; its tasks stand inside. A tag "→ <milestone>" names each milestone it works toward.
 
 import { figuresText } from './listFormat.js'
 import { useListBook } from './ListContext.js'
@@ -15,8 +15,9 @@ import { parseTierId, tierLabel } from './tierId.js'
 
 export default function ProjectCard({ node, children }) {
   const book = useListBook()
-  const { t, withAgent, facts } = book
+  const { t, withAgent, facts, milestonesOf } = book
   const { item } = node
+  const toward = milestonesOf?.get(item.id) || []
   const owner = parseTierId(item.owner)
   const ownerLabel = owner ? tierLabel(owner, { withAgent, machine: item.machine || null }) : ''
   const tasks = progressOf(item, facts, 'task')
@@ -29,6 +30,7 @@ export default function ProjectCard({ node, children }) {
         <LevelTag level="project" />
         <RowTitle item={item} />
         {owner && <span className="deck-tag" title={ownerLabel} data-testid="deck-list-owner">{t('deck.list_owner', { tier: ownerLabel })}</span>}
+        {toward.map((milestone) => <span key={milestone.id} className="deck-tag deck-tag-milestone" title={t('deck.milestone_toward', { title: milestone.title })} data-testid="deck-list-milestone-tag">{t('deck.milestone_to', { title: milestone.title })}</span>)}
         <div className="deck-project-meta">
           {item.permanent_key
             ? <span className="deck-standing" data-testid="deck-list-standing">{t('deck.list_standing')}</span>

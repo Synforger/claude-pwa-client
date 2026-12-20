@@ -8,7 +8,8 @@ from backend.deck.vocabulary import OPERATOR, EventKind, Level, LinkKind, State
 
 def test_the_sample_has_the_four_levels(sample) -> None:
     database, _ = sample
-    assert {item.level for item in read_service.list_items(database)} == set(Level)
+    # the four levels of the tree of goals; the milestone is on an axis of its own and the sample holds none
+    assert {item.level for item in read_service.list_items(database)} == set(Level) - {Level.MILESTONE}
 
 
 def test_the_sample_has_a_row_in_every_state(sample) -> None:

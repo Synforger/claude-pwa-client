@@ -181,3 +181,24 @@ def test_the_way_to_a_row_carries_who_each_row_above_it_is_given_to_so_that_the_
     assert entry["item"]["id"] == asked
     project = next(step for step in entry["path"] if step["level"] == "project")
     assert project["owner"] == "agent_a:tiers/AP/tiers/Deck" and "assignee" in project
+
+
+def test_the_operator_makes_a_milestone_ties_a_project_to_it_and_cuts_the_line_and_the_screen_reads_both(deck_env):
+    ids = make_tree(deck_env)
+    made = deck_env.screen.post("/deck/operator/items", json={"book": "personal", "fields": {
+        "level": "milestone", "title": "Release day", "due": "2099-12-24", "done_condition": "the release is out", "owner": "tiers/Deck"}})
+    assert made.status_code == 200 and made.json()["item"]["level"] == "milestone" and made.json()["item"]["due"] == "2099-12-24"
+    milestone = made.json()["item"]["id"]
+    tied = deck_env.screen.post("/deck/operator/links", json={"book": "personal", "item_id": ids["project"], "kind": "milestone", "other_id": milestone})
+    assert tied.status_code == 200 and tied.json()["link"]["kind"] == "milestone" and tied.json()["link"]["other_id"] == milestone
+    again = deck_env.screen.post("/deck/operator/links", json={"book": "personal", "item_id": ids["project"], "kind": "milestone", "other_id": milestone})
+    assert again.json()["link"]["id"] == tied.json()["link"]["id"]
+    refused = deck_env.screen.post("/deck/operator/links", json={"book": "personal", "item_id": ids["task"], "kind": "milestone", "other_id": milestone})
+    assert refused.status_code == 400
+    book = deck_env.screen.get("/deck/operator/items", params={"book": "personal"}).json()["books"][0]
+    assert [link["other_id"] for link in book["links"] if link["kind"] == "milestone"] == [milestone]
+    assert [row["title"] for row in book["items"] if row["level"] == "milestone"] == ["Release day"]
+    cut = deck_env.screen.delete(f"/deck/operator/links/personal/{tied.json()['link']['id']}")
+    assert cut.status_code == 200 and cut.json()["told"] == []
+    assert [link for link in deck_env.screen.get("/deck/operator/items", params={"book": "personal"}).json()["books"][0]["links"] if link["kind"] == "milestone"] == []
+

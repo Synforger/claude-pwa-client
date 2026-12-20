@@ -3,6 +3,7 @@
 // no request.
 
 import { DEFAULT_OPEN_LEVELS, childrenByParent, isClosed, isHiddenProvisional, isOpen } from './boardData.js'
+import { isMilestone } from './milestoneData.js'
 import { rowMatcher } from './rowScope.js'
 import { tierResolver } from './tierId.js'
 
@@ -66,7 +67,8 @@ export function listTree(items, { scope, showClosed, showProvisional = false, pr
   const tierOf = tierResolver(items)
   const matches = rowMatcher(scope, tierOf)
   const kept = keptIds(items, matches)
-  const shown = (item) => (showClosed || !isClosed(item)) && !isHiddenProvisional(item, showProvisional) && (!kept || kept.has(item.id))
+  // A milestone is on an axis of its own (milestoneData.js): it is no root of this tree.
+  const shown = (item) => !isMilestone(item) && (showClosed || !isClosed(item)) && !isHiddenProvisional(item, showProvisional) && (!kept || kept.has(item.id))
   const grow = (parentId) => (groups.get(parentId) || []).filter(shown).map((item) => {
     const tier = tierOf(item)
     return {
