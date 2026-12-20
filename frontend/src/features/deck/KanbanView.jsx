@@ -1,6 +1,6 @@
 // The kanban: a board of the tasks (and the subtasks too when the bar's check asks for them). The columns are states (not started, in progress, waiting, done in the last seven days), the bands across
 // are the projects under their goals (a goal's band shuts the projects under it), and a task is a card in the cell of its project and its state.
-// The bar of the task seat (the tiers, "you", the order, done and cancelled rows) cuts the cards. The folds of the bands are the list's and the
+// The bar of the task seat (the split of machine, company or personal and tier, the order, done and cancelled rows) cuts the cards. The folds of the bands are the list's and the
 // gantt's (foldState.js): a band shut here is shut there. A card given to the operator is dragged to
 // another column of its own band to move the task; the backend decides, and a refusal opens the window that asks for what is missing.
 
@@ -27,8 +27,9 @@ import './Kanban.css'
 
 export default function KanbanView() {
   const t = useT()
-  const { loaded, today, books: allBooks, readFailure, reload } = useBoard()
-  const { books, scope, showClosed, showProvisional, showSubtasks, openLevels } = useTaskRows(allBooks)
+  const { loaded, today, books: allBooks, machines, peers, readFailure, reload } = useBoard()
+  // `books` are this machine's and the other machines' rows the split lets through, in one list (a row of another machine is read here, opened there and never moved here)
+  const { shown: books, scope, showClosed, showProvisional, showSubtasks, openLevels } = useTaskRows(allBooks, machines, peers)
   const withAgent = useMemo(() => hasSeveralAgents(allBooks), [allBooks])
   const { pressed, toggle } = useFolds()
   const board = useMemo(
@@ -38,7 +39,7 @@ export default function KanbanView() {
   const move = useCardMove({ reload })
   const { drag, handlersOf } = useKanbanDrag({ onDrop: move.drop })
 
-  const hasRows = allBooks.some((book) => book.items.length > 0)
+  const hasRows = allBooks.some((book) => book.items.length > 0) || machines.some(({ books: theirs }) => theirs.some((book) => book.items.length > 0))
   const hasCards = !!board && board.bands.length > 0
   const severalBooks = hasCards && new Set(board.bands.map((band) => band.book)).size > 1
   const laneTitles = useMemo(() => new Map((board?.bands ?? []).flatMap((band) => band.lanes.map((lane) => [lane.key, lane.project?.title ?? t('deck.kanban_no_project')]))), [board, t])

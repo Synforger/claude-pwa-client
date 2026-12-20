@@ -2,9 +2,9 @@
 // several agents hold rows, and the order of what to do first. No screen.
 import { describe, it, expect } from 'vitest'
 import { orderedBooks } from '../../../src/features/deck/rowOrder.js'
-import { resolveScope, rowMatcher, tierChoices } from '../../../src/features/deck/rowScope.js'
+import { rowMatcher, tierChoices } from '../../../src/features/deck/rowScope.js'
+import { resolveTier } from '../../../src/features/deck/splitScope.js'
 import { HAND, PRIORITY } from '../../../src/features/deck/displayState.js'
-import { ALL } from '../../../src/features/deck/seatState.js'
 import { tierResolver } from '../../../src/features/deck/tierId.js'
 import { TIER_CLIENT, TIER_DECK, row } from './sampleBoard.js'
 
@@ -29,17 +29,19 @@ describe('tierChoices', () => {
   })
 })
 
-describe('resolveScope', () => {
+describe('resolveTier', () => {
   const books = [book(row(1, 'task', null, 1, 'a', { assignee: TIER_DECK }))]
 
   it('lets every row through for "all" and for a tier no row stands in', () => {
-    expect(resolveScope(ALL, books)).toBeNull()
-    expect(resolveScope('agent_a:tiers/Home', books)).toBeNull()
+    expect(resolveTier('all', books)).toBeNull()
+    expect(resolveTier('below:agent_a:tiers/Home', books)).toBeNull()
+    expect(resolveTier('agent_a:tiers/AP', books)).toBeNull()
   })
 
   it('cuts to a tier that holds a row or stands above one', () => {
-    expect(resolveScope('agent_a:tiers/AP', books).names).toEqual(['AP'])
-    expect(resolveScope(TIER_DECK, books).names).toEqual(['AP', 'Deck'])
+    expect(resolveTier('below:agent_a:tiers/AP', books)).toMatchObject({ names: ['AP'], only: false })
+    expect(resolveTier(`below:${TIER_DECK}`, books)).toMatchObject({ names: ['AP', 'Deck'], only: false })
+    expect(resolveTier(`only:${TIER_DECK}`, books)).toMatchObject({ names: ['AP', 'Deck'], only: true })
   })
 })
 
@@ -49,9 +51,9 @@ describe('rowMatcher', () => {
   it('is null when nothing is cut, and tests the tier and the tiers below it otherwise', () => {
     const tierOf = tierResolver(items)
     expect(rowMatcher(null, tierOf)).toBeNull()
-    const inDeck = rowMatcher(resolveScope(TIER_DECK, [book(...items)]), tierOf)
+    const inDeck = rowMatcher(resolveTier(`below:${TIER_DECK}`, [book(...items)]), tierOf)
     expect([inDeck(items[0]), inDeck(items[1])]).toEqual([true, false])
-    const inAp = rowMatcher(resolveScope('agent_a:tiers/AP', [book(...items)]), tierOf)
+    const inAp = rowMatcher(resolveTier('below:agent_a:tiers/AP', [book(...items)]), tierOf)
     expect([inAp(items[0]), inAp(items[1])]).toEqual([true, true])
   })
 })

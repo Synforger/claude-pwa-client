@@ -8,11 +8,12 @@ import { ITEMS_RESPONSE, TIER_DECK, row } from './sampleBoard.js'
 export const MACHINE = 'home'
 export const PEER_URL = 'http://home.test:8765'
 const pageOf = (id) => `${PEER_URL}/?deck=item&book=personal&id=${id}`
+export const talkPageOf = (id, title = '') => `${PEER_URL}/?deck=talk&book=personal&id=${id}${title ? `&title=${encodeURIComponent(title)}` : ''}`
 
 /** An entry of "your turn" as the other machine's row: its own id, marked with its machine, its tab one of that machine. */
 export const peerEntry = (entry, id, title) => ({
   ...entry,
-  item: { ...entry.item, id, title, machine: MACHINE, open_url: pageOf(id), counterpart_tab: 'tab-of-home' },
+  item: { ...entry.item, id, title, machine: MACHINE, open_url: pageOf(id), talk_url: talkPageOf(id, title), counterpart_tab: 'tab-of-home' },
   order_key: [...entry.order_key.slice(0, 5), id, MACHINE],
 })
 
@@ -33,7 +34,7 @@ export const TURN_PEER_STOPPED = {
   ...SAMPLE_RESPONSE, peer_machines: [MACHINE], peer_unreachable: [MACHINE], peer_down: { [MACHINE]: { reason: 'backend_stopped', last_seen: null } },
 }
 
-const peerRow = (id, level, parentId, position, title, extra = {}) => row(id, level, parentId, position, title, { machine: MACHINE, open_url: pageOf(id), ...extra })
+const peerRow = (id, level, parentId, position, title, extra = {}) => row(id, level, parentId, position, title, { machine: MACHINE, open_url: pageOf(id), talk_url: talkPageOf(id, title), ...extra })
 
 /** The list's answer with a block for the other machine: one goal, one project and one task, which the machine's own tier holds. */
 export const ITEMS_WITH_PEER = {

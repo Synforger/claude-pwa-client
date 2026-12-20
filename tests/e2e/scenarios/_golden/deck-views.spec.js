@@ -54,7 +54,7 @@ test.describe('Deck screens', () => {
     await openDeck(page, request, 'tasks')
     await expect(page.locator('[data-testid=deck-task-view-list]')).toHaveAttribute('aria-pressed', 'true')
     // no tier of the open tab narrows the list: the rows of the sample are all there without a press
-    await expect(page.locator('[data-testid=deck-task-scope]')).toHaveValue('all')
+    await expect(page.locator('[data-testid=deck-task-split-tier]')).toHaveValue('all')
     await expect(page.locator('[data-testid=deck-list-none-shown]')).toHaveCount(0)
     const goal = listRow(page, GOAL)
     await expect(goal).toHaveCount(1)
@@ -85,7 +85,7 @@ test.describe('Deck screens', () => {
     const grid = page.locator('[data-testid=deck-week-grid]')
     await expect(grid.locator('.fc-timegrid')).toBeVisible()
     // the days of the tasks stand in the grid with no switch to press, and no tier of the open tab narrows them
-    await expect(page.locator('[data-testid=deck-calendar-scope]')).toHaveValue('all')
+    await expect(page.locator('[data-testid=deck-calendar-split-tier]')).toHaveValue('all')
     await expect(grid.locator('.fc-event').filter({ hasText: WEEK_ROW })).toHaveCount(1)
     await expect(grid.locator('.fc-event').filter({ hasText: CUT_ROW })).toHaveCount(1)
     // the tasks of the week: the row that has its day in the week, in the one line of rows, with the titles of the rows above it (the goal, then the project) under its title and its state
@@ -100,7 +100,7 @@ test.describe('Deck screens', () => {
     await expect(calendarRow(tasks, FAR_ROW, 'task')).toHaveCount(0)
     // the tier choice is "all" and the tiers that hold a row, with "and below" after each (the sample's rows are not under a tier, so it is "all" alone), and never the operator's own rows;
     // the cut by a tier is tried in deck-tier-scope.spec.js
-    const scope = page.locator('[data-testid=deck-calendar-scope]')
+    const scope = page.locator('[data-testid=deck-calendar-split-tier]')
     await expect(scope.locator('option')).toHaveText(['All'])
     await scope.selectOption('all')
     await expect(grid.locator('.fc-event').filter({ hasText: CUT_ROW })).toHaveCount(1)

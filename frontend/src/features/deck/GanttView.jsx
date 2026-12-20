@@ -1,5 +1,5 @@
 // The gantt: the rows as the list's tree (goals down to subtasks, folded as the list is) with a bar each over the days of the width the
-// operator picked, cut by the bar of the task seat (the tiers, "you", the order, done and cancelled rows), and a line from each row to the
+// operator picked, cut by the bar of the task seat (the split of machine, company or personal and tier, the order, done and cancelled rows), and a line from each row to the
 // rows that wait for it. It only reads; a row's days are set with `tabs deck`.
 
 import { useMemo, useRef, useState } from 'react'
@@ -18,8 +18,8 @@ import './Gantt.css'
 
 export default function GanttView() {
   const t = useT()
-  const { loaded, today, books: allBooks, readFailure, reload } = useBoard()
-  const { books, scope, showClosed, showProvisional, openLevels } = useTaskRows(allBooks)
+  const { loaded, today, books: allBooks, machines, peers, readFailure, reload } = useBoard()
+  const { shown: books, scope, showClosed, showProvisional, openLevels } = useTaskRows(allBooks, machines, peers)
   const { pressed, toggle } = useFolds()
   const [width, setWidth] = useState(DEFAULT_WIDTH)
   const ref = useRef(null)
@@ -35,7 +35,7 @@ export default function GanttView() {
   const pickRow = (key) => setPickedKey((was) => (was === key ? null : key))
   const picked = chart?.rows.find((row) => row.key === pickedKey) ?? null
   const pickedDays = picked ? barDaysText(picked, today, t) : ''
-  const hasRows = allBooks.some((book) => book.items.length > 0)
+  const hasRows = allBooks.some((book) => book.items.length > 0) || machines.some(({ books: theirs }) => theirs.some((book) => book.items.length > 0))
 
   return (
     <div ref={ref} className="deck-pane deck-pane-board deck-list deck-gantt" data-testid="deck-gantt">

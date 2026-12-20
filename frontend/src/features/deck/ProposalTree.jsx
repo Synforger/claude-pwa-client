@@ -18,8 +18,9 @@ const NO_ROWS = Object.freeze([])
 
 /** @param {{ bundle: object, t: Function }} props */
 export default function ProposalTree({ bundle, t }) {
-  const { books, today } = useBoard()
-  const book = books.find((candidate) => candidate.name === bundle.book)
+  const { books, machines, today } = useBoard()
+  // the book of a proposal of another machine is that machine's (read here, never written)
+  const book = (bundle.machine ? machines.find((block) => block.machine === bundle.machine)?.books ?? NO_ROWS : books).find((candidate) => candidate.name === bundle.book)
   const rows = useMemo(() => proposalRows(bundle, book?.items ?? NO_ROWS), [bundle, book])
   // the folds the operator pressed (a row is open by what it holds, unless pressed), and the rows whose own drawer is open
   const [pressed, setPressed] = useState(() => new Map())
@@ -40,7 +41,7 @@ export default function ProposalTree({ bundle, t }) {
   const shared = useMemo(
     () => ({
       t, today, withAgent, facts, advice: book?.health_advice ?? NONE, obstacles: NONE, workingChildren: NONE,
-      handlers: NONE, canDrag: false, drag: null, dropAt: null, toggle, ask: undefined,
+      handlers: NONE, canDrag: false, readOnly: !!bundle.machine, drag: null, dropAt: null, toggle, ask: undefined,
       proposal: { bundle, entryOf: rows.entryOf, shown, toggleRow },
     }),
     [t, today, withAgent, facts, book, toggle, bundle, rows.entryOf, shown, toggleRow],

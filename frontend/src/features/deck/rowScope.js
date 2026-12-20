@@ -1,8 +1,7 @@
-// Which rows the bar of a seat lets through: every row, or the rows a tier holds and the tiers below it; and the tiers the operator can
-// pick. No screen, no request.
+// Which rows the third step of the split (splitScope.js) lets through: every row, the rows a tier holds and the tiers below it, or the rows only that tier
+// holds; and the tiers the operator can pick. No screen, no request.
 
-import { ALL } from './seatState.js'
-import { compareTiers, isInScope, parseTierId, tierResolver } from './tierId.js'
+import { compareTiers, isInScope, tierResolver } from './tierId.js'
 
 const OPERATOR = 'operator'
 const TIER_FOLDER = 'tiers'
@@ -39,20 +38,8 @@ export function tierChoices(books) {
 }
 
 /**
- * The tier a choice cuts the rows to. A choice that names a tier no row stands in any more lets every row through.
- * @param {string} choice `ALL` or a tier's id
- * @param {import('./boardData.js').Book[]} books
- * @returns {import('./tierId.js').Tier | null} null for no cut
- */
-export function resolveScope(choice, books) {
-  if (choice === ALL) return null
-  const tier = tierChoices(books).find((candidate) => candidate.id === choice)
-  return tier ? parseTierId(tier.id) : null
-}
-
-/**
- * Whether a row stays: it is the tier's or below it.
- * @param {import('./tierId.js').Tier | null} tier the tier the rows are cut to
+ * Whether a row stays: it is the tier's or below it (only the tier's, for a tier that is `only`).
+ * @param {(import('./tierId.js').Tier & { only?: boolean }) | null} tier the tier the rows are cut to
  * @param {(item: object) => import('./tierId.js').Tier | null} tierOf the tier of a row of its book
  * @returns {((item: object) => boolean) | null} null when nothing is cut
  */

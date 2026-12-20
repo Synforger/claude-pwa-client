@@ -102,20 +102,20 @@ describe('the check of provisional rows', () => {
 describe('the tiers of the bar', () => {
   it('are picked as in the task seat: all at first (not the open tab\'s tier), then each tier and the tiers below it', async () => {
     render(<CalendarSeat />)
-    const select = await screen.findByTestId('deck-calendar-scope')
-    await waitFor(() => expect([...select.querySelectorAll('option')].map((node) => node.textContent)).toEqual(['All', 'AP and below', 'AP / Client and below', 'AP / Deck and below']))
+    const select = await screen.findByTestId('deck-calendar-split-tier')
+    await waitFor(() => expect([...select.querySelectorAll('option')].map((node) => node.textContent)).toEqual(['All', 'AP and below', 'AP only', 'AP / Client and below', 'AP / Deck and below']))
     expect(select.value).toBe('all')
   })
 
   it('narrow the tasks beside the grid and keep the choice for the seat, a change of the view leaving it as it is', async () => {
     render(<CalendarSeat />)
-    const select = await screen.findByTestId('deck-calendar-scope')
+    const select = await screen.findByTestId('deck-calendar-split-tier')
     await waitFor(() => expect(screen.getAllByTestId('deck-cal-row')).toHaveLength(2))
-    fireEvent.change(select, { target: { value: TIER_CLIENT } })
+    fireEvent.change(select, { target: { value: `below:${TIER_CLIENT}` } })
     await waitFor(() => expect(screen.queryAllByTestId('deck-cal-row')).toHaveLength(0))
     fireEvent.click(screen.getByTestId('deck-calendar-view-today'))
     await screen.findByTestId('deck-today')
-    expect(screen.getByTestId('deck-calendar-scope').value).toBe(TIER_CLIENT)
+    expect(screen.getByTestId('deck-calendar-split-tier').value).toBe(`below:${TIER_CLIENT}`)
   })
 })
 
@@ -128,7 +128,7 @@ describe('the "?" of the bar', () => {
     const panel = screen.getByTestId('deck-help-panel')
     expect(help.getAttribute('aria-expanded')).toBe('true')
     expect(panel.getAttribute('data-screen')).toBe('calendar')
-    expect(within(panel).getAllByTestId('deck-help-row').map((node) => node.getAttribute('data-section'))).toEqual(['levels', 'level_defs', 'states', 'calendar_marks', 'calendar_grid', 'calendar_tasks', 'calendar_bar'])
+    expect(within(panel).getAllByTestId('deck-help-row').map((node) => node.getAttribute('data-section'))).toEqual(['levels', 'level_defs', 'states', 'calendar_marks', 'calendar_grid', 'calendar_tasks', 'calendar_bar', 'split'])
     expect(within(panel).getAllByTestId('deck-list-level').map((node) => node.textContent)).toEqual(['Goal', 'PJ', 'Task', 'Request', 'Goal', 'PJ', 'Task', 'Request'])
     expect(panel.textContent).toContain('Red is only for being late and for a ⚑ deadline')
     fireEvent.click(help)
