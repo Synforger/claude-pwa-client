@@ -9,7 +9,6 @@ import { seedSession } from '../../helpers/fixture.js'
 import { DRAWER_DOCKED_KEY, openClient } from '../../helpers/pwa.js'
 
 const SID = 'ses_e2echatgld'
-const DOCKED_WIDTH_PX = 320
 const WIDE = { width: 1280, height: 800 }
 const NARROW = { width: 800, height: 800 }
 // A fractional zoom or a 1px border can move an edge by one pixel.
@@ -22,6 +21,10 @@ async function box(locator) {
   expect(found, 'the element has a box').not.toBeNull()
   return found
 }
+
+// The width the app keeps for the list is one CSS value (`--docked-drawer-w` on `.app`); the list and the body both read it.
+const dockedWidth = (page) =>
+  page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.app')).getPropertyValue('--docked-drawer-w')))
 
 const remembered = (page) => page.evaluate((key) => window.localStorage.getItem(key), DRAWER_DOCKED_KEY)
 
@@ -46,17 +49,19 @@ test.describe('golden: docked tab list', () => {
     const list = await box(drawer)
     const topbar = await box(page.locator('header.topbar'))
     const input = await box(page.locator('[data-testid=chat-input]'))
+    const dockedWidthPx = await dockedWidth(page)
+    expect(dockedWidthPx).toBeGreaterThan(0)
 
     // The bar is as wide as the window and starts at its left edge; the list starts under it and runs to the window's bottom.
     expect(bar.x).toBeCloseTo(0, 0)
     expect(bar.width).toBeCloseTo(WIDE.width, 0)
     expect(Math.abs(list.y - (bar.y + bar.height))).toBeLessThanOrEqual(EDGE_TOLERANCE_PX)
     expect(Math.abs(list.y + list.height - WIDE.height)).toBeLessThanOrEqual(EDGE_TOLERANCE_PX)
-    expect(Math.abs(list.width - DOCKED_WIDTH_PX)).toBeLessThanOrEqual(EDGE_TOLERANCE_PX)
+    expect(Math.abs(list.width - dockedWidthPx)).toBeLessThanOrEqual(EDGE_TOLERANCE_PX)
 
     // The body (top bar, chat input) starts at the list's right edge, never under it.
     expect(topbar.x).toBeGreaterThanOrEqual(list.x + list.width - EDGE_TOLERANCE_PX)
-    expect(Math.abs(topbar.x - DOCKED_WIDTH_PX)).toBeLessThanOrEqual(EDGE_TOLERANCE_PX)
+    expect(Math.abs(topbar.x - dockedWidthPx)).toBeLessThanOrEqual(EDGE_TOLERANCE_PX)
     expect(input.x).toBeGreaterThanOrEqual(list.x + list.width - EDGE_TOLERANCE_PX)
     expect(Math.abs(topbar.x + topbar.width - WIDE.width)).toBeLessThanOrEqual(EDGE_TOLERANCE_PX)
 
@@ -83,7 +88,7 @@ test.describe('golden: docked tab list', () => {
     await page.locator('.agent-picker .agent-picker-item').first().click()
     await expect.poll(countSessions, { timeout: 10_000 }).toBe(before + 1)
     await expect(drawer).toBeVisible()
-    expect((await box(page.locator('header.topbar'))).x).toBeGreaterThanOrEqual(DOCKED_WIDTH_PX - EDGE_TOLERANCE_PX)
+    expect((await box(page.locator('header.topbar'))).x).toBeGreaterThanOrEqual((await dockedWidth(page)) - EDGE_TOLERANCE_PX)
 
     await shoot(page, testInfo, 'desktop-after-new-tab')
   })
@@ -162,7 +167,7 @@ test.describe('golden: docked tab list', () => {
     // Shut the list: the terminal takes the width back.
     await page.locator('[data-testid=drawer-toggle]').click()
     await expect(drawer).toHaveCount(0)
-    await expect.poll(async () => (await box(page.locator('.xterm-screen'))).width).toBeGreaterThan(screen.width + DOCKED_WIDTH_PX - 40)
+    await expect.poll(async () => (await box(page.locator('.xterm-screen'))).width).toBeGreaterThan(screen.width + (await dockedWidth(page)) - 40)
     await shoot(page, testInfo, 'desktop-terminal-list-shut')
   })
 
