@@ -46,20 +46,21 @@ def test_a_change_runs_the_tests_that_import_it_however_far_and_the_patrol_tests
     assert not plan.backend_all and not plan.frontend_all and not plan.vscode
 
 
-def test_a_test_that_imports_the_change_in_a_function_runs_and_one_that_imports_it_so_from_further_away_does_not():
+def test_a_late_import_of_the_backend_is_followed_one_step_and_a_test_s_own_function_imports_always():
     more = {
         "backend/c.py": "import backend.a\n",
+        "backend/late.py": "def f():\n    import backend.a\n",
+        "backend/later.py": "def f():\n    import backend.c\n",
         "backend/tests/x/test_late.py": "def test():\n    import backend.a\n",
-        "backend/tests/x/test_of_c.py": "import backend.c\n",
         "backend/tests/x/test_of_c_late.py": "def test():\n    import backend.c\n",
-        "backend/tests/x/test_of_b_late.py": "def test():\n    import backend.b\n",
+        "backend/tests/x/test_of_late.py": "import backend.late\n",
+        "backend/tests/x/test_of_later.py": "import backend.later\n",
     }
     tests = BACKEND_TESTS | {test for test in more if test.startswith("backend/tests/")}
     plan = related_tests.choose(("backend/a.py",), RULES, lambda: facts(**more)._replace(backend_tests=tests))
-    assert "backend/tests/x/test_late.py" in plan.backend_files
-    assert "backend/tests/x/test_of_c.py" in plan.backend_files
-    assert "backend/tests/x/test_of_c_late.py" not in plan.backend_files
-    assert "backend/tests/x/test_of_b_late.py" not in plan.backend_files
+    assert {"backend/tests/x/test_late.py", "backend/tests/x/test_of_c_late.py",
+            "backend/tests/x/test_of_late.py"} <= set(plan.backend_files)
+    assert "backend/tests/x/test_of_later.py" not in plan.backend_files      # backend/later.py reaches c only in a function
 
 
 def test_a_row_of_the_table_ties_a_path_to_its_test():

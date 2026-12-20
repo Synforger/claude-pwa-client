@@ -12,7 +12,8 @@ tests that reach it. A changed path is decided in this order:
   4. a Python file of the backend or of scripts/ runs the tests that import it, the tests a row of the backend's
      contract table ties to it, and the tests that spell its path. An import is followed however many files apart,
      except an import written in a function body, which is followed only from the changed file itself: a file that
-     imports it that way is selected, but what imports that file is not (a cycle is usually why it is in a function);
+     imports it that way is selected, but what imports that file is not (a cycle is usually why it is in a function).
+     A test file's functions are the exception: pytest calls them, so what they import or patch always counts;
   5. a frontend script, stylesheet or test runs what vitest finds related to it (vitest reads the module graph);
      any other file of frontend/ runs every frontend test;
   6. a file of vscode/ runs the extension's checks;

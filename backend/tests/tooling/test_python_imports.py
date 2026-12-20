@@ -38,9 +38,21 @@ def test_a_from_import_reaches_a_module_named_after_the_import_and_a_relative_im
 def test_a_module_named_in_a_string_is_an_import():
     graph = build_graph({
         "backend/a/b.py": "",
-        "backend/tests/test_b.py": 'def test(monkeypatch):\n    monkeypatch.setattr("backend.a.b.f", None)\n',
+        "backend/user.py": 'def late():\n    return "backend.a.b"\n',
     })
-    assert graph["backend/tests/test_b.py"].in_functions == {"backend/a/b.py"}
+    assert graph["backend/user.py"].in_functions == {"backend/a/b.py"}
+
+
+def test_a_name_in_the_body_of_a_test_or_a_fixture_counts_as_an_import_since_pytest_calls_them():
+    graph = build_graph({
+        "backend/changed.py": "",
+        "backend/near.py": "import backend.changed\n",
+        "backend/tests/test_near.py": 'def test(monkeypatch):\n    monkeypatch.setattr("backend.near.f", None)\n',
+        "backend/tests/helper.py": "def make():\n    import backend.near\n",
+    })
+    assert graph["backend/tests/test_near.py"].at_import == {"backend/near.py"}
+    assert importers_of(graph, ["backend/changed.py"]) == {
+        "backend/near.py", "backend/tests/test_near.py", "backend/tests/helper.py"}
 
 
 def test_a_module_named_in_a_string_outside_a_function_is_an_import_that_runs_when_the_file_is_imported():

@@ -9,7 +9,9 @@ A name written inside the body of a function is only reached when that function 
 there to avoid a cycle), so a file's imports come in two lists: those that run when the file is imported and those
 spelled in a function. `importers_of` follows the second only from the changed file itself: the files that import
 it from a function are named, but what imports those files is found by the first list alone. Following both lists
-all the way reaches most of the repository from one low file.
+all the way reaches most of the repository from one low file. A file in a `tests` folder is the exception: pytest
+calls its tests and fixtures, so a name in one of their bodies (an import, or the string a `monkeypatch.setattr`
+takes) takes effect on every run and counts as an import.
 """
 
 from __future__ import annotations
@@ -24,6 +26,8 @@ PYTHON_SUFFIX = ".py"
 PACKAGE_FILE = "__init__.py"
 DOTTED_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+$")
 FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
+#: The folder of test files, whose functions pytest calls, so a name in their bodies counts as an import
+TEST_FOLDER = "tests"
 
 
 class Imports(NamedTuple):
@@ -95,6 +99,8 @@ def build_graph(sources: Mapping[str, str]) -> dict[str, Imports]:
     graph: dict[str, Imports] = {}
     for path, source in sources.items():
         names = _names_in(source, module_name(path), Path(path).name == PACKAGE_FILE)
+        if TEST_FOLDER in Path(path).parts:
+            names = Imports(names.at_import | names.in_functions, frozenset())
         graph[path] = Imports(frozenset(_files_named(names.at_import, by_module) - {path}),
                               frozenset(_files_named(names.in_functions, by_module) - {path}))
     return graph
