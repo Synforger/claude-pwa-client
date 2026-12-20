@@ -38,10 +38,6 @@ SENTENCES = {
     NoticeKind.DECIDED: "あなたが出した提案 {detail} (帳面 {book}) を操作者が決めました",
     NoticeKind.WITHDRAWN: "あなたが出した提案 {detail} (帳面 {book}) を操作者が取り下げました",
     NoticeKind.OFF_RULE: "",
-    NoticeKind.ASKING: ("操作者が Deck の行 {item} (帳面 {book}) の問いについて話しに来ました。 その問いを出したタブはもう無いので、 "
-                        "あなたの段の担当としてこの行を引き継ぎ、 操作者と話して、 答えが決まったら `tabs deck answer` で記録してください"),
-    NoticeKind.PROPOSAL_ASKING: ("操作者が Deck の提案 {detail} (帳面 {book}) について話しに来ました。 その提案を出したタブはもう無いので、 "
-                                 "あなたの段の提案として引き継ぎます。 提案を読み、 操作者と話して、 決まらなければ取り下げるか出し直してください"),
     NoticeKind.SEEN: "操作者があなたの変更『{detail}』(帳面 {book}) を見ました",
     NoticeKind.REVERTED: "操作者があなたの変更『{detail}』(帳面 {book}) を元へ戻しました",
     NoticeKind.CHECKED: "あなたが操作者に出した依頼 {item} (帳面 {book}) は、 確かめが当たったので機械が済にしました。 証拠: {detail}",
@@ -81,7 +77,7 @@ def notice_text(notice: Notice, book: str) -> str:
         sentence = NOTED_SENTENCES[notice.kind].format(detail=detail, note=note)
     else:
         sentence = SENTENCES[notice.kind].format(item=notice.item_id, book=book, detail=detail)
-    if notice.kind in (NoticeKind.DECIDED, NoticeKind.WITHDRAWN, NoticeKind.PROPOSAL_ASKING):
+    if notice.kind in (NoticeKind.DECIDED, NoticeKind.WITHDRAWN):
         return (f'{CLIENT_NOTICE_OPENING}\n<{TAG} kind="{notice.kind.value}" book="{book}" item="{notice.item_id}">\n'
                 f"{sentence}。 中身は `tabs deck proposals --book {book}` で読めます\n</{TAG}>")
     return (f'{CLIENT_NOTICE_OPENING}\n<{TAG} kind="{notice.kind.value}" book="{book}" item="{notice.item_id}">\n'

@@ -2,7 +2,7 @@
 that press. No fork is made: the conversation is the tab that asked the question when it is there (a sleeping one is woken), else the tab of the tier that holds the row (the tier of the task the row is under,
 else the row's owner), which is opened as `tabs open` opens a tier tab when it was closed. The tab that asked the question is left to its work: the screen only
 moves to it, and the operator reads what the row says on the card above and in `tabs deck show` / `tabs deck record`, which the tab reads when the operator comes. When the row is an open question (a task that waits on the operator, or a request made for them) and its
-tab is gone, the tier tab takes the row over (it becomes the row's counterpart and is told which row the operator comes about, `NoticeKind.ASKING`); a row that is no open question (answered, done or
+tab is gone, the tier tab takes the row over (it becomes the row's counterpart; no message is sent, since the operator's input field already holds the sentence that names the row, and the tab reads the row with `tabs deck show`); a row that is no open question (answered, done or
 cancelled) is not handed over: the tier tab is only opened. The door answers as soon as the tab is decided; starting its claude goes on in the background
 (`tab_opener.py`). A tier that cannot be had (its agent is not started here, its folder lost it) is replaced by the tiers above it, then by the tier that holds the place of the book,
 and then by the `normal` of an agent of the book (`tier_holder.py`); a row is refused (`deck_no_conversation`) only when this machine has none, so a question is
@@ -15,16 +15,15 @@ import asyncio
 from backend._common.errors import raise_error
 from backend._common.state import sessions_meta
 from backend.deck.book_declaration import BookDeclaration
-from backend.deck.doors import notice_sender, tab_opener
+from backend.deck.doors import tab_opener
 from backend.deck.doors.caller import OPERATOR_WRITER
 from backend.deck.doors.tier_holder import holder_tab
 from backend.deck.doors.tier_id import split_tier_id
 from backend.deck.item import Item
-from backend.deck.notice import Notice
 from backend.deck.service import item_service, read_service
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.rules.question_rules import is_open_question
-from backend.deck.vocabulary import Level, NoticeKind
+from backend.deck.vocabulary import Level
 
 
 async def open_row_conversation(declaration: BookDeclaration, database: DeckDatabase, item_id: int) -> dict:
@@ -40,7 +39,6 @@ async def open_row_conversation(declaration: BookDeclaration, database: DeckData
     if not is_open_question(item):
         return {**opened, "taken_over": False}
     await asyncio.to_thread(item_service.update_item, database, OPERATOR_WRITER, item_id, {"counterpart_tab": source})
-    notice_sender.tell(declaration.name, database, [Notice(NoticeKind.ASKING, source, item_id)])
     return {**opened, "taken_over": True}
 
 
