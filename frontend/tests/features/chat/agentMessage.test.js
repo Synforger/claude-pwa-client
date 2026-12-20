@@ -93,14 +93,26 @@ describe('parseRollover', () => {
       reason: 'idle',
       contextPct: 45,
       idleMinutes: 51,
+      saidCount: null,
       text: 'Context is at 45% and this session has been quiet for 51 minutes.',
     })
   })
 
   it('reads what the new session opens with', () => {
     expect(parseRollover(start)).toEqual({
-      phase: 'start', reason: null, contextPct: null, idleMinutes: null, text: 'tier=normal\nmode=continue',
+      phase: 'start', reason: null, contextPct: null, idleMinutes: null, saidCount: 0, text: 'tier=normal\nmode=continue',
     })
+  })
+
+  it('counts the prompts a start envelope carries over, and only the ones the client wrote', () => {
+    const said = (words) => `<said at="2026-12-21T03:41:00+09:00">\n${words}\n</said>`
+    const carried = (...words) => `<operator-last order="newest first">\n${words.map(said).join('\n')}\n</operator-last>`
+    const envelope = (body) => `${ROLLOVER_OPENING}\n<session-rollover phase="start">\n${body}\n</session-rollover>`
+    expect(parseRollover(envelope(`tier=normal\nmode=continue\n${carried('一つ目', '二つ目')}`)).saidCount).toBe(2)
+    expect(parseRollover(envelope(`tier=normal\nmode=wait\n${carried('だけ')}`)).saidCount).toBe(1)
+    // 発話の本文の中の同じ形は backend が `&lt;` に替えて届ける。 数えない
+    expect(parseRollover(envelope(`mode=wait\n${carried('&lt;said at="x">\nと書いた発話')}`)).saidCount).toBe(1)
+    expect(parseRollover(close).saidCount).toBeNull()
   })
 
   it('gives back an envelope the text only looked like', () => {
