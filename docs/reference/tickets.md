@@ -1,7 +1,7 @@
 # 閉じた票の記録を読む (`tabs ticket`)
 
 > **票は読むだけの記録になりました。** タブどうしの頼みと操作者への問いは [Deck](deck.md) の行です (`tabs deck add` で担当を付けた
-> サブタスク、 `tabs deck ask`)。 票へ書く口 (開く・書き足す・渡す・問う・下ろす・閉じる) と、 操作者の答えを受ける口・票の画面・票の通知は
+> 依頼、 `tabs deck ask`)。 票へ書く口 (開く・書き足す・渡す・問う・下ろす・閉じる) と、 操作者の答えを受ける口・票の画面・票の通知は
 > ありません。 書く口は `410 ticket_moved_to_deck` で断ります。 残るのは、 すでに書かれた票を読む口だけです。
 > 開いたままだった票は、 backend が起動した時に Deck の行へ移して閉じます ([票から行への移し](deck.md#票から行への移し))。
 
@@ -21,7 +21,7 @@ tabs ticket new | add | ask | pass | withdraw | close ...   # 断る (= `ticket_
 |---|---|
 | `new` (`POST /tickets`) | `tabs deck add` (頼みは、 担当を付けた依頼) |
 | `add` (`POST /tickets/{id}/entries`、 別の機械からの `/agent-messages/tickets/{id}/entries`) | `tabs deck set` (進みと決めは、 持っている行へ) |
-| `pass` (`POST /tickets/{id}/pass`、 別の機械からの `/agent-messages/tickets/{id}/pass`・`/notify`) | `tabs deck add` のサブタスクと、 知らせの `tabs send` |
+| `pass` (`POST /tickets/{id}/pass`、 別の機械からの `/agent-messages/tickets/{id}/pass`・`/notify`) | `tabs deck add` の依頼と、 知らせの `tabs send` |
 | `ask` (`POST /tickets/{id}/asks`) | `tabs deck ask` |
 | `withdraw` (`POST /tickets/{id}/withdraw`) | `tabs deck answer` |
 | 操作者の答えの 4 つの口 (`POST /tickets/{id}/answer`・`GET /tickets/{id}/answer`・`POST /tickets/{id}/answer/holder`・`POST /tickets/{id}/answer/seen`) と、 決めを戻す口 (`POST /tickets/{id}/overturn`) | `tabs deck answer` (操作者は「あなたの番」の画面で答える) |
