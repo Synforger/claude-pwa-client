@@ -25,7 +25,8 @@ import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { DeckApiError } from '../../../src/features/deck/deckApi.js'
 import { resetDeck } from '../../../src/features/deck/deckState.js'
 import { resetFolds } from '../../../src/features/deck/foldState.js'
-import { choose, resetSeats } from '../../../src/features/deck/seatState.js'
+import { resetSeats } from '../../../src/features/deck/seatState.js'
+import { chooseSplit } from '../../../src/features/deck/splitState.js'
 import { CALENDAR_RESPONSE, ITEMS_RESPONSE, OUTLOOK_RESPONSE, TIER_CLIENT, TIER_DECK } from './sampleBoard.js'
 
 const widthOfTheView = (px) => vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(px)
@@ -133,7 +134,7 @@ describe('the tiers the bar picks', () => {
     widthOfTheView(1280)
     render(<WeekView />)
     await gridText(BOTH)
-    act(() => choose({ calendarScope: TIER_CLIENT }))
+    act(() => chooseSplit({ tier: `below:${TIER_CLIENT}` }))
     await gridText(`${EVENTS} / Doors for the tabs / Release notes`)
     // nothing of that tier is due this week or being done: its days are in the grid, and the week beside it has none
     expect(titles()).toEqual([])
@@ -142,7 +143,7 @@ describe('the tiers the bar picks', () => {
 
   it('keep the rows of a tier and the tiers below it', async () => {
     widthOfTheView(1280)
-    act(() => choose({ calendarScope: TIER_DECK }))
+    act(() => chooseSplit({ tier: `below:${TIER_DECK}` }))
     render(<WeekView />)
     await gridText(`${EVENTS} / Deck core / Tables and rules`)
     expect(titles()).toEqual(['Tables and rules', 'Write the migration'])

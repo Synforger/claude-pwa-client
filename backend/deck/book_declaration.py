@@ -8,6 +8,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
+#: What a book is by its declaration: a book that declares a boundary is the company's, a book with none is the operator's own (personal). The screen
+#: splits every view by this (`/deck/operator/items` and `/deck/operator/your-turn` carry it), and the doors that give a book to another machine
+#: give the personal ones only.
+COMPANY = "company"
+PERSONAL = "personal"
+
 
 @dataclass(frozen=True, slots=True)
 class BookDeclaration:
@@ -15,6 +21,11 @@ class BookDeclaration:
     database_file: Path
     place: Path
     boundary: str | None
+
+    @property
+    def kind(self) -> str:
+        """`COMPANY` for a book inside a boundary, `PERSONAL` for one with no boundary."""
+        return PERSONAL if self.boundary is None else COMPANY
 
 
 @dataclass(frozen=True, slots=True)

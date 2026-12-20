@@ -16,7 +16,8 @@ import { DeckApiError } from '../../../src/features/deck/deckApi.js'
 import { applyDeckFrame, resetDeck } from '../../../src/features/deck/deckState.js'
 import { resetFolds } from '../../../src/features/deck/foldState.js'
 import { PRIORITY, chooseDisplay } from '../../../src/features/deck/displayState.js'
-import { TURN_PROPOSALS, choose, getSnapshot as getSeats, resetSeats } from '../../../src/features/deck/seatState.js'
+import { TURN_PROPOSALS, getSnapshot as getSeats, resetSeats } from '../../../src/features/deck/seatState.js'
+import { chooseSplit } from '../../../src/features/deck/splitState.js'
 import { setSessions } from '../../../src/state/sessions.js'
 import { ITEMS_RESPONSE, OUTLOOK_RESPONSE, PERSONAL_ITEMS, TIER_DECK, TODAY, row as sampleRow } from './sampleBoard.js'
 import { PROVISIONAL_GOAL, REAL_GOAL, REAL_ITEMS_RESPONSE, STANDING_GOAL, STANDING_PROJECT, WAITING } from './sampleRealBoard.js'
@@ -50,7 +51,7 @@ const DEFAULT_TITLES = [
 const DECK_TITLES = ['Ship Deck', 'Deck core', 'Tables and rules', 'Maybe a map screen', 'Check the sample']
 
 // The bar of the task seat narrows the list to `tier` of the agent `agent_a` and the tiers below it.
-const narrowTo = (tier) => act(() => choose({ scope: `agent_a:${tier}` }))
+const narrowTo = (tier) => act(() => chooseSplit({ tier: `below:agent_a:${tier}` }))
 
 const respondWith = (items, links = [], advice = {}) => api.fetchItems.mockResolvedValue({
   ok: true, today: TODAY, books: [{ name: 'personal', items, links, health_advice: advice }],
@@ -276,7 +277,7 @@ describe('the list narrowed to a tier', () => {
   it('shows every row again when "all" is chosen, and narrows again with the tier', async () => {
     narrowTo('tiers/AP/tiers/Deck')
     await show()
-    act(() => choose({ scope: 'all' }))
+    act(() => chooseSplit({ tier: 'all' }))
     expect(titles()).toEqual(DEFAULT_TITLES)
     narrowTo('tiers/AP/tiers/Deck')
     expect(titles()).toEqual(DECK_TITLES)

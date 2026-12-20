@@ -32,6 +32,8 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2026-12-13T10:00:00'))
   api.fetchYourTurn.mockResolvedValue(SAMPLE_RESPONSE)
   api.fetchChanges.mockResolvedValue({ ok: true, changes: [] })
+  // the bar of the split reads the rows of the books (for the tiers it offers), so the board has an answer
+  api.fetchItems.mockResolvedValue({ ok: true, today: '2026-12-13', books: [], machines: [], peer_machines: [], peer_unreachable: [], peer_down: {} })
   api.postOpenTab.mockResolvedValue({ ok: true, tab: 'tab-deck', title: 'Deck tab', was: 'running', opened: false, fork: false })
   // The one door of "to the conversation" of a row: it answers with the tab of the row (its own, unless the backend moved the row on).
   api.postOpenRowConversation.mockImplementation(async () => ({

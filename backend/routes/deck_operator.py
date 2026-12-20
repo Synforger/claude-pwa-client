@@ -115,7 +115,9 @@ async def get_your_turn(request: Request, book: str | None = None) -> dict:
     books = await asyncio.to_thread(_read_books, book)
     own, found = await asyncio.gather(asyncio.to_thread(read_your_turn, [(declaration.name, database) for declaration, database in books]),
                                       peer_books.read(peer_books.PEER_YOUR_TURN_PATH))
-    return peer_books.merge_your_turn(own, found)
+    merged = peer_books.merge_your_turn(own, found)
+    # which of the books is the company's and which personal, so that the screen splits what it read by it (the rows of another machine are personal: only such books leave it)
+    return {**merged, "book_kinds": {declaration.name: declaration.kind for declaration in _declared(None)}}
 
 
 @router.get("/deck/operator/changes")

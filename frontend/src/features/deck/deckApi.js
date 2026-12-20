@@ -30,12 +30,16 @@ const CALENDAR_TIMEOUT_MS = 20_000
 const OPEN_TIMEOUT_MS = 30_000
 
 export class DeckApiError extends Error {
-  /** @param {string[]} [codes] what the backend's `deck_refused` lists (`dependency_open:7`, `missing_field:actual_hours`), empty for any other error */
-  constructor(code, message, status, codes = []) {
+  /**
+   * @param {string[]} [codes] what the backend's `deck_refused` lists (`dependency_open:7`, `missing_field:actual_hours`), empty for any other error
+   * @param {Record<string, string[]>} [rows] for each of those codes the rows it is about (`personal#21 項目 1`: the book, the row and the entry of a bundle), empty when it names none
+   */
+  constructor(code, message, status, codes = [], rows = {}) {
     super(message || code)
     this.code = code
     this.status = status
     this.codes = codes
+    this.rows = rows
   }
 }
 
@@ -52,7 +56,8 @@ async function call(path, options = {}) {
     const detail = body?.detail
     const code = detail && typeof detail === 'object' && typeof detail.code === 'string' ? detail.code : `http_${response.status}`
     const codes = Array.isArray(detail?.params?.codes) ? detail.params.codes : []
-    throw new DeckApiError(code, translateHttpErrorDetail(detail, `HTTP ${response.status}`), response.status, codes)
+    const rows = detail?.params?.rows && typeof detail.params.rows === 'object' ? detail.params.rows : {}
+    throw new DeckApiError(code, translateHttpErrorDetail(detail, `HTTP ${response.status}`), response.status, codes, rows)
   }
   return body
 }

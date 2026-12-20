@@ -42,7 +42,7 @@ async function openSeat(page, request, width, seat) {
 
 async function openTasks(page, request, width, view) {
   await openSeat(page, request, width, 'tasks')
-  await byId(page, 'deck-task-scope').selectOption('all')
+  await byId(page, 'deck-task-split-tier').selectOption('all')
   await byId(page, `deck-task-view-${view}`).click()
 }
 

@@ -12,7 +12,7 @@ import GanttTitle from './GanttTitle.jsx'
 import { inlinePlace } from './ganttInline.js'
 import { rowLabel, tagText } from './ganttLabel.js'
 
-export default function GanttRow({ row, range, inline, viewPx = 0, today, toggle, picked, onPick, t }) {
+export default function GanttRow({ row, range, inline, zoom = 1, viewPx = 0, today, toggle, picked, onPick, t }) {
   const { bar, span, kind } = row
   const label = rowLabel(row, today, t)
   const tag = tagText(row, today, t)
@@ -27,7 +27,7 @@ export default function GanttRow({ row, range, inline, viewPx = 0, today, toggle
       {tag}
     </span>
   )
-  const place = inline ? inlinePlace(row, range, shown ? tag : '', viewPx) : null
+  const place = inline ? inlinePlace(row, range, shown ? tag : '', viewPx, zoom) : null
   return (
     <div
       className={`deck-gantt-row deck-gantt-row-${kind}${row.node.isWay ? ' deck-list-way' : ''}`}

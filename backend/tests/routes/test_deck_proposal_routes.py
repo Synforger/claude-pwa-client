@@ -320,6 +320,16 @@ def test_a_tab_puts_rows_back_to_provisional_only_on_the_operators_words_and_the
     assert decided.status_code == 200 and _states(deck_env)["Task"] == "todo" and _proposals(deck_env) == []
 
 
+def test_a_provisional_row_is_closed_in_its_state_without_the_operators_words_and_leaves_its_bundle(deck_env, monkeypatch):
+    ids = make_tree(deck_env)
+    monkeypatch.setattr("backend.routes.deck.operator_quote_is_said", lambda tab, quote: True)
+    assert _back(deck_env, [ids["task"]], operator_quote="put them all back").status_code == 200
+    (bundle,) = _proposals(deck_env)
+    done = deck_env.client.post(f"/deck/items/personal/{ids['task']}/state", json={"tab": "ses_deck", "to": "done", "evidence": "shipped"})
+    assert done.status_code == 200, done.text
+    assert _states(deck_env)["Task"] == "done" and bundle["name"] == "back" and _proposals(deck_env) == []
+
+
 def test_a_closed_row_refuses_the_whole_call_and_says_every_row_and_the_words(deck_env, monkeypatch):
     ids = make_tree(deck_env)
     monkeypatch.setattr("backend.routes.deck.operator_quote_is_said", lambda tab, quote: True)

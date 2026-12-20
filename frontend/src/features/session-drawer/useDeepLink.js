@@ -2,19 +2,22 @@
 import { useEffect } from 'react'
 
 import { setOverlay } from '../../state/ui.js'
-import { choose, TURN_QUESTIONS } from '../deck/seatState.js'
+import { choose, TURN_PROPOSALS, TURN_QUESTIONS } from '../deck/seatState.js'
 import { openRowSheet } from '../deck/sheetState.js'
+import { openProposalTalk, openRowTalk } from '../deck/useGoToConversation.js'
 import { startCall } from '../voice/voice.js'
 import { listenAppLinks } from './appLinks.js'
 
 // ?deck= の値。 your-turn は Deck の「あなたの番」、 item は一覧の行の 1 枚 (= &book=<帳面>&id=<番号>)
 const DECK_YOUR_TURN = 'your-turn'
 const DECK_ITEM = 'item'
+// talk は、 行か提案の会話へ移る (= 別の機械の画面の「会話へ ›」が開く先。 行は &book=<帳面>&id=<番号>&title=<題>、 提案は &book=<帳面>&proposal=<番号>)
+const DECK_TALK = 'talk'
 const YOUR_TURN_PANE = 'your_turn'
 const TASKS_PANE = 'tasks'
 // URL から消す印。 book と id は ?deck=item の対なので、 ?deck= がある時だけ消す
 const MARKS = ['ses', 'preview', 'deck']
-const DECK_ITEM_MARKS = ['book', 'id']
+const DECK_ITEM_MARKS = ['book', 'id', 'title', 'proposal', 'summary']
 
 /** Deck の画面を `?deck=` の指す所で開く。 行の 1 枚は帳面と番号がそろっている時だけ (= 読めない印は何も開かない)。 */
 function openDeck(params) {
@@ -30,6 +33,19 @@ function openDeck(params) {
     choose({ pane: TASKS_PANE })
     openRowSheet(book, id)
     setOverlay('deck', true)
+  } else if (kind === DECK_TALK) {
+    const book = params.get('book')
+    const id = Number(params.get('id'))
+    const proposal = Number(params.get('proposal'))
+    const opening = Number.isInteger(proposal) && proposal > 0 && book
+      ? openProposalTalk({ book, proposal, summary: params.get('summary') || '' })
+      : book && Number.isInteger(id) && id > 0 ? openRowTalk({ book, id, title: params.get('title') || '' }) : null
+    // 行か提案の会話の口が選んだタブへ移る。 移れなかった時は、 あなたの番の画面に残す
+    opening?.then((failure) => {
+      if (!failure) return
+      choose({ pane: YOUR_TURN_PANE, turnView: params.has('proposal') ? TURN_PROPOSALS : TURN_QUESTIONS })
+      setOverlay('deck', true)
+    })
   }
 }
 

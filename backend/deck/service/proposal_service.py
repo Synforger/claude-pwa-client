@@ -195,7 +195,10 @@ def _write_entry(connection: sqlite3.Connection, now: str, writer: Writer, entry
     """Write one entry. Its steps (the fields, the parent, the cancel) are each tried even when an earlier one is refused, so that the
     refusal of the decision names everything the entry lacks; the refused entry is raised as one `Refused` with all its codes."""
     if entry.kind is EntryKind.ADD:
-        _undone_when_refused(connection, lambda: item_service.move_within(connection, now, writer, item.id or 0, back_to_of(entry) or State.TODO))
+        if back_to_of(entry) is not None:
+            _undone_when_refused(connection, lambda: item_service.confirm_back_within(connection, now, writer, item.id or 0))
+        else:
+            _undone_when_refused(connection, lambda: item_service.move_within(connection, now, writer, item.id or 0, State.TODO))
         proposal_rows.settle(connection, entry.id, now)
         return
     left = changes_left(entry, item)

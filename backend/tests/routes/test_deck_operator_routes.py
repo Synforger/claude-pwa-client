@@ -3,7 +3,7 @@ goes in), a question answered tells the tab that holds it, and nothing the opera
 from __future__ import annotations
 
 from backend.tests.deck.builders import ESTIMATES
-from backend.tests.deck.deck_env import deck_env, make_tree, wait_for  # noqa: F401
+from backend.tests.deck.deck_env import deck_env, holding_project, make_tree, wait_for  # noqa: F401
 
 
 def _ask(env, ids, *, needs_human=False, title="Where?") -> int:
@@ -150,3 +150,32 @@ def test_the_screen_reads_the_record_of_a_row_as_a_tab_does_and_a_row_that_is_no
     missing = deck_env.screen.get("/deck/operator/items/personal/999999/record")
     assert missing.status_code == 404 and missing.json()["detail"]["code"] == "deck_not_found"
     assert deck_env.screen.get(f"/deck/operator/items/nowhere/{goal}/record").status_code == 404
+
+
+def test_the_screen_is_told_which_books_are_the_companys_and_which_personal_by_their_declaration(deck_env):
+    make_tree(deck_env)
+    holding_project(deck_env, "ses_company", "company")   # the company's file is made when a row is first written into it
+    assert deck_env.screen.get("/deck/operator/your-turn").json()["book_kinds"] == {"personal": "personal", "company": "company"}
+    kinds = {book["name"]: book["kind"] for book in deck_env.screen.get("/deck/operator/items").json()["books"]}
+    assert kinds == {"personal": "personal", "company": "company"}
+    # a book a read leaves out is still named: the screen splits what it reads by the kinds of all
+    assert deck_env.screen.get("/deck/operator/your-turn", params={"book": "personal"}).json()["book_kinds"] == {"personal": "personal", "company": "company"}
+
+
+def test_this_machines_proposals_of_the_company_book_and_the_personal_book_are_both_in_your_turn(deck_env):
+    for book, tab in (("personal", "ses_deck"), ("company", "ses_company")):
+        deck_env.client.post(f"/deck/proposals/{book}/rows", json={"tab": tab, "proposal": "p1", "summary": f"In {book}", "reason": "r", "context": "c", "fields": {
+            "level": "task", "parent_id": holding_project(deck_env, tab, book), "title": f"T {book}", "assignee": "me", "done_condition": "x",
+            "start_planned": "2099-01-01", "due": "2099-12-01"}})
+    turn = deck_env.screen.get("/deck/operator/your-turn").json()
+    assert sorted((bundle["book"], bundle["summary"]) for bundle in turn["proposals"]) == [("company", "In company"), ("personal", "In personal")]
+    assert turn["count"] == 2
+
+
+def test_the_way_to_a_row_carries_who_each_row_above_it_is_given_to_so_that_the_screen_finds_its_tier(deck_env):
+    ids = make_tree(deck_env)
+    asked = _ask(deck_env, ids)
+    (entry,) = deck_env.screen.get("/deck/operator/your-turn").json()["open"]
+    assert entry["item"]["id"] == asked
+    project = next(step for step in entry["path"] if step["level"] == "project")
+    assert project["owner"] == "agent_a:tiers/AP/tiers/Deck" and "assignee" in project

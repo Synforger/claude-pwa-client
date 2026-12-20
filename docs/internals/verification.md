@@ -3,8 +3,10 @@
 `task ci` is the full gate suite (see `CONTRIBUTING.md`). These checks are not part of it, or do not run on
 GitHub Actions:
 
-- **End-to-end scenarios** (`tests/e2e/`): run them when a change touches the screen or the send/receive path.
-  Install with `npm ci` in `tests/e2e/` and build the screen with `task build` first. The scenarios start their
+- **End-to-end scenarios** (`tests/e2e/`): the pull request that promotes `develop` into `main` runs the whole set
+  in chromium and webkit on GitHub's machines (`.github/workflows/e2e.yml`); pull requests into `develop` do not.
+  On a machine, only the one scenario a red run hit is run again, to mend it (`skills/client-operations/SKILL.md`):
+  install with `npm ci` in `tests/e2e/` and build the screen with `task build` first. The scenarios start their
   own backend on a separate tmux socket (`CPC_TMUX_SOCKET`, `cpc-e2e` by default); never point them at a backend
   in use.
 - **The macOS speech engine** (`engines/apple-speech/`): `task test` builds it and runs its tests on macOS only,

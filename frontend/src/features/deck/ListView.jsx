@@ -18,7 +18,7 @@ import './Board.css'
 export default function ListView() {
   const t = useT()
   const { loaded, today, books: allBooks, machines, peers, readFailure, reload } = useBoard()
-  const { books, scope, showClosed, showProvisional, openLevels, canDrag } = useTaskRows(allBooks)
+  const { books, machines: theirMachines, scope, showClosed, showProvisional, openLevels, canDrag } = useTaskRows(allBooks, machines, peers)
   const withAgent = useMemo(() => hasSeveralAgents(allBooks), [allBooks])
   const { pressed, toggle } = useFolds()
   const [problem, setProblem] = useState(null)
@@ -30,13 +30,13 @@ export default function ListView() {
   )
   // The other machines' books under the books of this one, cut and folded the same way and read only.
   const peerSections = useMemo(
-    () => machines.flatMap(({ books: theirs }) => theirs.map((book) => ({
+    () => theirMachines.flatMap(({ books: theirs }) => theirs.map((book) => ({
       book, facts: bookFacts(book), nodes: listTree(book.items, { scope, showClosed, showProvisional, pressed, openLevels }),
     }))),
-    [machines, scope, showClosed, showProvisional, pressed, openLevels],
+    [theirMachines, scope, showClosed, showProvisional, pressed, openLevels],
   )
-  const hasRows = allBooks.some((book) => book.items.length > 0)
-  const hasShown = sections.some(({ nodes }) => nodes.length > 0)
+  const hasRows = allBooks.some((book) => book.items.length > 0) || machines.some(({ books: theirs }) => theirs.some((book) => book.items.length > 0))
+  const hasShown = sections.some(({ nodes }) => nodes.length > 0) || peerSections.some(({ nodes }) => nodes.length > 0)
 
   return (
     <div className="deck-pane deck-pane-board deck-list" data-testid="deck-list">

@@ -1,6 +1,7 @@
 """What a proposal may hold and when an entry of it is still to be decided. A change names only the fields the operator's approval is asked
 for (`CHANGE_FIELDS`, and a cancel with its reason); an entry is live while there is still something to decide: an `add` while its row is
-provisional and the entry is not settled, a `change` while it is not settled, its row is open and the change is not already what the row is. Pure. Used by
+provisional and the entry is not settled (an `add` that carries the mark of a row put back, `BACK_TO`, while its row is open: the row went on in the
+state it was put back from and only its shape waits for the operator), a `change` while it is not settled, its row is open and the change is not already what the row is. Pure. Used by
 `service/proposal_attach.py`, `service/proposal_service.py` and `doors/proposal_view.py`.
 """
 from __future__ import annotations
@@ -49,6 +50,8 @@ def entry_is_live(entry: ProposalEntry, item: Item | None) -> bool:
     if item is None:
         return False
     if entry.kind is EntryKind.ADD:
+        if back_to_of(entry) is not None:
+            return item.state not in CLOSED_STATES and entry.settled_at is None
         return item.state is State.PROVISIONAL and entry.settled_at is None
     return entry.settled_at is None and item.state not in CLOSED_STATES and bool(changes_left(entry, item))
 

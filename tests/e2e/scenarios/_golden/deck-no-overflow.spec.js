@@ -42,14 +42,14 @@ const SCREENS = [
   { name: 'turn-drawer', open: openAll('deck-your-turn'), ready: 'deck-row-drawer' },
   { name: 'turn-proposals', open: async (page) => { await press('deck-switch-proposals')(page); await openAll('deck-inbox')(page) }, ready: 'deck-changed-body' },
   { name: 'turn-help', open: press('deck-turn-help'), ready: 'deck-help-panel' },
-  { name: 'task-list', open: async (page) => { await openSeat('tasks')(page); await allRows('deck-task-scope')(page) }, ready: 'deck-list-row' },
+  { name: 'task-list', open: async (page) => { await openSeat('tasks')(page); await allRows('deck-task-split-tier')(page) }, ready: 'deck-list-row' },
   { name: 'task-list-display', open: press('deck-task-display'), ready: 'deck-display-face' },
   { name: 'task-list-help', open: press('deck-task-help'), ready: 'deck-help-panel' },
   { name: 'task-kanban', open: async (page) => { await press('deck-task-help')(page); await press('deck-task-view-kanban')(page) }, ready: 'deck-kanban-card' },
   { name: 'task-kanban-help', open: press('deck-task-help'), ready: 'deck-help-panel' },
   { name: 'task-gantt', open: async (page) => { await press('deck-task-help')(page); await press('deck-task-view-gantt')(page) }, ready: 'deck-gantt-scroll' },
   { name: 'task-gantt-help', open: press('deck-task-help'), ready: 'deck-help-panel' },
-  { name: 'calendar-week', open: async (page) => { await openSeat('calendar')(page); await allRows('deck-calendar-scope')(page) }, ready: 'deck-week-grid' },
+  { name: 'calendar-week', open: async (page) => { await openSeat('calendar')(page); await allRows('deck-calendar-split-tier')(page) }, ready: 'deck-week-grid' },
   { name: 'calendar-week-display', open: press('deck-calendar-display'), ready: 'deck-display-face' },
   { name: 'calendar-week-help', open: press('deck-calendar-help'), ready: 'deck-help-panel' },
   { name: 'calendar-today', open: async (page) => { await press('deck-calendar-help')(page); await press('deck-calendar-view-today')(page) }, ready: 'deck-week-grid' },
@@ -80,7 +80,7 @@ test.describe('golden: Deck screens keep their content in their frames', () => {
   test('the kanban and the gantt move sideways inside their own region on a phone, and the screen, the bars and the page stay', async ({ page, request }, testInfo) => {
     await openDeck(page, request, PHONE)
     await openSeat('tasks')(page)
-    await allRows('deck-task-scope')(page)
+    await allRows('deck-task-split-tier')(page)
     const scrollLeftOf = (selector) => page.evaluate((sel) => document.querySelector(sel).scrollLeft, selector)
     // The stops: the kanban stops at the head of the 2nd and of the last column (the board's end), the gantt at a third and at the end of its days.
     const stops = {

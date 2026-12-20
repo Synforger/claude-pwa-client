@@ -641,7 +641,7 @@ def test_mine_says_the_bundles_with_no_summary_even_when_no_row_is_held() -> Non
     assert last[-1].startswith("仮 2 件") and len(last) == 3
 
 
-def test_a_tab_puts_a_row_in_progress_back_to_provisional_and_mine_names_it_until_the_operator_confirms_it_against_the_real_doors(deck_env, monkeypatch, capsys) -> None:
+def test_a_tab_puts_a_row_in_progress_back_to_provisional_and_mine_marks_it_while_the_tab_goes_on_until_the_operator_confirms_it_against_the_real_doors(deck_env, monkeypatch, capsys) -> None:
     call = _through(deck_env, "ses_deck", monkeypatch)
     ids = make_tree(deck_env)
     assert _run(call, capsys, "start", str(ids["task"]), "--session", "conv-1")[0] == 0
@@ -652,10 +652,10 @@ def test_a_tab_puts_a_row_in_progress_back_to_provisional_and_mine_names_it_unti
                           "--operator-quote", "put them all back")
     assert (code, err) == (0, "") and out.startswith("仮へ戻しました: 1 件 (束 ")
     mine = _run(call, capsys, "mine")[1]
-    assert "仮へ戻した進行中の行: personal#" in mine and "Task" in mine and "仮 1 件" in mine
-    code, out, err = _run(call, capsys, "start", str(ids["task"]), "--session", "conv-1")
-    assert code == 1 and "operator_only:confirm_provisional" in err
+    line = next(line for line in mine.splitlines() if "Task" in line)
+    assert "進行中" in line and "[仮へ戻した行: 形の確定待ち]" in line and "仮へ戻した行 1 件" in mine and "仮 1 件" not in mine
+    assert _run(call, capsys, "start", str(ids["task"]), "--session", "conv-2")[0] == 0
     bundle = _run(call, capsys, "proposals")[1].split("/")[1].split()[0]
     assert _run(call, capsys, "decide", bundle, "--operator-quote", "put them all back")[0] == 0
-    assert "仮へ戻した進行中の行" not in _run(call, capsys, "mine")[1]
+    assert "[仮へ戻した行" not in _run(call, capsys, "mine")[1]
     assert deck_env.client.get(f"/deck/items/personal/{ids['task']}", params={"tab": "ses_deck"}).json()["item"]["state"] == "doing"

@@ -16,6 +16,9 @@ HOLDING_WORDS = {"assignee": "担当", "owner": "持ち主"}
 STATE_WORDS = {"provisional": "仮", "todo": "未着手", "doing": "進行中", "waiting": "待ち", "someday": "いつか", "done": "済", "cancelled": "取りやめ"}
 # What `tabs deck answer` says it did (`cli/deck.py` `WROTE`): the one write whose `log.md` entry is the question and its answer.
 ANSWER_VERB = "答えを書きました"
+# What a row put back to provisional is told by in `mine`: it is shown in the state it was put back from, and only its shape waits for the operator.
+BACK_MARK_WORD = "仮へ戻した行"
+BACK_MARK = f"  [{BACK_MARK_WORD}: 形の確定待ち]"
 LEVEL_WORDS = {"goal": "目標", "project": "プロジェクト", "task": "タスク", "subtask": "依頼"}
 
 
@@ -44,12 +47,15 @@ def waiting_rows_text(body: dict[str, Any], empty: str) -> str:
     """`rows_text` of the rows, then one line for each bundle of the tab with no summary (only `mine` has them, and they are said even when no
     row is held), then one last line `仮 N 件` for the provisional rows left out (they wait for the operator to confirm, and nobody takes them
     up); no such line when there are none."""
-    lines = [rows_text(body["items"], empty), *(missing_summary_line(bundle) for bundle in body.get("missing_summary") or [])]
+    marked = {(row["book"], row["id"]): row["back_to"] for row in body.get("back_marked") or []}
+    shown = [row_line({**row, "state": marked[(row["book"], row["id"])]}) + BACK_MARK if (row["book"], row["id"]) in marked else row_line(row)
+             for row in body["items"]]
+    lines = [*(shown or [empty]), *(missing_summary_line(bundle) for bundle in body.get("missing_summary") or [])]
     count = body.get("provisional_count") or 0
     if count:
         lines.append(f"仮 {count} 件 (操作者の確定待ち。 着手しない)")
-    for row in body.get("back_in_progress") or []:
-        lines.append(f"仮へ戻した進行中の行: {row['book']}#{row['id']} {row['title']} (操作者の確定待ち。 確定すると進行中へ戻る。 それまで着手しない)")
+    if marked:
+        lines.append(f"仮へ戻した行 {len(marked)} 件 (上の行の [{BACK_MARK_WORD}] の印。 形を操作者が確定していないだけで、 着手・待ち・済・取りやめ・欄の直しは今まで通り)")
     return "\n".join(lines)
 
 
