@@ -52,7 +52,10 @@ NO_COMMIT = "0" * 40
 FETCH_FAILURE_PREFIX = "could not fetch"
 PLAN_FILE = "logs/ci/test-plan.json"
 ROW_FIELDS = 3
-BYTES_PER_WEIGHT = 1000  # a file without measured seconds weighs its size in kilobytes
+# A file without measured seconds weighs its size over this. The value is the total bytes of the files in the seconds
+# file over their total seconds (10 300 for the full run it was last written from), so a file without seconds weighs
+# what a measured one of its size does; work it out again whenever that file is written from a new full run.
+BYTES_PER_WEIGHT = 10_000
 
 
 def read_table_rows(root: Path, table: str) -> tuple[tuple[str, str], ...]:
