@@ -15,12 +15,12 @@ const VIEWS = { [MONTH]: MonthView, [TODAY]: TodayView }
 export default function CalendarSeat() {
   const t = useT()
   const { calendarView } = useSeats()
-  const { loaded, books, outlook, outlookFailed } = useSyncExternalStore(subscribe, getSnapshot)
+  const { loaded, outlook, outlookFailed } = useSyncExternalStore(subscribe, getSnapshot)
   const View = VIEWS[calendarView] || WeekView
 
   return (
     <div className="deck-seat deck-cal-seat" data-testid="deck-calendar-seat">
-      <CalendarBar books={books} t={t} />
+      <CalendarBar t={t} />
       <OutlookBand outlook={outlook} failed={loaded && outlookFailed} t={t} />
       <View />
     </div>

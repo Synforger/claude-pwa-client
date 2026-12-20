@@ -1,5 +1,5 @@
 // What one entry of a proposal says under its row in the list's own parts: for a cancel its reason, for a change the fields with the old value
-// and the new one (a move as the place it leaves and the place it goes to), and the button that decides this entry alone. A row put forward
+// and the new one (a move as the place it leaves and the place it goes to), and the button that decides this entry alone (none for a proposal of another machine: it is decided there). A row put forward
 // shows no fields, since the row itself is what is put forward.
 
 import { useState } from 'react'
@@ -34,9 +34,11 @@ export default function ProposalEntry({ bundle, entry, t }) {
     <span className="deck-proposal-entry" data-testid="deck-proposal-entry" data-kind={entry.kind} data-action={action} data-item={entry.item.id}>
       {action === 'cancel' && <span className="deck-task-note" data-testid="deck-proposal-cancel">{t('deck.proposal_cancel', { reason: entry.cancel })}</span>}
       {lines.map((line) => <DiffLine key={line.field} line={line} t={t} />)}
-      <button type="button" className="deck-turn-button" disabled={busy} onClick={confirm} data-testid="deck-proposal-confirm">
-        {t('deck.proposal_decide_row')}
-      </button>
+      {!bundle.machine && (
+        <button type="button" className="deck-turn-button" disabled={busy} onClick={confirm} data-testid="deck-proposal-confirm">
+          {t('deck.proposal_decide_row')}
+        </button>
+      )}
       {error && <span className="deck-turn-error" role="alert" data-testid="deck-proposal-error">{errorText(error, t, () => entry.item.title)}</span>}
     </span>
   )

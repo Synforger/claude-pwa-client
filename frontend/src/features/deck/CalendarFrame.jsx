@@ -4,12 +4,14 @@
 import { useT } from '../../i18n/t.js'
 import { labelOr } from './labelOr.js'
 import CalendarTasks from './CalendarTasks.jsx'
+import ZoomButtons from './ZoomButtons.jsx'
 import './Board.css'
 import './Week.css'
 
-/** @param {{ seat: 'today' | 'week' | 'month', view: ReturnType<import('./useCalendarSeat.js').useCalendarSeat>, paneRef: object, sideBySide: boolean, children: import('react').ReactNode }} props
-    `children` is the grid. */
-export default function CalendarFrame({ seat, view, paneRef, sideBySide, children }) {
+/** @param {{ seat: 'today' | 'week' | 'month', view: ReturnType<import('./useCalendarSeat.js').useCalendarSeat>, paneRef: object, sideBySide: boolean, gridRef: object, zoom: ReturnType<import('./useZoom.js').useZoom>, onFit: () => void, children: import('react').ReactNode }} props
+    `children` is the grid. `gridRef` is the element round the grid, on which the zoom (`zoom`, `useZoom.js`) is written and read (the fingers and the wheel are read there, not over the tasks); `onFit` is the grid's own measure of
+    what it takes to fit (the zoom's "fit" button). */
+export default function CalendarFrame({ seat, view, paneRef, sideBySide, gridRef, zoom, onFit, children }) {
   const t = useT()
   const { readFailure, reload, calendar, note, rows, today, withAgent, scopeKey } = view
   const id = `deck-${seat}`
@@ -36,8 +38,9 @@ export default function CalendarFrame({ seat, view, paneRef, sideBySide, childre
           {calendar.unreadCount > 0 && <span className="deck-note deck-note-error" data-testid={`${id}-unread`}>{t('deck.week_unread', { count: calendar.unreadCount })}</span>}
         </div>
       )}
+      <div className="deck-week-zoombar"><ZoomButtons screen={seat} zoom={zoom} onFit={onFit} t={t} /></div>
       <div className={`deck-week-body${sideBySide ? ' deck-week-body-side' : ''}`}>
-        <div className="deck-week-calendar">{children}</div>
+        <div className="deck-week-calendar" ref={gridRef}>{children}</div>
         {tasks}
       </div>
     </div>

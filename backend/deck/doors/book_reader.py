@@ -26,11 +26,12 @@ def read_rows(database: DeckDatabase, book: str) -> list[dict[str, Any]]:
 
 
 def path_of(item: Item, by_id: dict[int | None, Item]) -> list[dict[str, Any]]:
-    """The rows above `item`, the goal first, each with its `permanent_key` (null unless it is a standing row)."""
+    """The rows above `item`, the goal first, each with its `permanent_key` (null unless it is a standing row) and its `assignee` and `owner`, from which the screen finds the tier a row stands in."""
     above: list[dict[str, Any]] = []
     current = by_id.get(item.parent_id) if item.parent_id is not None else None
     while current is not None:
-        above.append({"id": current.id, "level": current.level.value, "title": current.title, "permanent_key": current.permanent_key})
+        above.append({"id": current.id, "level": current.level.value, "title": current.title, "permanent_key": current.permanent_key,
+                      "assignee": current.assignee, "owner": current.owner})
         current = by_id.get(current.parent_id) if current.parent_id is not None else None
     return list(reversed(above))
 

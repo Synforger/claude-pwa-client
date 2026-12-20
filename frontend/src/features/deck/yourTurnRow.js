@@ -76,6 +76,8 @@ export function rowOf(entry, today = null) {
     // The machine a row of another machine's Deck is kept on, and the page of the row in that machine's client; both null for a row of this machine.
     machine: item.machine || null,
     openUrl: item.machine && typeof item.open_url === 'string' ? item.open_url : null,
+    // The page that takes the operator to the row's conversation in that machine's client ("Talk ›" of a row of another machine).
+    talkUrl: item.machine && typeof item.talk_url === 'string' ? item.talk_url : null,
     book: item.book,
     id: item.id,
     state: item.state,

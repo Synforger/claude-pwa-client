@@ -16,12 +16,12 @@ export default function TaskSeat() {
   const t = useT()
   const { taskView } = useSeats()
   // The views read the board when they open; the seat only looks at what they have read.
-  const { loaded, books, outlook, outlookFailed } = useSyncExternalStore(subscribe, getSnapshot)
+  const { loaded, outlook, outlookFailed } = useSyncExternalStore(subscribe, getSnapshot)
   const View = VIEWS[taskView] || ListView
 
   return (
     <div className="deck-seat" data-testid="deck-task-seat">
-      <TaskBar books={books} t={t} />
+      <TaskBar t={t} />
       <OutlookBand outlook={outlook} failed={loaded && outlookFailed} t={t} />
       <View />
     </div>

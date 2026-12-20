@@ -76,7 +76,7 @@ export function kanbanBoard(books, entries, today, { showClosed = false, showPro
       band: laneKey,
       column,
       isProvisional: entry.item.state === 'provisional',
-      canMove: isYours(entry.item),
+      canMove: isYours(entry.item) && !entry.item.machine,
       isSubtask: entry.item.level === 'subtask',
       parentTitle: entry.parent ? entry.parent.title : null,
       subCount: entry.subtasks.filter((sub) => sub.state !== 'cancelled' && !isHiddenProvisional(sub, showProvisional)).length,

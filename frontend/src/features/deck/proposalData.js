@@ -5,8 +5,8 @@
 /** @typedef {import('./yourTurnData.js').Bundle} Bundle */
 /** @typedef {Bundle['entries'][number]} BundleEntry */
 
-/** The key of a bundle in the picture: its book and id (`loose` for the one of no id). */
-export const bundleKey = (bundle) => `${bundle.book}:${bundle.id ?? 'loose'}`
+/** The key of a bundle in the picture: its book and id (`loose` for the one of no id), with the machine in front for a bundle of another machine. */
+export const bundleKey = (bundle) => `${bundle.machine ? `${bundle.machine}/` : ''}${bundle.book}:${bundle.id ?? 'loose'}`
 
 /** The key of an entry inside its bundle: its id, else (a row of no proposal) the id of its row. */
 export const proposalEntryKey = (entry) => (entry.id === null || entry.id === undefined ? `row-${entry.item.id}` : `entry-${entry.id}`)

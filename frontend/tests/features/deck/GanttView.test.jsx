@@ -15,7 +15,8 @@ import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetDeck } from '../../../src/features/deck/deckState.js'
 import { resetFolds } from '../../../src/features/deck/foldState.js'
 import { chooseDisplay } from '../../../src/features/deck/displayState.js'
-import { choose, resetSeats } from '../../../src/features/deck/seatState.js'
+import { resetSeats } from '../../../src/features/deck/seatState.js'
+import { chooseSplit } from '../../../src/features/deck/splitState.js'
 import { setSessions } from '../../../src/state/sessions.js'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -339,11 +340,10 @@ describe('the width', () => {
     expect(barOf('Write').getAttribute('data-from')).toBe('24')
   })
 
-  it('stands alone in a row at the right, above the chart, with no heading of its own (the bar of the seat names the view)', async () => {
+  it('stands in a row at the right, above the chart, with the zoom beside it and no heading of its own (the bar of the seat names the view)', async () => {
     await show()
     const head = screen.getByTestId('deck-gantt-head')
-    expect(head.children).toHaveLength(1)
-    expect(head.firstElementChild).toBe(screen.getByTestId('deck-gantt-width'))
+    expect([...head.children]).toEqual([screen.getByTestId('deck-gantt-width'), screen.getByTestId('deck-zoom')])
     expect(head.nextElementSibling).toBe(screen.getByTestId('deck-gantt-scroll'))
   })
 
@@ -446,10 +446,10 @@ describe('the bar of the task seat', () => {
       row(3, 'task', 2, 1, 'mine', { assignee: 'agent_a:tiers/AP/tiers/Deck', due: '2026-12-14' }),
       row(4, 'task', 2, 2, 'other', { assignee: 'agent_a:tiers/AP/tiers/Client', due: '2026-12-14' }),
     ], [])
-    act(() => choose({ scope: 'agent_a:tiers/AP/tiers/Deck' }))
+    act(() => chooseSplit({ tier: 'below:agent_a:tiers/AP/tiers/Deck' }))
     await show()
     expect(screen.getAllByTestId('deck-gantt-row').map((node) => node.getAttribute('data-kind'))).toEqual(['goal', 'project', 'task'])
-    act(() => choose({ scope: 'all' }))
+    act(() => chooseSplit({ tier: 'all' }))
     expect(screen.getAllByTestId('deck-gantt-row')).toHaveLength(4)
   })
 

@@ -113,15 +113,19 @@ export default function ProposalCard({ bundle, tab, withAgent, bookRows, t }) {
 
   const shown = error || openError
   return (
-    <article className="deck-proposal" data-testid="deck-proposal" data-book={bundle.book} data-proposal={bundle.id ?? ''}>
+    <article className="deck-proposal" data-testid="deck-proposal" data-book={bundle.book} data-proposal={bundle.id ?? ''} data-machine={bundle.machine || undefined}>
       <div className="deck-proposal-head">
         <DrawerToggle open={open} onToggle={() => setOpen(!open)} title={heading} t={t} />
         <span className="deck-proposal-title" data-testid="deck-proposal-title">{heading}</span>
-        {go && !loose && <button type="button" className="deck-turn-link" disabled={opening} onClick={go} data-testid="deck-proposal-go">{t('deck.turn_go')}</button>}
-        {!bundle.tab_alive && !loose && <button type="button" className="deck-turn-button" disabled={withdrawing} onClick={withdraw} data-testid="deck-proposal-withdraw">{t('deck.proposal_withdraw')}</button>}
+        <span className="deck-proposal-actions" data-testid="deck-proposal-actions">
+          {!bundle.machine && go && !loose && <button type="button" className="deck-turn-link" disabled={opening} onClick={go} data-testid="deck-proposal-go">{t('deck.turn_go')}</button>}
+          {bundle.machine && bundle.talk_url && <a className="deck-turn-link" href={bundle.talk_url} target="_blank" rel="noopener noreferrer" data-testid="deck-proposal-talk-there">{t('deck.turn_go')}</a>}
+          {!bundle.machine && !bundle.tab_alive && !loose && <button type="button" className="deck-turn-button" disabled={withdrawing} onClick={withdraw} data-testid="deck-proposal-withdraw">{t('deck.proposal_withdraw')}</button>}
+        </span>
         <span className="deck-proposal-meta">
           {(bundle.summary || loose) && counts && <span data-testid="deck-proposal-counts">{counts}</span>}
           {places.length > 0 && <span data-testid="deck-proposal-route">{t('deck.proposal_route', { places: places.join(' / ') })}</span>}
+          {bundle.machine && <span className="deck-tag deck-tag-machine" title={bundle.machine} data-testid="deck-proposal-machine">{bundle.machine}</span>}
           {who && <span className="deck-tag" title={who} data-testid="deck-proposal-by">{who}</span>}
         </span>
         {bundle.reason && <span className="deck-proposal-reason" data-testid="deck-proposal-reason">{t('deck.proposal_reason_line', { text: bundle.reason })}</span>}
@@ -130,7 +134,7 @@ export default function ProposalCard({ bundle, tab, withAgent, bookRows, t }) {
       {open && (
         <div className="deck-proposal-body" data-testid="deck-proposal-body">
           <ProposalTree bundle={bundle} t={t} />
-          <button type="button" className="deck-turn-button deck-turn-button-primary" disabled={deciding} onClick={decide} data-testid="deck-proposal-decide">{t('deck.proposal_decide_all')}</button>
+          {!bundle.machine && <button type="button" className="deck-turn-button deck-turn-button-primary" disabled={deciding} onClick={decide} data-testid="deck-proposal-decide">{t('deck.proposal_decide_all')}</button>}
         </div>
       )}
       {shown && (

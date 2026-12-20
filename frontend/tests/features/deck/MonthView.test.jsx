@@ -24,7 +24,8 @@ import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { DeckApiError } from '../../../src/features/deck/deckApi.js'
 import { resetDeck } from '../../../src/features/deck/deckState.js'
 import { resetFolds } from '../../../src/features/deck/foldState.js'
-import { choose, resetSeats } from '../../../src/features/deck/seatState.js'
+import { resetSeats } from '../../../src/features/deck/seatState.js'
+import { chooseSplit } from '../../../src/features/deck/splitState.js'
 import { CALENDAR_RESPONSE, ITEMS_RESPONSE, OUTLOOK_RESPONSE, TIER_CLIENT } from './sampleBoard.js'
 
 const widthOfTheView = (px) => vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(px)
@@ -121,7 +122,7 @@ describe('the tasks of the month', () => {
 describe('the tiers the bar picks', () => {
   it('cut the days of the tasks and the tasks beside the grid, and never the calendar\'s events', async () => {
     widthOfTheView(1280)
-    act(() => choose({ calendarScope: TIER_CLIENT }))
+    act(() => chooseSplit({ tier: `below:${TIER_CLIENT}` }))
     render(<MonthView />)
     await gridText('Review / (no title) / Doors for the tabs / Release notes')
     expect(titles()).toEqual(['Doors for the tabs', 'Release notes'])

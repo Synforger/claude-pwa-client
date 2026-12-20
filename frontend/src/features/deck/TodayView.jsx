@@ -8,6 +8,8 @@ import CalendarFrame from './CalendarFrame.jsx'
 import { TODAY } from './seatState.js'
 import { useCalendarSeat } from './useCalendarSeat.js'
 import { rangeFrom } from './weekData.js'
+import { useWeekFit } from './useWeekFit.js'
+import { useZoom } from './useZoom.js'
 
 const WeekGrid = lazy(() => import('./WeekGrid.jsx'))
 
@@ -21,11 +23,14 @@ export default function TodayView() {
   const range = useMemo(() => rangeFrom(new Date()), [])
   const view = useCalendarSeat(TODAY, range)
   const { calendar, events, showDay } = view
+  const gridRef = useRef(null)
+  const zoom = useZoom(TODAY, gridRef)
+  const weekFit = useWeekFit(gridRef, zoom.fitTo, { oneDay: true, stacked: !sideBySide })
 
   return (
-    <CalendarFrame seat={TODAY} view={view} paneRef={paneRef} sideBySide={sideBySide}>
+    <CalendarFrame seat={TODAY} view={view} paneRef={paneRef} sideBySide={sideBySide} gridRef={gridRef} zoom={zoom} onFit={weekFit.fit}>
       <Suspense fallback={<span className="dim">{t('deck.loading')}</span>}>
-        <WeekGrid events={events} range={range} oneDay onDay={showDay} onReload={calendar.reload} />
+        <WeekGrid events={events} range={range} oneDay zoom={zoom.zoom} onDay={showDay} onReload={calendar.reload} onSettled={weekFit.onSettled} />
       </Suspense>
     </CalendarFrame>
   )

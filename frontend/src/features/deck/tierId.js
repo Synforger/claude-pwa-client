@@ -69,8 +69,11 @@ export function isUnder(tier, root) {
   return tier.agent === root.agent && root.names.every((name, at) => tier.names[at] === name)
 }
 
-/** Whether `tier` (null for a row with none) is `scope` or below it. */
-export const isInScope = (tier, scope) => !!tier && isUnder(tier, scope)
+/** Whether `tier` is exactly the tier `other` (the same agent and the same names). */
+export const isSameTier = (tier, other) => tier.names.length === other.names.length && isUnder(tier, other)
+
+/** Whether `tier` (null for a row with none) is `scope` or below it; for a `scope` that is `only`, whether it is `scope` itself and no tier below it. */
+export const isInScope = (tier, scope) => !!tier && (scope.only ? isSameTier(tier, scope) : isUnder(tier, scope))
 
 /** The tiers in the tree's order, those of the open tab's tier and below it first (the order inside each part is the tree's). */
 export function orderTiers(tiers, open) {

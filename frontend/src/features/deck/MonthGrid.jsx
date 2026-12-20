@@ -14,9 +14,9 @@ import { pressEvent } from './eventPress.js'
 
 const MONDAY = 1
 
-/** @param {{ events: object[], onRange: (range: { start: Date, end: Date }) => void, onDay: (day: string) => void, onReload?: () => void }} props `events` are in
-    FullCalendar's form; with `onReload` a ⟳ button stands in the toolbar. */
-export default function MonthGrid({ events, onRange, onDay, onReload }) {
+/** @param {{ events: object[], zoom?: number, onRange: (range: { start: Date, end: Date }) => void, onDay: (day: string) => void, onReload?: () => void }} props `events` are in
+    FullCalendar's form; with `onReload` a ⟳ button stands in the toolbar; `zoom` is the number the screen's zoom last settled at. */
+export default function MonthGrid({ events, zoom = 1, onRange, onDay, onReload }) {
   const t = useT()
   const { lang } = useSyncExternalStore(subscribe, getSnapshot)
   const hostRef = useRef(null)
@@ -57,6 +57,14 @@ export default function MonthGrid({ events, onRange, onDay, onReload }) {
     calendarRef.current = calendar
     return () => calendar.destroy()
   }, [lang, t, hasReload])
+
+  // A zoom that has settled (the size of the grid is the CSS variable `--deck-zoom` of its wrapper): FullCalendar measures the days' cells again.
+  const drawnRef = useRef(zoom)
+  useEffect(() => {
+    if (drawnRef.current === zoom) return
+    drawnRef.current = zoom
+    calendarRef.current?.updateSize()
+  }, [zoom])
 
   useEffect(() => {
     calendarRef.current.removeAllEventSources()

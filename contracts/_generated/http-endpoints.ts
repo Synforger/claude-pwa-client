@@ -1290,6 +1290,8 @@ export interface GetDeckItemsResponse {
       machine?: string
       /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
       open_url?: string
+      /** only with `machine`: the page that takes the operator to the row's conversation in the other machine's client (`<url>/?deck=talk&book=<book>&id=<id>&title=<title>`), which the screen opens for "Talk ›"; that client asks its own backend which tab holds the row */
+      talk_url?: string
     })[]
 }
 
@@ -1366,6 +1368,8 @@ export interface GetDeckItemsBookItemResponse {
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
     open_url?: string
+    /** only with `machine`: the page that takes the operator to the row's conversation in the other machine's client (`<url>/?deck=talk&book=<book>&id=<id>&title=<title>`), which the screen opens for "Talk ›"; that client asks its own backend which tab holds the row */
+    talk_url?: string
   }
   /** the rows above this one, the goal first */
   path: ({
@@ -1503,6 +1507,8 @@ export interface GetDeckMineResponse {
       machine?: string
       /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
       open_url?: string
+      /** only with `machine`: the page that takes the operator to the row's conversation in the other machine's client (`<url>/?deck=talk&book=<book>&id=<id>&title=<title>`), which the screen opens for "Talk ›"; that client asks its own backend which tab holds the row */
+      talk_url?: string
     })[]
   /** how many provisional rows the tier holds (rows made provisional, not those put back); they wait for the operator's confirmation and are not in `items` */
   provisional_count: number
@@ -1598,6 +1604,8 @@ export interface GetDeckOrderResponse {
       machine?: string
       /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
       open_url?: string
+      /** only with `machine`: the page that takes the operator to the row's conversation in the other machine's client (`<url>/?deck=talk&book=<book>&id=<id>&title=<title>`), which the screen opens for "Talk ›"; that client asks its own backend which tab holds the row */
+      talk_url?: string
     })[]
   /** how many provisional tasks and subtasks the books hold; they wait for the operator's confirmation and are not in `items` */
   provisional_count: number
@@ -1678,6 +1686,8 @@ export interface GetDeckReviewResponse {
         machine?: string
         /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
         open_url?: string
+        /** only with `machine`: the page that takes the operator to the row's conversation in the other machine's client (`<url>/?deck=talk&book=<book>&id=<id>&title=<title>`), which the screen opens for "Talk ›"; that client asks its own backend which tab holds the row */
+        talk_url?: string
       }
       /** only the marks of the review */
       marks: string[]
@@ -1788,6 +1798,8 @@ export interface PostDeckItemsResponse {
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
     open_url?: string
+    /** only with `machine`: the page that takes the operator to the row's conversation in the other machine's client (`<url>/?deck=talk&book=<book>&id=<id>&title=<title>`), which the screen opens for "Talk ›"; that client asks its own backend which tab holds the row */
+    talk_url?: string
   }
 }
 
@@ -1877,6 +1889,8 @@ export interface PatchDeckItemsBookItemResponse {
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
     open_url?: string
+    /** only with `machine`: the page that takes the operator to the row's conversation in the other machine's client (`<url>/?deck=talk&book=<book>&id=<id>&title=<title>`), which the screen opens for "Talk ›"; that client asks its own backend which tab holds the row */
+    talk_url?: string
   }
 }
 
@@ -1970,6 +1984,8 @@ export interface PostDeckItemsBookItemStateResponse {
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
     open_url?: string
+    /** only with `machine`: the page that takes the operator to the row's conversation in the other machine's client (`<url>/?deck=talk&book=<book>&id=<id>&title=<title>`), which the screen opens for "Talk ›"; that client asks its own backend which tab holds the row */
+    talk_url?: string
   }
   /** the tabs (their ids) the backend has to tell of this write: a row whose wait ended */
   told: string[]
@@ -2058,6 +2074,8 @@ export interface PostDeckItemsBookItemStartResponse {
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
     open_url?: string
+    /** only with `machine`: the page that takes the operator to the row's conversation in the other machine's client (`<url>/?deck=talk&book=<book>&id=<id>&title=<title>`), which the screen opens for "Talk ›"; that client asks its own backend which tab holds the row */
+    talk_url?: string
   }
 }
 
@@ -2143,6 +2161,8 @@ export interface PostDeckItemsBookItemActualResponse {
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
     open_url?: string
+    /** only with `machine`: the page that takes the operator to the row's conversation in the other machine's client (`<url>/?deck=talk&book=<book>&id=<id>&title=<title>`), which the screen opens for "Talk ›"; that client asks its own backend which tab holds the row */
+    talk_url?: string
   }
 }
 
@@ -2232,6 +2252,8 @@ export interface PostDeckItemsBookItemWorkResponse {
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
     open_url?: string
+    /** only with `machine`: the page that takes the operator to the row's conversation in the other machine's client (`<url>/?deck=talk&book=<book>&id=<id>&title=<title>`), which the screen opens for "Talk ›"; that client asks its own backend which tab holds the row */
+    talk_url?: string
   }
 }
 
@@ -2324,6 +2346,8 @@ export interface PostDeckItemsBookItemLogResponse {
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
     open_url?: string
+    /** only with `machine`: the page that takes the operator to the row's conversation in the other machine's client (`<url>/?deck=talk&book=<book>&id=<id>&title=<title>`), which the screen opens for "Talk ›"; that client asks its own backend which tab holds the row */
+    talk_url?: string
   }
 }
 
@@ -2415,6 +2439,8 @@ export interface PostDeckItemsBookItemAskResponse {
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
     open_url?: string
+    /** only with `machine`: the page that takes the operator to the row's conversation in the other machine's client (`<url>/?deck=talk&book=<book>&id=<id>&title=<title>`), which the screen opens for "Talk ›"; that client asks its own backend which tab holds the row */
+    talk_url?: string
   }
 }
 
@@ -2502,6 +2528,8 @@ export interface PostDeckItemsBookItemAnswerResponse {
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
     open_url?: string
+    /** only with `machine`: the page that takes the operator to the row's conversation in the other machine's client (`<url>/?deck=talk&book=<book>&id=<id>&title=<title>`), which the screen opens for "Talk ›"; that client asks its own backend which tab holds the row */
+    talk_url?: string
   }
 }
 
@@ -2592,6 +2620,8 @@ export interface PostDeckItemsBookReorderResponse {
       machine?: string
       /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
       open_url?: string
+      /** only with `machine`: the page that takes the operator to the row's conversation in the other machine's client (`<url>/?deck=talk&book=<book>&id=<id>&title=<title>`), which the screen opens for "Talk ›"; that client asks its own backend which tab holds the row */
+      talk_url?: string
     })[]
 }
 
@@ -2686,6 +2716,8 @@ export interface PostDeckProposalsBookRowsResponse {
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
     open_url?: string
+    /** only with `machine`: the page that takes the operator to the row's conversation in the other machine's client (`<url>/?deck=talk&book=<book>&id=<id>&title=<title>`), which the screen opens for "Talk ›"; that client asks its own backend which tab holds the row */
+    talk_url?: string
   }
 }
 
@@ -3018,6 +3050,8 @@ export interface GetAgentMessagesDeckYourTurnResponse {
         machine?: string
         /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
         open_url?: string
+        /** only with `machine`: the page that takes the operator to the row's conversation in the other machine's client (`<url>/?deck=talk&book=<book>&id=<id>&title=<title>`), which the screen opens for "Talk ›"; that client asks its own backend which tab holds the row */
+        talk_url?: string
       }
       path: (Record<string, unknown>)[]
       order_key: (number | string)[]
@@ -3094,9 +3128,13 @@ export interface GetAgentMessagesDeckYourTurnResponse {
         machine?: string
         /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
         open_url?: string
+        /** only with `machine`: the page that takes the operator to the row's conversation in the other machine's client (`<url>/?deck=talk&book=<book>&id=<id>&title=<title>`), which the screen opens for "Talk ›"; that client asks its own backend which tab holds the row */
+        talk_url?: string
       }
       path: (Record<string, unknown>)[]
     })[]
+  /** as `GET /deck/operator/your-turn` gives `proposals`, for those books only: what the tabs of this machine put forward, for the other machine's screen to read (it decides none of them) */
+  proposals: (Record<string, unknown>)[]
 }
 
 /** GET /agent-messages/deck/items response */
@@ -3108,6 +3146,8 @@ export interface GetAgentMessagesDeckItemsResponse {
   today: string
   books: ({
       name: string
+      /** company for a book that declares a boundary, personal for one that declares none */
+      kind: "company" | "personal"
       items: ({
           id: number
           book: string
@@ -3178,6 +3218,8 @@ export interface GetAgentMessagesDeckItemsResponse {
           machine?: string
           /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
           open_url?: string
+          /** only with `machine`: the page that takes the operator to the row's conversation in the other machine's client (`<url>/?deck=talk&book=<book>&id=<id>&title=<title>`), which the screen opens for "Talk ›"; that client asks its own backend which tab holds the row */
+          talk_url?: string
         })[]
       links: (Record<string, unknown>)[]
       health_advice: Record<string, string>
@@ -3261,6 +3303,8 @@ export interface GetDeckOperatorYourTurnResponse {
         machine?: string
         /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
         open_url?: string
+        /** only with `machine`: the page that takes the operator to the row's conversation in the other machine's client (`<url>/?deck=talk&book=<book>&id=<id>&title=<title>`), which the screen opens for "Talk ›"; that client asks its own backend which tab holds the row */
+        talk_url?: string
       }
       /** goal, project, task above the subtask, the goal first */
       path: ({
@@ -3269,6 +3313,10 @@ export interface GetDeckOperatorYourTurnResponse {
           title: string
           /** the key of a standing row, null for any other row */
           permanent_key?: string | null
+          /** who the row is given to (a tier id, `operator`, a person); the screen finds the tier of a row from the rows above it */
+          assignee?: string | null
+          /** the row's owner (a tier id for a project) */
+          owner?: string | null
         })[]
       /** [blocked (0 or 1), no deadline within 3 days (0 or 1), the place (`rank`) in its own book, the due day (9999-12-31 when none), the book, the id]: compared part by part, it puts the rows of every book in the one order of what to do, and the screen puts rows read at different times together by it */
       order_key: (number | string)[]
@@ -3345,6 +3393,8 @@ export interface GetDeckOperatorYourTurnResponse {
         machine?: string
         /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
         open_url?: string
+        /** only with `machine`: the page that takes the operator to the row's conversation in the other machine's client (`<url>/?deck=talk&book=<book>&id=<id>&title=<title>`), which the screen opens for "Talk ›"; that client asks its own backend which tab holds the row */
+        talk_url?: string
       }
       path: ({
           id: number
@@ -3352,6 +3402,10 @@ export interface GetDeckOperatorYourTurnResponse {
           title: string
           /** the key of a standing row, null for any other row */
           permanent_key?: string | null
+          /** who the row is given to (a tier id, `operator`, a person); the screen finds the tier of a row from the rows above it */
+          assignee?: string | null
+          /** the row's owner (a tier id for a project) */
+          owner?: string | null
         })[]
     })[]
   /** what the tabs put forward for the operator to decide: a bundle for each tab and name, with its live entries (a row that is still provisional, a change not decided yet); a bundle with nothing left is not here */
@@ -3374,6 +3428,10 @@ export interface GetDeckOperatorYourTurnResponse {
       /** the id of the tier of the tab that put it forward (written when the bundle was made); for a bundle made before it was kept and for the bundle of no proposal, the tier of the owner of its first row; null when there is none */
       tier?: string | null
       created_at: string
+      /** only for a bundle of another machine (its books that have no boundary): the machine it is kept on, as this machine's configuration names it; the screen reads it and decides none of it here */
+      machine?: string
+      /** only with `machine`: the page that takes the operator to the conversation of the proposal in the other machine's client (`<url>/?deck=talk&book=<book>&proposal=<id>&summary=<summary>`), which the screen opens for "Talk ›" */
+      talk_url?: string
       entries: ({
           /** the id of the entry, null for a provisional row that is in no proposal */
           id?: number | null
@@ -3449,6 +3507,8 @@ export interface GetDeckOperatorYourTurnResponse {
             machine?: string
             /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
             open_url?: string
+            /** only with `machine`: the page that takes the operator to the row's conversation in the other machine's client (`<url>/?deck=talk&book=<book>&id=<id>&title=<title>`), which the screen opens for "Talk ›"; that client asks its own backend which tab holds the row */
+            talk_url?: string
           }
           /** the rows above the row, the goal first */
           path: ({
@@ -3457,6 +3517,10 @@ export interface GetDeckOperatorYourTurnResponse {
               title: string
               /** the key of a standing row, null for any other row */
               permanent_key?: string | null
+              /** who the row is given to (a tier id, `operator`, a person); the screen finds the tier of a row from the rows above it */
+              assignee?: string | null
+              /** the row's owner (a tier id for a project) */
+              owner?: string | null
             })[]
           /** for a change: `{field: {from, to}}` of title, done_condition, deadline and deadline_with (from and to as written), and of parent_id (from and to as `{id, level, title}` or null) */
           changes: Record<string, unknown>
@@ -3470,6 +3534,8 @@ export interface GetDeckOperatorYourTurnResponse {
   changed_count: number
   /** how many things wait on this machine: its rows in `open`, the bundles in `proposals` and the sittings in `changed_count` (the number on the screen's band; the other machines' rows are not counted) */
   count: number
+  /** by the name of every declared book of this machine: `company` for a book that declares a boundary, `personal` for one that declares none (the screen splits the rows and the proposals by it; every row of another machine is of a book with no boundary, so personal) */
+  book_kinds: Record<string, "company" | "personal">
   /** every other machine this machine's configuration names (`agent_message_peers`), whether it answered or not; empty when there is none */
   peer_machines: string[]
   /** the machines that gave no picture this time (the rows of such a machine are not shown, whatever was read from it before), as the tickets name them */
@@ -3573,6 +3639,8 @@ export interface GetDeckOperatorChangesResponse {
         machine?: string
         /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
         open_url?: string
+        /** only with `machine`: the page that takes the operator to the row's conversation in the other machine's client (`<url>/?deck=talk&book=<book>&id=<id>&title=<title>`), which the screen opens for "Talk ›"; that client asks its own backend which tab holds the row */
+        talk_url?: string
       }
     })[]
 }
@@ -3598,6 +3666,8 @@ export interface GetDeckOperatorItemsResponse {
   today: string
   books: ({
       name: string
+      /** company for a book that declares a boundary, personal for one that declares none */
+      kind: "company" | "personal"
       items: ({
           id: number
           book: string
@@ -3668,6 +3738,8 @@ export interface GetDeckOperatorItemsResponse {
           machine?: string
           /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
           open_url?: string
+          /** only with `machine`: the page that takes the operator to the row's conversation in the other machine's client (`<url>/?deck=talk&book=<book>&id=<id>&title=<title>`), which the screen opens for "Talk ›"; that client asks its own backend which tab holds the row */
+          talk_url?: string
         })[]
       links: ({
           id: number
@@ -3689,6 +3761,8 @@ export interface GetDeckOperatorItemsResponse {
       machine: string
       books: ({
           name: string
+          /** always personal: a book with no boundary is the only kind another machine gives */
+          kind?: "company" | "personal"
           machine: string
           items: ({
               id: number
@@ -3760,6 +3834,8 @@ export interface GetDeckOperatorItemsResponse {
               machine: string
               /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
               open_url: string
+              /** only with `machine`: the page that takes the operator to the row's conversation in the other machine's client (`<url>/?deck=talk&book=<book>&id=<id>&title=<title>`), which the screen opens for "Talk ›"; that client asks its own backend which tab holds the row */
+              talk_url: string
             })[]
           links?: (Record<string, unknown>)[]
           health_advice?: Record<string, string>
@@ -3932,6 +4008,8 @@ export interface PostDeckOperatorAnswerResponse {
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
     open_url?: string
+    /** only with `machine`: the page that takes the operator to the row's conversation in the other machine's client (`<url>/?deck=talk&book=<book>&id=<id>&title=<title>`), which the screen opens for "Talk ›"; that client asks its own backend which tab holds the row */
+    talk_url?: string
   }
   /** the tabs (their ids) the backend has to tell of the answer */
   told: string[]
@@ -4058,6 +4136,8 @@ export interface PostDeckOperatorConfirmResponse {
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
     open_url?: string
+    /** only with `machine`: the page that takes the operator to the row's conversation in the other machine's client (`<url>/?deck=talk&book=<book>&id=<id>&title=<title>`), which the screen opens for "Talk ›"; that client asks its own backend which tab holds the row */
+    talk_url?: string
   }
 }
 
@@ -4163,6 +4243,8 @@ export interface PostDeckOperatorItemsResponse {
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
     open_url?: string
+    /** only with `machine`: the page that takes the operator to the row's conversation in the other machine's client (`<url>/?deck=talk&book=<book>&id=<id>&title=<title>`), which the screen opens for "Talk ›"; that client asks its own backend which tab holds the row */
+    talk_url?: string
   }
 }
 
@@ -4245,6 +4327,8 @@ export interface PatchDeckOperatorItemsBookItemResponse {
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
     open_url?: string
+    /** only with `machine`: the page that takes the operator to the row's conversation in the other machine's client (`<url>/?deck=talk&book=<book>&id=<id>&title=<title>`), which the screen opens for "Talk ›"; that client asks its own backend which tab holds the row */
+    talk_url?: string
   }
 }
 
@@ -4331,6 +4415,8 @@ export interface PostDeckOperatorItemsBookItemStateResponse {
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
     open_url?: string
+    /** only with `machine`: the page that takes the operator to the row's conversation in the other machine's client (`<url>/?deck=talk&book=<book>&id=<id>&title=<title>`), which the screen opens for "Talk ›"; that client asks its own backend which tab holds the row */
+    talk_url?: string
   }
   told: string[]
 }
@@ -4414,6 +4500,8 @@ export interface PostDeckOperatorItemsBookReorderResponse {
       machine?: string
       /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
       open_url?: string
+      /** only with `machine`: the page that takes the operator to the row's conversation in the other machine's client (`<url>/?deck=talk&book=<book>&id=<id>&title=<title>`), which the screen opens for "Talk ›"; that client asks its own backend which tab holds the row */
+      talk_url?: string
     })[]
 }
 

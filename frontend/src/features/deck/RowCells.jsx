@@ -29,10 +29,12 @@ function TierCell({ row, t }) {
   return <>{machine}<span className="deck-tag" title={label} data-testid="deck-row-tier">{label}</span></>
 }
 
-/** The way to a row of another machine: its page in that machine's client, in a new window (the talk there is with that machine's tabs). */
-function OpenThere({ row, t }) {
-  if (!row.openUrl) return null
-  return <a className="deck-turn-link" href={row.openUrl} target="_blank" rel="noopener noreferrer" data-testid="deck-row-open-there">{t('deck.turn_open_there')}</a>
+/** "Talk ›" of a row of another machine: the page that takes the operator to the row's conversation in that machine's client (its backend chooses the tab, as it does for its own
+ *  "Talk ›"), in a new window. A row without that page falls back to the row's own page there. */
+function TalkThere({ row, t }) {
+  const url = row.talkUrl || row.openUrl
+  if (!url) return null
+  return <a className="deck-turn-link" href={url} target="_blank" rel="noopener noreferrer" data-testid="deck-row-talk-there">{t('deck.turn_go')}</a>
 }
 
 /** @param {{ row: object, counterpart: object | null, t: Function, onGo: (() => void) | null, busy?: boolean, stateKey?: string, whenText?: string, extra?: import('react').ReactNode }} props
@@ -54,7 +56,7 @@ export default function RowCells({ row, counterpart, t, onGo, busy = false, stat
       <span className="deck-turn-cell deck-turn-tab" data-col="tab"><TabCell counterpart={counterpart} t={t} /></span>
       <span className="deck-turn-cell deck-turn-tier" data-col="tier"><TierCell row={row} t={t} /></span>
       <span className="deck-turn-cell deck-turn-go" data-col="go">
-        {row.machine ? <OpenThere row={row} t={t} /> : onGo && <button type="button" className="deck-turn-link" disabled={busy} onClick={onGo} data-testid="deck-row-go">{t('deck.turn_go')}</button>}
+        {row.machine ? <TalkThere row={row} t={t} /> : onGo && <button type="button" className="deck-turn-link" disabled={busy} onClick={onGo} data-testid="deck-row-go">{t('deck.turn_go')}</button>}
         {extra}
       </span>
     </>

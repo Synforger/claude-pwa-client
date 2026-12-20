@@ -1,10 +1,10 @@
 // The kanban: a board of the tasks (and the subtasks too when the bar's check asks for them). The columns are states (not started, in progress, waiting, done in the last seven days), the bands across
 // are the projects under their goals (a goal's band shuts the projects under it), and a task is a card in the cell of its project and its state.
-// The bar of the task seat (the tiers, "you", the order, done and cancelled rows) cuts the cards. The folds of the bands are the list's and the
+// The bar of the task seat (the split of machine, company or personal and tier, the order, done and cancelled rows) cuts the cards. The folds of the bands are the list's and the
 // gantt's (foldState.js): a band shut here is shut there. A card given to the operator is dragged to
 // another column of its own band to move the task; the backend decides, and a refusal opens the window that asks for what is missing.
 
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
 import { useT } from '../../i18n/t.js'
 import { isOpen } from './boardData.js'
 import { useFolds } from './foldState.js'
@@ -22,15 +22,22 @@ import { useBoard } from './useBoard.js'
 import { useCardMove } from './useCardMove.js'
 import { useKanbanDrag } from './useKanbanDrag.js'
 import { useTaskRows } from './useTaskRows.js'
+import { useZoom } from './useZoom.js'
+import { fitKanbanZoom } from './kanbanZoom.js'
+import ZoomButtons from './ZoomButtons.jsx'
 import './Board.css'
 import './Kanban.css'
 
 export default function KanbanView() {
   const t = useT()
-  const { loaded, today, books: allBooks, readFailure, reload } = useBoard()
-  const { books, scope, showClosed, showProvisional, showSubtasks, openLevels } = useTaskRows(allBooks)
+  const { loaded, today, books: allBooks, machines, peers, readFailure, reload } = useBoard()
+  // `books` are this machine's and the other machines' rows the split lets through, in one list (a row of another machine is read here, opened there and never moved here)
+  const { shown: books, scope, showClosed, showProvisional, showSubtasks, openLevels } = useTaskRows(allBooks, machines, peers)
   const withAgent = useMemo(() => hasSeveralAgents(allBooks), [allBooks])
   const { pressed, toggle } = useFolds()
+  const paneRef = useRef(null)
+  const scrollRef = useRef(null)
+  const zoom = useZoom('kanban', paneRef, { scrollerRef: scrollRef })
   const board = useMemo(
     () => (today ? kanbanBoard(books, taskEntries(books, scope, { withSubtasks: showSubtasks }), today, { showClosed, showProvisional }) : null),
     [books, scope, showClosed, showProvisional, showSubtasks, today],
@@ -38,14 +45,14 @@ export default function KanbanView() {
   const move = useCardMove({ reload })
   const { drag, handlersOf } = useKanbanDrag({ onDrop: move.drop })
 
-  const hasRows = allBooks.some((book) => book.items.length > 0)
+  const hasRows = allBooks.some((book) => book.items.length > 0) || machines.some(({ books: theirs }) => theirs.some((book) => book.items.length > 0))
   const hasCards = !!board && board.bands.length > 0
   const severalBooks = hasCards && new Set(board.bands.map((band) => band.book)).size > 1
   const laneTitles = useMemo(() => new Map((board?.bands ?? []).flatMap((band) => band.lanes.map((lane) => [lane.key, lane.project?.title ?? t('deck.kanban_no_project')]))), [board, t])
   const titleOf = (card) => (id) => books.find((book) => book.name === card.book)?.items.find((item) => item.id === id)?.title ?? `#${id}`
 
   return (
-    <div className="deck-pane deck-pane-board deck-list deck-kanban" data-testid="deck-kanban">
+    <div ref={paneRef} className="deck-pane deck-pane-board deck-list deck-kanban deck-zoomable" data-testid="deck-kanban">
       {readFailure && (
         <div className="deck-read-failure" role="alert" data-testid="deck-read-failure">
           <span>{t('deck.read_failed')}</span>
@@ -62,7 +69,12 @@ export default function KanbanView() {
       {loaded && !hasRows && <p className="dim" data-testid="deck-kanban-empty">{t('deck.list_empty')}</p>}
       {hasRows && board && !hasCards && <p className="dim" data-testid="deck-kanban-none-shown">{t('deck.kanban_none_shown')}</p>}
       {hasCards && (
-        <div className="deck-kanban-scroll">
+        <div className="deck-kanban-bar">
+          <ZoomButtons screen="kanban" zoom={zoom} onFit={() => fitKanbanZoom(paneRef.current, zoom.set)} t={t} />
+        </div>
+      )}
+      {hasCards && (
+        <div className="deck-kanban-scroll" ref={scrollRef}>
           <div className="deck-kanban-board" data-testid="deck-kanban-board">
             <KanbanHeads columns={board.columns} showClosed={showClosed} t={t} />
             {books.map((book) => {

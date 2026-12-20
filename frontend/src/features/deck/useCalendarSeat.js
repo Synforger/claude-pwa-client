@@ -1,14 +1,15 @@
-// What the three views of the calendar seat (today, the week, the month) share: the rows of the books, the tiers the bar picked, the events of
-// the calendars of every book (each with the small tag of its book when there are several), the days of the tasks the grid draws and the tasks beside it (under it on a narrow screen), which follow the days the grid shows. The calendars are read for the
+// What the three views of the calendar seat (today, the week, the month) share: the rows of the books the split lets through (machine, company or personal, tier), the events of
+// the calendars of the books it lets through (each with the small tag of its book when there are several), the days of the tasks the grid draws and the tasks beside it (under it on a narrow screen), which follow the days the grid shows. The calendars are read for the
 // range the view gives; the tasks need no read of their own.
 
 import { useCallback, useMemo, useState } from 'react'
 import { useT } from '../../i18n/t.js'
 import { calendarRows, shownRange } from './calendarRows.js'
 import { labelOr } from './labelOr.js'
-import { resolveScope } from './rowScope.js'
 import { useDisplay } from './displayState.js'
-import { TODAY, useSeats } from './seatState.js'
+import { TODAY } from './seatState.js'
+import { ALL, HERE, flatBooks, machineChoice, machineNames, resolveTier, shownBooks, splitBooks } from './splitScope.js'
+import { useSplit } from './splitState.js'
 import { hasSeveralAgents } from './tierId.js'
 import { useBoard } from './useBoard.js'
 import { toGridEvents, toTaskEvents } from './weekData.js'
@@ -33,13 +34,25 @@ const calendarNote = (status) => ({ unconnected: 'deck.week_not_connected', unre
 export function useCalendarSeat(seat, range) {
   const t = useT()
   const board = useBoard()
-  const { books, today } = board
-  const { calendarScope } = useSeats()
+  const { books: ownBooks, machines, peers, today } = board
+  const { split } = useSplit()
   const { showProvisional } = useDisplay()
   const [shownDay, showDay] = useState(null)
   const calendar = useWeekEvents(range)
-  const tier = useMemo(() => resolveScope(calendarScope, books), [calendarScope, books])
-  const withAgent = useMemo(() => hasSeveralAgents(books), [books])
+  // The split's first two steps cut the books (the other machines' too, read only); its tier step cuts the tasks. An event of a calendar belongs to a book of this machine, not
+  // to a tier, so the tier step leaves the events alone.
+  const names = machineNames(peers)
+  const left = useMemo(() => splitBooks(ownBooks, machines, split, names.length > 0 ? names : machines.map((block) => block.machine)), [ownBooks, machines, split, names])
+  const books = useMemo(() => shownBooks(left.books, left.machines), [left])
+  const tier = useMemo(() => resolveTier(split.tier, flatBooks(left)), [split.tier, left])
+  const withAgent = useMemo(() => hasSeveralAgents(ownBooks), [ownBooks])
+  const machine = machineChoice(split, names)
+  const cuts = (machine !== ALL && machine !== HERE) || split.kind !== ALL
+  const shownEvents = useMemo(() => {
+    if (!cuts) return calendar.events
+    const kept = new Set(left.books.map((book) => book.name))
+    return calendar.events.filter((event) => kept.has(event.book))
+  }, [calendar.events, cuts, left])
   const shown = useMemo(() => {
     const day = shownDay ?? today
     return day ? shownRange(seat, day) : null
@@ -53,9 +66,9 @@ export function useCalendarSeat(seat, range) {
   const severalBooks = calendar.books.length > 1
   const bookTag = useCallback((book) => (severalBooks ? labelOr(t, `deck.book_${book}`, book) : null), [severalBooks, t])
   const events = useMemo(() => [
-    ...toGridEvents(calendar.events, t('deck.week_no_title'), bookTag),
+    ...toGridEvents(shownEvents, t('deck.week_no_title'), bookTag),
     ...(today ? toTaskEvents(books, today, { deadlinePrefix: DEADLINE_PREFIX, tier, showProvisional }) : []),
-  ], [calendar.events, bookTag, books, today, tier, showProvisional, t])
+  ], [shownEvents, bookTag, books, today, tier, showProvisional, t])
   const scopeKey = scopeKeyOf(seat, lateOn)
   return { ...board, withAgent, calendar, events, rows, shown, showDay, scopeKey, note: calendarNote(calendar.status) }
 }

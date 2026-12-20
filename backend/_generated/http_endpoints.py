@@ -1469,6 +1469,7 @@ class GetAgentMessagesDeckYourTurnResponse(BaseModel):
     machine: str  # this machine's name
     open: list[dict[str, Any]]  # as `GET /deck/operator/your-turn` gives `open`, for those books only
     answered: list[dict[str, Any]]  # as `GET /deck/operator/your-turn` gives `answered`, for those books only
+    proposals: list[dict[str, Any]]  # as `GET /deck/operator/your-turn` gives `proposals`, for those books only: what the tabs of this machine put forward, for the other machine's screen to read (it decides none of them)
 
 
 class GetAgentMessagesDeckItemsResponse(BaseModel):
@@ -1489,6 +1490,7 @@ class GetDeckOperatorYourTurnResponse(BaseModel):
     proposals: list[dict[str, Any]]  # what the tabs put forward for the operator to decide: a bundle for each tab and name, with its live entries (a row that is still provisional, a change not decided yet); a bundle with nothing left is not here
     changed_count: int  # how many sittings the changes a tab made on its own and the operator has not seen make (one for each tab and day: the pairs of `writer_id` and the day on this machine of `at` (the time moved to the machine's own zone, as the name of a bundle is) over `GET /deck/operator/changes`)
     count: int  # how many things wait on this machine: its rows in `open`, the bundles in `proposals` and the sittings in `changed_count` (the number on the screen's band; the other machines' rows are not counted)
+    book_kinds: dict[str, Any]  # by the name of every declared book of this machine: `company` for a book that declares a boundary, `personal` for one that declares none (the screen splits the rows and the proposals by it; every row of another machine is of a book with no boundary, so personal)
     peer_machines: list[str]  # every other machine this machine's configuration names (`agent_message_peers`), whether it answered or not; empty when there is none
     peer_unreachable: list[str]  # the machines that gave no picture this time (the rows of such a machine are not shown, whatever was read from it before), as the tickets name them
     peer_down: dict[str, Any]  # by machine in `peer_unreachable`: why it gave no picture
