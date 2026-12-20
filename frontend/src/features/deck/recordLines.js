@@ -58,6 +58,7 @@ function whatText(event, t, titleOf) {
   if (kind === 'link_added' || kind === 'link_removed') {
     return t(`deck.sheet_record_${kind}`, { title: titleOf(payload.other_id) || payload.external_db || '' })
   }
+  if (kind === 'noted') return t(`deck.sheet_record_noted_${payload.decision === 'withdrawn' ? 'withdrawn' : 'decided'}`, { proposal: payload.proposal ?? '', note: payload.note ?? '' })
   if (kind === 'dependency_resolved') return t('deck.sheet_record_dependency_resolved', { title: payload.prerequisite_title ?? '' })
   if (kind === 'label_added' || kind === 'label_removed') return t(`deck.sheet_record_${kind}`, { label: payload.name ?? payload.label ?? '' })
   return changeText(payload, t) || labelOr(t, `deck.sheet_record_kind_${kind}`, kind)

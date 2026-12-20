@@ -36,7 +36,8 @@ from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import OPERATOR, State
 from backend._generated.http_endpoints import (
     PatchDeckOperatorItemsBookItemRequest, PostDeckOperatorAnswerRequest, PostDeckOperatorChangesSeenRequest, PostDeckOperatorConfirmRequest,
-    PostDeckOperatorItemsBookItemStateRequest, PostDeckOperatorItemsBookReorderRequest, PostDeckOperatorItemsRequest)
+    PostDeckOperatorItemsBookItemStateRequest, PostDeckOperatorItemsBookReorderRequest, PostDeckOperatorItemsRequest,
+    PostDeckOperatorProposalsBookProposalDecideRequest, PostDeckOperatorProposalsBookProposalWithdrawRequest)
 
 router = APIRouter()
 Result = TypeVar("Result")
@@ -196,15 +197,18 @@ async def post_open_proposal_conversation(request: Request, book: str, proposal:
 
 
 @router.post("/deck/operator/proposals/{book}/{proposal}/withdraw")
-async def post_withdraw_proposal(request: Request, book: str, proposal: int) -> dict:
-    """The operator takes a proposal back (the button of a proposal whose tab is gone): its provisional rows are cancelled and its recorded changes
-    dropped, by the service a tab's `tabs deck withdraw` uses, written as the operator."""
+async def post_withdraw_proposal(request: Request, book: str, proposal: int, body: PostDeckOperatorProposalsBookProposalWithdrawRequest | None = None) -> dict:
+    """The operator takes a proposal back (the button in the head of its card): its provisional rows are cancelled and its recorded changes
+    dropped, by the service a tab's `tabs deck withdraw` uses, written as the operator. The tab that put it forward is told, with the sentence
+    the operator wrote with it (a line of the record of each row it took back)."""
     _from_the_operators_screen(request)
     declaration, database = await asyncio.to_thread(_written_book, book)
     if await asyncio.to_thread(proposal_service.get_proposal, database, proposal) is None:
         raise_error(404, "deck_not_found", "その提案はありません", proposal=proposal)
-    taken = await _write(declaration, lambda: proposal_service.withdraw(database, OPERATOR_WRITER, proposal))
-    return {"ok": True, "taken": taken}
+    taken = await _write(declaration, lambda: proposal_service.withdraw_noted(database, OPERATOR_WRITER, proposal, note=body.note if body else None))
+    alive = tuple(notice for notice in taken.notices if notice_sender.tab_for(notice.to) is not None)
+    told = notice_sender.tell(declaration.name, database, alive)
+    return {"ok": True, "taken": taken.taken, "told": told}
 
 
 @router.get("/deck/operator/outlook")
@@ -266,11 +270,12 @@ async def post_confirm(request: Request, body: PostDeckOperatorConfirmRequest) -
 
 
 @router.post("/deck/operator/proposals/{book}/{proposal}/decide")
-async def post_decide_proposal(request: Request, book: str, proposal: int) -> dict:
-    """The operator decides a whole proposal by what it recommends: its rows are confirmed and its changes written, or none is."""
+async def post_decide_proposal(request: Request, book: str, proposal: int, body: PostDeckOperatorProposalsBookProposalDecideRequest | None = None) -> dict:
+    """The operator decides a whole proposal by what it recommends: its rows are confirmed and its changes written, or none is. The sentence the
+    operator wrote with it is kept in the record of each row it settled and told to the tab that put the proposal forward."""
     _from_the_operators_screen(request)
     declaration, database = await asyncio.to_thread(_written_book, book)
-    decision = await _write(declaration, lambda: proposal_service.decide(database, OPERATOR_WRITER, proposal, book=declaration.name))
+    decision = await _write(declaration, lambda: proposal_service.decide(database, OPERATOR_WRITER, proposal, book=declaration.name, note=body.note if body else None))
     told = notice_sender.tell(declaration.name, database, decision.notices)
     return {"ok": True, "settled": decision.settled, "left": decision.left, "told": told}
 

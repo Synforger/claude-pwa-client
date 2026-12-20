@@ -11,7 +11,7 @@ from dataclasses import dataclass, replace
 from typing import Any, Callable, Mapping, Sequence
 
 from backend.deck.item import Item
-from backend.deck.notice import Notice
+from backend.deck.notice import NOTE_BREAK, Notice
 from backend.deck.proposal import EntryKind, Proposal, ProposalEntry, ProposalWords
 from backend.deck.refused import Refused
 from backend.deck.rules.proposal_rules import (BACK_TO, CANCEL, CHANGE_FIELDS, back_to_of, change_problems, changes_left, default_name, entry_is_live,
@@ -21,9 +21,9 @@ from backend.deck.rules.required_fields import given_parent_problems
 from backend.deck.rules.state_moves import back_holder, back_problems
 from backend.deck.service import item_service
 from backend.deck.service.proposal_attach import proposal_of
-from backend.deck.store import item_rows, proposal_rows
+from backend.deck.store import event_log, item_rows, proposal_rows
 from backend.deck.store.deck_database import DeckDatabase
-from backend.deck.vocabulary import NoticeKind, State, WriterKind
+from backend.deck.vocabulary import EventKind, NoticeKind, State, WriterKind
 from backend.deck.writer import Writer
 
 
@@ -34,6 +34,14 @@ class Decision:
     proposal: Proposal
     settled: int
     left: int
+    notices: tuple[Notice, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class Withdrawal:
+    """What taking a proposal back did: how many entries it took back, and the tab to tell (the one that put it forward; none when a tab of its own took it back)."""
+
+    taken: int
     notices: tuple[Notice, ...] = ()
 
 
@@ -150,20 +158,33 @@ def parent_not_found(connection: sqlite3.Connection, changes: Mapping[str, Any])
     return parent is not None and item_rows.get(connection, parent) is None
 
 
-def decide(database: DeckDatabase, writer: Writer, proposal_id: int, *, at: str | None = None, book: str = "") -> Decision:
+def decide(database: DeckDatabase, writer: Writer, proposal_id: int, *, at: str | None = None, book: str = "", note: str | None = None) -> Decision:
     """Decide the whole proposal by what it recommends: confirm every row put forward and write every change. The entries that are live
     are all written in one transaction, or none is. Every entry that cannot be written is tried, and the refusal names all of them
-    (`book` is the name of the book, said in front of each row's number)."""
-    return _decide(database, writer, proposal_id, None, at, book)
+    (`book` is the name of the book, said in front of each row's number). `note` is the sentence written with the decision: a line of the record
+    of each row it settled, and said to the tab that put the proposal forward."""
+    return _decide(database, writer, proposal_id, None, at, book, note)
 
 
 def decide_entry(database: DeckDatabase, writer: Writer, proposal_id: int, entry_id: int, *, at: str | None = None, book: str = "") -> Decision:
     """Decide one entry of a proposal."""
-    return _decide(database, writer, proposal_id, entry_id, at, book)
+    return _decide(database, writer, proposal_id, entry_id, at, book, None)
 
 
-def _decide(database: DeckDatabase, writer: Writer, proposal_id: int, only: int | None, at: str | None, book: str) -> Decision:
+def _label_of(bundle: Proposal) -> str:
+    """What a notice calls the proposal: its sentence, the bundle's name when it has none."""
+    return one_line(bundle.summary) or bundle.name
+
+
+def _noted(connection: sqlite3.Connection, now: str, writer: Writer, bundle: Proposal, item_ids: Sequence[int], decision: str, note: str) -> None:
+    """Keep the operator's sentence as a line of the record of each row the decision went to."""
+    for item_id in dict.fromkeys(item_ids):
+        event_log.append(connection, item_id, now, writer, EventKind.NOTED, {"proposal": bundle.name, "decision": decision, "note": note})
+
+
+def _decide(database: DeckDatabase, writer: Writer, proposal_id: int, only: int | None, at: str | None, book: str, note: str | None) -> Decision:
     now = database.stamp(at)
+    words = (note or "").strip()
     with database.transaction() as connection:
         bundle = proposal_rows.get_proposal(connection, proposal_id)
         if bundle is None:
@@ -172,6 +193,7 @@ def _decide(database: DeckDatabase, writer: Writer, proposal_id: int, only: int 
         if only is not None and not entries:
             raise Refused(["not_found:proposal_entry"])
         settled = 0
+        written: list[int] = []
         faults: dict[str, list[str]] = {}
         for entry in entries:
             item = item_rows.get(connection, entry.item_id)
@@ -184,10 +206,14 @@ def _decide(database: DeckDatabase, writer: Writer, proposal_id: int, only: int 
                     faults.setdefault(code, []).append(f"{book}#{item.id} 項目 {entry.id}")
                 continue
             settled += 1
+            written.append(entry.item_id)
         if faults:
             raise Refused(list(faults), faults)
+        if words:
+            _noted(connection, now, writer, bundle, written, "decided", words)
         left = _live_count(connection, proposal_id)
-        notices = (Notice(NoticeKind.DECIDED, bundle.tab, _first_item(connection, proposal_id), bundle.name),) if settled and not left else ()
+        detail = f"{_label_of(bundle)}{NOTE_BREAK}{words}" if words else bundle.name
+        notices = (Notice(NoticeKind.DECIDED, bundle.tab, _first_item(connection, proposal_id), detail),) if settled and not left else ()
         return Decision(bundle, settled, left, notices)
 
 
@@ -234,10 +260,18 @@ def _undone_when_refused(connection: sqlite3.Connection, step: Callable[[], obje
 
 
 def withdraw(database: DeckDatabase, writer: Writer, proposal_id: int, *, at: str | None = None) -> int:
+    """`withdraw_noted` without a sentence, for the caller that is only told how many entries it took back."""
+    return withdraw_noted(database, writer, proposal_id, at=at).taken
+
+
+def withdraw_noted(database: DeckDatabase, writer: Writer, proposal_id: int, *, at: str | None = None, note: str | None = None) -> Withdrawal:
     """The tab that put the proposal forward takes it back: the rows it put forward as provisional are cancelled, the changes it
     recorded are dropped, and the operator is no longer asked. Any tab of the tier that put the proposal forward may, and the operator (a human
-    writer) may whichever tab put it forward; no other. → how many entries it took back."""
+    writer) may whichever tab put it forward; no other. The operator's taking it back is told to the tab that put it forward, with `note` (the
+    sentence written with it, also a line of the record of each row it took back) when there is one; a tab's taking it back tells the tab only when it wrote a sentence (the route leaves out the tab that took it back).
+    → how many entries it took back, and the notice."""
     now = database.stamp(at)
+    words = (note or "").strip()
     with database.transaction() as connection:
         bundle = proposal_rows.get_proposal(connection, proposal_id)
         if bundle is None:
@@ -247,10 +281,12 @@ def withdraw(database: DeckDatabase, writer: Writer, proposal_id: int, *, at: st
         if writer.kind is not WriterKind.HUMAN and not is_proposer(bundle, first.owner if first is not None else None, writer):
             raise Refused(["not_the_proposer"])
         taken = 0
+        gone: list[int] = []
         for entry in entries:
             item = item_rows.get(connection, entry.item_id)
             if item is None or not entry_is_live(entry, item):
                 continue
+            gone.append(entry.item_id)
             if entry.kind is EntryKind.ADD and (back := back_to_of(entry)) is not None:
                 item_service.restore_within(connection, now, writer, item.id or 0, back, bundle.name)
                 proposal_rows.settle(connection, entry.id, now)
@@ -259,7 +295,11 @@ def withdraw(database: DeckDatabase, writer: Writer, proposal_id: int, *, at: st
             else:
                 proposal_rows.settle(connection, entry.id, now)
             taken += 1
-        return taken
+        if words:
+            _noted(connection, now, writer, bundle, gone, "withdrawn", words)
+        told = taken > 0 and (writer.kind is WriterKind.HUMAN or bool(words))
+        detail = f"{_label_of(bundle)}{NOTE_BREAK}{words}" if words else _label_of(bundle)
+        return Withdrawal(taken, (Notice(NoticeKind.WITHDRAWN, bundle.tab, _first_item(connection, proposal_id), detail),) if told else ())
 
 
 def _live_count(connection: sqlite3.Connection, proposal_id: int) -> int:

@@ -106,7 +106,7 @@ async def _write(book: BookDeclaration, text: str, work: Callable[[], Result]) -
     return result
 
 
-def _tell(caller: Caller, book: BookDeclaration, database: DeckDatabase, result: ChangeResult | proposal_service.Decision) -> list[str]:
+def _tell(caller: Caller, book: BookDeclaration, database: DeckDatabase, result: ChangeResult | proposal_service.Decision | proposal_service.Withdrawal) -> list[str]:
     """Tell the tabs a write names, except the writing tab itself (it knows). → whom (`to` of each notice)."""
     others = tuple(notice for notice in result.notices if notice_sender.tab_for(notice.to) != caller.tab_id)
     return notice_sender.tell(book.name, database, others)
@@ -561,12 +561,13 @@ async def post_withdraw(request: Request, book: str, proposal: int, body: PostDe
     """The tab that put a proposal forward takes it back."""
     caller = await _serve(request, body.tab)
     declaration, database = await _book(caller, book)
-    taken = await _write(declaration, "", lambda: proposal_service.withdraw(database, caller.writer, proposal, at=body.at))
-    return {"ok": True, "taken": taken}
+    taken = await _write(declaration, judged_text({}, body.note), lambda: proposal_service.withdraw_noted(database, caller.writer, proposal, at=body.at, note=body.note))
+    told = _tell(caller, declaration, database, taken)
+    return {"ok": True, "taken": taken.taken, "told": told}
 
 
 async def _decide(request: Request, book: str, tab: str, said: bool | None, quote: str | None, at: str | None,
-                  entry: int | None, proposal: int) -> dict:
+                  entry: int | None, proposal: int, note: str | None = None) -> dict:
     """Decide a proposal (one `entry` of it, else all) on the operator's words the tab carries: refused as `needs_approval:decide` when the
     write carries none, so a tab never decides on its own word (the proposal may be its own)."""
     caller = await _serve(request, tab)
@@ -577,10 +578,10 @@ async def _decide(request: Request, book: str, tab: str, said: bool | None, quot
 
     def work() -> proposal_service.Decision:
         if entry is None:
-            return proposal_service.decide(database, writer, proposal, at=at, book=declaration.name)
+            return proposal_service.decide(database, writer, proposal, at=at, book=declaration.name, note=note)
         return proposal_service.decide_entry(database, writer, proposal, entry, at=at, book=declaration.name)
 
-    decision = await _write(declaration, judged_text({}, writer.operator_said), work)
+    decision = await _write(declaration, judged_text({}, writer.operator_said, note), work)
     told = _tell(caller, declaration, database, decision)
     return {"ok": True, "settled": decision.settled, "left": decision.left, "told": told}
 
@@ -588,7 +589,7 @@ async def _decide(request: Request, book: str, tab: str, said: bool | None, quot
 @router.post("/deck/proposals/{book}/{proposal}/decide")
 async def post_decide(request: Request, book: str, proposal: int, body: PostDeckProposalsBookProposalDecideRequest) -> dict:
     """A tab decides a whole proposal by what it recommends, on the operator's own words: its rows are confirmed and its changes written, or none is."""
-    return await _decide(request, book, body.tab, body.operator_said, body.operator_quote, body.at, None, proposal)
+    return await _decide(request, book, body.tab, body.operator_said, body.operator_quote, body.at, None, proposal, body.note)
 
 
 @router.post("/deck/proposals/{book}/{proposal}/entries/{entry}/confirm")

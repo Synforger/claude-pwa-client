@@ -120,12 +120,13 @@ export function postOpenProposalConversation({ book, proposal }) {
 }
 
 /**
- * Take a proposal back as the operator (the button of a proposal whose tab is gone): its provisional rows are cancelled and its recorded changes dropped.
- * @param {{ book: string, proposal: number }} bundle
+ * Take a proposal back as the operator (the button in the head of its card): its provisional rows are cancelled and its recorded changes dropped. `note` is the
+ * sentence written with it (left out when empty): the tab that put the proposal forward is told it with the notice.
+ * @param {{ book: string, proposal: number, note?: string }} bundle
  * @returns {Promise<WithdrawResponse>}
  */
-export function postWithdrawProposal({ book, proposal }) {
-  return call(`/deck/operator/proposals/${encodeURIComponent(book)}/${proposal}/withdraw`, postJson({}))
+export function postWithdrawProposal({ book, proposal, note }) {
+  return call(`/deck/operator/proposals/${encodeURIComponent(book)}/${proposal}/withdraw`, postJson(note ? { note } : {}))
 }
 
 /**
@@ -137,12 +138,13 @@ export function postConfirm({ book, id }) {
 }
 
 /**
- * Decide a whole proposal by what it recommends: its rows are made firm and its changes written, or none is.
- * @param {{ book: string, proposal: number }} bundle
+ * Decide a whole proposal by what it recommends: its rows are made firm and its changes written, or none is. `note` is the sentence written with it
+ * (left out when empty): a line of the record of each row, and told to the tab that put the proposal forward.
+ * @param {{ book: string, proposal: number, note?: string }} bundle
  * @returns {Promise<DecideResponse>}
  */
-export function postDecideProposal({ book, proposal }) {
-  return call(`/deck/operator/proposals/${encodeURIComponent(book)}/${proposal}/decide`, postJson({}))
+export function postDecideProposal({ book, proposal, note }) {
+  return call(`/deck/operator/proposals/${encodeURIComponent(book)}/${proposal}/decide`, postJson(note ? { note } : {}))
 }
 
 /**

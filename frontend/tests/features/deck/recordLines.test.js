@@ -53,6 +53,16 @@ describe('the lines of a record', () => {
     ])
   })
 
+  it('say the sentence the operator wrote with a decision of a proposal, as passed or as taken back', () => {
+    const lines = recordLines([
+      line(1, 'noted', { proposal: 'map', decision: 'decided', note: 'keep the legend small' }),
+      line(2, 'noted', { proposal: 'map', decision: 'withdrawn', note: 'the legend comes first' }),
+    ], { t, titleOf })
+    expect(lines.map(({ what }) => what)).toEqual([
+      'deck.sheet_record_noted_decided{"proposal":"map","note":"keep the legend small"}', 'deck.sheet_record_noted_withdrawn{"proposal":"map","note":"the legend comes first"}',
+    ])
+  })
+
   it('put the entries of log.md among the lines of the record by their time, told apart by their source, with what happened, what was decided and the next step as parts', () => {
     const entry = (at, fields) => ({ at, what: null, decided: null, next: null, body: null, ...fields })
     const lines = recordLines([
