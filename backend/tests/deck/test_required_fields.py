@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pytest
 
-from backend.deck.rules.required_fields import entry_value_problems, item_problems
+from backend.deck.rules.required_fields import entry_value_problems, given_parent_problems, item_problems
 from backend.deck.vocabulary import Level, State
 from backend.tests.deck.builders import ACTUALS, ESTIMATES, goal, operator_subtask, project, subtask, task
 
@@ -61,12 +61,26 @@ def test_a_subtask_of_the_operator_needs_a_due_a_recommendation_and_candidates(n
 
 def test_levels_must_sit_under_their_own_parent_level() -> None:
     assert "parent_not_allowed" in item_problems(goal(), goal(id=9))
-    assert "parent_must_be:project_or_goal" in item_problems(task(), task(id=3))
+    assert "parent_must_be:project" in item_problems(task(), task(id=3))
     assert "parent_must_be:task" in item_problems(subtask(), project(id=2))
     assert "parent_must_be:task" in item_problems(subtask(parent_id=None), None)
 
 
-def test_a_task_sits_under_a_project_or_a_goal_or_under_nothing() -> None:
+def test_a_task_is_given_only_a_project_as_its_parent() -> None:
+    assert given_parent_problems(task(), project(id=2)) == []
+    assert given_parent_problems(task(parent_id=None), None) == ["missing_field:parent"]
+    assert given_parent_problems(task(), goal(id=1)) == ["parent_must_be:project"]
+    assert given_parent_problems(task(), task(id=3)) == ["parent_must_be:project"]
+
+
+def test_the_other_levels_are_given_their_parent_as_item_problems_says() -> None:
+    assert given_parent_problems(project(), goal(id=1)) == []
+    assert given_parent_problems(project(parent_id=None), None) == []
+    assert "parent_must_be:goal" in item_problems(project(parent_id=None), None)
+    assert given_parent_problems(subtask(), task(id=3)) == []
+
+
+def test_a_task_made_before_the_parent_was_required_stays_sound_under_a_goal_or_under_nothing() -> None:
     assert item_problems(task(), project(id=2)) == []
     assert item_problems(task(), goal(id=1)) == []
     assert item_problems(task(parent_id=None), None) == []

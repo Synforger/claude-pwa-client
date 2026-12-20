@@ -60,15 +60,19 @@ def test_the_doors_of_the_tabs_answer_this_machine_and_the_operators_doors_not_t
     assert _error(deck_env.client.get("/deck/books", params={"tab": "nobody"})) == (400, "deck_unknown_tab")
 
 
-def test_the_first_call_of_a_tab_makes_no_standing_row_and_a_task_may_stand_under_no_parent(deck_env):
+def test_the_first_call_of_a_tab_makes_no_standing_row_and_a_task_is_refused_without_a_project(deck_env):
     first = deck_env.client.get("/deck/mine", params={"tab": "ses_deck"}).json()
     assert first["items"] == [] and first["tier"] == DECK_TIER_ID
     assert deck_env.client.get("/deck/items", params={"tab": "ses_deck", "state": "all"}).json()["items"] == []
-    alone = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
-        "level": "task", "title": "A task that no goal or project holds", "assignee": "me", "done_condition": "it is done"}})
-    assert alone.status_code == 200 and alone.json()["item"]["parent_id"] is None
-    assert [row["title"] for row in deck_env.client.get("/deck/mine", params={"tab": "ses_deck"}).json()["items"]] == [
-        "A task that no goal or project holds"]
+    fields = {"level": "task", "title": "A task that no project holds", "assignee": "me", "done_condition": "it is done",
+              "start_planned": "2099-12-01", "due": "2099-12-20"}
+    alone = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": fields})
+    assert _error(alone) == (400, "deck_refused") and _codes(alone) == ["missing_field:parent"]
+    assert "本物のプロジェクトを探して" in alone.json()["detail"]["message"]
+    ids = make_tree(deck_env)
+    under_goal = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {**fields, "parent_id": ids["goal"]}})
+    assert _error(under_goal) == (400, "deck_refused") and _codes(under_goal) == ["parent_must_be:project"]
+    assert deck_env.client.get("/deck/items", params={"tab": "ses_deck", "level": "task"}).json()["items"][0]["title"] == "Task"
 
 
 def test_the_door_that_put_a_decision_under_a_standing_task_is_gone(deck_env):

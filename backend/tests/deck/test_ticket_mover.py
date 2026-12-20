@@ -73,8 +73,8 @@ def bare_moving(deck_env, monkeypatch):  # noqa: F811
 
 @pytest.fixture
 def moving(bare_moving):
-    """`bare_moving` in a book that still holds the standing rows of the two tabs' tiers, as a book made before Deck stopped making them does."""
-    for tab in ("ses_client", "ses_deck"):
+    """`bare_moving` in a book that still holds the standing rows of the three tabs' tiers, as a book made before Deck stopped making them does."""
+    for tab in ("ses_client", "ses_deck", "ses_company"):
         caller = caller_of(tab)
         database = database_of(read_declarations().find(default_book_name(caller)))
         legacy_standing.ensure_standing_rows(database, caller.writer, tab_name=standing_name(caller.tier_id), tier_id=caller.tier_id)
@@ -217,12 +217,11 @@ def test_the_move_waits_for_the_task_it_is_given_before_it_reads_the_tickets(mov
     assert order == ["relocated", "moved"]
 
 
-def test_a_book_with_no_standing_rows_gets_its_tickets_as_tasks_with_no_parent_and_leaves_the_question_open(bare_moving):
+def test_a_book_with_no_standing_rows_leaves_its_tickets_open_since_a_task_needs_a_project(bare_moving):
     _start()
     ids, rows = bare_moving.ids, _rows(bare_moving)
-    assert (rows[ids["open"]]["level"], rows[ids["open"]]["parent_id"]) == ("task", None)
-    assert ids["asked"] not in rows and ids["bare"] not in rows
-    assert _status(ids["asked"]) != "closed" and _status(ids["open"]) == "closed"
+    assert rows == {}
+    assert all(_status(ids[name]) != "closed" for name in ("open", "waiting", "asked", "bare"))
 
 
 def test_a_standing_project_and_task_that_were_closed_are_not_a_parent_for_a_ticket(moving):
@@ -237,5 +236,5 @@ def test_a_standing_project_and_task_that_were_closed_are_not_a_parent_for_a_tic
             item_service.move_state(database, HUMAN, row.id, State.CANCELLED, reason="standing rows are closed")
     _start()
     ids, rows = moving.ids, _rows(moving)
-    assert (rows[ids["open"]]["level"], rows[ids["open"]]["parent_id"]) == ("task", None)
-    assert ids["asked"] not in rows and _status(ids["asked"]) != "closed"
+    assert ids["open"] not in rows and ids["asked"] not in rows
+    assert _status(ids["open"]) != "closed" and _status(ids["asked"]) != "closed"
