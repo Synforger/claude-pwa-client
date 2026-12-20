@@ -33,6 +33,15 @@ def _peers(monkeypatch, tmp_path):
     config_mod.get_config.cache_clear()
 
 
+@pytest.fixture(autouse=True)
+def _rerun_mark(monkeypatch, tmp_path):
+    """The platform's rerun mark, in a state folder of the test's own (= never the machine's real one). → its path."""
+    mark = tmp_path / "platform-root" / "state" / "platform" / "update-rerun"
+    mark.parent.mkdir(parents=True)
+    monkeypatch.setattr(kickstart, "rerun_mark_path", lambda: mark)
+    return mark
+
+
 def _from(address: str, **headers) -> TestClient:
     app = FastAPI()
     app.include_router(routes.router)
@@ -62,6 +71,38 @@ def test_the_other_machine_starts_the_update_with_the_one_fixed_command(monkeypa
         answer = client.post(RECEIVING)
     assert (answer.status_code, answer.json()) == (200, {"ok": True, "kicked": True})
     assert commands == [FIXED_COMMAND] and "-k" not in commands[0]
+
+
+def test_the_rerun_mark_is_set_to_now_before_the_start(monkeypatch, _rerun_mark):
+    seen: list[float | None] = []
+
+    def fake_run(command, **_options):
+        seen.append(_rerun_mark.stat().st_mtime if _rerun_mark.exists() else None)
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(kickstart.subprocess, "run", fake_run)
+    _rerun_mark.touch()
+    os.utime(_rerun_mark, (1_000_000, 1_000_000))
+    before = time.time()
+    with _from(PEER_ADDRESS) as client:
+        assert client.post(RECEIVING).status_code == 200
+    assert seen[0] is not None and seen[0] >= before - 1
+
+
+def test_a_missing_mark_is_made(monkeypatch, _rerun_mark):
+    _launchctl(monkeypatch)
+    with _from(PEER_ADDRESS) as client:
+        assert client.post(RECEIVING).status_code == 200
+    assert _rerun_mark.is_file()
+
+
+def test_the_start_goes_when_the_mark_cannot_be_set(monkeypatch, tmp_path):
+    commands = _launchctl(monkeypatch)
+    monkeypatch.setattr(kickstart, "rerun_mark_path", lambda: tmp_path / "no-platform" / "state" / "platform" / "update-rerun")
+    with _from(PEER_ADDRESS) as client:
+        assert client.post(RECEIVING).status_code == 200
+    assert commands == [FIXED_COMMAND]
+    assert not (tmp_path / "no-platform").exists()
 
 
 @pytest.mark.parametrize("sent", [
