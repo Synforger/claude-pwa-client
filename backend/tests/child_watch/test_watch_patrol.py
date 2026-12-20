@@ -20,7 +20,7 @@ from backend.account_fallback.fallback_sensors import TabBreak
 from backend.child_watch.watch_envelope import child_stopped_envelope
 from backend.child_watch.watch_judgement import IDLE, LIMIT
 from backend.sleep.sleep_sensors import record_facts_of
-from backend.tests.async_run import run
+from backend.tests.async_run import run, run_and_settle
 from backend.tests.child_watch.samples import answer_row
 from backend.tests.limit_samples import iso, limit_notice_row, limit_reset_rows, message_row, stopped_mid_turn
 
@@ -266,7 +266,7 @@ def test_the_notice_for_a_parent_that_sleeps_with_no_account_clear_is_kept_in_it
     monkeypatch.setattr(hold_mail, "tab_kind", lambda sid: "a sleeping tab")
     monkeypatch.setattr(hold_mail, "save_sessions_meta", lambda: None)
     monkeypatch.setattr(hold_resume, "no_account_clear", lambda sid: sid == env.parent.id)
-    assert run(patrol.tell_parent(env.child, 123.0, IDLE)) is True
+    assert run_and_settle(patrol.tell_parent(env.child, 123.0, IDLE)) is True      # the hand-over it starts ends with it
     assert len(env.parent.kept_messages) == 1 and "<child-stopped" in env.parent.kept_messages[0]
     assert env.child.stop_told_at == 123.0 and env.sent == []
     assert run(patrol.tell_parent(env.child, 123.0, IDLE)) is False
