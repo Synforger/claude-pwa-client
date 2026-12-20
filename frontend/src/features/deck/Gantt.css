@@ -18,6 +18,8 @@
 .deck-gantt-full .deck-gantt-head { flex: none; justify-content: flex-start; gap: 4px 8px; }
 .deck-gantt-full .deck-gantt-controls { display: flex; align-items: center; gap: 6px; flex: 1 1 100%; min-width: 0; overflow-x: auto; }
 .deck-gantt-full .deck-gantt-controls > *, .deck-gantt-full .deck-gantt-width { flex: none; }
+/* The one row scrolls sideways instead: the widths do not wrap there as they do in the ordinary head. */
+.deck-gantt-full .deck-gantt-width { flex-wrap: nowrap; max-width: none; }
 .deck-gantt-full .deck-gantt-full-toggle { order: -1; min-width: 34px; text-align: center; }
 /* The small row: smaller buttons, so that the width, the zoom and the table fit one row on a phone (what is left over scrolls sideways). */
 .deck-gantt-full .deck-gantt-controls .deck-choice { padding: 3px 7px; font-size: 12px; white-space: nowrap; }
