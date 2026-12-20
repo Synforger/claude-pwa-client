@@ -14,6 +14,7 @@ import { resetDeck } from '../../../src/features/deck/deckState.js'
 import { getSnapshot as getDisplay } from '../../../src/features/deck/displayState.js'
 import { resetFolds } from '../../../src/features/deck/foldState.js'
 import { resetSeats } from '../../../src/features/deck/seatState.js'
+import { resetSort } from '../../../src/features/deck/sortState.js'
 import { LS_DECK_DISPLAY } from '../../../src/_common/constants.js'
 import { setSessions } from '../../../src/state/sessions.js'
 import { ITEMS_RESPONSE, OUTLOOK_RESPONSE, PERSONAL_ITEMS } from './sampleBoard.js'
@@ -35,7 +36,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
-  act(() => { resetBoard(); resetDeck(); resetFolds(); resetSeats(); setSessions([]) })
+  act(() => { resetBoard(); resetDeck(); resetFolds(); resetSeats(); resetSort(); setSessions([]) })
   vi.resetAllMocks()
   vi.unstubAllGlobals()
 })
@@ -92,12 +93,12 @@ describe('the button', () => {
     expect(screen.getByTestId(FACE)).toBeTruthy()
   })
 
-  it('has the checks of what to show, the checklist of what is open at first and the order, with the first values the views had', async () => {
+  it('has the checks of what to show and the checklist of what is open at first, with the first values the views had, and no order on the list (it has its own "Order ▾")', async () => {
     await show()
     openFace()
     expect(['deck-task-closed', 'deck-task-provisional'].map((id) => screen.getByTestId(id).checked)).toEqual([false, false])
     expect(['goal', 'project', 'task', 'standing'].map((kind) => screen.getByTestId(`deck-open-${kind}`).checked)).toEqual([true, true, false, true])
-    expect(screen.getByTestId('deck-task-order').value).toBe('hand')
+    expect(screen.queryByTestId('deck-task-order')).toBeNull()
   })
 })
 
@@ -158,8 +159,7 @@ describe('what is chosen', () => {
     openFace()
     turn('standing')
     press('deck-task-closed')
-    fireEvent.change(screen.getByTestId('deck-task-order'), { target: { value: 'priority' } })
-    expect(JSON.parse(localStorage.getItem(LS_DECK_DISPLAY))).toEqual({ showClosed: true, showProvisional: false, showSubtasks: false, order: 'priority', openLevels: { goal: true, project: true, task: false, standing: false } })
+    expect(JSON.parse(localStorage.getItem(LS_DECK_DISPLAY))).toEqual({ showClosed: true, showProvisional: false, showSubtasks: false, openLevels: { goal: true, project: true, task: false, standing: false } })
     vi.resetModules()
     const again = await import('../../../src/features/deck/displayState.js')
     expect(again.getSnapshot()).toEqual(getDisplay())
@@ -170,9 +170,9 @@ describe('what is chosen', () => {
     localStorage.setItem(LS_DECK_DISPLAY, JSON.stringify({ showClosed: 'yes', order: 'due', openLevels: { goal: false, project: 3 } }))
     vi.resetModules()
     const again = await import('../../../src/features/deck/displayState.js')
-    expect(again.getSnapshot()).toEqual({ showClosed: false, showProvisional: false, showSubtasks: false, order: 'hand', openLevels: { goal: false, project: true, task: false, standing: true } })
+    expect(again.getSnapshot()).toEqual({ showClosed: false, showProvisional: false, showSubtasks: false, openLevels: { goal: false, project: true, task: false, standing: true } })
     localStorage.setItem(LS_DECK_DISPLAY, '{broken')
     vi.resetModules()
-    expect((await import('../../../src/features/deck/displayState.js')).getSnapshot().order).toBe('hand')
+    expect((await import('../../../src/features/deck/displayState.js')).getSnapshot()).toEqual({ showClosed: false, showProvisional: false, showSubtasks: false, openLevels: { goal: true, project: true, task: false, standing: true } })
   })
 })
