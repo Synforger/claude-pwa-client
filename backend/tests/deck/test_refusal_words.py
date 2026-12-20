@@ -23,7 +23,7 @@ def said(*codes: str) -> tuple[int, str]:
 
 @pytest.mark.parametrize("code, words", [
     ("operator_only:confirm_provisional", ["--operator-said", "decide", "確定"]),
-    ("human_answer_required", ["answer", "--operator-said"]),
+    ("human_answer_required", ["answer", "--operator-quote"]),
     ("operator_only:close_goal", ["--proposal", "cancel"]),
     ("not_the_closer:project", ["持ち主", "show"]),
     ("not_the_closer:task", ["担当", "show"]),

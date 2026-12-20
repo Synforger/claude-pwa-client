@@ -83,6 +83,9 @@ def test_only_the_operator_closes_or_cancels_a_goal() -> None:
 def test_a_row_that_needs_a_human_answer_is_done_only_by_a_human_write() -> None:
     row = operator_subtask(needs_human=True)
     assert move(row, State.DONE, tab("alpha", "tab-alpha"), parent=TASK) == ["human_answer_required"]
+    assert move(row, State.DONE, tab("alpha", "tab-alpha").with_operator_said("tidy the notes"), parent=TASK) == ["human_answer_required"]
+    assert move(row, State.DONE, tab("alpha", "tab-alpha").with_operator_said("pay it", quoted=True), parent=TASK) == []
+    assert move(row, State.DONE, tab("alpha", "tab-alpha").with_operator_said("  ", quoted=True), parent=TASK) == ["human_answer_required"]
     assert move(row, State.DONE, HUMAN, parent=TASK) == []
 
 

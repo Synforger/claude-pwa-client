@@ -66,15 +66,21 @@ def test_the_words_of_a_proposal_make_the_calls_of_the_proposal_doors() -> None:
     assert plan("withdraw", "4", "--book", "personal") == ("POST", "/deck/proposals/personal/4/withdraw", {"tab": "ses_a"})
     assert plan("proposals", "--book", "personal") == ("GET", "/deck/proposals?tab=ses_a&book=personal", None)
     assert plan("decide", "4", "--operator-said") == ("POST", "/deck/proposals/{book}/4/decide", {"tab": "ses_a", "operator_said": True})
+    assert plan("answer", "5", "yes", "--operator-quote", "go with it")[2] == {"tab": "ses_a", "answer": "yes", "operator_quote": "go with it"}
     assert plan("decide", "4", "--book", "personal", "--operator-quote", "go with the recommendations") == (
         "POST", "/deck/proposals/personal/4/decide", {"tab": "ses_a", "operator_quote": "go with the recommendations"})
     assert plan("decide", "4", "--entry", "9", "--operator-said") == ("POST", "/deck/proposals/{book}/4/entries/9/confirm", {"tab": "ses_a", "operator_said": True})
+    assert plan("provisional", "5", "personal#6", "--proposal", "back", "--summary", "s", "--reason", "r", "--context", "c", "--operator-quote", "put them back") == (
+        "POST", "/deck/proposals/personal/provisional", {"tab": "ses_a", "item_ids": [5, 6], "proposal": "back", "summary": "s", "reason": "r", "context": "c",
+                                                         "operator_quote": "put them back"})
+    assert plan("provisional", "5", "--proposal", "back", "--operator-said")[1:] == ("/deck/proposals/{book}/provisional", {
+        "tab": "ses_a", "item_ids": [5], "proposal": "back", "operator_said": True})
 
 
 @pytest.mark.parametrize("words", [["add", "task", "T", "--reason", "why"], ["set", "5", "--parent", "7"], ["set", "5", "--reason", "why", "--title", "T"],
                                    ["add", "task", "T", "--proposal", "p", "--operator-said"], ["set", "5", "--title", "T", "--proposal", "p", "--operator-quote", "words"],
                                    ["cancel", "5", "--proposal", "p"], ["withdraw"], ["withdraw", "x"], ["done", "5", "--proposal", "p"],
-                                   ["decide", "4"], ["decide", "--operator-said"], ["decide", "x", "--operator-said"], ["decide", "4", "--entry", "x", "--operator-said"]])
+                                   ["provisional", "5", "--proposal", "p"], ["provisional", "--operator-said"], ["provisional", "x", "--operator-said"], ["decide", "4"], ["decide", "--operator-said"], ["decide", "x", "--operator-said"], ["decide", "4", "--entry", "x", "--operator-said"]])
 def test_a_proposal_is_refused_with_words_that_do_not_fit_it(words, monkeypatch, capsys) -> None:
     monkeypatch.setenv("PWA_SID", "ses_a")
     called: list[str] = []
@@ -466,15 +472,18 @@ def test_a_request_kept_with_add_is_not_changed_and_a_box3_question_is_not_answe
     assert code == 1 and "human_answer_required" in err
 
 
-def test_answer_with_operator_said_asks_the_backend_to_read_the_operators_words(deck_env, monkeypatch, capsys) -> None:
+def test_answer_of_a_row_that_needs_a_human_goes_with_a_quote_of_the_operator_and_not_with_their_last_words(deck_env, monkeypatch, capsys) -> None:
     make_tree(deck_env)
-    monkeypatch.setattr("backend.routes.deck.operator_words_of", lambda tab: "no, keep it")
+    monkeypatch.setattr("backend.routes.deck.operator_words_of", lambda tab: "tidy the notes")
+    monkeypatch.setattr("backend.routes.deck.operator_quote_is_said", lambda tab, quote: quote == "no, keep it")
     call = _through(deck_env, "ses_deck", monkeypatch)
     code, _, err = _run(call, capsys, "ask", "Spend the money?", "--under", _waiting_task(deck_env, call, capsys), "--due", "2099-12-01", "--recommendation", "yes", "--candidates", "yes,no",
                         "--box3")
     assert (code, err) == (0, "")
     (waiting,) = [entry["item"] for entry in deck_env.screen.get("/deck/operator/your-turn").json()["open"]]
     code, _, err = _run(call, capsys, "answer", str(waiting["id"]), "no", "--operator-said")
+    assert code == 1 and "human_answer_required" in err and "--operator-quote" in err
+    code, _, err = _run(call, capsys, "answer", str(waiting["id"]), "no", "--operator-quote", "no, keep it")
     assert (code, err) == (0, "")
     (answered,) = deck_env.screen.get("/deck/operator/your-turn").json()["answered"]
     assert (answered["item"]["answer"], answered["item"]["state"], answered["item"]["needs_human"]) == ("no", "doing", False)
@@ -629,3 +638,23 @@ def test_mine_says_the_bundles_with_no_summary_even_when_no_row_is_held() -> Non
     assert waiting_rows_text({"items": [], "missing_summary": [], "provisional_count": 0}, "担当の行はありません") == "担当の行はありません"
     last = waiting_rows_text({"items": [], "missing_summary": [bundle], "provisional_count": 2}, "x").splitlines()
     assert last[-1].startswith("仮 2 件") and len(last) == 3
+
+
+def test_a_tab_puts_a_row_in_progress_back_to_provisional_and_mine_names_it_until_the_operator_confirms_it_against_the_real_doors(deck_env, monkeypatch, capsys) -> None:
+    call = _through(deck_env, "ses_deck", monkeypatch)
+    ids = make_tree(deck_env)
+    assert _run(call, capsys, "start", str(ids["task"]), "--session", "conv-1")[0] == 0
+    code, out, err = _run(call, capsys, "provisional", str(ids["task"]), "--proposal", "back", "--summary", "s", "--reason", "r", "--context", "c")
+    assert code == 2 and "操作者の言葉" in err
+    monkeypatch.setattr("backend.routes.deck.operator_quote_is_said", lambda tab, quote: quote == "put them all back")
+    code, out, err = _run(call, capsys, "provisional", str(ids["task"]), "--proposal", "back", "--summary", "s", "--reason", "r", "--context", "c",
+                          "--operator-quote", "put them all back")
+    assert (code, err) == (0, "") and out.startswith("仮へ戻しました: 1 件 (束 ")
+    mine = _run(call, capsys, "mine")[1]
+    assert "仮へ戻した進行中の行: personal#" in mine and "Task" in mine and "仮 1 件" in mine
+    code, out, err = _run(call, capsys, "start", str(ids["task"]), "--session", "conv-1")
+    assert code == 1 and "operator_only:confirm_provisional" in err
+    bundle = _run(call, capsys, "proposals")[1].split("/")[1].split()[0]
+    assert _run(call, capsys, "decide", bundle, "--operator-quote", "put them all back")[0] == 0
+    assert "仮へ戻した進行中の行" not in _run(call, capsys, "mine")[1]
+    assert deck_env.client.get(f"/deck/items/personal/{ids['task']}", params={"tab": "ses_deck"}).json()["item"]["state"] == "doing"
