@@ -698,6 +698,10 @@ def __getattr__(name: str) -> Any:  # noqa: PLR0911
         # The name the ids of the tickets this machine opens begin with (`backend/tickets/`).
         named = cfg.get("machine_name")
         return named.strip() if isinstance(named, str) and named.strip() else socket.gethostname().split(".")[0]
+    if name == "MACHINE_DISPLAY_NAME":
+        # The name the operator reads for this machine (`machine_display_name`); `machine_name` itself when none is set (`backend/deck/doors/agent_names.py`).
+        shown = cfg.get("machine_display_name")
+        return shown.strip() if isinstance(shown, str) and shown.strip() else __getattr__("MACHINE_NAME")
     if name == "AGENT_MESSAGE_PEERS":
         return _agent_message_peers(cfg.get("agent_message_peers"))
     if name == "AGENT_MESSAGE_RECEIVERS":

@@ -3141,6 +3141,8 @@ export interface GetAgentMessagesDeckYourTurnResponse {
     })[]
   /** as `GET /deck/operator/your-turn` gives `proposals`, for those books only: what the tabs of this machine put forward, for the other machine's screen to read (it decides none of them) */
   proposals: (Record<string, unknown>)[]
+  /** the name the other machine's screen writes for this machine (`machine_display_name` of the settings, else `machine_name`; a version before this gave none: the screen then writes the machine's name) */
+  machine_display_name?: string
   /** by the id of each agent of this machine's settings: the name the other machine's screen writes for it (a version before this gave none: the screen then says it does not know the agent) */
   agents?: Record<string, string>
 }
@@ -3234,6 +3236,8 @@ export interface GetAgentMessagesDeckItemsResponse {
       obstacles: Record<string, string[]>
       working_children: Record<string, number>
     })[]
+  /** the name the other machine's screen writes for this machine (`machine_display_name` of the settings, else `machine_name`; a version before this gave none: the screen then writes the machine's name) */
+  machine_display_name?: string
   /** by the id of each agent of this machine's settings: the name the other machine's screen writes for it (a version before this gave none: the screen then says it does not know the agent) */
   agents?: Record<string, string>
 }
@@ -3606,10 +3610,14 @@ export interface GetDeckOperatorYourTurnResponse {
     }>
   /** this machine's own name (`machine_name` of the settings), which the screen heads the rows of this machine with when it puts every machine's rows in one list */
   machine: string
+  /** the name the operator reads for this machine (`machine_display_name` of the settings, else `machine_name`): the heading and the tag of this machine's rows are written with it */
+  machine_display_name: string
   /** by the id of each agent of this machine's settings (`agents.<id>`, the first part of a tier id): the name the screen writes for it (`display_name`, the id in capitals when none is set) */
   agents: Record<string, string>
   /** by machine that gave its picture: that machine's table of agent names, as `agents` (an agent id is that machine's own, so a row of that machine is named by this table, never by this machine's) */
   peer_agents: Record<string, Record<string, string>>
+  /** by machine that gave its picture: the name that machine gave for itself (`machine_display_name`); a machine that gave none is left out, and the screen writes its name */
+  peer_machine_names: Record<string, string>
 }
 
 /** GET /deck/operator/changes response */
@@ -3919,10 +3927,14 @@ export interface GetDeckOperatorItemsResponse {
     }>
   /** this machine's own name (`machine_name` of the settings), which the screen heads the rows of this machine with when it puts every machine's rows in one list */
   machine: string
+  /** the name the operator reads for this machine (`machine_display_name` of the settings, else `machine_name`): the heading and the tag of this machine's rows are written with it */
+  machine_display_name: string
   /** by the id of each agent of this machine's settings (`agents.<id>`, the first part of a tier id): the name the screen writes for it (`display_name`, the id in capitals when none is set) */
   agents: Record<string, string>
   /** by machine that gave its picture: that machine's table of agent names, as `agents` (an agent id is that machine's own, so a row of that machine is named by this table, never by this machine's) */
   peer_agents: Record<string, Record<string, string>>
+  /** by machine that gave its picture: the name that machine gave for itself (`machine_display_name`); a machine that gave none is left out, and the screen writes its name */
+  peer_machine_names: Record<string, string>
 }
 
 /** GET /deck/operator/items/{book}/{item}/record response */

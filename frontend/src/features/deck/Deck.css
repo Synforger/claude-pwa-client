@@ -88,6 +88,11 @@
 .deck-split-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-width: 0; }
 .deck-task-bar .deck-split-bar { order: 3; flex: 1 0 100%; }
 .deck-split-choice { flex: 1 1 150px; max-width: 280px; }
+/* The name of a choice is never broken across lines. Wide: the name stands beside its choice. Narrow (a phone): two choices to a line, each with its name on a line of its own over it. */
+.deck-split-choice > span { white-space: nowrap; }
+@media (max-width: 720px) {
+  .deck-split-choice { flex: 1 1 calc(50% - 7px); max-width: none; flex-direction: column; align-items: stretch; gap: 2px; }
+}
 
 /* The outlook band folds to its title. */
 .deck-outlook-fold { display: flex; flex-direction: column; gap: 6px; }

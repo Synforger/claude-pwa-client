@@ -1,6 +1,7 @@
 // The cells at the right of the head of a row of "your turn", in fixed columns (state, due, deadline, counterpart tab, tier, then the way to
 // the conversation), an empty cell where there is no value, so a value keeps its place from row to row. The grid is the row's own.
 
+import { machineLabel } from './agentNames.js'
 import { tierLabel } from './tierId.js'
 
 const FORK_MARK = '⑂'
@@ -22,7 +23,7 @@ function TabCell({ counterpart, t }) {
 }
 
 function TierCell({ row, t }) {
-  const machine = row.machine && <span className="deck-tag deck-tag-machine" title={row.machine} data-testid="deck-row-machine">{row.machine}</span>
+  const machine = row.machine && <span className="deck-tag deck-tag-machine" title={row.machine} data-testid="deck-row-machine">{machineLabel(row.machine)}</span>
   if (row.isOperator) return <>{machine}<span className="deck-tag deck-tag-operator" data-testid="deck-row-tier">{t('deck.assignee_operator')}</span></>
   if (!row.tier) return machine || null
   const label = tierLabel(row.tier, { withAgent: false, machine: row.machine || null })

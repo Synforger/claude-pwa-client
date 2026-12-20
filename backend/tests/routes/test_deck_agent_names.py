@@ -52,3 +52,21 @@ def test_the_doors_the_other_machine_reads_give_the_table_too(machines):
 def test_a_table_the_other_machine_gave_is_read_as_far_as_it_is_well_formed():
     assert agent_names.table_of({"a": " Scout ", "b": "", "c": 3, 4: "x"}) == {"a": "Scout"}
     assert agent_names.table_of(None) == agent_names.table_of(["a"]) == {}
+
+
+def test_a_machine_is_written_by_its_display_name_and_by_its_name_when_it_has_none(machines):
+    make_tree(machines)
+    assert agent_names.machine_display_name() == "home"
+    machines.guard.configure(machine_name="home", machine_display_name="  Home Mac ", agent_message_peers={"company": {"url": PEER_URL, "address": PEER_ADDRESS}})
+    assert agent_names.machine_display_name() == "Home Mac"
+    for door in ("/deck/operator/your-turn", "/deck/operator/items"):
+        answer = machines.screen.get(door).json()
+        # this machine's own name and display name; the other machine (this app again) gives its display name for itself
+        assert answer["machine"] == "home" and answer["machine_display_name"] == "Home Mac"
+        assert answer["peer_machine_names"] == {"company": "Home Mac"}
+    assert machines.other.get(peer_books.PEER_ITEMS_PATH).json()["machine_display_name"] == "Home Mac"
+
+
+def test_a_name_the_other_machine_gave_for_itself_is_read_as_text_and_none_is_left_out():
+    assert agent_names.machine_name_of(" Shed Mac ") == "Shed Mac"
+    assert agent_names.machine_name_of(None) == agent_names.machine_name_of(3) == ""

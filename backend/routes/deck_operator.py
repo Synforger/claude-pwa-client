@@ -17,7 +17,7 @@ from backend._common.errors import raise_error
 from backend._common.local_door import LOCAL_ONLY_MESSAGE, from_this_machine_or_its_screen
 from backend.deck import calendar_door
 from backend.deck.book_declaration import BookDeclaration
-from backend.deck.doors.agent_names import agent_names
+from backend.deck.doors.agent_names import agent_names, machine_display_name
 from backend.deck.doors import actual_fill, answer_door, book_reader, deck_wake, decision_door, notice_sender, peer_books, peer_carry, proposal_conversation, row_conversation, tab_opener
 from backend.deck.doors.changes_view import read_changes
 from backend.deck.doors.caller import OPERATOR_WRITER
@@ -112,8 +112,8 @@ async def get_books(request: Request) -> dict:
 
 
 def _names() -> dict[str, Any]:
-    """This machine's name and its table of agent names, which the screen writes the agents of a tier id by (the other machines' tables are in `peer_agents`)."""
-    return {"machine": _config.MACHINE_NAME, "agents": agent_names()}
+    """This machine's name and the name the operator reads for it, and its table of agent names, which the screen writes the agents of a tier id by (the other machines' tables are in `peer_agents`)."""
+    return {"machine": _config.MACHINE_NAME, "machine_display_name": machine_display_name(), "agents": agent_names()}
 
 
 @router.get("/deck/operator/your-turn")

@@ -11,6 +11,9 @@ let own = {}
 /** @type {Record<string, Record<string, string>>} the other machines', by machine */
 let theirs = {}
 let ownMachine = ''
+let ownMachineShown = ''
+/** @type {Record<string, string>} the names the other machines gave for themselves, by machine */
+let machineShown = {}
 const reported = new Set()
 
 const isRecord = (value) => !!value && typeof value === 'object' && !Array.isArray(value)
@@ -22,6 +25,8 @@ export function takeAgentNames(response) {
   if (isRecord(response.agents)) own = tableOf(response.agents)
   if (isRecord(response.peer_agents)) theirs = Object.fromEntries(Object.entries(response.peer_agents).map(([machine, table]) => [machine, tableOf(table)]))
   if (typeof response.machine === 'string' && response.machine !== '') ownMachine = response.machine
+  if (typeof response.machine_display_name === 'string' && response.machine_display_name.trim() !== '') ownMachineShown = response.machine_display_name.trim()
+  if (isRecord(response.peer_machine_names)) machineShown = tableOf(response.peer_machine_names)
 }
 
 /** Forget every table (a test starts from the same place). */
@@ -29,11 +34,20 @@ export function resetAgentNames() {
   own = {}
   theirs = {}
   ownMachine = ''
+  ownMachineShown = ''
+  machineShown = {}
   reported.clear()
 }
 
-/** This machine's own name, as its settings give it (`machine_name`); empty before the first read. */
-export const ownMachineName = () => ownMachine
+/**
+ * The name the operator reads for a machine: what its settings give it (`machine_display_name`; this machine's own, the other machines' as each gave it), else the machine's name itself
+ * (a version of the other machine that gave none, an answer before this one). No id is turned into a made-up word.
+ * @param {string | null | undefined} machine the machine's name (`machine_name`); none (null) is this machine
+ */
+export function machineLabel(machine) {
+  if (!machine || machine === ownMachine) return ownMachineShown || ownMachine
+  return machineShown[machine] || machine
+}
 
 /** The agents the tables hold, `{ id, name }` for each, this machine's first. */
 export function knownAgents() {

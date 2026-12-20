@@ -4,7 +4,7 @@
 
 import { useMemo } from 'react'
 import { tierChoices } from './rowScope.js'
-import { agentName } from './agentNames.js'
+import { agentName, machineLabel } from './agentNames.js'
 import { ALL, BELOW, COMPANY, HERE, ONLY, PERSONAL, agentChoice, agentChoices, flatBooks, machineChoice, machineNames, parseTierChoice, splitBooks, tierChoiceOf } from './splitScope.js'
 import { useSplit } from './splitState.js'
 import { hasSeveralAgents, isUnder, tierLabel } from './tierId.js'
@@ -43,7 +43,7 @@ export default function SplitBar({ t, testId = 'deck-split' }) {
       <Choice label={t('deck.split_machine')} value={machine} onChange={(value) => choose({ machine: value })} testId={`${testId}-machine`}>
         <option value={ALL}>{t('deck.split_all')}</option>
         <option value={HERE}>{t('deck.split_here')}</option>
-        {names.map((name) => <option key={name} value={name}>{name}</option>)}
+        {names.map((name) => <option key={name} value={name}>{machineLabel(name)}</option>)}
       </Choice>
       <Choice label={t('deck.split_kind')} value={split.kind} onChange={(value) => choose({ kind: value })} testId={`${testId}-kind`}>
         <option value={ALL}>{t('deck.split_all')}</option>

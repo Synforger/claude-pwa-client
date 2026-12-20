@@ -3,6 +3,7 @@
 // parent in the book: brothers that are folded, hidden or left out by the tier keep the places they have. The writes that are not a drag (closing a
 // goal, moving a deadline) open their window here, over the book's list.
 
+import { machineLabel } from './agentNames.js'
 import { useCallback, useMemo } from 'react'
 import { orderAfterDrag, siblingIds } from './boardData.js'
 import { reorderRows } from './boardReader.js'
@@ -54,7 +55,7 @@ export default function BookSection({ book, facts, nodes, today, withAgent, canD
   return (
     <section className="deck-group deck-list-book" data-drag-container data-testid="deck-list-book" data-book={book.name} data-machine={readOnly ? book.machine : undefined}>
       <div className="deck-group-title" data-testid="deck-list-book-name">
-        {readOnly && <span className="deck-tag deck-tag-machine" data-testid="deck-list-machine">{book.machine}</span>}
+        {readOnly && <span className="deck-tag deck-tag-machine" data-testid="deck-list-machine">{machineLabel(book.machine)}</span>}
         {labelOr(t, `deck.book_${book.name}`, book.name)}
       </div>
       <ListContext.Provider value={shared}>

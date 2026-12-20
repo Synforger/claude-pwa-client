@@ -2,6 +2,7 @@
 // old value to its new one, an answer, the proof a row was done with), an entry of its `log.md` (`work_log`) is when and what happened, what was decided and the next step,
 // and the two are told apart by `source`. No screen, no request. Used by `SheetRecord.jsx`.
 
+import { machineLabel } from './agentNames.js'
 import { labelOr } from './labelOr.js'
 import { tierLabel, parseTierId } from './tierId.js'
 
@@ -25,7 +26,7 @@ function writerText(event, t) {
   // The operator who decided on the screen of another machine is written `operator@<machine>` (a decision of a proposal that machine keeps, carried from that screen): the line says which screen
   if (event.writer_kind === 'human') {
     const at = typeof event.writer_id === 'string' ? event.writer_id.indexOf('@') : -1
-    return at > 0 && at < event.writer_id.length - 1 ? t('deck.sheet_writer_human_via', { machine: event.writer_id.slice(at + 1) }) : t('deck.sheet_writer_human')
+    return at > 0 && at < event.writer_id.length - 1 ? t('deck.sheet_writer_human_via', { machine: machineLabel(event.writer_id.slice(at + 1)) }) : t('deck.sheet_writer_human')
   }
   const tier = parseTierId(event.writer_id)
   return tier ? tierLabel(tier, { withAgent: false }) : event.writer_id

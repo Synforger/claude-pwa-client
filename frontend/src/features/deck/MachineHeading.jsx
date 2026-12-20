@@ -1,9 +1,9 @@
 // The heading that sets one machine's rows apart from the other's in a list that holds both: "your turn", the proposals, the list and the kanban put each machine's rows under the
-// machine's name (as its settings name it: `machine_name`) when the machine step of the split is "all" and another machine is named. The gantt and the calendar draw all rows by one rule
+// machine's name (as the operator reads it: `machine_display_name` of its settings, else `machine_name`) when the machine step of the split is "all" and another machine is named. The gantt and the calendar draw all rows by one rule
 // and keep the machine as the tag of a row. No request.
 
 import { useSplit } from './splitState.js'
-import { ownMachineName } from './agentNames.js'
+import { machineLabel } from './agentNames.js'
 import { ALL, machineChoice } from './splitScope.js'
 
 /**
@@ -30,8 +30,8 @@ export function groupByMachine(list, machineOf, order) {
     .filter((group) => group.items.length > 0)
 }
 
-/** @param {{ machine: string | null, t: Function }} props `machine` is the other machine's name, null for this machine (which is named by its own `machine_name`) */
+/** @param {{ machine: string | null, t: Function }} props `machine` is the other machine's name, null for this machine (which is named by its own settings) */
 export default function MachineHeading({ machine, t }) {
-  const name = machine || ownMachineName() || t('deck.split_here')
+  const name = machineLabel(machine) || t('deck.split_here')
   return <h3 className="deck-machine-heading" data-testid="deck-machine-heading" data-machine={machine || ''}>{name}</h3>
 }

@@ -17,6 +17,7 @@ import { confirmBundleEntry, decideBundle, withdrawBundle } from './proposalDeci
 import { countsOf, routeOf } from './proposalTree.js'
 import ProposalNote from './ProposalNote.jsx'
 import ProposalTree from './ProposalTree.jsx'
+import { machineLabel } from './agentNames.js'
 import { parseTierId, tierLabel } from './tierId.js'
 import { errorText } from './YourTurnRow.jsx'
 import { proposalPrefill } from './talkPrefill.js'
@@ -134,7 +135,7 @@ export default function ProposalCard({ bundle, tab, withAgent, bookRows, t }) {
         <span className="deck-proposal-meta">
           {(bundle.summary || loose) && counts && <span data-testid="deck-proposal-counts">{counts}</span>}
           {places.length > 0 && <span data-testid="deck-proposal-route">{t('deck.proposal_route', { places: places.join(' / ') })}</span>}
-          {bundle.machine && <span className="deck-tag deck-tag-machine" title={bundle.machine} data-testid="deck-proposal-machine">{bundle.machine}</span>}
+          {bundle.machine && <span className="deck-tag deck-tag-machine" title={bundle.machine} data-testid="deck-proposal-machine">{machineLabel(bundle.machine)}</span>}
           {who && <span className="deck-tag" title={who} data-testid="deck-proposal-by">{who}</span>}
         </span>
         {bundle.reason && <span className="deck-proposal-reason" data-testid="deck-proposal-reason">{t('deck.proposal_reason_line', { text: bundle.reason })}</span>}

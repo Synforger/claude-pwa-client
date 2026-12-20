@@ -23,7 +23,7 @@ from typing import Any
 
 from backend._common import config as _config
 from backend.peers import peer_health, peer_health_store
-from backend.deck.doors.agent_names import table_of
+from backend.deck.doors.agent_names import machine_name_of, table_of
 from backend.peers.peer_call import PEER_LIST_TIMEOUT_SEC, call_peer
 
 PEER_YOUR_TURN_PATH = "/agent-messages/deck/your-turn"
@@ -46,9 +46,10 @@ class PeerRead:
     down: dict[str, dict] = field(default_factory=dict)
 
     def meta(self) -> dict[str, Any]:
-        """The fields the screen's answer carries about the other machines: who is down and why, and each machine's table of agent names (`agent_names.py`)."""
+        """The fields the screen's answer carries about the other machines: who is down and why, and each machine's table of agent names and the name it gave for itself (`agent_names.py`)."""
         return {"peer_machines": list(self.names), "peer_unreachable": list(self.down), "peer_down": dict(self.down),
-                "peer_agents": {machine: table_of(body.get("agents")) for machine, body in self.answers.items()}}
+                "peer_agents": {machine: table_of(body.get("agents")) for machine, body in self.answers.items()},
+                "peer_machine_names": {machine: shown for machine, body in self.answers.items() if (shown := machine_name_of(body.get("machine_display_name")))}}
 
 
 def down_of(record: dict | None) -> dict:

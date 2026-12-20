@@ -9,6 +9,7 @@ const api = vi.hoisted(() => ({ fetchItems: vi.fn(), fetchOutlook: vi.fn(), fetc
 vi.mock('../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
 
 import TaskSeat from '../../../src/features/deck/TaskSeat.jsx'
+import { machineLabel, resetAgentNames, takeAgentNames } from '../../../src/features/deck/agentNames.js'
 import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetDeck } from '../../../src/features/deck/deckState.js'
 import { resetFolds } from '../../../src/features/deck/foldState.js'
@@ -44,7 +45,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
-  act(() => { resetBoard(); resetDeck(); resetFolds(); resetSeats(); resetSplit(); setSessions([]) })
+  act(() => { resetAgentNames(); resetBoard(); resetDeck(); resetFolds(); resetSeats(); resetSplit(); setSessions([]) })
   vi.resetAllMocks()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
@@ -83,5 +84,24 @@ describe('the names of the agents', () => {
     expect(labels('deck-task-split-agent').join(' ')).not.toMatch(/agent_/)
     expect(labels('deck-task-split-tier').join(' | ')).toMatch(/Helper · Home and below/)
     expect(labels('deck-task-split-tier').join(' | ')).not.toMatch(/agent_/)
+  })
+})
+
+describe('the names of the machines', () => {
+  it('write a machine by the name its settings give it, the other machine by what it gave for itself, and by its name when none was given', () => {
+    takeAgentNames({ machine: 'company', machine_display_name: 'Company Mac', peer_machine_names: { home: 'Home Mac' }, agents: {}, peer_agents: {} })
+    expect(machineLabel(null)).toBe('Company Mac')
+    expect(machineLabel('company')).toBe('Company Mac')
+    expect(machineLabel('home')).toBe('Home Mac')
+    expect(machineLabel('shed')).toBe('shed')
+    // an answer of a version before this one leaves what is known
+    takeAgentNames({ machine: 'company', agents: {} })
+    expect(machineLabel('company')).toBe('Company Mac')
+  })
+
+  it('head each machine\'s rows with that name, and the tag of a row of the other machine too', async () => {
+    api.fetchItems.mockResolvedValue({ ...RESPONSE, machine: 'work', machine_display_name: 'Work Mac', peer_machine_names: { [MACHINE]: 'Shed Mac' } })
+    await show()
+    expect(peerBook().querySelector('[data-testid="deck-list-machine"]').textContent).toBe('Shed Mac')
   })
 })

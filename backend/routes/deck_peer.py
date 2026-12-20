@@ -16,7 +16,7 @@ from fastapi import APIRouter, Body, Request
 from backend._common import config as _config
 from backend._common.errors import raise_error
 from backend.deck.doors import peer_given, peer_take
-from backend.deck.doors.agent_names import agent_names
+from backend.deck.doors.agent_names import agent_names, machine_display_name
 from backend.deck.doors.peer_books import PEER_ITEMS_PATH, PEER_YOUR_TURN_PATH
 from backend.deck.doors.peer_carry import PEER_DECIDE_PATH, PEER_DECIDED_PATH
 from backend.routes.agent_messages import require_peer
@@ -28,14 +28,14 @@ router = APIRouter()
 async def get_peer_your_turn(request: Request) -> dict:
     """The rows that wait for the operator and the answered ones, of the books kept outside every boundary."""
     require_peer(request)
-    return {"ok": True, "machine": _config.MACHINE_NAME, "agents": agent_names(), **await asyncio.to_thread(peer_given.your_turn)}
+    return {"ok": True, "machine": _config.MACHINE_NAME, "machine_display_name": machine_display_name(), "agents": agent_names(), **await asyncio.to_thread(peer_given.your_turn)}
 
 
 @router.get(PEER_ITEMS_PATH)
 async def get_peer_items(request: Request) -> dict:
     """Every row of the books kept outside every boundary, as `GET /deck/operator/items` gives them."""
     require_peer(request)
-    return {"ok": True, "machine": _config.MACHINE_NAME, "agents": agent_names(), **await asyncio.to_thread(peer_given.items)}
+    return {"ok": True, "machine": _config.MACHINE_NAME, "machine_display_name": machine_display_name(), "agents": agent_names(), **await asyncio.to_thread(peer_given.items)}
 
 
 @router.post(PEER_DECIDE_PATH)
