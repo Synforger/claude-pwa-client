@@ -185,8 +185,10 @@ log に INFO を 1 行出します。 境界の外の一覧から出た票 (= �
 | `judge_failed` | 番人が答えなかった (判定が動かない・`ticket_place_unknown`・例外) | いいえ (次の起動で判定し直します) | 番人の設定と log を直します |
 | `no_file`・`changed_meanwhile` | 票の file が無い・判定の間に変わった | いいえ | なし |
 
-覚えた票の一覧は `tabs ticket stays [--json]` で読めます (`GET /tickets/relocate-stays`)。 1 行が `<code>  <票の id>` で、 無い時は
-何も出さず、 標準エラーにそう言います。 `--json` は backend の答え (`stays` は code ごとの票の id、 `judged_at` は覚えた最新の時刻 (epoch 秒)) をそのまま出します。
+覚えた票の一覧は `tabs ticket stays [--json]` で読めます (`GET /tickets/relocate-stays`)。 1 行が `<code>  <票の id>  <状態>` で、 状態は索引の
+`open`・`closed` (索引に行が無い票は `-`) です。 無い時は何も出さず、 標準エラーにそう言います。 `--json` は backend の答え (`stays` は code ごとの
+`{"id", "status"}` の並び (id の順、 `status` は索引に行が無い票で null)、 `judged_at` は覚えた最新の時刻 (epoch 秒)) をそのまま出します。
+閉じた票 (`closed`) は Deck へ移り終えた読むだけの記録なので、 人が決める事が残るのは開いている票だけです。
 
 ## 件を、 読むタブが読めるかの扱い
 

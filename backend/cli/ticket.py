@@ -14,7 +14,8 @@
 
     tabs ticket stays [--json]  the tickets the backend's start left where they are, for a person to decide (= the tickets it moves
                                 at start out of the place outside every boundary, and could not), one line each: the code of the
-                                judgement (`outside_boundary`, `opener_removed`, `place_split`, `not_fit`), two spaces, the id.
+                                judgement (`outside_boundary`, `opener_removed`, `place_split`, `not_fit`), the id and the
+                                ticket's status (`open`, `closed`; `-` when the index has no row of it), two spaces apart.
                                 Nothing is printed when there is none (= the words say so on stderr). --json prints what the
                                 backend answered
 
@@ -206,7 +207,7 @@ def _stays(rest: list[str], call: Call) -> int:
         print(json.dumps(body, ensure_ascii=False, indent=1))
         return 0
     stays = body.get("stays") or {}
-    lines = [f"{code}  {ticket_id}" for code in sorted(stays) for ticket_id in stays[code]]
+    lines = [f"{code}  {entry.get('id')}  {entry.get('status') or '-'}" for code in sorted(stays) for entry in stays[code]]
     if lines:
         print("\n".join(lines))
     else:

@@ -1877,8 +1877,15 @@ endpoints:
         ok:    { type: boolean }
         stays:
           type: object
-          description: "the codes outside_boundary / opener_removed / place_split / not_fit, each with the ids of the tickets left for it (sorted); a code with no ticket is not there"
-          additionalProperties: { type: array, items: { type: string } }
+          description: "the codes outside_boundary / opener_removed / place_split / not_fit, each with the tickets left for it (sorted by id); a code with no ticket is not there. A closed ticket is a record that went to Deck: only an open one leaves something for a person to decide"
+          additionalProperties:
+            type: array
+            items:
+              type: object
+              properties:
+                id:     { type: string }
+                status: { type: string, nullable: true, description: "the ticket's status in the index (open, closed); null when the index has no row of it" }
+              required: [id, status]
         judged_at: { type: number, nullable: true, description: "the time (epoch seconds) of the newest remembered judgement; null when none is remembered" }
       required: [ok, stays, judged_at]
     response_kind: json

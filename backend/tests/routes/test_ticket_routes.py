@@ -173,15 +173,23 @@ def test_held_refuses_a_tab_that_is_not_one_and_a_time_that_is_not_one(client):
     assert client.get("/tickets/held").status_code == 422
 
 
-def test_the_tickets_the_start_left_for_a_person_are_read_from_what_it_remembered_by_code(client, monkeypatch, tmp_path):
+def _row_of_status(status: str | None) -> ticket_index.IndexRow | None:
+    """An index row of a ticket with `status`, None for a ticket the index has no row of."""
+    return None if status is None else ticket_index.IndexRow("outside", "ses_a", "ses_a", status, None)
+
+
+def test_the_tickets_the_start_left_for_a_person_are_read_by_code_with_their_status_in_the_index(client, monkeypatch, tmp_path):
     monkeypatch.setattr(paths, "DATA_DIR", tmp_path / "data")
     assert client.get("/tickets/relocate-stays").json() == {"ok": True, "stays": {}, "judged_at": None}
     key = relocate_memory.Key("sha", "rule", True, "/tier")
     relocate_memory.save({"b-02": relocate_memory.row_of(relocate_memory.OUTSIDE_BOUNDARY, key, 100.0),
                           "a-01": relocate_memory.row_of(relocate_memory.OUTSIDE_BOUNDARY, key, 300.0),
                           "c-03": relocate_memory.row_of(relocate_memory.OPENER_REMOVED, key, 200.0)})
+    monkeypatch.setattr(ticket_index, "get", lambda ticket: _row_of_status({"a-01": "closed", "c-03": "open"}.get(ticket)))
     assert client.get("/tickets/relocate-stays").json() == {
-        "ok": True, "stays": {"outside_boundary": ["a-01", "b-02"], "opener_removed": ["c-03"]}, "judged_at": 300.0}
+        "ok": True, "judged_at": 300.0,
+        "stays": {"outside_boundary": [{"id": "a-01", "status": "closed"}, {"id": "b-02", "status": None}],
+                  "opener_removed": [{"id": "c-03", "status": "open"}]}}
 
 
 def test_the_door_of_the_stays_is_not_taken_for_a_ticket_id_and_reads_nothing_when_the_file_is_broken(client, monkeypatch, tmp_path):
