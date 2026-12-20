@@ -47,7 +47,9 @@ def build_talk_sample(database: DeckDatabase, tabs: list[str]) -> None:
     if len(tabs) >= ASKING_TAB_NUMBER:
         asking = make(OPERATOR_WRITER, level=Level.TASK, parent_id=project, title="席を買う", assignee=TIER, done_condition="買う", due=_day(6))
         question_service.ask_item(database, Writer(WriterKind.TAB, tabs[ASKING_TAB_NUMBER - 1], tier=TIER), asking, question="どの席を買いますか", recommendation="小さい方",
-                                  candidates=("小さい方", "大きい方"), due=_day(2), conclusion="2 つとも入る", needs_human=True)
+                                  candidates=("小さい方", "大きい方"), due=_day(2), conclusion="2 つとも入る", needs_human=True,
+                                  since_last="前に見積もりを見てもらってから、席の値段が出た", now_state="小さい方も大きい方も予算に入る",
+                                  outcomes=("小さい方を買って、足りなければ後で足す", "大きい方を買って、当分は買い足さずに済む"))
 
 
 def main(argv: list[str]) -> int:
