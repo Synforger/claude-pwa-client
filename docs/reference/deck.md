@@ -126,7 +126,7 @@ iPhone の app (`shell/`) が `cpc device notify post` で出す通知は、 Web
 
 **答え** は、 画面の「推奨で決める」・答えの口 (`POST /deck/operator/answer`) と、 タブの `tabs deck answer <タスク> <答え> [--operator-said | --operator-quote <原文>]` が同じ形で書きます。
 `answer` 欄に答えを書き、 `waiting_on`・`wait_condition`・`question_due`・`needs_human` を空にして、 状態を進行中 (`doing`) へ戻し、 訊いたタブへ `answered` を 1 通送ります。
-人にしか答えられない問い (`needs_human`) は、 操作者の画面か、 操作者が答えた発話を `--operator-quote` で引いたタブだけが書けます (`human_answer_required`)。 最後の発話は問いと関係の無い物かもしれないので、 この問いの根拠にはしません。
+人にしか答えられない問い (`needs_human`) は、 操作者の画面か、 操作者が答えた発話を `--operator-quote` で引いたタブだけが書けます (`human_answer_required`)。 最後の発話は問いと関係の無い物かもしれないので、 この問いの根拠にはしません。 人の答えが入る前に `--box3` なしで訊き直しても、 `needs_human` は立ったまま残ります。
 書けるのは操作者、 問いを出したタブ (`counterpart_tab`)、 タスクを持つ段のタブだけです (`not_the_asker`)。 問いを持たないタスクへの答えは `not_asking` です。
 問いと答えは記録 (`events`) の、 欄の行 (`waiting_on`・`wait_condition`・`recommendation`・`candidates`・`conclusion`・`counterpart_tab`・`needs_human`・`question_due`・`answer`) と状態の行に残り、
 操作者の発話を添えて書いた答えの行には、 その発話が `operator_said` として付きます。 タスクが置き場 (`work_path`) を持てば、 `log.md` に `問い: <問い> / 答え: <答え>` の 1 件も足します (応答の `log_written`。 置き場の無いタスクに folder は作りません)。
