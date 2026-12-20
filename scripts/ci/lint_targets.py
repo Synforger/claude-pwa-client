@@ -2,8 +2,9 @@
 
 Used by run_lint.py. flake8's critical checks (syntax errors, undefined names) and ESLint's rules are decided file by
 file, so a pull request needs them only on the files it changes, as the pre-commit hook runs them on the staged files.
-A change to a lint's own configuration, or a run of everything (a push to the base branch, `TEST_SELECT=all`), lints
-every file: that run is what catches a file this skipped.
+A change to a lint's own configuration, or a run of everything (`TEST_SELECT=all`: the night's run and one started by
+hand; a push to the base branch lints only what the push changed, `ci_push_select: diff`), lints every file: that run
+is what catches a file this skipped.
 """
 
 from __future__ import annotations
