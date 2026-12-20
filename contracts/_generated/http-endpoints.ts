@@ -4368,6 +4368,8 @@ export interface PostAgentMessagesRelayedRequest {
   from_session: string
   /** 本文 */
   text: string
+  /** 送り主のタブで人が最後に打った発話 (= 送り手の backend が記録から読んだ物。 任意)。 文字列でない物・空白だけの物・20000 字を超える物は 400 にせず本文だけ届け、 理由 bad_operator_said を返す */
+  operator_said_text?: string
 }
 
 /** POST /agent-messages/relayed response */
@@ -4376,8 +4378,10 @@ export interface PostAgentMessagesRelayedResponse {
   delivered?: boolean
   /** 届け先のタブの id */
   to: string
-  /** 常に false (= 人の発話は機械を跨がない) */
+  /** 届いた発話を封筒に入れたか (= 発話が無い連絡は false) */
   operator_said: boolean
+  /** 発話が届いたのに入れなかった時の理由: bad_operator_said・peer_not_trusted (= 相手の設定 operator_said が false)・peer_unverified (= 相手が問い返しで認めなかった)・receiver_unknown・check_failed・boundary_not_read・refused */
+  operator_said_left_out?: string
   /** 宛先が口座の止める線で止まっていて動ける口座が無いので、 起こさずに預かったか */
   kept?: boolean
 }

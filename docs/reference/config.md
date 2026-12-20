@@ -207,7 +207,8 @@ bring the existing tabs in line. Details: [`account-fallback.md`](account-fallba
   先頭の `~` は home に置き換わる。 命令が 0 以外で終わった時と 30 秒で終わらなかった時は、 新しい会話を開かない
   (= 手での移し替えとフォークは `409 lineage_hook_failed`、 書いた記録は消す。 口座の逃げ先の見回りはタブを
   そのままにして次の回にもう一度試す)。 書かなければ何も走らない。 詳細: [`account-fallback.md`](account-fallback.md)
-- `agent_message_peers` (任意): 連絡を運び合う別の機械の backend (= 名前 → `url` / `address` / `accounts`)。
+- `agent_message_peers` (任意): 連絡を運び合う別の機械の backend (= 名前 → `url` / `address` / `accounts` / `operator_said`。
+  `operator_said` は bool で既定 true、 false にすると、 その相手が運んでくる人の発話を封筒に入れない)。
   書いた時だけ、 宛先 `相手の名前:タブ` で別の機械のタブへ送れる。 詳細: [`agent-messages.md`](agent-messages.md)
 - `remote_run_check` (任意): 別の機械の `tabs remote-run` の命令をこの機械で流す前に、 その命令を判定させる番人のコマンド
   (= 語のリスト。 先頭の `~` は home に置き換わる)。 書かない時は、 どの頼みも断る。 番人が断った時と答えない時 (30 秒)

@@ -274,6 +274,7 @@ POST /agent-messages | backend/tests/routes/test_agent_message_reopen.py | A mes
 POST /agent-messages | backend/tests/routes/test_agent_messages_api_tab.py | A message to an API tab is refused with its own code and nothing is typed.
 POST /agent-messages | backend/tests/routes/test_agent_messages_failures.py | A failed message answers with a code that tells whether it may have arrived.
 POST /agent-messages | backend/tests/routes/test_agent_messages_peer_outbox.py | A message for a sleeping machine is kept and arrives once, in order, when the machine is back.
+POST /agent-messages/relayed | backend/tests/routes/test_agent_messages_peer_receive.py | The operator's words another machine carries are judged again against the receiving tab's conversation, written into the envelope only when they pass and the peer is trusted with them, answered with whether and why not, and then count for a Deck decision of that tab.
 POST /agent-messages | backend/tests/routes/test_agent_messages_stop.py | A stop of the backend ends a delivery, and the sender is told whether anything was typed.
 POST /agent-messages | backend/tests/routes/test_agent_messages_wake.py | A woken tab is typed to only once its screen is ready, and a message it did not take is not reported as arrived.
 agent_message_receivers | backend/tests/message_guards/test_sender_gate.py | A tab configured with named senders refuses all others, saying where to write instead, and nothing is typed or woken.

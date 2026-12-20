@@ -95,3 +95,22 @@ def test_a_delivery_that_raises_forgets_the_id():
     assert ID not in table()
     with seen.delivering(ID) as first:
         assert first is True
+
+
+def test_a_message_that_carried_operator_words_is_remembered_with_whether_they_went_and_why_not():
+    claim("a" * 32)
+    seen.note_words("a" * 32, False, "peer_unverified")
+    complete("a" * 32)
+    assert seen.words_of("a" * 32) == (False, "peer_unverified")
+    claim("b" * 32)
+    seen.note_words("b" * 32, True, None)
+    complete("b" * 32)
+    assert seen.words_of("b" * 32) == (True, None)
+
+
+def test_a_message_that_carried_no_words_and_one_never_seen_say_none_went():
+    claim("c" * 32)
+    complete("c" * 32)
+    assert seen.words_of("c" * 32) == (False, None) and seen.words_of("d" * 32) == (False, None)
+    seen.note_words("d" * 32, True, None)       # no row to write on: nothing is invented
+    assert seen.words_of("d" * 32) == (False, None)

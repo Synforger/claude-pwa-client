@@ -57,8 +57,17 @@ The backend reads that text from the conversation record; the sender cannot writ
 the sender's current work, even when another tab's message was queued into that work afterwards. When the words could
 not go, the body still arrives, and `tabs send` says why in a line after `届きました`: the work began with another
 tab's message; the receiver has not read a boundary this tab has read, whatever the words say; the words hit the
-check; the check could not judge them; the receiver's conversation has not begun; or the receiver is on another
-machine. Copy the operator's words into the body in quotes if they are needed.
+check; the check could not judge them; the receiver's conversation has not begun; the receiver is on another
+machine whose settings do not take this machine's operator words (`peer_not_trusted`); the receiver's machine asked
+this one back and could not confirm the words (`peer_unverified`); or the receiver is on another machine whose backend
+does not take the words at all (`other_machine`). Copy the operator's words into the body in quotes
+if they are needed.
+
+To a tab of another machine the words travel when both backends let them: this machine's check judges them first, with
+the receiver named as `<machine>:<tab>`, so a word of a boundary this tab has read is left out even when the receiver has
+read it too (the receiver's machine asks this one back whether it carried exactly these words for exactly this message, then judges
+them again against its own conversation). A message kept for a machine that is off
+goes with its words (`operator_said_kept`).
 
 If the guard that screens messages stops one, the reason line names what it objected to. Rewrite the body in
 your own words without the quoted material and send again.
@@ -69,8 +78,8 @@ The operator may order a send that reaches people (a chat message, a mail) in an
 call. Then tab A, where the operator is looking, shows the call in a fenced block labelled `send` and the operator
 orders it there with one of their own order phrases. Tab A then sends tab B the message with
 `tabs send <B> <body file> --operator-said`, and B makes the call as shown. The guard reads the order from A's
-conversation, so the call must be the shown one, key for key. One block is spent once, for both tabs together, and
-nothing passes from another machine.
+conversation, so the call must be the shown one, key for key. One block is spent once, for both tabs together. Do
+not carry such an order to a tab of another machine: whether the guard takes words that came across is not decided here.
 
 This carries only the order for a send. The operator's yes does not open a change of the guard's own settings, in any
 tab: ask the tab that owns them. The block format, the order phrases and every condition are the guard's, not this

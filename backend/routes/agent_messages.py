@@ -15,10 +15,13 @@
 相手が同じ id を 2 回受けても 1 回しか打たない (= 送り直しが重なっても二重にならない)。
 
 別の機械から届いた連絡は、 1 行目が別の文になる (= `REMOTE_OPENING`)。 受け取った側の claude と、
-端末の入力を読む外の道具が、 「この機械の外から来た」 を 1 行目だけで見分けられる。 **人の発話は
-機械を跨がない**: `<operator-said>` を書けるのは、 その発話が打たれた機械の backend だけで、 別の機械の
-backend が「人がこう打った」 と言ってきても、 こちらには確かめる手段が無い (= 相手の機械に入られていれば、
-その言葉も作れる)。 送る側は付けず、 受ける側は届いても読まない。
+端末の入力を読む外の道具が、 「この機械の外から来た」 を 1 行目だけで見分けられる。 **人の発話は、
+送る側の backend が送り主の記録から読んで連絡に添え、 受ける側の backend が相手に問い返して確かめ、
+検査し直してから封筒に入れる**: 連絡に添えられた発話は、 それだけではこちらで確かめられない (= 相手の機械のタブが
+受け口へ直に打った連絡も、 この機械のタブが接続元を偽って打った連絡も、 同じ形に見える)。 だから受ける側は、
+相手を信じる設定 (= `agent_message_peers.<名前>.operator_said`。 既定は true) が true の時だけ、 相手の backend に
+その連絡の id で問い返し (`GET /agent-messages/peer-said/<id>`)、 宛先・送り主・本文・発話が全部一致した時だけ、
+同じ機械の発話と同じ検査 (= `agent_message_operator_check`) を宛先の会話に掛け直し、 通った物だけを封筒に入れる。
 
 人が打つ送信口 (= `/pty/{sid}/send`) とは別の口にしてある。 宛先の claude から見ると、 どちらも
 端末に打たれた文として届くので、 区別は本文の 1 行目 (= `OPENING`) でしか付かない。 この口を通った
@@ -51,6 +54,7 @@ backend が止まる合図を受けた時 (= `_internal/stop_signal.py`)、 届�
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import logging
 import os
@@ -94,6 +98,7 @@ from backend.peers.peer_call import (  # noqa: F401 (= re-exported: the tests an
     RELAYED_PATH,
     call_peer,
 )
+from backend.peers import seen_message_ids
 from backend.peers.seen_message_ids import delivering, release
 from backend.routes import e2e_wake
 from backend.terminal import input_ready
@@ -133,6 +138,15 @@ OPERATOR_SAID_BOUNDARY_NOT_READ = "boundary_not_read"
 OPERATOR_SAID_CHECK_FAILED = "check_failed"
 OPERATOR_SAID_RECEIVER_UNKNOWN = "receiver_unknown"
 OPERATOR_SAID_OTHER_MACHINE = "other_machine"
+OPERATOR_SAID_PEER_NOT_TRUSTED = "peer_not_trusted"
+OPERATOR_SAID_PEER_UNVERIFIED = "peer_unverified"
+OPERATOR_SAID_BAD = "bad_operator_said"
+# The longest operator's words a relayed message may carry (= characters). A longer one is `bad_operator_said`.
+OPERATOR_SAID_MAX_CHARS = 20000
+# How long to wait for the sending machine to confirm the words (= it only reads what it wrote down, no check runs).
+PEER_SAID_TIMEOUT_SEC = PEER_LIST_TIMEOUT_SEC
+# The door of the sending machine that says what it carried for a message id: `GET <this>/<message id>`.
+PEER_SAID_PATH = "/agent-messages/peer-said"
 # A check refuses with an exit status alone, so only its line tells a refusal made whatever the words say (= the
 # receiver has not read what the sender has read) from one made because of what they say.
 BOUNDARY_NOT_READ_PHRASE = "what the operator typed in a session that has read inside"
@@ -227,11 +241,11 @@ def envelope(sender_id: str, text: str, operator_said: str | None = None, title:
                      operator_said)
 
 
-def relayed_envelope(peer: str, title: str, session: str, text: str) -> str:
+def relayed_envelope(peer: str, title: str, session: str, text: str, operator_said: str | None = None) -> str:
     """別の機械から届いた連絡の封筒。 1 行目は `REMOTE_OPENING`、 `session` は `<相手の名前>:<送り主の
     タブの id>` (= そのまま返事の宛先に書ける)。 相手の名前はこちらの設定の物で、 届いた中身からは
-    取らない。 人の発話は入れない (= この機械では確かめられない)。"""
-    return _envelope(REMOTE_OPENING, f"{title} @{peer}", f"{peer}:{session}", text)
+    取らない。 `operator_said` は、 `relayed_operator_said` が確かめて通した発話だけ (= 中の封筒の形の文字列は `envelope` と同じく潰す)。"""
+    return _envelope(REMOTE_OPENING, f"{title} @{peer}", f"{peer}:{session}", text, operator_said)
 
 
 def lines_from_the_end(path: Path):
@@ -501,6 +515,67 @@ def peer_of_caller(request: Request) -> tuple[str, dict] | None:
         if host is not None and host == peer["address"]:
             return name, peer
     return None
+
+
+async def relayed_operator_said(relay: RelaySource, to: str, text: str, message_id: str | None,
+                                receiver_id: str) -> tuple[str | None, str | None]:
+    """別の機械が運んできた人の発話 (`relay.operator_said`) と、 封筒に入れられない時の理由。 → (発話, None) か (None, 理由)。
+    発話が無い連絡は (None, None) (= 頼まれていない)。 理由は `bad_operator_said` (= 発話の項目が文字列でない・空白だけ・長すぎる)、
+    `peer_not_trusted` (= 相手の設定 `operator_said` が false)、 `peer_unverified` (= 相手が、 その連絡で自分がその発話を運んだと
+    認めなかった)、 `receiver_unknown` / `check_failed` / `boundary_not_read` / `refused` (= `operator_said_for` と同じ語と同じ検査。
+    検査は宛先の会話を `{session}` にして、 送り主の名前は付けずに流す。 検査が設定に無い機械では通す)。
+
+    順は、 形・設定・問い返し・検査。 問い返しは、 相手の設定の `url` へ `GET /agent-messages/peer-said/<message_id>` を打ち、 答えの
+    宛先・送り主・本文の sha256・発話が届いた物と全部一致した時だけ通す (= 接続元の住所だけでは、 相手の機械のタブが直に
+    打った連絡や、 この機械のタブが接続元を偽って打った連絡と見分けられない)。"""
+    from backend._common.config import AGENT_MESSAGE_OPERATOR_CHECK  # noqa: PLC0415
+    said = relay.operator_said
+    if relay.operator_said_bad:
+        return None, OPERATOR_SAID_BAD
+    if said is None:
+        return None, None
+    if not relay.peer["operator_said"]:
+        return None, OPERATOR_SAID_PEER_NOT_TRUSTED
+    if message_id is None or not await _peer_confirms(relay, to, text, message_id):
+        return None, OPERATOR_SAID_PEER_UNVERIFIED
+    if not AGENT_MESSAGE_OPERATOR_CHECK:
+        return said, None
+    session = await _words_session(receiver_id)
+    if session is None:
+        return None, OPERATOR_SAID_RECEIVER_UNKNOWN
+    status, reason, _hits = await _run_check(AGENT_MESSAGE_OPERATOR_CHECK, said, {"session": session, **_sender_names(None)})
+    if status == 0:
+        return said, None
+    logger.info("agent message: operator's words of a peer left out peer=%s receiver=%s (%s)", relay.peer_name, receiver_id, reason)
+    if status is None or status == CHECK_UNJUDGED_STATUS:
+        return None, OPERATOR_SAID_CHECK_FAILED
+    if BOUNDARY_NOT_READ_PHRASE in reason:
+        return None, OPERATOR_SAID_BOUNDARY_NOT_READ
+    return None, OPERATOR_SAID_REFUSED
+
+
+async def _peer_confirms(relay: RelaySource, to: str, text: str, message_id: str) -> bool:
+    """Whether the sending machine says it carried exactly these words for exactly this message: its answer to `GET
+    /agent-messages/peer-said/<message_id>` names the same receiver (`to`), sender (`from_session`), text (`text_sha256`) and words.
+    No answer, a refusal or a different message is False."""
+    reply = await call_peer(relay.peer_name, relay.peer, f"{PEER_SAID_PATH}/{message_id}", timeout=PEER_SAID_TIMEOUT_SEC)
+    body = reply.body
+    wanted = {"message_id": message_id, "to": to, "from_session": relay.session,
+              "text_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(), "operator_said_text": relay.operator_said}
+    confirmed = reply.status == 200 and all(body.get(key) == value for key, value in wanted.items())
+    if not confirmed:
+        logger.warning("agent message: the words of peer=%s were not confirmed by it message_id=%s status=%s",
+                       relay.peer_name, message_id, reply.status)
+    return confirmed
+
+
+async def _words_session(receiver_id: str) -> str | None:
+    """The `{session}` of the operator check for the receiving tab: its conversation, or `tier-tab:<id>` for one that this message
+    starts (= as `check` names it for the body), None for a tab whose conversation neither exists nor can start."""
+    record = jsonl_path_for_session(receiver_id)
+    if record is not None:
+        return record.stem
+    return f"tier-tab:{receiver_id}" if await _message_starts_claude(receiver_id) else None
 
 
 def tab_needs_wake(tab_id: str) -> bool:
@@ -814,6 +889,8 @@ class RelaySource:
     peer: dict
     title: str
     session: str
+    operator_said: str | None = None      # what the peer says the operator typed (= not taken until `relayed_operator_said`)
+    operator_said_bad: bool = False       # the message carried something as the operator's words that is no usable text
 
 
 def _guard_receiver(to: str, sender: str | None, relay: RelaySource | None) -> str:
@@ -856,7 +933,7 @@ async def deliver_agent_message(to: str, text: str, *, message_id: str | None, s
         if not first:
             if relay is not None:
                 logger.info("agent message peer=%s message_id=%s was delivered already", relay.peer_name, message_id)
-            return {"ok": True, "duplicate": True, "to": receiver_id, "operator_said": False}
+            return {"ok": True, "duplicate": True, "to": receiver_id, **_words_answer(*seen_message_ids.words_of(message_id))}
         with failing_as(NOT_SENT_CODE, NOT_SENT_MESSAGE):
             if not await tab_reachable(receiver_id):
                 raise_error(409, "agent_message_receiver_not_running", "宛先のタブで claude が動いておらず、 起動できません")
@@ -865,28 +942,36 @@ async def deliver_agent_message(to: str, text: str, *, message_id: str | None, s
                 said, left_out = await operator_said_for(sender, receiver_id) if operator_said else (None, None)
                 message = envelope(sender, text, said, await sender_title(sender, receiver_id))
             else:
-                message = relayed_envelope(relay.peer_name, relay.title, relay.session, text)
+                said, left_out = await relayed_operator_said(relay, to, text, message_id, receiver_id)
+                if message_id is not None and (said is not None or left_out is not None):
+                    seen_message_ids.note_words(message_id, said is not None, left_out)
+                message = relayed_envelope(relay.peer_name, relay.title, relay.session, text, said)
         # A relayed message has no sender of this machine to tell when it never arrives (its sender is told by its own machine).
         result = await (deliver_or_keep(receiver_id, message) if relay is not None
                         else deliver_or_keep(receiver_id, message, sender=sender))
     _forget_if_not_delivered(message_id, result)
-    _log_delivered(sender, relay, receiver_id, text, said, result)
+    _log_delivered(sender, relay, receiver_id, text, said, result, left_out)
     count_wake(sender if relay is None else f"{relay.peer_name}:{relay.session}", receiver_id, result)
     if relay is None and hands_work:
         await hand_over_work(sender, receiver_id)
-    answer = {**result, "to": receiver_id, "operator_said": said is not None}
-    return {**answer, "operator_said_left_out": left_out} if left_out is not None else answer
+    return {**result, "to": receiver_id, **_words_answer(said is not None, left_out)}
+
+
+def _words_answer(went: bool, left_out: str | None) -> dict:
+    """The part of an answer that says whether the operator's words went into the envelope, and why not."""
+    return {"operator_said": went, **({"operator_said_left_out": left_out} if left_out is not None else {})}
 
 
 def _log_delivered(sender: str | None, relay: RelaySource | None, receiver_id: str, text: str, said: str | None,
-                   result: dict) -> None:
+                   result: dict, left_out: str | None = None) -> None:
     kept, queued = result.get("kept", False), result.get("queued", False)
     if relay is None:
         logger.info("agent message sender=%s receiver=%s chars=%d operator_said=%s ok=%s kept=%s queued=%s",
                     sender, receiver_id, len(text), said is not None, result.get("ok"), kept, queued)
         return
-    logger.info("agent message peer=%s sender=%s receiver=%s chars=%d operator_said=False ok=%s kept=%s queued=%s",
-                relay.peer_name, relay.session, receiver_id, len(text), result.get("ok"), kept, queued)
+    why = f" left_out={left_out}" if left_out is not None else ""
+    logger.info("agent message peer=%s sender=%s receiver=%s chars=%d operator_said=%s%s ok=%s kept=%s queued=%s",
+                relay.peer_name, relay.session, receiver_id, len(text), said is not None, why, result.get("ok"), kept, queued)
 
 
 async def hand_over_work(sender: str, receiver_id: str) -> None:
@@ -912,8 +997,9 @@ async def post_relayed_agent_message(request: Request, body: dict = Body(...)) -
     """別の機械の backend が、 自分のタブから預かった連絡をこの機械のタブへ届ける。
 
     受けるのは、 `agent_message_peers` に書いた相手の接続元からの呼び出しだけ。 届ける前に、 この機械の
-    検査 (= `agent_message_check`) を本文に掛ける。 届ける封筒の 1 行目は `REMOTE_OPENING` で、 人の発話は
-    入れない (= 相手が何を送ってきても。 上の 4 つ以外の項目は読まない)。
+    検査 (= `agent_message_check`) を本文に掛ける。 届ける封筒の 1 行目は `REMOTE_OPENING`。 人の発話
+    (`operator_said`) は、 相手の設定 `operator_said` が false でなく、 この機械の `agent_message_operator_check` が
+    宛先の会話に対して通し、 相手の backend が問い返しで認めた時だけ封筒に入れる (= 上の 6 つ以外の項目は読まない)。
 
     json:
         to            (str): 宛先のタブの id か名前 (= この機械のタブ)
@@ -923,6 +1009,10 @@ async def post_relayed_agent_message(request: Request, body: dict = Body(...)) -
         message_id    (str): 連絡の id (= 送り手の backend が付ける uuid4 の 32 桁。 無くてもよい: 古い backend の連絡)。
                              同じ id を既に届けていたら、 打たずに `{"ok": true, "duplicate": true}` を返す。 届けている
                              途中なら 409 `agent_message_in_flight` (= 送り手は預かりに残して次の回に送り直す)
+        operator_said_text (str): 送り主のタブで人が最後に打った発話 (= 送り手の backend が記録から読んだ物。 無くてもよい)。
+                             文字列でない物・空白だけの物・20000 字を超える物は、 400 にせず本文だけ届けて理由
+                             `bad_operator_said` を返す。 答えの `operator_said` (bool) が封筒に入れたか、 入れなかった時は
+                             `operator_said_left_out` が理由 (= `peer_not_trusted`・`peer_unverified` ほか)
     """
     peer_name, peer = require_peer(request)
     to, title, session, text = (body.get(k) for k in ("to", "from_title", "from_session", "text"))
@@ -930,8 +1020,12 @@ async def post_relayed_agent_message(request: Request, body: dict = Body(...)) -
     if not all(isinstance(v, str) and v.strip() for v in (to, title, session, text)) or not (
             message_id is None or (isinstance(message_id, str) and MESSAGE_ID_RE.match(message_id))):
         raise_error(400, "agent_message_bad_relay", "相手の機械から届いた連絡の形が正しくありません")
-    return await deliver_agent_message(to, text, message_id=message_id,
-                                       relay=RelaySource(peer_name, peer, title, session))
+    said = body.get("operator_said_text")
+    usable = isinstance(said, str) and bool(said.strip()) and len(said) <= OPERATOR_SAID_MAX_CHARS
+    return await deliver_agent_message(
+        to, text, message_id=message_id,
+        relay=RelaySource(peer_name, peer, title, session, said if usable else None,
+                          operator_said_bad=said is not None and not usable))
 
 
 @router.get(PEER_TABS_PATH)

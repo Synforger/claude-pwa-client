@@ -201,9 +201,10 @@ def _agent_message_peers(raw: Any) -> dict[str, dict[str, Any]]:
     """config の `agent_message_peers` のうち、 形の正しい相手だけを返す (= 1 件の書き損じで全部は消えない)。
 
         {"<名前>": {"url": "https://...", "address": "<その相手からの呼び出しが届く時の接続元>",
-                    "accounts": ["<この相手と連絡してよいタブの account>", ...]}}
+                    "accounts": ["<この相手と連絡してよいタブの account>", ...], "operator_said": true}}
 
-    accounts は省ける (= 省けば全部のタブ)。 url はこちらから送る先、 address は向こうから届いた呼び出しを
+    accounts は省ける (= 省けば全部のタブ)。 operator_said は、 この相手が運んでくる人の発話を (この機械の検査を通した上で)
+    封筒に入れてよいか (= bool。 省けば true)。 url はこちらから送る先、 address は向こうから届いた呼び出しを
     その相手の物と認める接続元 (= 両方が揃って 1 つの相手)。
     """
     peers: dict[str, dict[str, Any]] = {}
@@ -213,13 +214,16 @@ def _agent_message_peers(raw: Any) -> dict[str, dict[str, Any]]:
         if not (isinstance(name, str) and PEER_NAME_RE.match(name) and isinstance(entry, dict)):
             continue
         url, address, accounts = entry.get("url"), entry.get("address"), entry.get("accounts")
+        trusted = entry.get("operator_said", True)
         if not (isinstance(url, str) and url.startswith(("http://", "https://"))):
             continue
         if not (isinstance(address, str) and address.strip()):
             continue
         if accounts is not None and not (isinstance(accounts, list) and all(isinstance(a, str) for a in accounts)):
             continue
-        peers[name] = {"url": url.rstrip("/"), "address": address.strip(), "accounts": accounts}
+        if not isinstance(trusted, bool):
+            continue
+        peers[name] = {"url": url.rstrip("/"), "address": address.strip(), "accounts": accounts, "operator_said": trusted}
     return peers
 
 
