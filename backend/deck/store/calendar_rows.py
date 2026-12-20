@@ -60,6 +60,12 @@ def _json_of(items: tuple) -> str | None:
     return json.dumps([list(item) for item in items], ensure_ascii=False) if items else None
 
 
+def entry_times_of(connection: sqlite3.Connection, entry_id: str) -> tuple[str, str] | None:
+    """The start and the end of the event with this id (the first one when several calendars hold the id), as the calendar gives them; None when no calendar of the book holds it."""
+    row = connection.execute("SELECT starts_at, ends_at FROM calendar_entries WHERE entry_id = ? ORDER BY calendar_id LIMIT 1", (entry_id,)).fetchone()
+    return (row[0], row[1]) if row is not None else None
+
+
 def has_entries(connection: sqlite3.Connection) -> bool:
     return connection.execute("SELECT 1 FROM calendar_entries LIMIT 1").fetchone() is not None
 

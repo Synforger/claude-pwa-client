@@ -25,7 +25,8 @@ class Item:
     with besides its recommendation and conclusion: what happened since the operator last touched it and why it is asked again, how things stand now, and for each
     candidate (in the order of `candidates`) what the operator would see happen if they chose it. `tabs deck ask` writes them and no other write does. `origin` is where the row came
     from, the proof of why it was made: a link to the conversation the operator said it in (Deck writes it for a row made from the operator's words) or the address of the meeting or thread
-    (the tab writes it); `for_whom` is who receives what a project makes. A task and a request that hold neither show the ones of the row above (`rules/why_of.py`)."""
+    (the tab writes it); `for_whom` is who receives what a project makes. `next_check` is the day a waiting row is looked at next (asked when a row enters `waiting`, and when it is past the owner is told);
+    `due_follows` is what the due day was fitted to (`deadline:<row>`, `event:<id>`, `after:<row>` or `operator`, `rules/due_follows.py`): a row with none holds a due day that is only an estimate. A task and a request that hold neither show the ones of the row above (`rules/why_of.py`)."""
 
     id: int | None = None
     level: Level = Level.TASK
@@ -76,6 +77,8 @@ class Item:
     outcomes: tuple[str, ...] = ()
     origin: str | None = None
     for_whom: str | None = None
+    next_check: str | None = None
+    due_follows: str | None = None
 
     def with_changes(self, **changes: Any) -> Item:
         """A copy with the named fields replaced."""
@@ -92,4 +95,4 @@ EDITABLE_FIELDS: frozenset[str] = frozenset(FIELD_NAMES) - {
 }
 ESTIMATE_FIELDS = ("estimate_head_pct", "estimate_children_pct", "estimate_hours")
 ACTUAL_FIELDS = ("actual_head_pct", "actual_children_pct", "actual_hours")
-DATE_FIELDS = ("start_planned", "start_actual", "due", "deadline", "question_due")
+DATE_FIELDS = ("start_planned", "start_actual", "due", "deadline", "question_due", "next_check")

@@ -122,6 +122,12 @@ def done_times_of_all(database: DeckDatabase) -> dict[int, str]:
         return event_log.done_times(connection)
 
 
+def state_times_of_all(database: DeckDatabase) -> dict[int, str]:
+    """The time of the last line of the record that wrote the state of each row (made it or moved it), by id."""
+    with database.reading() as connection:
+        return event_log.state_times(connection)
+
+
 def marks_of_all(database: DeckDatabase, *, today: date | None = None, now: datetime | None = None) -> dict[int, list[Mark]]:
     """The marks of every row that has any, by id. The days a row has been quiet are counted from the last line of its
     record, and the pushes of its due day from the lines that moved it."""

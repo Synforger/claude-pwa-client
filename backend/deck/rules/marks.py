@@ -1,6 +1,6 @@
 """The warnings on a row: started late, a deadline past, a due past with no deadline past, a deadline within 3 days, a due within
 3 days, a due that falls after the nearest deadline above it or after the due of its parent, a due day pushed later again and again (3 times, or 7 days all together), a goal among more than 7 open
-goals, a task open more than 3 days, a size outside the guide, a waiting row that names its condition, a waiting row not touched
+goals, a task open more than 3 days, a size outside the guide, a waiting row that names its condition, a waiting row whose next-check day has passed, a waiting row not touched
 for 5 days, a `someday` row not touched for 14. Pure. A mark is only returned: no write is refused for it. The days are counted
 from the last line of the row's record. Used by `service/read_service.py`.
 """
@@ -14,6 +14,7 @@ from backend.deck.rules.dates import parse_date, parse_time
 from backend.deck.rules.due_slips import DueSlip
 from backend.deck.rules.hand_position import ancestors
 from backend.deck.rules.required_fields import is_blank
+from backend.deck.rules.wait_rules import next_check_has_passed
 from backend.deck.rules.thresholds import (
     DATE_SOON_DAYS, GOAL_DAYS_MAX, GOAL_DAYS_MIN, OPEN_DAYS_MAX, OPEN_GOALS_MAX, PROJECT_DAYS_MAX, PROJECT_DAYS_MIN,
     SOMEDAY_STALE_DAYS, TASK_HOURS_MAX, TASK_HOURS_MIN, WAIT_STALE_DAYS,
@@ -22,7 +23,7 @@ from backend.deck.vocabulary import CLOSED_STATES, Level, Mark, State
 
 # The marks the review shows (the rest are warnings on a row, shown beside it). `DUE_PASSED` is the weaker form of
 # `OVERDUE`: a due is a target day the team set (often copied from the rough date of an outside list), a deadline is a promise.
-REVIEW_MARKS = frozenset({Mark.OVERDUE, Mark.DUE_PASSED, Mark.DEADLINE_SOON, Mark.DATE_SOON, Mark.WAIT_HAS_CONDITION, Mark.WAIT_STALE, Mark.SOMEDAY_STALE})
+REVIEW_MARKS = frozenset({Mark.OVERDUE, Mark.DUE_PASSED, Mark.DEADLINE_SOON, Mark.DATE_SOON, Mark.WAIT_HAS_CONDITION, Mark.WAIT_STALE, Mark.SOMEDAY_STALE, Mark.NEXT_CHECK_PASSED})
 
 
 def marks_of(item: Item, items_by_id: Mapping[int, Item], today: date, now: datetime, last_changed: datetime | None = None,
@@ -58,6 +59,8 @@ def marks_of(item: Item, items_by_id: Mapping[int, Item], today: date, now: date
         marks.append(Mark.SIZE_OFF_GUIDE)
     if item.state is State.WAITING and not is_blank(item.wait_condition):
         marks.append(Mark.WAIT_HAS_CONDITION)
+    if next_check_has_passed(item, today):
+        marks.append(Mark.NEXT_CHECK_PASSED)
     quiet_days = _days_quiet(item, now, last_changed)
     if item.state is State.WAITING and quiet_days >= WAIT_STALE_DAYS:
         marks.append(Mark.WAIT_STALE)
