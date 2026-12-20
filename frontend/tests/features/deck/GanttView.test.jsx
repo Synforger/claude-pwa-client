@@ -340,10 +340,11 @@ describe('the width', () => {
     expect(barOf('Write').getAttribute('data-from')).toBe('24')
   })
 
-  it('stands in a row at the right, above the chart, with the zoom beside it and no heading of its own (the bar of the seat names the view)', async () => {
+  it('stands in a row at the right, above the chart, with the zoom and the full screen beside it and no heading of its own (the bar of the seat names the view)', async () => {
     await show()
     const head = screen.getByTestId('deck-gantt-head')
-    expect([...head.children]).toEqual([screen.getByTestId('deck-gantt-width'), screen.getByTestId('deck-zoom')])
+    expect([...head.children]).toEqual([head.querySelector('.deck-gantt-controls')])
+    expect([...head.querySelector('.deck-gantt-controls').children]).toEqual([screen.getByTestId('deck-gantt-width'), screen.getByTestId('deck-zoom'), screen.getByTestId('deck-gantt-full-toggle')])
     expect(head.nextElementSibling).toBe(screen.getByTestId('deck-gantt-scroll'))
   })
 
@@ -550,5 +551,73 @@ describe('a narrow view (the list 680 px wide or less)', () => {
     const read = (name) => JSON.parse(readFileSync(resolve(import.meta.dirname, `../../../src/i18n/${name}.json`), 'utf8'))
     expect(read('ja')['deck.gantt_table']).toBe('表を出す')
     expect(read('en')['deck.gantt_table']).toBe('Show table')
+  })
+})
+
+describe('the full screen', () => {
+  const pane = () => screen.getByTestId('deck-gantt')
+  const kept = new Map()
+
+  // The device's storage is this map: nothing of the full screen is written to it.
+  beforeEach(() => {
+    kept.clear()
+    vi.stubGlobal('localStorage', { getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, String(value)), removeItem: (key) => kept.delete(key) })
+  })
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  it('is the ordinary screen at first, with the button "Full screen" at the end of the bar', async () => {
+    await show()
+    expect(pane().getAttribute('data-full')).toBeNull()
+    expect(pane().classList.contains('deck-gantt-full')).toBe(false)
+    const toggle = screen.getByTestId('deck-gantt-full-toggle')
+    expect(toggle.getAttribute('aria-pressed')).toBe('false')
+    expect(toggle.textContent).toBe('Full screen')
+  })
+
+  it('stands the chart alone over the screen when pressed, with the width and the zoom still in the bar, and returns when pressed again or by ×', async () => {
+    await show()
+    fireEvent.click(screen.getByTestId('deck-gantt-full-toggle'))
+    expect(pane().getAttribute('data-full')).toBe('true')
+    expect(pane().classList.contains('deck-gantt-full')).toBe(true)
+    const toggle = screen.getByTestId('deck-gantt-full-toggle')
+    expect(toggle.textContent).toBe('×')
+    expect(toggle.getAttribute('aria-label')).toBe('Close full screen')
+    expect(screen.getByTestId('deck-gantt-width')).toBeTruthy()
+    expect(screen.getByTestId('deck-zoom')).toBeTruthy()
+    fireEvent.click(toggle)
+    expect(pane().getAttribute('data-full')).toBeNull()
+    expect(screen.getByTestId('deck-gantt-full-toggle').textContent).toBe('Full screen')
+  })
+
+  it('ends with Escape before the Deck screen\'s own Escape sees it, and is not kept on the device', async () => {
+    const outer = vi.fn()
+    window.addEventListener('keydown', outer)
+    await show()
+    fireEvent.click(screen.getByTestId('deck-gantt-full-toggle'))
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(pane().getAttribute('data-full')).toBeNull()
+    expect(outer).not.toHaveBeenCalled()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(outer).toHaveBeenCalledTimes(1)
+    window.removeEventListener('keydown', outer)
+    fireEvent.click(screen.getByTestId('deck-gantt-full-toggle'))
+    cleanup()
+    await show()
+    expect(pane().getAttribute('data-full')).toBeNull()
+    expect([...kept.keys()].filter((key) => key.includes('full'))).toEqual([])
+  })
+
+  it('fits the chart into the frame it has, with no view over it', async () => {
+    await show()
+    fireEvent.click(screen.getByTestId('deck-gantt-full-toggle'))
+    expect(() => fireEvent.click(screen.getByTestId('deck-zoom-fit'))).not.toThrow()
+  })
+
+  it('has the words of the button in Japanese and English', () => {
+    const read = (name) => JSON.parse(readFileSync(resolve(import.meta.dirname, `../../../src/i18n/${name}.json`), 'utf8'))
+    expect(read('ja')['deck.gantt_full']).toBe('全画面')
+    expect(read('en')['deck.gantt_full']).toBe('Full screen')
+    expect(read('ja')['deck.help_gantt_width_body']).toContain('全画面')
+    expect(read('en')['deck.help_gantt_width_body']).toContain('Full screen')
   })
 })
