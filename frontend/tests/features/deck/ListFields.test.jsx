@@ -15,7 +15,7 @@ import { resetDeck } from '../../../src/features/deck/deckState.js'
 import { resetFolds } from '../../../src/features/deck/foldState.js'
 import { chooseDisplay } from '../../../src/features/deck/displayState.js'
 import { resetSeats } from '../../../src/features/deck/seatState.js'
-import { patchSession, setSessions } from '../../../src/state/sessions.js'
+import { setSessions } from '../../../src/state/sessions.js'
 import { OUTLOOK_RESPONSE, PERSONAL_ITEMS, TODAY, row } from './sampleBoard.js'
 
 const TASK = 5
@@ -23,10 +23,10 @@ const SUBTASK = 12
 
 const withChanges = (changes) => PERSONAL_ITEMS.map((item) => (changes[item.id] ? { ...item, ...changes[item.id] } : item))
 
-function respondWith({ items = PERSONAL_ITEMS, links = [], obstacles = {}, workingChildren = {}, forks = {} } = {}) {
+function respondWith({ items = PERSONAL_ITEMS, links = [], obstacles = {}, workingChildren = {} } = {}) {
   api.fetchItems.mockResolvedValue({
     ok: true, today: TODAY,
-    books: [{ name: 'personal', items, links, health_advice: {}, obstacles, working_children: workingChildren, forks }],
+    books: [{ name: 'personal', items, links, health_advice: {}, obstacles, working_children: workingChildren }],
   })
 }
 
@@ -91,35 +91,6 @@ describe('the lines under a subtask', () => {
     fireEvent.click(foldOf('Tables and rules'))
     expect(textsOf('Write the migration', 'deck-list-working-children')).toEqual(['2 child tabs working'])
     expect(within(rowOf('Where do the books live?')).queryByTestId('deck-list-working-children')).toBeNull()
-  })
-
-  it('shows the fork that holds a question as "⑂ <its name>" under the row, and nothing for a row with none', async () => {
-    respondWith({ forks: { [SUBTASK]: { tab: 'ses_fork', title: 'fork of the books' } } })
-    await show()
-    fireEvent.click(foldOf('Tables and rules'))
-    expect(textsOf('Write the migration', 'deck-list-fork')).toEqual(['⑂ fork of the books'])
-    expect(within(rowOf('Where do the books live?')).queryByTestId('deck-list-fork')).toBeNull()
-    expect(textsOf('Write the migration', 'deck-list-working-children')).toEqual([])
-  })
-
-  it('shows asleep on the fork from the tab\'s row in the list, and takes it off when that row says the tab is awake', async () => {
-    respondWith({ forks: { [SUBTASK]: { tab: 'ses_fork', title: 'fork of the books' } } })
-    act(() => setSessions([{ id: 'ses_fork', asleep: true }]))
-    await show()
-    fireEvent.click(foldOf('Tables and rules'))
-    expect(textsOf('Write the migration', 'deck-list-fork')).toEqual(['⑂ fork of the books asleep'])
-    act(() => patchSession('ses_fork', { asleep: false }))
-    expect(textsOf('Write the migration', 'deck-list-fork')).toEqual(['⑂ fork of the books'])
-    act(() => patchSession('ses_fork', { asleep: true }))
-    expect(textsOf('Write the migration', 'deck-list-fork')).toEqual(['⑂ fork of the books asleep'])
-  })
-
-  it('shows no asleep on a fork whose tab has no row in the list', async () => {
-    respondWith({ forks: { [SUBTASK]: { tab: 'ses_fork', title: 'fork of the books' } } })
-    act(() => setSessions([{ id: 'ses_other', asleep: true }]))
-    await show()
-    fireEvent.click(foldOf('Tables and rules'))
-    expect(textsOf('Write the migration', 'deck-list-fork')).toEqual(['⑂ fork of the books'])
   })
 
   it('folds the subtasks at first, and a row drawn when opened has no name tag of its own', async () => {

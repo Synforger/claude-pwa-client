@@ -41,7 +41,7 @@ export const ITEMS_WITH_PEER = {
   machines: [{
     machine: MACHINE,
     books: [{
-      name: 'personal', machine: MACHINE, forks: {}, links: [], health_advice: {}, obstacles: {}, working_children: {},
+      name: 'personal', machine: MACHINE, links: [], health_advice: {}, obstacles: {}, working_children: {},
       items: [
         peerRow(501, 'goal', null, 1, 'Home goal'),
         peerRow(502, 'project', 501, 1, 'Home project', { owner: TIER_DECK }),

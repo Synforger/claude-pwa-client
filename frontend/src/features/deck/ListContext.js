@@ -12,7 +12,6 @@ import { createContext, useContext } from 'react'
  * @property {Record<string, string>} advice `health_advice` of the book
  * @property {Record<string, string[]>} obstacles the titles of the late tasks under a goal or a project, by row id
  * @property {Record<string, number>} workingChildren by the id of a subtask: how many child tabs that took it up are working now
- * @property {Record<string, { tab: string, title: string }>} forks by the id of a question of the operator's: the fork that holds it
  * @property {object} handlers the handlers of a drag handle
  * @property {boolean} canDrag a row can be dragged (only while the list is in the hand's order)
  * @property {boolean} readOnly the book is another machine's: it is read here, so its rows have no handle and no write

@@ -1,8 +1,6 @@
 // The lines under the title of a row of the list: what the task does next, how many of its subtasks are done, who it waits for, the child
 // tabs that work on a subtask, the fork that holds a question of the operator's, why a row was cancelled, and for a goal or a project the late tasks under it. Each draws nothing when the row has none.
 
-import { useSyncExternalStore } from 'react'
-import { subscribe as subscribeSessions, getSnapshot as getSessionsSnapshot } from '../../state/sessions.js'
 import { isClosed } from './boardData.js'
 import { holderText } from './holderLabel.js'
 import { useListBook } from './ListContext.js'
@@ -47,20 +45,6 @@ export function WorkingChildren({ item }) {
   const count = workingChildren[String(item.id)] || 0
   if (count === 0) return null
   return <div className="deck-task-note" data-testid="deck-list-working-children">{t('deck.list_working_children', { count })}</div>
-}
-
-/** The fork that holds a question of the operator's (made when its tab had something else on hand): "⑂ <its name>", indented under the row, with "asleep" while the list's row of the fork's tab says it sleeps. A fork whose tab has no row in the list shows no "asleep". */
-export function ForkLine({ item }) {
-  const { t, forks } = useListBook()
-  const { sessions } = useSyncExternalStore(subscribeSessions, getSessionsSnapshot)
-  const fork = forks[String(item.id)]
-  if (!fork) return null
-  const asleep = sessions.some((session) => session.id === fork.tab && session.asleep)
-  return (
-    <div className="deck-task-note deck-fork-note" data-testid="deck-list-fork">
-      {t('deck.list_fork', { title: fork.title })}{asleep ? <span className="deck-fork-asleep"> {t('deck.list_fork_asleep')}</span> : null}
-    </div>
-  )
 }
 
 /** Why a row was cancelled, under the cancelled row. */

@@ -75,16 +75,9 @@ async def backup_loop(book_files: BookFiles = declared_book_files, interval_sec:
 
 
 async def resend_owed_notices() -> int:
-    """Send again the notices owed in every declared book, then look after the forks (the mouths are loaded here, when they are
-    first needed). → how many notices were delivered."""
-    from backend.deck.doors.fork_patrol import look_after_forks  # noqa: PLC0415
+    """Send again the notices owed in every declared book (the mouth is loaded here, when first needed). → how many notices were delivered."""
     from backend.deck.doors.notice_sender import resend_owed  # noqa: PLC0415
-    delivered = await resend_owed()
-    try:
-        await look_after_forks()
-    except Exception:  # noqa: BLE001 (a fork that cannot be looked after is tried again at the next look)
-        logger.exception("deck fork patrol failed")
-    return delivered
+    return await resend_owed()
 
 
 async def look_in_declared_books() -> int:

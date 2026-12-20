@@ -76,8 +76,6 @@ class Backend:
         self.peers: list[dict] | None = None
         # 子のタブの id → 区切りから外している理由 (= `GET /sessions/{親}/children`)。 無い子は区切りに居る (= [])
         self.holds: dict[str, list[str] | None] = {}
-        # `GET /deck/items/<帳面>/<行>` の行の状態 ((帳面, 行) → 状態)。 無い行は帳面から消えた行 (= 404 `deck_not_found`)
-        self.deck_rows: dict[tuple[str, int], str] = {}
         # called when a message arrives, before the answer (= what a test looks at while the sender waits)
         self.on_send = None
         backend = self
@@ -107,13 +105,6 @@ class Backend:
                     return self.reply(200, {"children": [
                         {"id": t["id"], "blocked_by": backend.holds.get(t["id"], [])}
                         for t in backend.tabs if t.get("child") and t.get("parent_id") == parent]})
-                if method == "GET" and self.path.startswith("/deck/items/"):
-                    if backend.answers.get("deck", 200) != 200:
-                        return self.reply(backend.answers["deck"], {"detail": {"code": "deck_local_only", "message": "no"}})
-                    book, row = self.path.split("?")[0].split("/")[3:5]
-                    if (book, int(row)) not in backend.deck_rows:
-                        return self.reply(404, {"detail": {"code": "deck_not_found", "message": "その行はありません"}})
-                    return self.reply(200, {"ok": True, "item": {"state": backend.deck_rows[(book, int(row))]}})
                 if method == "GET" and self.path.startswith("/page-url?"):
                     if backend.answers.get("page-url", 200) != 200:
                         return self.reply(backend.answers["page-url"], {"detail": {

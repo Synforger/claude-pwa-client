@@ -1,9 +1,6 @@
 """`tabs` opens a child tab, lists the children, reports, closes, sleeps and renames them."""
-import importlib.util
 
-import pytest
-
-from backend.tests.cli.tabs_harness import TABS, backend, family, lines_by_tab, running_claude, tabs  # noqa: F401 (= the fixtures)
+from backend.tests.cli.tabs_harness import backend, family, lines_by_tab, running_claude, tabs  # noqa: F401 (= the fixtures)
 
 
 # --- 子のタブを立てる -------------------------------------------------------------------
@@ -221,61 +218,10 @@ def test_close_closes_only_my_finished_children_unless_forced(family):
     assert family.run("close", "ses_a", "--force") == 0 and family.backend.called("DELETE", "/sessions/ses_a")
 
 
-def test_a_deck_fork_mark_is_split_as_the_backend_splits_it():
-    from backend.deck.doors import fork_patrol, refusal
-    from backend.deck.vocabulary import CLOSED_STATES
-    spec = importlib.util.spec_from_file_location("tabs_cli", TABS)
-    tabs_cli = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(tabs_cli)
-    for mark in ("personal:116", "a:b:7", "personal:", ":7", "personal", "personal:x", "book:3"):
-        assert tabs_cli.split_fork_mark(mark) == fork_patrol.split_fork_mark(mark), mark
-    assert set(tabs_cli.CLOSED_ROW_STATES) == {state.value for state in CLOSED_STATES}
-    assert tabs_cli.ROW_GONE_CODE == refusal._NOT_FOUND["not_found"]
-
-
-@pytest.fixture
-def forks(family):
-    """Forks of this tab, each holding one row of the book `personal`: 11 done, 12 cancelled, 13 doing, 14 gone from the book.
-    `ses_fork` has no mark (= not made by Deck); `ses_other_fork` is another tab's."""
-    family.backend.tabs += [
-        {"id": f"ses_fork_{row}", "title": "fork", "child": False, "parent_id": "ses_parent", "deck_fork": f"personal:{row}"}
-        for row in (11, 12, 13, 14)]
-    family.backend.tabs.append({"id": "ses_other_fork", "title": "fork", "child": False, "parent_id": "ses_someone",
-                                "deck_fork": "personal:11"})
+def test_close_refuses_a_tab_that_is_not_a_child_of_this_tab(family):
     family.backend.tabs.append({"id": "ses_fork", "title": "fork", "child": False, "parent_id": "ses_parent"})
-    family.backend.deck_rows = {("personal", 11): "done", ("personal", 12): "cancelled", ("personal", 13): "doing"}
-    return family
-
-
-def test_close_closes_a_deck_fork_whose_row_is_closed_or_gone(forks):
-    for fork in ("ses_fork_11", "ses_fork_12", "ses_fork_14"):
-        assert forks.run("close", fork) == 0 and forks.backend.called("DELETE", f"/sessions/{fork}"), fork
-    assert forks.run("close", "ses_fork_11") == 0 and "(fork: 行 personal#11 done)" in forks.out
-
-
-def test_close_refuses_a_deck_fork_whose_row_is_open_unless_forced(forks):
-    assert forks.run("close", "ses_fork_13") == 1
-    assert "personal#13" in forks.err and "答えを受け取ってから閉じるか、 --force" in forks.err
-    assert forks.backend.called("DELETE", "/sessions/ses_fork_13") == []
-    assert forks.run("close", "ses_fork_13", "--force") == 0 and forks.backend.called("DELETE", "/sessions/ses_fork_13")
-
-
-def test_close_keeps_a_deck_fork_whose_row_cannot_be_read_unless_forced(forks):
-    forks.backend.answers["deck"] = 403
-    assert forks.run("close", "ses_fork_11") == 1 and "personal#11" in forks.err and "--force" in forks.err
-    assert forks.backend.called("DELETE", "/sessions/ses_fork_11") == []
-    assert forks.run("close", "ses_fork_11", "--force") == 0 and forks.backend.called("DELETE", "/sessions/ses_fork_11")
-
-
-def test_close_refuses_the_fork_of_another_tab_and_a_tab_that_is_neither_a_child_nor_a_deck_fork(forks):
-    for tab in ("ses_other_fork", "ses_fork"):
-        assert forks.run("close", tab, "--force") == 1 and "このタブが立てた子ではありません" in forks.err, tab
-        assert forks.backend.called("DELETE", f"/sessions/{tab}") == []
-
-
-def test_close_still_holds_a_working_child_when_the_tab_also_has_forks(forks):
-    assert forks.run("close", "ses_a") == 1 and "まだ作業中" in forks.err
-    assert forks.run("close", "ses_b") == 0 and "(完了)" in forks.out
+    assert family.run("close", "ses_fork", "--force") == 1 and "このタブが立てた子ではありません" in family.err
+    assert family.backend.called("DELETE", "/sessions/ses_fork") == []
 
 
 def test_sleep_puts_only_my_own_children_to_sleep(family):

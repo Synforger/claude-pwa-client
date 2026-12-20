@@ -171,7 +171,7 @@ async def post_open_tab(request: Request, tab: str) -> dict:
 
 @router.post("/deck/operator/items/{book}/{item}/conversation")
 async def post_open_row_conversation(request: Request, book: str, item: int) -> dict:
-    """Open the conversation a row is talked about in, so that the screen moves to it: the row's own tab (or fork) as the door of a
+    """Open the conversation a row is talked about in, so that the screen moves to it: the row's own tab as the door of a
     tab opens it, and for a row whose tab is gone or that has none, the tab of the tier that holds the row, which takes the row
     over (`taken_over`). `deck_no_conversation` (409) only when this machine has no tab, no tier above and no agent of the book to hold it."""
     _from_the_operators_screen(request)

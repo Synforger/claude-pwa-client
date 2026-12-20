@@ -215,7 +215,7 @@ async def open_fork(session_id: str, from_uuid: str | None, *, title: str | None
     """Open a fork of a tab's conversation: the conversation up to `from_uuid` (up to its latest finished turn when that is
     `None`) written as a new claude session, and a new tab under the tab that resumes it, started at once unless `start` is false (the
     caller starts it later). The tab and its conversation are not touched. `title` names the fork (the tab's title and `fork` when left
-    out). Used by the fork route. Deck made forks with it until it stopped (`deck/doors/fork_patrol.py` looks after the ones left)."""
+    out). Used by the fork route."""
     parent = sessions_meta[session_id]
     new_claude_id = (await asyncio.to_thread(write_lineage, session_id, from_uuid, None)).claude_id
 

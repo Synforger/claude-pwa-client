@@ -1,6 +1,5 @@
 """Finds the conversation a row of the operator's is talked about in when the operator presses "to the conversation", the one door of
-that press. No fork is made: the conversation is the tab that asked the question when it is there (a sleeping one is woken; a fork Deck made before it
-stopped making them is the row's tab too and is opened the same way), else the tab of the tier that holds the row (the tier of the task the row is under,
+that press. No fork is made: the conversation is the tab that asked the question when it is there (a sleeping one is woken), else the tab of the tier that holds the row (the tier of the task the row is under,
 else the row's owner), which is opened as `tabs open` opens a tier tab when it was closed. The tab that asked the question is left to its work: the screen only
 moves to it, and the operator reads what the row says on the card above and in `tabs deck show` / `tabs deck record`, which the tab reads when the operator comes. When the row is an open question (a task that waits on the operator, or a request made for them) and its
 tab is gone, the tier tab takes the row over (it becomes the row's counterpart and is told which row the operator comes about, `NoticeKind.ASKING`); a row that is no open question (answered, done or

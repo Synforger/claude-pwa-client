@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 
 #: The fields of a tab's record that come back with it. What belongs to the claude that ran (a sleep, kept messages, the
 #: account moves and holds) does not: the tab starts again with none.
-RESTORED_FIELDS = ("notify_mode", "created_at", "list_in_other", "landed_at", "deck_fork", "top_page_sha")
+RESTORED_FIELDS = ("notify_mode", "created_at", "list_in_other", "landed_at", "top_page_sha")
 
 
 def records_of(tab_ids: list[str]) -> list[dict]:
