@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { DeckApiError } from './deckApi.js'
 import { labelOr } from './labelOr.js'
 import { postRowMessage } from './sheetSend.js'
+import './Sheet.css'
 
 /** @param {{ item: { book: string, id: number }, t: Function, testId: string }} props `testId` is the head of the names the parts take for the tests (`<testId>-input`, `-send`, `-sent`, `-failed`) */
 export default function RowSend({ item, t, testId }) {
