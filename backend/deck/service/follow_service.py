@@ -22,6 +22,8 @@ from backend.deck.vocabulary import CLOSED_STATES, OPERATOR, Level, State
 
 # How a question that is not in the form the operator reads stands in the line that names it.
 QUESTION_WHERE = "問い"
+# An open standing row (one with a `permanent_key`): Deck no longer makes them, and one left open is closed by its holder once nothing open is left below it.
+STANDING_OPEN = "standing_row_open"
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,7 +55,8 @@ def holder_of(item: Item) -> str:
 
 def rows_off_the_rules(database: DeckDatabase) -> list[OffRule]:
     """Every open or provisional row, and every live entry of a change or a cancel, that the rules would refuse now. A row put back to provisional is left out
-    (it is held as the row it was), and so is a standing row (Deck makes it)."""
+    (it is held as the row it was). A standing row left open is off the rules as a whole (`STANDING_OPEN`, told to its holder; one with no holder, a goal,
+    is closed by the operator once the rows below are), whatever its fields."""
     found: list[OffRule] = []
     with database.reading() as connection:
         items = {item.id: item for item in item_rows.list_all(connection)}
@@ -62,7 +65,11 @@ def rows_off_the_rules(database: DeckDatabase) -> list[OffRule]:
         backed = proposal_rows.live_back_marks(connection)
         said_by = {entry.item_id: bundles[entry.proposal_id] for entry in entries if entry.kind is EntryKind.ADD and entry.settled_at is None and entry.proposal_id in bundles}
         for item in items.values():
-            if item.state in CLOSED_STATES or item.permanent_key is not None or item.id in backed:
+            if item.state in CLOSED_STATES or item.id in backed:
+                continue
+            if item.permanent_key is not None:
+                if holder := holder_of(item):
+                    found.append(OffRule(item, (STANDING_OPEN,), holder, holder))
                 continue
             if holds_asked_question(item) and (asked := _question_form_codes(item)):
                 found.append(OffRule(item, tuple(asked), item.counterpart_tab or holder_of(item), holder_of(item), QUESTION_WHERE))
