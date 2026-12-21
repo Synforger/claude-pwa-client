@@ -2352,6 +2352,9 @@ endpoints:
               marks:                 { type: array, items: { type: string }, description: "the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed" }
               rank:                  { type: integer, nullable: true, description: "the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row)" }
               done_at:               { type: string, nullable: true, description: "when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done" }
+              derived_state:         { type: string, nullable: true, enum: [todo, doing, done_ready], description: "only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read" }
+              progress:              { type: object, nullable: true, description: "only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read", properties: { done: { type: integer }, total: { type: integer }, doing: { type: integer }, waiting: { type: integer }, todo: { type: integer }, estimate_pct: { type: number, nullable: true }, actual_pct: { type: number, nullable: true } } }
+              situation:             { type: object, nullable: true, description: "only a project and a milestone: how it is going, judged and never set by hand; `level` is `late` when an open row (itself included) is past its due day or deadline, `at_risk` when its end day is 3 days away or less while rows under it are open, when a waiting row's next-check day has passed, or when what is left of the estimate in hours does not fit in the days to its end day (8 hours a day), else `on_track`; `why` is a sentence for each reason, empty for `on_track`; null for any other level; only on the rows of a book read", properties: { level: { type: string, enum: [on_track, at_risk, late] }, why: { type: array, items: { type: string } } } }
               machine:               { type: string, description: "only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none)" }
               open_url:              { type: string, description: "only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for \"open there\"" }
               talk_url:              { type: string, description: "only with `machine`: the page that takes the operator to the row's conversation in the other machine's client (`<url>/?deck=talk&book=<book>&id=<id>&title=<title>`), which the screen opens for \"Talk ›\"; that client asks its own backend which tab holds the row" }
@@ -3755,6 +3758,29 @@ endpoints:
     invariants:
       - "a row that is not in the book is 404 deck_not_found; a book that is not declared is 404 deck_unknown_book"
       - "lines are only ever added, so a line read once does not change"
+    implementation: backend/routes/deck_operator.py
+
+  - method: GET
+    path: /deck/operator/items/{book}/{item}/timeline
+    description: "the timeline of the page of a row, newest first: each row that is done in the row and under it (under a milestone: in the projects tied to it and under them) at the time the record moved it into done, each decision written in the work done on those rows (`tabs deck log --decided`), and each answer the operator gave to a question of those rows; all times in Japan time (`+09:00`)"
+    response:
+      type: array
+      items:
+        type: object
+        properties:
+          at:      { type: string, description: "an ISO 8601 time with the offset `+09:00`" }
+          kind:    { type: string, enum: [done, decided, answered], description: "`done`: the row was closed (`line` is the first paragraph of its proof of done, up to the first blank line), `decided`: a decision written in the work done on the row, `answered`: the operator answered a question of the row (`line` is the answer)" }
+          item_id: { type: integer, description: "the row the entry is of" }
+          title:   { type: string, description: "the title of that row" }
+          line:    { type: string }
+          refs:    { type: array, items: { type: string }, description: "for `done`: the lines of the proof after its first blank line, each a reference to what was made (a pull request, a commit, a path, a command); empty for the other kinds" }
+        required: [at, kind, item_id, title, line, refs]
+    response_kind: json
+    auth: tailnet
+    caller: operator
+    invariants:
+      - "a row that is not in the book is 404 deck_not_found; a book that is not declared is 404 deck_unknown_book"
+      - "entries are newest first by `at`; a row never appears as `done` twice (the time is that of the last move into done)"
     implementation: backend/routes/deck_operator.py
 
   - method: GET

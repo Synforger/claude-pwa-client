@@ -1636,6 +1636,17 @@ class GetDeckOperatorItemsBookItemRecordResponse(BaseModel):
     notes: list[dict[str, Any]]  # the entries of the work done on the row (`tabs deck log`), newest first: a line of the record each, written whether the row has a folder or not (a row with a folder also has them in its `log.md`)
 
 
+class GetDeckOperatorItemsBookItemTimelineResponseItem(BaseModel):
+    """GET /deck/operator/items/{book}/{item}/timeline response[i]"""
+    model_config = ConfigDict(extra="forbid")
+    at: str  # an ISO 8601 time with the offset `+09:00`
+    kind: Literal["done", "decided", "answered"]  # `done`: the row was closed (`line` is the first paragraph of its proof of done, up to the first blank line), `decided`: a decision written in the work done on the row, `answered`: the operator answered a question of the row (`line` is the answer)
+    item_id: int  # the row the entry is of
+    title: str  # the title of that row
+    line: str
+    refs: list[str]  # for `done`: the lines of the proof after its first blank line, each a reference to what was made (a pull request, a commit, a path, a command); empty for the other kinds
+
+
 class GetDeckOperatorOutlookResponse(BaseModel):
     """GET /deck/operator/outlook response"""
     model_config = ConfigDict(extra="forbid")
@@ -2331,6 +2342,7 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "POST", "/deck/operator/changes/seen"): "operator",
     ("main", "GET", "/deck/operator/items"): "operator",
     ("main", "GET", "/deck/operator/items/{book}/{item}/record"): "operator",
+    ("main", "GET", "/deck/operator/items/{book}/{item}/timeline"): "operator",
     ("main", "GET", "/deck/operator/outlook"): "operator",
     ("main", "GET", "/deck/operator/calendar"): "operator",
     ("main", "POST", "/deck/operator/answer"): "operator",
