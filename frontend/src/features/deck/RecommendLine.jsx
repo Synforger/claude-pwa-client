@@ -8,7 +8,7 @@ export default function RecommendLine({ text, t }) {
   const [open, setOpen] = useState(false)
   return (
     <span className={`deck-turn-line deck-turn-recommend${open ? ' deck-turn-recommend-open' : ''}`}>
-      <button type="button" className="deck-turn-recommend-button" aria-expanded={open} title={t(open ? 'deck.turn_recommend_shut' : 'deck.turn_recommend_open')} onClick={(event) => { event.stopPropagation(); setOpen((was) => !was) }} data-testid="deck-row-recommend">
+      <button type="button" className="deck-turn-recommend-button" aria-expanded={open} title={t(open ? 'deck.turn_recommend_shut' : 'deck.turn_recommend_open')} onClick={() => setOpen((was) => !was)} data-testid="deck-row-recommend">
         {t('deck.turn_recommends', { text })}
       </button>
     </span>

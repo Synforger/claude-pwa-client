@@ -4,6 +4,7 @@
 
 import { useState } from 'react'
 import LevelTag from '../LevelTag.jsx'
+import ThemeCounts from '../ThemeCounts.jsx'
 import { describeRow } from '../boardRow.js'
 import { isClosed } from '../boardData.js'
 import { blockersOf } from '../listStats.js'
@@ -137,10 +138,9 @@ export function StateCell({ row }) {
   const { t, today } = useTableBook()
   const { item, state } = row
   if (row.kind === 'theme') {
-    const counts = item.theme_counts
     return (
       <div className="deck-table-cell" data-column="state" data-label={t('deck.table_column_state')}>
-        {counts && <span className="deck-table-theme-counts" data-testid="deck-table-theme-counts">{t('deck.table_theme_counts', { open: counts.open, late: counts.late })}</span>}
+        <ThemeCounts item={item} t={t} testId="deck-table-theme-counts" />
         {row.proposalCount > 0 && <button type="button" className="deck-table-theme-proposals" onClick={openProposals} data-testid="deck-table-theme-proposals">{t('deck.list_goal_proposals', { count: row.proposalCount })}</button>}
       </div>
     )

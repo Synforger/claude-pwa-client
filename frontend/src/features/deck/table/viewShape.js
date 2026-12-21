@@ -2,7 +2,6 @@
 // how done rows show, whether requests, provisional and cancelled rows show, whether a PJ's tasks are cut by label, which kinds of row a gantt opens at first and whether the kanban draws requests as cards.
 // The choices the face keeps on the device (`DEFAULT_TABLE_VIEW`, read by the views); the form a preset keeps them in is presetShape.js. Each value is taken only when it has the right shape. No screen, no request.
 
-import { DEFAULT_OPEN_LEVELS } from '../boardData.js'
 import { MILESTONE, PROJECT, ROW_KINDS, TASK, THEME, isAbove } from './rowRelations.js'
 
 export const TABLE = 'table'

@@ -135,8 +135,8 @@ describe('the questions', () => {
     press('deck-table-heading-name')
     expect(getDisplay().turnSort[0]).toEqual({ column: 'name', direction: 'desc' })
     expect(screen.getByTestId('deck-table-heading-name').getAttribute('aria-sort')).toBe('descending')
-    // the way to the conversation is not an order
-    expect(screen.getByTestId('deck-table-heading-go').tagName).toBe('SPAN')
+    // the way to the conversation of a question is in its line of actions, so the table has no column for it
+    expect(screen.queryByTestId('deck-table-heading-go')).toBeNull()
   })
 
   it('keep the columns the face chooses, leave out the ones a heading says, and have the ones the face did not take out', async () => {

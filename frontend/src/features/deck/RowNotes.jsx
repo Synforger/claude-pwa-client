@@ -39,14 +39,6 @@ export function SubtaskProgress({ item }) {
   return <div className="deck-task-note" data-testid="deck-list-subtask-progress">{t('deck.list_subtask_progress', subtasks)}</div>
 }
 
-/** How many child tabs that took the subtask up are working on it now (a child tab is never written as the holder). */
-export function WorkingChildren({ item }) {
-  const { t, workingChildren } = useListBook()
-  const count = workingChildren[String(item.id)] || 0
-  if (count === 0) return null
-  return <div className="deck-task-note" data-testid="deck-list-working-children">{t('deck.list_working_children', { count })}</div>
-}
-
 /** Why a row was cancelled, under the cancelled row. */
 export function CancelReason({ item }) {
   const { t } = useListBook()

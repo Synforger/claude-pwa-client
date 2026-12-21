@@ -53,8 +53,11 @@ export function readTurnView(saved) {
 /** The columns the choice wants: the choice itself, or the ones the table starts with. */
 export const wantedTurnColumns = (columns) => columns ?? DEFAULT_TURN_COLUMNS
 
-/** The columns the table draws after the title, `go` last: the choice without the ones the headings say. */
-export const shownTurnColumns = ({ columns, groups }) => [...TURN_COLUMNS.filter((column) => wantedTurnColumns(columns).includes(column) && !isSaidByHeadings(column, groups)), GO_COLUMN]
+/** The columns the table draws after the title, `go` last unless `go` is false (the table of the questions keeps its way to the conversation in the line of actions of a row): the choice without the ones the headings say. */
+export const shownTurnColumns = ({ columns, groups, go = true }) => {
+  const shown = TURN_COLUMNS.filter((column) => wantedTurnColumns(columns).includes(column) && !isSaidByHeadings(column, groups))
+  return go ? [...shown, GO_COLUMN] : shown
+}
 
 /** The view a preset keeps, out of the split (the four filters) and the choices of the table. `columns` is null while the columns are the first ones. */
 export function turnPresetOf({ split, display }) {

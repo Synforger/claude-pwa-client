@@ -9,7 +9,7 @@ import { useState } from 'react'
 import { DeckApiError, postAnswer } from './deckApi.js'
 import { applyAnswered } from './deckState.js'
 import { DrawerToggle, RowDrawer } from './RowDrawer.jsx'
-import RowCells from './RowCells.jsx'
+import RowCells, { TalkThere } from './RowCells.jsx'
 import RecommendLine from './RecommendLine.jsx'
 import RowHead from './RowHead.jsx'
 import RowSend from './RowSend.jsx'
@@ -66,8 +66,8 @@ export default function YourTurnRow({ turn, columns, today, t }) {
         {row.waiting && <span className="deck-turn-line" data-testid="deck-row-waiting">{t('deck.turn_waiting', { text: row.waiting })}</span>}
         {row.recheck && <span className="deck-turn-line deck-turn-recheck" data-testid="deck-row-recheck">{t('deck.turn_recheck')}</span>}
       </RowHead>
-      <RowCells row={row} columns={columns} places={turn.places} counterpart={counterpart} t={t} onGo={here ? null : go} busy={opening} />
-      {here && (
+      <RowCells row={row} columns={columns} places={turn.places} counterpart={counterpart} t={t} />
+      {here ? (
         <div className="deck-do-actions deck-turn-actions" data-testid="deck-turn-actions">
           {go && <button type="button" className="deck-turn-link" disabled={opening} onClick={go} data-testid="deck-row-go">{t('deck.turn_go')}</button>}
           {row.recommendation && (
@@ -75,6 +75,8 @@ export default function YourTurnRow({ turn, columns, today, t }) {
           )}
           <RowSend item={{ book: row.book, id: row.id }} t={t} testId="deck-row-send" />
         </div>
+      ) : (row.talkUrl || row.openUrl) && (
+        <div className="deck-do-actions deck-turn-actions" data-testid="deck-turn-actions"><TalkThere row={row} t={t} /></div>
       )}
       {open && (
         <RowDrawer row={row} counterpart={counterpart} t={t}>

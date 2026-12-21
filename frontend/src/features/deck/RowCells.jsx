@@ -35,7 +35,7 @@ function TierCell({ row, t }) {
 
 /** "Talk ›" of a row of another machine: the page that takes the operator to the row's conversation in that machine's client (its backend chooses the tab, as it does for its own
  *  "Talk ›"), in a new window. A row without that page falls back to the row's own page there. */
-function TalkThere({ row, t }) {
+export function TalkThere({ row, t }) {
   const url = row.talkUrl || row.openUrl
   if (!url) return null
   return <a className="deck-turn-link" href={url} target="_blank" rel="noopener noreferrer" data-testid="deck-row-talk-there">{t('deck.turn_go')}</a>

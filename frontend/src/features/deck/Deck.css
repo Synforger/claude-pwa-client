@@ -41,9 +41,7 @@
   display: flex; flex-direction: column; gap: 6px; padding: 10px 12px;
   background: var(--surface, #1e2127); border: 1px solid var(--border, #333); border-radius: 8px;
 }
-.deck-row-way { font-size: 11px; color: var(--dim, #8a8f98); overflow-wrap: anywhere; }
 .deck-row-title { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
-.deck-row-meta { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 12px; color: var(--dim, #8a8f98); }
 .deck-row-state { color: var(--text); }
 .deck-row-state-provisional { border-bottom: 1px dashed currentColor; }
 .deck-row-due-late { color: #e5534b; }

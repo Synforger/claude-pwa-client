@@ -18,7 +18,7 @@ import { TURN_PRESSABLE } from './turnShape.js'
 /**
  * @param {{ name: string, title: string, sources: object[], display: { turnGroup: string[], turnSort: object[] }, columns: string[], resolver: object, tabs: Record<string, object>, today: string | null, wide: boolean,
  *   headings: { show: boolean, order: (string | null)[] }, head?: boolean, renderRow: (row: object) => import('react').ReactNode, t: Function }} props
- *   `columns` are the columns after the title (`go` last), `sources` what waits (`turnRowOf` makes a row of each), `head` whether the line of column names stands over the rows
+ *   `columns` are the columns after the title (`go` last, but for the table of the questions), `sources` what waits (`turnRowOf` makes a row of each), `head` whether the line of column names stands over the rows
  */
 export default function TurnTable({ name, title, sources, display, columns, resolver, tabs, today, wide, headings, head = true, renderRow, t }) {
   const containerRef = useRef(null)

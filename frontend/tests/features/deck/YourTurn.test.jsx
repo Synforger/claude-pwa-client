@@ -95,7 +95,8 @@ describe('the rows', () => {
     await show()
     for (const title of ['Where do the books live?', 'How should the week look on a phone?']) {
       const columns = [...rowOf(title).querySelectorAll('[data-column]')].map((cell) => cell.dataset.column)
-      expect(columns).toEqual(['name', 'project', 'task', 'state', 'due', 'deadline', 'tab', 'assignee', 'go'])
+      // the way to the conversation of a question is in its line of actions, not in a column
+      expect(columns).toEqual(['name', 'project', 'task', 'state', 'due', 'deadline', 'tab', 'assignee'])
     }
     expect(rowOf('How should the week look on a phone?').querySelector('[data-column="deadline"]').textContent).toBe('')
     expect(rowOf('Where do the books live?').querySelector('[data-column="deadline"]').textContent).toBe('⚑ 12/15')

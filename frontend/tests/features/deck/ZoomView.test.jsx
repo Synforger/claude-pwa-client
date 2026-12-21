@@ -260,8 +260,10 @@ describe('the stylesheets', () => {
     expect(css('Zoom.css')).toContain('.deck-zoom-body { zoom: var(--deck-zoom, 1);')
     expect(css('table/Table.css')).toContain('.deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="dots"] .deck-table-cell:not([data-column="name"])')
     expect(css('table/Table.css')).toContain('--deck-table-template: 24px minmax(0, 1fr) !important')
+    // the one column asks for no width of the columns it does not draw (or the table would be sent sideways)
+    expect(css('table/Table.css')).toContain('--deck-table-min: 0 !important')
     expect(css('YourTurn.css')).toContain('.deck-zoom-pane[data-zoom-screen="turn"][data-zoom-detail="dots"] .deck-turn-table .deck-table-cell:not([data-column="name"])')
-    expect(css('YourTurn.css')).toContain('.deck-zoom-pane[data-zoom-screen="turn"][data-zoom-detail="dots"] .deck-turn-table { --deck-table-template: 24px minmax(0, 1fr) !important; }')
+    expect(css('YourTurn.css')).toContain('.deck-zoom-pane[data-zoom-screen="turn"][data-zoom-detail="dots"] .deck-turn-table { --deck-table-template: 24px minmax(0, 1fr) !important; --deck-table-min: 0 !important; }')
     expect(css('pages/Page.css')).toContain('.deck-zoom-pane[data-zoom-screen="page"][data-zoom-detail="dots"] .deck-page-facts')
   })
 

@@ -9,8 +9,8 @@
 .deck-table-frame { margin-top: 6px; overflow-x: auto; background: var(--surface, #202024); border: 1px solid var(--border, #333); border-radius: 8px; }
 .deck-table { display: flex; flex-direction: column; font-size: 13px; }
 .deck-table:not(.deck-table-narrow) { min-width: var(--deck-table-min, 0); }
-.deck-table:not(.deck-table-narrow) .deck-table-row > :first-child, .deck-table:not(.deck-table-narrow) .deck-table-head > :first-child { position: sticky; left: 16px; z-index: 1; background: var(--surface, #202024); }
-.deck-table:not(.deck-table-narrow) .deck-table-row > .deck-table-name, .deck-table:not(.deck-table-narrow) .deck-table-head > :nth-child(2) { position: sticky; left: 52px; z-index: 1; background: var(--surface, #202024); }
+.deck-table:not(.deck-table-narrow) .deck-table-row > :first-child, .deck-table:not(.deck-table-narrow) .deck-table-head > :first-child { position: sticky; left: 16px; z-index: 1; background: var(--deck-table-row-bg, var(--surface, #202024)); }
+.deck-table:not(.deck-table-narrow) .deck-table-row > .deck-table-name, .deck-table:not(.deck-table-narrow) .deck-table-head > :nth-child(2) { position: sticky; left: 52px; z-index: 1; background: var(--deck-table-row-bg, var(--surface, #202024)); }
 .deck-table:not(.deck-table-narrow) .deck-table-head > :first-child, .deck-table:not(.deck-table-narrow) .deck-table-head > :nth-child(2) { background: #1c1c20; }
 .deck-table-head, .deck-table-row { display: grid; grid-template-columns: var(--deck-table-template); align-items: start; gap: 4px 12px; padding: 8px 12px; }
 .deck-table-head { align-items: center; font-size: 11px; color: var(--dim, #8a8f98); background: #1c1c20; border-bottom: 1px solid var(--border, #333); }
@@ -24,7 +24,7 @@ button.deck-table-heading { cursor: pointer; }
 .deck-table-level-project { --deck-table-line: var(--deck-level-project); }
 .deck-table-level-task { --deck-table-line: var(--deck-level-task); }
 .deck-table-level-subtask { --deck-table-line: var(--deck-level-subtask); }
-.deck-table-request { padding-left: 34px; background: #1d1d22; }
+.deck-table-request { --deck-table-row-bg: #1d1d22; padding-left: 34px; background: var(--deck-table-row-bg); }
 .deck-table-closed .deck-table-title-button { color: var(--dim, #8a8f98); }
 .deck-table-mark { color: var(--dim, #8a8f98); line-height: 1.5; }
 .deck-table-handle { padding: 0; font-size: 15px; line-height: 1.4; color: var(--dim, #8a8f98); background: none; border: 0; cursor: grab; touch-action: none; }
@@ -64,7 +64,7 @@ button.deck-table-heading { cursor: pointer; }
 .deck-table-below-list li { display: flex; align-items: baseline; gap: 6px; line-height: 1.7; }
 .deck-table-below-mark, .deck-table-below-state { color: var(--dim, #8a8f98); }
 .deck-table-tier { cursor: pointer; }
-.deck-table-theme-counts { color: var(--dim, #8a8f98); }
+.deck-table .deck-theme-counts { color: var(--dim, #8a8f98); }
 .deck-table-theme-proposals { display: block; padding: 0; font: inherit; color: var(--accent); text-align: left; background: none; border: 0; cursor: pointer; }
 .deck-table-theme-proposals:hover { text-decoration: underline; }
 .deck-table-estimate-tag { margin-left: 4px; font-size: 10px; color: var(--dim, #8a8f98); }
@@ -104,7 +104,7 @@ button.deck-table-heading { cursor: pointer; }
 .deck-table-state-done, .deck-table-state-cancelled, .deck-table-state-someday { color: var(--dim, #8a8f98); }
 
 /* The zoom (ZoomPane.jsx; `data-zoom-detail` is what it draws): where the words are too small the second lines and the meters are left out (`compact`), and a row is its mark and its title, cut to one line, over no
-   headings (`dots`). The columns of the rows are one column then; `!important` is what puts the one column over the columns the table says in its own style. */
+   headings (`dots`). The columns of the rows are one column then, and the width the columns would need is not asked for; `!important` is what puts them over what the table says in its own style. */
 .deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="compact"] .deck-table-next,
 .deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="compact"] .deck-table-meter,
 .deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="compact"] .deck-table-estimate-tag,
@@ -117,5 +117,5 @@ button.deck-table-heading { cursor: pointer; }
 .deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="dots"] .deck-table-note-line,
 .deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="dots"] .deck-table-below-list,
 .deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="dots"] .deck-table-cell:not([data-column="name"]) { display: none; }
-.deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="dots"] .deck-table { --deck-table-template: 24px minmax(0, 1fr) !important; }
+.deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="dots"] .deck-table { --deck-table-template: 24px minmax(0, 1fr) !important; --deck-table-min: 0 !important; }
 .deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="dots"] .deck-table-title-button { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

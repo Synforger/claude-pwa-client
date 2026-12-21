@@ -34,7 +34,7 @@ import { useMachineHeadings } from './MachineHeading.jsx'
 import SortMenu from './SortMenu.jsx'
 import { PROPOSALS } from './sortData.js'
 import { useSort } from './sortState.js'
-import { columnsSwitchPx } from './table/tableWidth.js'
+import { COLUMNS_FROM_PX, columnsSwitchPx } from './table/tableWidth.js'
 import { useBoard } from './useBoard.js'
 import { useDisplay } from './displayState.js'
 import { useDisplayMenu } from './useDisplayMenu.js'
@@ -51,8 +51,7 @@ import WatchView from './WatchView.jsx'
 import { DO, QUESTION, entryKey, kindOf, newsKey } from './yourTurnData.js'
 import { todayText } from './yourTurnRow.js'
 
-// From this width of the pane the order and the headings of the proposals are two buttons; below it one (SortMenu.jsx).
-const SORT_WIDE_PX = 640
+// From the width `COLUMNS_FROM_PX` of the pane the order and the headings of the proposals are two buttons; below it one (SortMenu.jsx).
 // What the rows answered and the looks are shown in: no headings, the one moved last first.
 const PLAIN_VIEW = Object.freeze({ turnGroup: [], turnSort: [{ column: 'moved', direction: 'desc' }] })
 /** The rows of a table out of the entries of one kind (a key for each, so that a row keeps its place across a read). */
@@ -75,7 +74,7 @@ function TurnPane() {
   const [helpOpen, setHelpOpen] = useState(false)
   const { zoom } = useZoomPane().zoom
   // the order and the headings are two buttons when the pane has the room at zoom 1: a pane drawn smaller has that room in less width
-  const wide = useIsWide(paneRef, SORT_WIDE_PX * zoom)
+  const wide = useIsWide(paneRef, COLUMNS_FROM_PX * zoom)
   const { loaded, turn, changes, peers, readFailure, reload } = useYourTurn()
   const { sessions } = useSyncExternalStore(subscribeSessions, getSessionsSnapshot)
   const tabs = useMemo(() => Object.fromEntries(sessions.map((session) => [session.id, session])), [sessions])
@@ -103,19 +102,20 @@ function TurnPane() {
   )
   // the columns after the title: the face's choice for the rows that wait, and the ones no heading is over for the rows answered and the looks
   const waitingColumns = useMemo(() => shownTurnColumns({ columns: display.turnColumns, groups: display.turnGroup }), [display.turnColumns, display.turnGroup])
+  const questionColumns = useMemo(() => shownTurnColumns({ columns: display.turnColumns, groups: display.turnGroup, go: false }), [display.turnColumns, display.turnGroup])
   const plainColumns = useMemo(() => shownTurnColumns({ columns: display.turnColumns, groups: [] }), [display.turnColumns])
   // the table is laid in columns when a row of the pane has 640 px after the zoom (drawn smaller the same pane holds a wider row), else each row is a card; the columns that do not fit go sideways
   const tableWide = useIsWide(paneRef, columnsSwitchPx(zoom))
   const renderRow = useCallback((turnRow) => {
     const Row = ROW_OF[turnRow.turnKind]
-    const waiting = turnRow.turnKind === QUESTION_ROW || turnRow.turnKind === DO_ROW
-    return <Row key={turnRow.key} turn={turnRow} columns={waiting ? waitingColumns : plainColumns} today={today} t={t} />
-  }, [waitingColumns, plainColumns, today, t])
+    const columns = { [QUESTION_ROW]: questionColumns, [DO_ROW]: waitingColumns }[turnRow.turnKind] ?? plainColumns
+    return <Row key={turnRow.key} turn={turnRow} columns={columns} today={today} t={t} />
+  }, [questionColumns, waitingColumns, plainColumns, today, t])
   // with every machine chosen the rows stand under the name of the machine they are of
   const headings = useMachineHeadings(cut.names)
-  const table = (name, title, sources, { plain = false } = {}) => (
+  const table = (name, title, sources, { plain = false, columns = waitingColumns } = {}) => (
     <TurnTable
-      name={name} title={title} sources={sources} display={plain ? PLAIN_VIEW : display} columns={plain ? plainColumns : waitingColumns} resolver={resolver} tabs={tabs} today={today}
+      name={name} title={title} sources={sources} display={plain ? PLAIN_VIEW : display} columns={plain ? plainColumns : columns} resolver={resolver} tabs={tabs} today={today}
       wide={tableWide} headings={headings} head={!plain} renderRow={renderRow} t={t}
     />
   )
@@ -163,7 +163,7 @@ function TurnPane() {
         )}
         {view === TURN_QUESTIONS && loaded && questions.length === 0 && !cutAway(QUESTION) && <p className="dim" data-testid="deck-empty">{t('deck.empty')}</p>}
         {view === TURN_QUESTIONS && loaded && cutAway(QUESTION) && <p className="dim" data-testid="deck-turn-none-shown">{t('deck.turn_none_shown')}</p>}
-        {view === TURN_QUESTIONS && questions.length > 0 && table('open', t('deck.group_question'), questions)}
+        {view === TURN_QUESTIONS && questions.length > 0 && table('open', t('deck.group_question'), questions, { columns: questionColumns })}
         {view === TURN_DOS && loaded && dos.length === 0 && !cutAway(DO) && <p className="dim" data-testid="deck-do-empty">{t('deck.do_empty')}</p>}
         {view === TURN_DOS && loaded && cutAway(DO) && <p className="dim" data-testid="deck-turn-none-shown">{t('deck.turn_none_shown')}</p>}
         {view === TURN_DOS && dos.length > 0 && table('do', t('deck.group_do'), dos)}

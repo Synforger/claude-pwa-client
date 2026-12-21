@@ -3,6 +3,7 @@
 // one step further in.
 
 import LevelTag from '../LevelTag.jsx'
+import ThemeCounts from '../ThemeCounts.jsx'
 import { isClosed } from '../boardData.js'
 import { holderOf, holderText } from '../holderLabel.js'
 import { dayText } from '../listFormat.js'
@@ -45,9 +46,8 @@ function MilestoneFacts({ item }) {
 
 function ThemeFacts({ item }) {
   const { t } = useTableBook()
-  const counts = item.theme_counts
-  if (!counts) return null
-  return <span className="deck-table-group-facts" data-testid="deck-table-group-facts"><span data-testid="deck-table-theme-counts">{t('deck.table_theme_counts', { open: counts.open, late: counts.late })}</span></span>
+  if (!item.theme_counts) return null
+  return <span className="deck-table-group-facts" data-testid="deck-table-group-facts"><ThemeCounts item={item} t={t} testId="deck-table-theme-counts" /></span>
 }
 
 /** The words and tags that say which value a heading stands for. */

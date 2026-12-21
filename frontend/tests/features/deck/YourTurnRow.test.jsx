@@ -104,6 +104,15 @@ describe('the line of actions of a question', () => {
     fireEvent.click(line)
     expect(line.getAttribute('aria-expanded')).toBe('false')
   })
+
+  it('keeps the recommendation beside the button of the head, not in it: a button holds no button, and a press on the recommendation does not go to the conversation', async () => {
+    await show()
+    const row = rowOf('Where do the books live?')
+    expect(row.querySelector('button button')).toBeNull()
+    expect(part(row, 'deck-row-head').contains(part(row, 'deck-row-recommend'))).toBe(false)
+    fireEvent.click(part(row, 'deck-row-recommend'))
+    expect(api.postOpenRowConversation).not.toHaveBeenCalled()
+  })
 })
 
 describe('the drawer', () => {

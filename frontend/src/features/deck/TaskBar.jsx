@@ -11,19 +11,19 @@ import HelpPanel from './HelpPanel.jsx'
 import { helpRows } from './helpRows.js'
 import { GANTT, KANBAN, TABLE, useSeats } from './seatState.js'
 import { SCREEN_TASKS } from './table/presetState.js'
+import { COLUMNS_FROM_PX } from './table/tableWidth.js'
 import ViewBand from './table/ViewBand.jsx'
 import ViewFace from './table/ViewFace.jsx'
 import { useDisplayMenu } from './useDisplayMenu.js'
 
 const VIEWS = [TABLE, KANBAN, GANTT]
 
-// From this width of the bar everything stands in one line; below it the bar is two lines.
-const ONE_LINE_PX = 640
+// From the width `COLUMNS_FROM_PX` of the bar everything stands in one line; below it the bar is two lines.
 
 /** @param {{ t: Function, screen?: string }} props `screen` is the screen the presets are for (the task seat's unless the bar is the page of a row's) */
 export default function TaskBar({ t, screen = SCREEN_TASKS }) {
   const barRef = useRef(null)
-  const oneLine = useIsWide(barRef, ONE_LINE_PX)
+  const oneLine = useIsWide(barRef, COLUMNS_FROM_PX)
   const [helpOpen, setHelpOpen] = useState(false)
   const menu = useDisplayMenu()
   const { taskView, choose } = useSeats()

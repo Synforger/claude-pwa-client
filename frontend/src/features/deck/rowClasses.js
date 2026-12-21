@@ -1,4 +1,4 @@
-// The class names that every kind of row of the list takes alike: the level, the way (faint), a done or cancelled row (`deck-list-closed`: only its title and what it says next go grey, in `DoneRow.css`), the drag in progress and the mark of where a drag lands.
+// The class names that every kind of row of the list takes alike: the level, the way (faint), a done or cancelled row (`deck-list-closed`: only its title and what it says next go grey, in `DoneRow.css`).
 
 /** @param {string} base the class of the kind of row */
 export function rowClasses(base, node) {

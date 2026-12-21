@@ -14,7 +14,7 @@
 .deck-turn-tab-note { font-size: 11px; }
 .deck-turn-go { align-items: flex-end; }
 
-/* The title cell: the title under the line of its level, and the lines that explain it. Spans made into blocks, because the whole head is a button and a button holds no block element. */
+/* The title cell: the title under the line of its level, and the lines that explain it. Spans made into blocks, because the title may be a button and a button holds no block element. */
 .deck-turn-head { display: block; min-width: 0; padding: 0; background: none; border: none; color: var(--text); text-align: left; font: inherit; }
 .deck-turn-head-tap { cursor: pointer; }
 .deck-turn-level { display: block; padding-left: 12px; border-left: 3px solid var(--deck-level-subtask); }
@@ -114,5 +114,5 @@ a.deck-turn-link { text-decoration: none; }
 .deck-zoom-pane[data-zoom-screen="proposals"][data-zoom-detail="dots"] .deck-proposal-reason,
 .deck-zoom-pane[data-zoom-screen="proposals"][data-zoom-detail="dots"] .deck-proposal-context,
 .deck-zoom-pane[data-zoom-screen="proposals"][data-zoom-detail="dots"] .deck-proposal-touch { display: none; }
-.deck-zoom-pane[data-zoom-screen="turn"][data-zoom-detail="dots"] .deck-turn-table { --deck-table-template: 24px minmax(0, 1fr) !important; }
+.deck-zoom-pane[data-zoom-screen="turn"][data-zoom-detail="dots"] .deck-turn-table { --deck-table-template: 24px minmax(0, 1fr) !important; --deck-table-min: 0 !important; }
 .deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="dots"] .deck-turn-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
