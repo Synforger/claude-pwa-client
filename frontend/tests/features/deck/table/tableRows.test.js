@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { buildTable } from '../../../../src/features/deck/table/tableRows.js'
 import { parseTierId } from '../../../../src/features/deck/tierId.js'
-import { TIER_DECK } from '../sampleBoard.js'
-import { BETA, DECK_TABLE, ENRICH, KINDS_BOOK, LONELY, PLATFORM, RELEASE, TODAY, UPKEEP, WRITE_TABLE } from './kindsBoard.js'
+import { TIER_DECK, row as itemRow } from '../sampleBoard.js'
+import { BETA, DECK_TABLE, ENRICH, KINDS_BOOK, KINDS_ITEMS, LONELY, PLATFORM, RELEASE, TODAY, UPKEEP, WRITE_TABLE } from './kindsBoard.js'
 
 const FLAGS = { closedMode: 'hide', showCancelled: false, showProvisional: false, showRequests: true }
 const BY_NAME = [{ column: 'name', direction: 'asc' }]
@@ -149,6 +149,27 @@ describe('the headings of a table', () => {
 
   it('leave out a heading that does not fit the kind of row (a task is never one, a PJ is not headed by a PJ)', () => {
     expect(outline(build({ rowKind: 'project', groups: ['project', 'task'] }).nodes)).toEqual(['Client app', 'Deck table', 'Lonely'])
+  })
+})
+
+describe('a theme that holds only proposals', () => {
+  // the theme holds one PJ that is still a proposal, and a confirmed task under that PJ (which the proposal holds)
+  const kinds = { theme_ids: [], milestone_ids: [] }
+  const items = [...KINDS_ITEMS, itemRow(61, 'goal', null, 9, 'Only proposals', kinds), itemRow(62, 'project', 61, 1, 'Proposed PJ', { ...kinds, state: 'provisional', theme_ids: [61] }), itemRow(63, 'task', 62, 1, 'Under the proposal', kinds)]
+  const countsOf = (extra = {}) => Object.fromEntries(build({ book: { ...KINDS_BOOK, items }, rowKind: 'theme', ...extra }).nodes.map((node) => [node.row.item.title, node.row.proposalCount]))
+
+  it('counts the provisional rows under it when it shows nothing else, and none for a theme that shows a confirmed row', () => {
+    expect(countsOf()).toMatchObject({ 'Only proposals': 1, 'Enrich life': 0, Platform: 0, Upkeep: 0 })
+  })
+
+  it('counts none when the table shows the provisional rows, or when a done row it leaves out is all that is under it', () => {
+    expect(countsOf({ flags: { ...FLAGS, showProvisional: true } })['Only proposals']).toBe(0)
+    const done = items.map((item) => (item.id === 62 ? { ...item, state: 'done' } : item))
+    expect(Object.fromEntries(build({ book: { ...KINDS_BOOK, items: done }, rowKind: 'theme' }).nodes.map((node) => [node.row.item.title, node.row.proposalCount]))['Only proposals']).toBe(0)
+  })
+
+  it('has none for a row that is not a theme', () => {
+    expect(build({ book: { ...KINDS_BOOK, items }, rowKind: 'project' }).nodes.every((node) => node.row.proposalCount === 0)).toBe(true)
   })
 })
 

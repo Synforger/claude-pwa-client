@@ -20,6 +20,30 @@ const milestoneProgress = (projects) => {
   const counted = projects.filter((item) => item.state !== 'cancelled')
   return { done: counted.filter((item) => item.state === 'done').length, total: counted.length, estimate_pct: null, actual_pct: null }
 }
+/**
+ * How many provisional rows a theme holds when it shows nothing else: a theme whose rows are all still proposals would look empty while the table leaves them out. Zero when it shows a confirmed row of the
+ * chosen tier (a confirmed row below a provisional one is held by the proposal), or holds no provisional row of the tier, or when the table shows the provisional rows. A row of another tier is only the way to the rows
+ * under it, so the walk goes on under it; a done or cancelled row the table leaves out is left out here too, with the rows under it.
+ */
+function proposalCountOf(theme, { childrenOf, matches, flags }) {
+  if (flags.showProvisional) return 0
+  const hidden = (item) => (item.state === 'done' && flags.closedMode === 'hide') || (item.state === 'cancelled' && !flags.showCancelled)
+  const seen = new Set([theme.id])
+  let provisional = 0
+  const walk = (row, underProposal) => {
+    for (const child of childrenOf(row)) {
+      if (seen.has(child.id) || hidden(child)) continue
+      seen.add(child.id)
+      const proposed = underProposal || child.state === 'provisional'
+      const inTier = !matches || matches(child)
+      if (inTier && !proposed) return true
+      if (inTier && child.state === 'provisional') provisional += 1
+      if (walk(child, proposed)) return true
+    }
+    return false
+  }
+  return walk(theme, false) ? 0 : provisional
+}
 const newerFirst = (a, b) => (a.item.updated_at < b.item.updated_at ? 1 : a.item.updated_at > b.item.updated_at ? -1 : 0)
 
 /** Whether a row shows by the face's choices. */
@@ -89,6 +113,7 @@ export function buildTable({ book, rootId, rowKind, groups: asked, sort, columns
       state: kind === THEME ? null : shownStateOf(item),
       progress: kind === MILESTONE ? milestoneProgress(relations.belowOf(item, PROJECT)) : progressOf(item, children),
       labels: Array.isArray(item.labels) ? item.labels : [],
+      proposalCount: kind === THEME ? proposalCountOf(item, { childrenOf: relations.childrenOf, matches, flags }) : 0,
       places: { theme: relations.placesOf(item, 'theme'), milestone: relations.placesOf(item, 'milestone'), project: relations.placesOf(item, 'project') },
       below: Object.fromEntries(below.map((belowKind) => [belowKind, belowOf(item, belowKind)])),
     }

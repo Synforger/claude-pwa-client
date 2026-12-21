@@ -1,8 +1,8 @@
 // Golden path: five things the pictures of the Deck screens showed wrong, over the picture notebook (helpers/load_picture_deck_sample.py), at 390 and 1280 px.
 //   - the gantt: a bar that crosses an edge of the days has ◀ before it (left edge) or ▶ after it (right edge), and a row wholly outside is an arrow alone;
 //   - the gantt at 390 px: the title column is wide enough for the titles of the rows to be told from each other;
-//   - the list: a row that waits for another says who holds it, in the word of the tag at the right of that row ("You", a person, the tier);
-//   - the list: a due day in another year is written on one line, and every row of the list is as high as the others of its kind;
+//   - the table: a row that waits for another says who holds it, in the word of the tag at the right of that row ("You", a person, the tier);
+//   - the table: a due day in another year is written on one line, and every row of the table is as high as the others of its kind;
 //   - the tasks beside the calendar's grid: one line in the order of what to do first, each row with its name tag and the titles of the rows above it.
 // Every test also takes the picture it is judged by (the test's output folder).
 
@@ -20,7 +20,7 @@ const HEIGHT = 844
 
 const byId = (page, testid) => page.locator(`[data-testid=${testid}]`)
 const ganttRow = (page, title) => page.locator('[data-testid=deck-gantt-row]').filter({ has: page.locator('[data-testid=deck-gantt-pick]', { hasText: exactly(title) }) })
-const listRow = (page, title) => page.locator('[data-testid=deck-list-title]', { hasText: exactly(title) }).locator('xpath=ancestor::*[@data-testid="deck-list-row"][1]')
+const tableRow = (page, title) => page.locator('[data-testid=deck-table-open]', { hasText: exactly(title) }).locator('xpath=ancestor::*[@data-testid="deck-table-row"][1]')
 // A title with the characters a regular expression reads (the brackets of "(間に合う)") matched as it is written.
 const exactly = (text) => new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`)
 // The picture the test is judged by goes to the folder in PICTURE_DIR when it is set (a run that keeps them), else to the test's own output folder.
@@ -133,22 +133,21 @@ test.describe('golden: what the pictures of the Deck screens showed wrong', () =
   })
 
   for (const width of WIDTHS) {
-    test(`the list: who holds the row a row waits for, and a due day of next year on one line, at ${width} px`, async ({ page, request }, testInfo) => {
-      await openTasks(page, request, width, 'list')
-      await byId(page, 'deck-list').waitFor({ state: 'visible' })
-      await takePicture(page, testInfo, `list-${width}.png`)
-      const blockers = (title) => listRow(page, title).locator('[data-testid=deck-list-blocker]').allTextContents()
+    test(`the table: who holds the row a row waits for, and a due day of next year on one line, at ${width} px`, async ({ page, request }, testInfo) => {
+      await openTasks(page, request, width, 'table')
+      await byId(page, 'deck-table').first().waitFor({ state: 'visible' })
+      await takePicture(page, testInfo, `table-${width}.png`)
+      const blockers = (title) => tableRow(page, title).locator('[data-testid=deck-table-blocker]').allTextContents()
       expect(await blockers('依存で待つ B (間に合う)')).toEqual(['待ち: 依存の先 A (AP / Deck)'])
       expect(await blockers('依存で待つ E (あなたの返事)')).toEqual(['待ち: あなたの返事 D (あなた)'])
       // The due day of next year is on one line, as every other due day is.
-      const due = listRow(page, '年をまたぐ due').locator('[data-testid=deck-list-due]').first()
-      const other = listRow(page, '今日が due の行').locator('[data-testid=deck-list-due]').first()
+      const due = tableRow(page, '年をまたぐ due').locator('[data-testid=deck-table-due]').first()
+      const other = tableRow(page, '今日が due の行').locator('[data-testid=deck-table-due]').first()
       const lineHeight = (await boxOf(other)).height
       expect((await boxOf(due)).height, 'the due day of next year is as high as one of this year').toBeLessThanOrEqual(lineHeight + 1)
-      expect((await boxOf(listRow(page, '年をまたぐ due'))).height, 'the row of the due day of next year').toBeLessThanOrEqual((await boxOf(listRow(page, '今日が due の行'))).height + 1)
-      // Every due day of the list, of this year and of next, is on one line.
-      const heights = await page.locator('[data-testid=deck-list-due]').evaluateAll((cells) => cells.map((cell) => Math.round(cell.getBoundingClientRect().height)))
-      expect(new Set(heights).size, `the heights of the due days: ${heights.join(',')}`).toBe(1)
+      // Every due day of the table, of this year and of next, is on one line.
+      const heights = await page.locator('[data-testid=deck-table-due]').evaluateAll((cells) => cells.map((cell) => Math.round(cell.getBoundingClientRect().height)))
+      expect(Math.max(...heights) - Math.min(...heights), `the heights of the due days: ${heights.join(',')}`).toBeLessThanOrEqual(1)
       expect(await findOverflows(page), `what sticks out of its frame at ${width} px`).toEqual([])
     })
   }

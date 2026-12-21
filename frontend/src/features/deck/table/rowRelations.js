@@ -31,6 +31,7 @@ const unique = (rows) => [...new Set(rows)]
  *   parentsOf: (item: object) => object[],
  *   placesOf: (item: object, kind: string) => object[],
  *   belowOf: (item: object, kind: string) => object[],
+ *   childrenOf: (item: object) => object[],
  *   chainOf: (item: object) => object[],
  *   underIds: (rootId: number) => Set<number>,
  *   ancestorIds: (matching: (item: object) => boolean) => Set<number>,
@@ -125,5 +126,7 @@ export function relationsOf(book) {
     return kept
   }
 
-  return { byId, parentsOf, placesOf, belowOf, chainOf, underIds, ancestorIds }
+  const childrenOf = (item) => children.get(item.id) || []
+
+  return { byId, parentsOf, placesOf, belowOf, childrenOf, chainOf, underIds, ancestorIds }
 }

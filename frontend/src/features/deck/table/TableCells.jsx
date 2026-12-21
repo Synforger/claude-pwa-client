@@ -6,10 +6,13 @@ import { useState } from 'react'
 import LevelTag from '../LevelTag.jsx'
 import { describeRow } from '../boardRow.js'
 import { isClosed } from '../boardData.js'
+import { blockersOf } from '../listStats.js'
+import { blockerText } from '../RowNotes.jsx'
 import { doneDayOf } from '../doneDay.js'
 import { holderOf, holderText } from '../holderLabel.js'
 import { isEstimateDue } from '../dueKind.js'
 import { dayText, pctText } from '../listFormat.js'
+import { openProposals } from '../seatState.js'
 import { chooseSplit } from '../splitState.js'
 import { BELOW, tierChoiceOf } from '../splitScope.js'
 import { ROW_MARK, STATE_MARK } from '../stateMarks.js'
@@ -55,7 +58,16 @@ export function CloseButton({ item }) {
   return <button type="button" className="deck-goal-close" aria-label={t('deck.goal_close_open', { title: item.title })} title={t('deck.goal_close_hint')} onClick={() => ask.closeGoal(item)} data-testid="deck-goal-close-open">⋯</button>
 }
 
-/** The title: the level tag, the way up through its own kind (a theme in a theme), the title pressed to open the row, and under a task that is not closed what it does next. A request stands one step in. */
+/** The rows and books a task waits for, one line each: "Waiting for: <row> (<who holds it>)". What it waits for in words is in its state. */
+function Blockers({ item }) {
+  const book = useTableBook()
+  if (!book.facts || isClosed(item)) return null
+  return blockersOf(item, book.facts).filter((blocker) => blocker.kind !== 'wait').map((blocker) => (
+    <small key={`${blocker.kind}:${blocker.title || blocker.book}`} className="deck-table-blocker" data-testid="deck-table-blocker">{blockerText(blocker, book)}</small>
+  ))
+}
+
+/** The title: the level tag, the way up through its own kind (a theme in a theme), the title pressed to open the row, and under a task that is not closed what it does next and what it waits for. A request stands one step in. */
 export function NameCell({ row, request }) {
   const { t, wayOf } = useTableBook()
   const { item, kind } = row
@@ -69,6 +81,7 @@ export function NameCell({ row, request }) {
           <OpenButton item={item} className="deck-table-title-button">{item.title}</OpenButton>
         </span>
         {kind === 'task' && item.next_step && !isClosed(item) && <NextStep text={item.next_step} />}
+        {(kind === 'task' || kind === 'request') && <Blockers item={item} />}
       </span>
       <CloseButton item={item} />
       {request && <span className="deck-table-request-mark" aria-hidden="true" />}
@@ -123,6 +136,7 @@ export function StateCell({ row }) {
     return (
       <div className="deck-table-cell" data-column="state" data-label={t('deck.table_column_state')}>
         {counts && <span className="deck-table-theme-counts" data-testid="deck-table-theme-counts">{t('deck.table_theme_counts', { open: counts.open, late: counts.late })}</span>}
+        {row.proposalCount > 0 && <button type="button" className="deck-table-theme-proposals" onClick={openProposals} data-testid="deck-table-theme-proposals">{t('deck.list_goal_proposals', { count: row.proposalCount })}</button>}
       </div>
     )
   }

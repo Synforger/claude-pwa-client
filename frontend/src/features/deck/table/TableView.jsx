@@ -11,6 +11,7 @@ import { orderAfterDrag, siblingIds } from '../boardData.js'
 import { machineLabel } from '../agentNames.js'
 import { reorderRows } from '../boardReader.js'
 import { labelOr } from '../labelOr.js'
+import { bookFacts } from '../listStats.js'
 import MachineHeading, { useMachineHeadings } from '../MachineHeading.jsx'
 import PeerDownNote from '../PeerDownNote.jsx'
 import { chooseDisplay } from '../displayState.js'
@@ -53,9 +54,10 @@ function BookTable({ book, table, page, view, today, withAgent, wide, readOnly, 
   const { drag, handlers } = useRowDrag({ onDrop })
   const write = useRowWrite({ book: book.name, reload: onRefused })
   const ask = readOnly ? undefined : write.ask
+  const facts = useMemo(() => bookFacts(book), [book])
   const context = useMemo(
-    () => ({ t, today, withAgent, wayOf, advice: book.health_advice, canDrag, handlers, drag, ask, ...folds }),
-    [t, today, withAgent, wayOf, book.health_advice, canDrag, handlers, drag, ask, folds],
+    () => ({ t, today, withAgent, wayOf, advice: book.health_advice, facts, canDrag, handlers, drag, ask, ...folds }),
+    [t, today, withAgent, wayOf, book.health_advice, facts, canDrag, handlers, drag, ask, folds],
   )
   if (table.count === 0 && table.hiddenCount.done + table.hiddenCount.cancelled === 0) return null
   const hiddenWords = [table.hiddenCount.done > 0 && t('deck.table_hidden_done', { count: table.hiddenCount.done }), table.hiddenCount.cancelled > 0 && t('deck.table_hidden_cancelled', { count: table.hiddenCount.cancelled })].filter(Boolean)

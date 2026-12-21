@@ -9,7 +9,7 @@ import ProposalEntry from './ProposalEntry.jsx'
 import { RowDrawer } from './RowDrawer.jsx'
 import { rowOf } from './yourTurnRow.js'
 
-function blockerText(blocker, { t, withAgent }) {
+export function blockerText(blocker, { t, withAgent }) {
   if (blocker.kind === 'book') return t('deck.list_blocked_by_book', { book: blocker.book })
   if (blocker.kind === 'wait') return t('deck.list_waiting', { text: blocker.text })
   if (!blocker.holder) return t('deck.list_blocked_by', { title: blocker.title })

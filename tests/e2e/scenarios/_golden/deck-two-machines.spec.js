@@ -1,6 +1,6 @@
 // Golden path: one machine's screen reads the other machine's Deck. Two real backends run (helpers/peer-backends.js), `home` (the one the screen is open on) and
 // `company`, and each keeps a notebook of the same name `e2e`; `company` keeps a second notebook inside a boundary. "Your turn" puts the rows of `company` among
-// those of `home` in one order, each with a small tag of its machine, and "Open there ›" in the place of "Talk ›"; the list puts the books of `company` under those of
+// those of `home` in one order, each with a small tag of its machine, and "Open there ›" in the place of "Talk ›"; the task table puts the books of `company` under those of
 // `home`, read only; the rows of the notebook inside the boundary are on no screen of `home`. When `company` stops, its rows are gone and the screen says why in one line.
 // The screens are pictures of 1280 and 390 px; with `CPC_DECK_PICTURES` set they are also written to that folder.
 import { copyFileSync, mkdirSync } from 'node:fs'
@@ -51,9 +51,16 @@ test.describe('golden: the other machine\'s Deck on one screen', () => {
     await openClient(page, { sid: SID })
     await openDeck(page)
     await byId(page, `deck-nav-${seat}`).click()
-    // the task seat opens on the table; the tree is what these scenarios read
-    if (seat === 'tasks') await byId(page, 'deck-task-view-list').click()
     return { page, context }
+  }
+
+  // The table has the handles of the hand's order only while its first order is the hand's: the face takes the orders it opens with out and puts the hand's in.
+  async function byHandOrder(page) {
+    await byId(page, 'deck-task-display').click()
+    const remove = byId(page, 'deck-view-sort-remove')
+    while ((await remove.count()) > 0) await remove.first().click()
+    await byId(page, 'deck-view-sort-add').selectOption('hand')
+    await byId(page, 'deck-task-display').click()
   }
 
   async function picture(page, testInfo, name, width) {
@@ -93,17 +100,18 @@ test.describe('golden: the other machine\'s Deck on one screen', () => {
       await context.close()
     })
 
-    test(`the list has the other machine's books under its own, read only, at ${width} px`, async ({ browser }, testInfo) => {
+    test(`the table has the other machine's books under its own, read only, at ${width} px`, async ({ browser }, testInfo) => {
       const { page, context } = await open(browser, width, 'tasks')
-      const theirs = page.locator('[data-testid=deck-list-book][data-machine=company]')
+      await byHandOrder(page)
+      const theirs = page.locator('[data-testid=deck-table-book][data-machine=company]')
       await expect(theirs).toHaveCount(1)
-      await expect(theirs.locator('[data-testid=deck-list-machine]')).toHaveText(COMPANY_SHOWN)
-      await expect(theirs.locator('[data-testid=deck-list-title]', { hasText: '会社のタスク' })).toHaveCount(1)
-      await expect(theirs.locator('[data-testid=deck-list-handle]')).toHaveCount(0)
+      await expect(theirs.locator('[data-testid=deck-table-machine]')).toHaveText(COMPANY_SHOWN)
+      await expect(theirs.locator('[data-testid=deck-table-open]', { hasText: '会社のタスク' })).toHaveCount(1)
+      await expect(theirs.locator('[data-testid=deck-table-handle]')).toHaveCount(0)
       await expect(theirs.locator('[data-testid=deck-goal-close-open]')).toHaveCount(0)
-      await expect(page.locator('[data-testid=deck-list-book]:not([data-machine])').first().locator('[data-testid=deck-list-handle]').first()).toBeVisible()
-      expect(await byId(page, 'deck-list').innerText(), 'a notebook inside a boundary is on no screen of the other machine').not.toContain('会社の境界')
-      await picture(page, testInfo, 'list-two-machines', width)
+      await expect(page.locator('[data-testid=deck-table-book]:not([data-machine])').first().locator('[data-testid=deck-table-handle]').first()).toBeVisible()
+      expect(await byId(page, 'deck-table-pane').innerText(), 'a notebook inside a boundary is on no screen of the other machine').not.toContain('会社の境界')
+      await picture(page, testInfo, 'table-two-machines', width)
       await context.close()
     })
   }
@@ -135,10 +143,9 @@ test.describe('golden: the other machine\'s Deck on one screen', () => {
       await expect(page.locator('[data-testid=deck-row]:not([data-machine])').first()).toBeVisible()
       await picture(page, testInfo, 'your-turn-peer-stopped', width)
       await byId(page, 'deck-nav-tasks').click()
-      await byId(page, 'deck-task-view-list').click()
       await expect(byId(page, 'deck-peer-down-line')).toHaveText('company の backend が止まっています')
-      await expect(page.locator('[data-testid=deck-list-book][data-machine]')).toHaveCount(0)
-      await picture(page, testInfo, 'list-peer-stopped', width)
+      await expect(page.locator('[data-testid=deck-table-book][data-machine]')).toHaveCount(0)
+      await picture(page, testInfo, 'table-peer-stopped', width)
       await context.close()
       await company.start({ reuse: true })
     })

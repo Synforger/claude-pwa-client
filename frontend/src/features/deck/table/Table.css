@@ -33,6 +33,8 @@ button.deck-table-heading { cursor: pointer; }
 /* what a task does next: one line cut with "…"; a press opens it whole */
 .deck-table-next { display: block; min-width: 0; font-size: 11px; font-weight: 400; color: var(--dim, #8a8f98); }
 .deck-table-next-button { display: block; max-width: 100%; padding: 0; font: inherit; color: inherit; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: none; border: 0; cursor: pointer; }
+/* what a task waits for: one line for each row it depends on */
+.deck-table-blocker { display: block; min-width: 0; font-size: 11px; font-weight: 400; color: var(--dim, #8a8f98); }
 .deck-table-next-open .deck-table-next-button { overflow: visible; white-space: normal; text-overflow: clip; }
 
 /* the way up through a kind (a theme in a theme) in small type before a title or a tag */
@@ -55,6 +57,8 @@ button.deck-table-heading { cursor: pointer; }
 .deck-table-below-mark, .deck-table-below-state { color: var(--dim, #8a8f98); }
 .deck-table-tier { cursor: pointer; }
 .deck-table-theme-counts { color: var(--dim, #8a8f98); }
+.deck-table-theme-proposals { display: block; padding: 0; font: inherit; color: var(--accent); text-align: left; background: none; border: 0; cursor: pointer; }
+.deck-table-theme-proposals:hover { text-decoration: underline; }
 .deck-table-estimate-tag { margin-left: 4px; font-size: 10px; color: var(--dim, #8a8f98); }
 .deck-table-meter { display: inline-block; width: 84px; height: 6px; margin-left: 8px; vertical-align: middle; overflow: hidden; background: #2c2c32; border-radius: 3px; }
 .deck-table-meter > i { display: block; height: 100%; background: var(--deck-level-task); }

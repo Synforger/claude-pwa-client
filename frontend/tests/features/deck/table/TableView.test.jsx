@@ -14,7 +14,7 @@ vi.mock('../../../../src/_common/useIsWide.js', () => ({ useIsWide: () => wide.v
 import { resetBoard } from '../../../../src/features/deck/boardState.js'
 import { resetDeck } from '../../../../src/features/deck/deckState.js'
 import { chooseDisplay, resetDisplay } from '../../../../src/features/deck/displayState.js'
-import { resetSeats } from '../../../../src/features/deck/seatState.js'
+import { getSnapshot as getSeats, resetSeats } from '../../../../src/features/deck/seatState.js'
 import { resetSort } from '../../../../src/features/deck/sortState.js'
 import { closePage, getSnapshot as getPage } from '../../../../src/features/deck/pages/pageState.js'
 import { closeSheet, getSnapshot as getSheet } from '../../../../src/features/deck/sheetState.js'
@@ -166,6 +166,24 @@ describe('the table of tasks of a book', () => {
   })
 })
 
+describe('what holds a row back', () => {
+  it('says under the title of a task which row it depends on and who holds it, one line for each, and none once that row is done', async () => {
+    const book = KINDS_RESPONSE.books[0]
+    const links = [{ kind: 'depends', item_id: WRITE_TABLE, other_id: DOORS, external_db: null }, { kind: 'depends', item_id: WRITE_TABLE, other_id: null, external_db: 'company' }]
+    api.fetchItems.mockResolvedValue({ ...KINDS_RESPONSE, books: [{ ...book, links }] })
+    await mount()
+    const lines = within(rowOf('Write the table')).getAllByTestId('deck-table-blocker').map((line) => line.textContent)
+    expect(lines).toHaveLength(2)
+    expect(lines[0]).toContain('Doors for the presets')
+    expect(lines[1]).toContain('company')
+    expect(within(rowOf('Doors for the presets')).queryByTestId('deck-table-blocker')).toBeNull()
+    cleanup()
+    api.fetchItems.mockResolvedValue({ ...KINDS_RESPONSE, books: [{ ...book, links, items: book.items.map((item) => (item.id === DOORS ? { ...item, state: 'done' } : item)) }] })
+    await mount(undefined, { closedMode: 'flow' })
+    expect(within(rowOf('Write the table')).getAllByTestId('deck-table-blocker')).toHaveLength(1)
+  })
+})
+
 describe('the table of another kind of row', () => {
   it('lists the themes with how many rows under each are open and late and no state, and the kinds above and below them', async () => {
     await mount(undefined, { rowKind: 'theme' })
@@ -177,6 +195,17 @@ describe('the table of another kind of row', () => {
       ['name', 'milestone', 'project', 'task', 'assignee', 'due', 'state', 'progress'],
     )
     expect(within(rowOf('Platform')).queryByTestId('deck-table-way')?.textContent.trim()).toBe('Enrich life ›')
+  })
+
+  it('says on a theme that holds only proposals how many there are, and a press goes to the proposals of your turn', async () => {
+    const kinds = { theme_ids: [], milestone_ids: [] }
+    api.fetchItems.mockResolvedValue({ ...KINDS_RESPONSE, books: [{ ...KINDS_RESPONSE.books[0], items: [...KINDS_RESPONSE.books[0].items, row(61, 'goal', null, 9, 'Only proposals', kinds), row(62, 'project', 61, 1, 'Proposed PJ', { ...kinds, state: 'provisional', theme_ids: [61] })] }] })
+    await mount(undefined, { rowKind: 'theme' })
+    expect(screen.getAllByTestId('deck-table-theme-proposals')).toHaveLength(1)
+    const line = within(rowOf('Only proposals')).getByTestId('deck-table-theme-proposals')
+    expect(line.textContent).toBe('1 proposals ›')
+    fireEvent.click(line)
+    expect(getSeats()).toMatchObject({ pane: 'your_turn', turnView: 'proposals' })
   })
 
   it('counts the rows of a kind under a row with how many are done, and opens them as a list under the row when the count is pressed (and shuts it again)', async () => {
