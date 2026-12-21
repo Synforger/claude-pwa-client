@@ -35,7 +35,7 @@ def labels_plan(rest: list[str], tab: str, session: str | None) -> Plan:
 def labels_text(body: dict[str, Any]) -> str:
     """The list: a line for each label with what it gathers and who put it on the list."""
     lines = [f"{label['name']}  {label.get('note') or '(まとめる物の説明なし)'}{_who(label)}" for label in body.get("labels") or []]
-    return "\n".join(lines) if lines else "一覧のラベルはありません (`tabs deck labels add <名> --note <何をまとめるか>` で足します)"
+    return "\n".join(lines) if lines else "一覧のラベルはありません (`tabs deck labels add <名> --note <何をまとめるか> --on <一番関わる PJ の番号>` で足します)"
 
 
 def added_text(body: dict[str, Any]) -> str:
