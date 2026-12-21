@@ -1065,7 +1065,7 @@ class PostDeckItemsRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     tab: str  # the id of the tab that writes
     book: Optional[str] = None  # the book to write; left out, the tab's default book
-    fields: dict[str, Any]  # the fields of the row: level, parent_id, title, and any of description, purpose, owner, assignee, counterpart_tab, waiting_on, wait_condition, deliverable, done_condition, state, start_planned, due, deadline, deadline_with, estimate_head_pct, estimate_children_pct, estimate_hours, needs_human, conclusion, recommendation, candidates, next_step, origin, for_whom, next_check (the day a waiting row is looked at next; asked when the row is put into waiting), due_follows (what the due day is fitted to: `deadline:<row>`, `event:<id>`, `after:<row>` or `operator`), and request_text (the first words of a request as they were said: only when the row is made). An owner, an assignee or a counterpart_tab may be written `me` (the asking tab's tier, its tab; a child tab's tier is its parent's), `operator`, a tier id, or the id or name of a tab
+    fields: dict[str, Any]  # the fields of the row: level, parent_id, title, and any of description, purpose, owner, assignee, counterpart_tab, waiting_on, wait_condition, deliverable, done_condition, state, start_planned, due, deadline, deadline_with, estimate_head_pct, estimate_children_pct, estimate_hours, needs_human, conclusion, recommendation, candidates, next_step, origin, for_whom, next_check (the day a waiting row is looked at next; asked when the row is put into waiting), due_follows (what the due day is fitted to: `deadline:<row>`, `event:<id>`, `after:<row>` or `operator`), overview (the overview of a theme), and request_text (the first words of a request as they were said: only when the row is made). An owner, an assignee or a counterpart_tab may be written `me` (the asking tab's tier, its tab; a child tab's tier is its parent's), `operator`, a tier id, or the id or name of a tab
     source: Optional[str] = None  # `<name>:<id>`, cut at the first colon: the key of the row in an outside list. A row with that key is mended in the fields given (its state is kept unless `state` is given); there is none, it is made, and with no `state` given it is made `provisional`
     at: Optional[str] = None  # an ISO 8601 time with its offset: the time the record keeps, for a row moved from another list that keeps the day it was written there
     operator_said: Optional[bool] = None  # write on the operator's own words: the backend reads what the operator last typed in the tab's conversation (the reader `tabs send --operator-said` uses; `no_operator_words` when it holds none) and the write carries it. What waits for the operator (box 3 of the approval line: a deadline, the goals, the words and the cancel of a row the operator asked for) is refused as 403 deck_refused `needs_approval:<field or move>` without words
@@ -1660,6 +1660,34 @@ class GetDeckOperatorOutlookResponse(BaseModel):
     ok: bool
     accounts: list[dict[str, Any]]
     today: str  # the day on this machine, YYYY-MM-DD
+
+
+class GetDeckOperatorViewsPageKeyResponse(BaseModel):
+    """GET /deck/operator/views/{page_key} response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    view: dict[str, Any]
+
+
+class PutDeckOperatorViewsPageKeyRequest(BaseModel):
+    """PUT /deck/operator/views/{page_key} request body"""
+    model_config = ConfigDict(extra="forbid")
+    kind: Optional[Literal["table", "tree", "kanban", "gantt"]] = None  # how the rows under the page are drawn
+    filters: Optional[dict[str, Any]] = None  # the values let through, by the name of the filter (`agent`, `machine`, `book`, `tier` ...); a filter that is not there lets everything through
+    sort: Optional[list[dict[str, Any]]] = None  # the columns the rows are sorted by, the first one first (two at most: more is refused)
+    group: Optional[str] = None  # the column the rows are gathered by; null for no grouping
+    hidden_columns: Optional[list[str]] = None  # the columns of a table that are left out
+    closed_mode: Optional[Literal["hide", "bottom", "flow"]] = None  # how a done row is shown: left out, gathered at the bottom of the row above it, or left in the flow by the day it was done
+    show_requests: Optional[bool] = None  # requests are shown as rows of their own
+    show_provisional: Optional[bool] = None  # provisional rows are shown
+    show_cancelled: Optional[bool] = None  # cancelled rows are shown
+
+
+class PutDeckOperatorViewsPageKeyResponse(BaseModel):
+    """PUT /deck/operator/views/{page_key} response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    view: dict[str, Any]
 
 
 class GetDeckOperatorCalendarResponse(BaseModel):
@@ -2352,6 +2380,8 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "GET", "/deck/operator/items/{book}/{item}/questions"): "operator",
     ("main", "GET", "/deck/operator/items/{book}/{item}/timeline"): "operator",
     ("main", "GET", "/deck/operator/outlook"): "operator",
+    ("main", "GET", "/deck/operator/views/{page_key}"): "operator",
+    ("main", "PUT", "/deck/operator/views/{page_key}"): "operator",
     ("main", "GET", "/deck/operator/calendar"): "operator",
     ("main", "POST", "/deck/operator/answer"): "operator",
     ("main", "POST", "/deck/operator/tabs/{tab}/open"): "operator",

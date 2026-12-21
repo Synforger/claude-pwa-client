@@ -1301,6 +1301,8 @@ export interface GetDeckItemsResponse {
       next_check?: string | null
       /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
       due_follows?: string | null
+      /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
+      overview?: string | null
       /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
       state_at?: string | null
       /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -1430,6 +1432,8 @@ export interface GetDeckItemsBookItemResponse {
     next_check?: string | null
     /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
     due_follows?: string | null
+    /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
+    overview?: string | null
     /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
     state_at?: string | null
     /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -1631,6 +1635,8 @@ export interface GetDeckMineResponse {
       next_check?: string | null
       /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
       due_follows?: string | null
+      /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
+      overview?: string | null
       /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
       state_at?: string | null
       /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -1794,6 +1800,8 @@ export interface GetDeckOrderResponse {
       next_check?: string | null
       /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
       due_follows?: string | null
+      /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
+      overview?: string | null
       /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
       state_at?: string | null
       /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -1927,6 +1935,8 @@ export interface GetDeckReviewResponse {
         next_check?: string | null
         /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
         due_follows?: string | null
+        /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
+        overview?: string | null
         /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
         state_at?: string | null
         /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -1991,7 +2001,7 @@ export interface PostDeckItemsRequest {
   tab: string
   /** the book to write; left out, the tab's default book */
   book?: string | null
-  /** the fields of the row: level, parent_id, title, and any of description, purpose, owner, assignee, counterpart_tab, waiting_on, wait_condition, deliverable, done_condition, state, start_planned, due, deadline, deadline_with, estimate_head_pct, estimate_children_pct, estimate_hours, needs_human, conclusion, recommendation, candidates, next_step, origin, for_whom, next_check (the day a waiting row is looked at next; asked when the row is put into waiting), due_follows (what the due day is fitted to: `deadline:<row>`, `event:<id>`, `after:<row>` or `operator`), and request_text (the first words of a request as they were said: only when the row is made). An owner, an assignee or a counterpart_tab may be written `me` (the asking tab's tier, its tab; a child tab's tier is its parent's), `operator`, a tier id, or the id or name of a tab */
+  /** the fields of the row: level, parent_id, title, and any of description, purpose, owner, assignee, counterpart_tab, waiting_on, wait_condition, deliverable, done_condition, state, start_planned, due, deadline, deadline_with, estimate_head_pct, estimate_children_pct, estimate_hours, needs_human, conclusion, recommendation, candidates, next_step, origin, for_whom, next_check (the day a waiting row is looked at next; asked when the row is put into waiting), due_follows (what the due day is fitted to: `deadline:<row>`, `event:<id>`, `after:<row>` or `operator`), overview (the overview of a theme), and request_text (the first words of a request as they were said: only when the row is made). An owner, an assignee or a counterpart_tab may be written `me` (the asking tab's tier, its tab; a child tab's tier is its parent's), `operator`, a tier id, or the id or name of a tab */
   fields: Record<string, unknown>
   /** `<name>:<id>`, cut at the first colon: the key of the row in an outside list. A row with that key is mended in the fields given (its state is kept unless `state` is given); there is none, it is made, and with no `state` given it is made `provisional` */
   source?: string | null
@@ -2090,6 +2100,8 @@ export interface PostDeckItemsResponse {
     next_check?: string | null
     /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
     due_follows?: string | null
+    /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
+    overview?: string | null
     /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
     state_at?: string | null
     /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -2232,6 +2244,8 @@ export interface PatchDeckItemsBookItemResponse {
     next_check?: string | null
     /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
     due_follows?: string | null
+    /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
+    overview?: string | null
     /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
     state_at?: string | null
     /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -2378,6 +2392,8 @@ export interface PostDeckItemsBookItemStateResponse {
     next_check?: string | null
     /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
     due_follows?: string | null
+    /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
+    overview?: string | null
     /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
     state_at?: string | null
     /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -2519,6 +2535,8 @@ export interface PostDeckItemsBookItemStartResponse {
     next_check?: string | null
     /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
     due_follows?: string | null
+    /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
+    overview?: string | null
     /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
     state_at?: string | null
     /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -2657,6 +2675,8 @@ export interface PostDeckItemsBookItemActualResponse {
     next_check?: string | null
     /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
     due_follows?: string | null
+    /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
+    overview?: string | null
     /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
     state_at?: string | null
     /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -2799,6 +2819,8 @@ export interface PostDeckItemsBookItemWorkResponse {
     next_check?: string | null
     /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
     due_follows?: string | null
+    /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
+    overview?: string | null
     /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
     state_at?: string | null
     /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -2944,6 +2966,8 @@ export interface PostDeckItemsBookItemLogResponse {
     next_check?: string | null
     /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
     due_follows?: string | null
+    /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
+    overview?: string | null
     /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
     state_at?: string | null
     /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -3097,6 +3121,8 @@ export interface PostDeckItemsBookItemAskResponse {
     next_check?: string | null
     /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
     due_follows?: string | null
+    /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
+    overview?: string | null
     /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
     state_at?: string | null
     /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -3245,6 +3271,8 @@ export interface PostDeckItemsBookItemAnswerResponse {
     next_check?: string | null
     /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
     due_follows?: string | null
+    /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
+    overview?: string | null
     /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
     state_at?: string | null
     /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -3388,6 +3416,8 @@ export interface PostDeckItemsBookReorderResponse {
       next_check?: string | null
       /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
       due_follows?: string | null
+      /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
+      overview?: string | null
       /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
       state_at?: string | null
       /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -3541,6 +3571,8 @@ export interface PostDeckProposalsBookRowsResponse {
     next_check?: string | null
     /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
     due_follows?: string | null
+    /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
+    overview?: string | null
     /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
     state_at?: string | null
     /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -3949,6 +3981,8 @@ export interface GetAgentMessagesDeckYourTurnResponse {
         next_check?: string | null
         /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
         due_follows?: string | null
+        /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
+        overview?: string | null
         /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
         state_at?: string | null
         /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -4086,6 +4120,8 @@ export interface GetAgentMessagesDeckYourTurnResponse {
         next_check?: string | null
         /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
         due_follows?: string | null
+        /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
+        overview?: string | null
         /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
         state_at?: string | null
         /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -4231,6 +4267,8 @@ export interface GetAgentMessagesDeckItemsResponse {
           next_check?: string | null
           /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
           due_follows?: string | null
+          /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
+          overview?: string | null
           /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
           state_at?: string | null
           /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -4438,6 +4476,8 @@ export interface GetDeckOperatorYourTurnResponse {
         next_check?: string | null
         /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
         due_follows?: string | null
+        /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
+        overview?: string | null
         /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
         state_at?: string | null
         /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -4596,6 +4636,8 @@ export interface GetDeckOperatorYourTurnResponse {
         next_check?: string | null
         /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
         due_follows?: string | null
+        /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
+        overview?: string | null
         /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
         state_at?: string | null
         /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -4745,6 +4787,8 @@ export interface GetDeckOperatorYourTurnResponse {
         next_check?: string | null
         /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
         due_follows?: string | null
+        /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
+        overview?: string | null
         /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
         state_at?: string | null
         /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -4910,6 +4954,8 @@ export interface GetDeckOperatorYourTurnResponse {
             next_check?: string | null
             /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
             due_follows?: string | null
+            /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
+            overview?: string | null
             /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
             state_at?: string | null
             /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -5107,6 +5153,8 @@ export interface GetDeckOperatorChangesResponse {
         next_check?: string | null
         /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
         due_follows?: string | null
+        /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
+        overview?: string | null
         /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
         state_at?: string | null
         /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -5265,6 +5313,8 @@ export interface GetDeckOperatorItemsResponse {
           next_check?: string | null
           /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
           due_follows?: string | null
+          /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
+          overview?: string | null
           /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
           state_at?: string | null
           /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -5412,6 +5462,8 @@ export interface GetDeckOperatorItemsResponse {
               next_check?: string | null
               /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
               due_follows?: string | null
+              /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
+              overview?: string | null
               /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
               state_at?: string | null
               /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -5598,6 +5650,94 @@ export interface GetDeckOperatorOutlookResponse {
   today: string
 }
 
+/** GET /deck/operator/views/{page_key} response */
+export interface GetDeckOperatorViewsPageKeyResponse {
+  ok: boolean
+  view: {
+    /** the page: `book:<book>` for the page of a book, `item:<book>:<row id>` for the page of a theme, a project or a milestone */
+    page_key: string
+    /** how the rows under the page are drawn */
+    kind: "table" | "tree" | "kanban" | "gantt"
+    /** the values let through, by the name of the filter (`agent`, `machine`, `book`, `tier` ...); a filter that is not there lets everything through */
+    filters: Record<string, string[]>
+    /** the columns the rows are sorted by, the first one first (two at most: more is refused) */
+    sort: ({
+        column: string
+        direction?: "asc" | "desc"
+      })[]
+    /** the column the rows are gathered by; null for no grouping */
+    group?: string | null
+    /** the columns of a table that are left out */
+    hidden_columns: string[]
+    /** how a done row is shown: left out, gathered at the bottom of the row above it, or left in the flow by the day it was done */
+    closed_mode: "hide" | "bottom" | "flow"
+    /** requests are shown as rows of their own */
+    show_requests: boolean
+    /** provisional rows are shown */
+    show_provisional: boolean
+    /** cancelled rows are shown */
+    show_cancelled: boolean
+    /** false when the view is the default because none was saved for the page */
+    saved: boolean
+  }
+}
+
+/** PUT /deck/operator/views/{page_key} request body */
+export interface PutDeckOperatorViewsPageKeyRequest {
+  /** how the rows under the page are drawn */
+  kind?: "table" | "tree" | "kanban" | "gantt"
+  /** the values let through, by the name of the filter (`agent`, `machine`, `book`, `tier` ...); a filter that is not there lets everything through */
+  filters?: Record<string, string[]>
+  /** the columns the rows are sorted by, the first one first (two at most: more is refused) */
+  sort?: ({
+      column: string
+      direction?: "asc" | "desc"
+    })[]
+  /** the column the rows are gathered by; null for no grouping */
+  group?: string | null
+  /** the columns of a table that are left out */
+  hidden_columns?: string[]
+  /** how a done row is shown: left out, gathered at the bottom of the row above it, or left in the flow by the day it was done */
+  closed_mode?: "hide" | "bottom" | "flow"
+  /** requests are shown as rows of their own */
+  show_requests?: boolean
+  /** provisional rows are shown */
+  show_provisional?: boolean
+  /** cancelled rows are shown */
+  show_cancelled?: boolean
+}
+
+/** PUT /deck/operator/views/{page_key} response */
+export interface PutDeckOperatorViewsPageKeyResponse {
+  ok: boolean
+  view: {
+    /** the page: `book:<book>` for the page of a book, `item:<book>:<row id>` for the page of a theme, a project or a milestone */
+    page_key: string
+    /** how the rows under the page are drawn */
+    kind: "table" | "tree" | "kanban" | "gantt"
+    /** the values let through, by the name of the filter (`agent`, `machine`, `book`, `tier` ...); a filter that is not there lets everything through */
+    filters: Record<string, string[]>
+    /** the columns the rows are sorted by, the first one first (two at most: more is refused) */
+    sort: ({
+        column: string
+        direction?: "asc" | "desc"
+      })[]
+    /** the column the rows are gathered by; null for no grouping */
+    group?: string | null
+    /** the columns of a table that are left out */
+    hidden_columns: string[]
+    /** how a done row is shown: left out, gathered at the bottom of the row above it, or left in the flow by the day it was done */
+    closed_mode: "hide" | "bottom" | "flow"
+    /** requests are shown as rows of their own */
+    show_requests: boolean
+    /** provisional rows are shown */
+    show_provisional: boolean
+    /** cancelled rows are shown */
+    show_cancelled: boolean
+    saved: boolean
+  }
+}
+
 /** GET /deck/operator/calendar response */
 export interface GetDeckOperatorCalendarResponse {
   /** id, color, title, start, end, all_day, the book each is of and what the calendar holds of it: location, description, guests, calendar_name, html_link, organizer, meeting_url, attachments (as in GET /deck/calendar) */
@@ -5707,6 +5847,8 @@ export interface PostDeckOperatorAnswerResponse {
     next_check?: string | null
     /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
     due_follows?: string | null
+    /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
+    overview?: string | null
     /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
     state_at?: string | null
     /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -5894,6 +6036,8 @@ export interface PostDeckOperatorConfirmResponse {
     next_check?: string | null
     /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
     due_follows?: string | null
+    /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
+    overview?: string | null
     /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
     state_at?: string | null
     /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -6088,6 +6232,8 @@ export interface PostDeckOperatorItemsResponse {
     next_check?: string | null
     /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
     due_follows?: string | null
+    /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
+    overview?: string | null
     /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
     state_at?: string | null
     /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -6223,6 +6369,8 @@ export interface PatchDeckOperatorItemsBookItemResponse {
     next_check?: string | null
     /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
     due_follows?: string | null
+    /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
+    overview?: string | null
     /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
     state_at?: string | null
     /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -6362,6 +6510,8 @@ export interface PostDeckOperatorItemsBookItemStateResponse {
     next_check?: string | null
     /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
     due_follows?: string | null
+    /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
+    overview?: string | null
     /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
     state_at?: string | null
     /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -6528,6 +6678,8 @@ export interface PostDeckOperatorItemsBookReorderResponse {
       next_check?: string | null
       /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
       due_follows?: string | null
+      /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
+      overview?: string | null
       /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
       state_at?: string | null
       /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */

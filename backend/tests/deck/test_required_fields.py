@@ -20,8 +20,8 @@ def test_a_goal_without_its_achieved_state_is_refused() -> None:
     assert "missing_field:done_condition" in item_problems(goal(done_condition=None), None)
 
 
-def test_a_goal_needs_a_deadline_or_a_due_and_either_is_enough() -> None:
-    assert "missing_field:deadline_or_due" in item_problems(goal(deadline=None, due=None), None)
+def test_a_theme_is_made_with_no_due_and_no_deadline_and_keeps_the_ones_it_holds() -> None:
+    assert item_problems(goal(deadline=None, due=None, deadline_with=None), None) == []
     assert item_problems(goal(deadline=None), None) == []
 
 

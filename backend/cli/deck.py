@@ -22,6 +22,8 @@
                                              hand (`estimate_from_children`). A field is its name with `-`:
                                              --assignee me|operator|<tier>|<tab>, --owner, --due, --deadline, --done-condition,
                                              --candidates a,b, --needs-human ... A value `@file` is the file's text.
+                                             --overview <text> on a goal (a theme) is its overview (概要: what there is under it and what it was put up to aim at); a theme holds no due
+                                             day or deadline to be made
                                              --request <text|@file> keeps the first words of a request as they were said (written
                                              once, with the row; no later write changes it). A row made (add) with --request (or on the operator's words) is given its origin by
                                              Deck: the link to this conversation and the time. A row made from a meeting or a thread takes --origin <URL>, and so does a row that is

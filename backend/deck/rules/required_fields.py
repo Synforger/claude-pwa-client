@@ -114,10 +114,8 @@ def _is_operator_subtask(item: Item) -> bool:
 def _required_names(item: Item) -> list[str]:
     """The names of the required fields of `item`'s level that are empty."""
     if item.level is Level.GOAL:
+        # A theme goes on with no end day: it holds no date to ask for (a milestone is what holds a day).
         names = ["done_condition"]
-        # The standing goal for the daily errands has no date.
-        if item.permanent_key is None and is_blank(item.deadline) and is_blank(item.due):
-            names.append("deadline_or_due")
     elif item.level is Level.PROJECT:
         names = ["owner", "deliverable", "done_condition", "purpose"]
     elif item.level is Level.MILESTONE:
@@ -127,7 +125,7 @@ def _required_names(item: Item) -> list[str]:
         names = ["assignee", "done_condition"]
         if _is_operator_subtask(item):
             names += [] if item.state is State.SOMEDAY else ["due"]
-    return [name for name in names if name == "deadline_or_due" or is_blank(getattr(item, name))]
+    return [name for name in names if is_blank(getattr(item, name))]
 
 
 def entry_value_problems(item: Item) -> list[str]:

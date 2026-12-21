@@ -96,7 +96,7 @@ describe('the tree', () => {
     fireEvent.click(foldOf('Tables and rules'))
     const head = within(rowOf('Tables and rules')).getAllByTestId('deck-list-level')
     const tags = [...['Ship Deck', 'Deck core'].map((title) => within(rowOf(title)).getAllByTestId('deck-list-level')[0]), ...head]
-    expect(tags.map((tag) => tag.textContent)).toEqual(['Goal', 'PJ', 'Task', 'Request'])
+    expect(tags.map((tag) => tag.textContent)).toEqual(['Theme', 'PJ', 'Task', 'Request'])
     expect(new Set(tags.map((tag) => tag.className)).size).toBe(4)
     expect(screen.getByTestId('deck-list-book').querySelectorAll('.deck-level-subtask')).toHaveLength(1)
     for (const title of ['Write the migration', 'Where do the books live?']) {
@@ -461,7 +461,7 @@ describe('closing a goal', () => {
     respondWith(GOALS)
     await show()
     expect(within(rowOf('Ship Deck')).getAllByTestId('deck-goal-close-open')).toHaveLength(1)
-    expect(within(rowOf('Ship Deck')).getByTestId('deck-list-goal-condition').textContent).toBe('Done when: Deck is the only place of the tasks')
+    expect(within(rowOf('Ship Deck')).getByTestId('deck-list-goal-condition').textContent).toBe('Aim: Deck is the only place of the tasks')
     expect(within(rowOf('Old goal')).queryByTestId('deck-goal-close-open')).toBeNull()
     expect(within(rowOf('Standing')).queryByTestId('deck-goal-close-open')).toBeNull()
   })
@@ -469,7 +469,7 @@ describe('closing a goal', () => {
   it('marks the goal done without a reason, as the operator, and reads the board again', async () => {
     api.postState.mockResolvedValue({ ok: true })
     const dialog = await openClose()
-    expect(within(dialog).getByTestId('deck-goal-close-condition').textContent).toBe('Done when: Deck is the only place of the tasks')
+    expect(within(dialog).getByTestId('deck-goal-close-condition').textContent).toBe('Aim: Deck is the only place of the tasks')
     expect(within(dialog).getByTestId('deck-goal-close-reason').disabled).toBe(true)
     fireEvent.click(within(dialog).getByTestId('deck-goal-close-submit'))
     await waitFor(() => expect(api.postState).toHaveBeenCalledWith({ book: 'personal', id: 1, to: 'done' }))
