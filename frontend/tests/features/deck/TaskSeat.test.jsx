@@ -106,11 +106,22 @@ describe('the bar', () => {
     fireEvent.click(screen.getByTestId('deck-task-help'))
     const panel = screen.getByTestId('deck-help-panel')
     expect(panel.getAttribute('data-screen')).toBe('list')
-    expect(within(panel).getAllByTestId('deck-help-row').map((node) => node.getAttribute('data-section'))).toEqual(['levels', 'level_defs', 'states', 'list_columns', 'list_marks', 'list_fold', 'list_write', 'task_bar', 'split'])
+    expect(within(panel).getAllByTestId('deck-help-row').map((node) => node.getAttribute('data-section'))).toEqual(['levels', 'level_defs', 'states', 'list_columns', 'list_marks', 'list_fold', 'list_write', 'pages', 'task_bar', 'split'])
     expect(within(panel).getAllByTestId('deck-list-level').map((node) => node.textContent)).toEqual(['Theme', 'PJ', 'Task', 'Request', 'Theme', 'PJ', 'Task', 'Request'])
     expect(panel.textContent).toContain('The five columns at the right')
     fireEvent.click(screen.getByTestId('deck-task-help'))
     expect(screen.queryByTestId('deck-help-panel')).toBeNull()
+  })
+
+  it('keeps the help of the table behind the "?", with its own rows and not the tree\'s', async () => {
+    act(() => chooseSeat({ taskView: 'table' }))
+    render(<TaskSeat />)
+    await screen.findByTestId('deck-table-pane')
+    fireEvent.click(screen.getByTestId('deck-task-help'))
+    const panel = screen.getByTestId('deck-help-panel')
+    expect(panel.getAttribute('data-screen')).toBe('table')
+    expect(within(panel).getAllByTestId('deck-help-row').map((node) => node.getAttribute('data-section'))).toEqual(['levels', 'level_defs', 'states', 'table_columns', 'table_sort', 'table_group', 'table_closed', 'pages', 'task_bar', 'split'])
+    expect(panel.textContent).toContain('The columns of the table')
   })
 
   it('opens the help of the view that is open, one panel at a time, behind the one "?"', async () => {
@@ -121,12 +132,12 @@ describe('the bar', () => {
     expect(screen.getAllByTestId('deck-task-help')).toHaveLength(1)
     let panel = screen.getByTestId('deck-help-panel')
     expect(panel.getAttribute('data-screen')).toBe('kanban')
-    expect(within(panel).getAllByTestId('deck-help-row').map((node) => node.getAttribute('data-section'))).toEqual(['kanban_board', 'levels', 'level_defs', 'states', 'kanban_handle', 'kanban_refused', 'kanban_marks', 'task_bar', 'split'])
+    expect(within(panel).getAllByTestId('deck-help-row').map((node) => node.getAttribute('data-section'))).toEqual(['kanban_board', 'levels', 'level_defs', 'states', 'kanban_marks', 'pages', 'task_bar', 'split'])
     pickView('gantt')
     panel = screen.getByTestId('deck-help-panel')
     expect(screen.getAllByTestId('deck-help-panel')).toHaveLength(1)
     expect(panel.getAttribute('data-screen')).toBe('gantt')
-    expect(within(panel).getAllByTestId('deck-help-row').map((node) => node.getAttribute('data-section'))).toEqual(['levels', 'level_defs', 'gantt_title', 'gantt_bar', 'gantt_ends', 'gantt_red', 'gantt_links', 'gantt_width', 'task_bar', 'split'])
+    expect(within(panel).getAllByTestId('deck-help-row').map((node) => node.getAttribute('data-section'))).toEqual(['levels', 'level_defs', 'gantt_title', 'gantt_bar', 'gantt_ends', 'gantt_red', 'gantt_links', 'gantt_width', 'pages', 'task_bar', 'split'])
   })
 
   it('tells in the help of the gantt what red, the flag and the two lines of dependence mean', async () => {
