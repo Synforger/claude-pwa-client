@@ -16,7 +16,7 @@ const dependsOn = (id, itemId, otherId, extra = {}) => ({ id, kind: 'depends', i
 
 function linesOf(links, { items = ITEMS, pressed = new Map() } = {}) {
   const books = [{ name: 'personal', items, links }]
-  return ganttLinks(books, ganttRows(books, { scope: null, showClosed: false, pressed }, range))
+  return ganttLinks(books, ganttRows(books, { scope: null, showDone: false, showCancelled: false, pressed }, range))
 }
 
 describe('the line of a dependence', () => {

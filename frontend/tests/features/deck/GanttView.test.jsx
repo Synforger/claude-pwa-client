@@ -521,6 +521,33 @@ describe('the bar of the task seat', () => {
   })
 })
 
+describe('the done rows and the cancelled rows, each asked for on its own', () => {
+  const closedRows = () => respondWith([
+    row(1, 'task', null, 1, 'open', { due: '2026-12-14' }),
+    row(2, 'task', null, 2, 'finished', { state: 'done', due: '2026-12-14' }),
+    row(3, 'task', null, 3, 'put away', { state: 'cancelled', start_actual: '2026-12-10', due: '2026-12-20' }),
+    row(4, 'task', null, 4, 'done long ago', { state: 'done', start_actual: '2026-11-01', due: '2026-11-20' }),
+  ], [])
+
+  it('draws only the cancelled bar when only cancelled rows are asked for: no done row, none out of the range', async () => {
+    closedRows()
+    act(() => chooseDisplay({ closedMode: 'hide', showCancelled: true }))
+    await show()
+    expect(barOf('put away').className).toContain('deck-gantt-bar-cancelled')
+    expect(screen.queryByText('finished')).toBeNull()
+    expect(screen.queryByText('done long ago')).toBeNull()
+  })
+
+  it('draws only the done rows, the one out of the range with its arrow, when only done rows are asked for: no cancelled bar', async () => {
+    closedRows()
+    act(() => chooseDisplay({ closedMode: 'flow', showCancelled: false }))
+    await show()
+    expect(within(rowOf('done long ago')).getByTestId('deck-gantt-edge').getAttribute('data-edge')).toBe('before')
+    expect(within(rowOf('finished')).getByTestId('deck-gantt-state').textContent).toBe('✓')
+    expect(screen.queryByText('put away')).toBeNull()
+  })
+})
+
 describe('a narrow view (the list 680 px wide or less)', () => {
   const widthOfList = (px) => vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(px)
   const inlineOf = (title) => within(rowOf(title)).getByTestId('deck-gantt-inline')

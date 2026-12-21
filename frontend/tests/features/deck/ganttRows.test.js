@@ -13,7 +13,7 @@ const ITEMS = [
   row(5, 'task', 2, 2, 'T2', { start_planned: '2026-12-15', due: '2026-12-20' }),
   row(6, 'project', 1, 2, 'P2'),
 ]
-const rowsOf = (items, view = {}) => ganttRows([{ name: 'personal', items, links: [] }], { scope: null, showClosed: false, pressed: new Map(), ...view }, range)
+const rowsOf = (items, view = {}) => ganttRows([{ name: 'personal', items, links: [] }], { scope: null, showDone: false, showCancelled: false, pressed: new Map(), ...view }, range)
 const kinds = (rows) => rows.map((entry) => `${entry.kind}:${entry.item.title}`)
 
 describe('the rows of the tree', () => {
@@ -50,10 +50,17 @@ describe('the rows of the tree', () => {
     expect(rows.find((entry) => entry.item.title === 'Dated').bar).not.toBeNull()
   })
 
-  it('leave out done and cancelled rows until they are asked for', () => {
-    const items = [...ITEMS, row(9, 'task', 2, 3, 'Done one', { state: 'done', due: '2026-12-11' })]
-    expect(kinds(rowsOf(items))).not.toContain('task:Done one')
-    expect(kinds(rowsOf(items, { showClosed: true }))).toContain('task:Done one')
+  it('leave out done and cancelled rows until they are asked for, each on its own', () => {
+    const items = [...ITEMS, row(9, 'task', 2, 3, 'Done one', { state: 'done', due: '2026-12-11' }), row(10, 'task', 2, 4, 'Put off', { state: 'cancelled', due: '2026-12-12' })]
+    expect(kinds(rowsOf(items))).not.toEqual(expect.arrayContaining(['task:Done one']))
+    expect(kinds(rowsOf(items))).not.toEqual(expect.arrayContaining(['task:Put off']))
+    const doneOnly = kinds(rowsOf(items, { showDone: true }))
+    expect(doneOnly).toContain('task:Done one')
+    expect(doneOnly).not.toContain('task:Put off')
+    const cancelledOnly = kinds(rowsOf(items, { showCancelled: true }))
+    expect(cancelledOnly).toContain('task:Put off')
+    expect(cancelledOnly).not.toContain('task:Done one')
+    expect(kinds(rowsOf(items, { showDone: true, showCancelled: true }))).toEqual(expect.arrayContaining(['task:Done one', 'task:Put off']))
   })
 
   it('keep a row put away with no bar', () => {
@@ -107,7 +114,7 @@ describe('the bar of a row', () => {
 
   it('is late for an open row that carries the mark of a due day or a deadline passed, and for no done row', () => {
     const marked = rowsOf([row(1, 'task', null, 1, 'late', { marks: ['overdue'], due: '2026-12-01' }), row(2, 'task', null, 2, 'past', { marks: ['due_passed'], due: '2026-12-01' }),
-      row(3, 'task', null, 3, 'on time', { due: '2026-12-20' }), row(4, 'task', null, 4, 'done', { state: 'done', marks: ['overdue'], due: '2026-12-01' })], { showClosed: true })
+      row(3, 'task', null, 3, 'on time', { due: '2026-12-20' }), row(4, 'task', null, 4, 'done', { state: 'done', marks: ['overdue'], due: '2026-12-01' })], { showDone: true })
     expect(marked.map((entry) => entry.isLate)).toEqual([true, true, false, false])
   })
 })
@@ -165,7 +172,7 @@ describe('the boxes of the rows', () => {
 
   it('start again at the next book, whose first row is the top of its own tree', () => {
     const books = [{ name: 'personal', items: ITEMS.slice(0, 3), links: [] }, { name: 'company', items: [row(1, 'goal', null, 1, 'Other'), row(2, 'project', 1, 1, 'OP')], links: [] }]
-    const rows = ganttRows(books, { scope: null, showClosed: false, pressed: new Map() }, range)
+    const rows = ganttRows(books, { scope: null, showDone: false, showCancelled: false, pressed: new Map() }, range)
     expect(groups(rows)).toEqual(['0:G', '0:P1', '0:T1', '1:Other', '1:OP'])
   })
 

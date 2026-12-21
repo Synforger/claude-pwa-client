@@ -46,9 +46,16 @@ describe('the column of a task', () => {
     expect(columnOf(task('done', { done_at: null, updated_at: '2026-12-01T09:00:00+09:00' }), TODAY)).toBeNull()
   })
 
-  it('is "done" at any age, and for a cancelled task, when done and cancelled rows are asked for', () => {
-    expect(columnOf(task('done', { done_at: '2026-11-01T09:00:00+09:00' }), TODAY, { showClosed: true })).toBe('done')
-    expect(columnOf(task('cancelled'), TODAY, { showClosed: true })).toBe('done')
+  it('is "done" at any age when done rows are asked for, and the cancelled ones do not come with them', () => {
+    const old = task('done', { done_at: '2026-11-01T09:00:00+09:00' })
+    expect(columnOf(old, TODAY, { showDone: true })).toBe('done')
+    expect(columnOf(old, TODAY, { showCancelled: true })).toBeNull()
+    expect(columnOf(task('cancelled'), TODAY, { showDone: true })).toBeNull()
+  })
+
+  it('is "done" for a cancelled task when cancelled rows are asked for, and the done ones of any age do not come with them', () => {
+    expect(columnOf(task('cancelled'), TODAY, { showCancelled: true })).toBe('done')
+    expect(columnOf(task('done', { done_at: '2026-12-12T08:00:00+09:00' }), TODAY, { showCancelled: true })).toBe('done')
   })
 })
 

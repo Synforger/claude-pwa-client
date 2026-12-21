@@ -33,16 +33,16 @@ export function milestoneLines(book) {
 }
 
 /**
- * The milestones of a book that the view shows, in the order of their days, each with the projects tied to it that the view shows. A done or cancelled milestone is left out unless `showClosed`, a
+ * The milestones of a book that the view shows, in the order of their days, each with the projects tied to it that the view shows. A done milestone is left out unless `showDone`, a cancelled one unless `showCancelled`, a
  * provisional one unless `showProvisional`; with a tier the view is narrowed to, a milestone stays when it is that tier's or a project tied to it is.
  * @param {import('./boardData.js').Book} book
- * @param {{ scope: import('./tierId.js').Tier | null, showClosed: boolean, showProvisional?: boolean }} view
+ * @param {{ scope: import('./tierId.js').Tier | null, showDone: boolean, showCancelled: boolean, showProvisional?: boolean }} view
  * @returns {{ item: import('./boardData.js').Item, projects: import('./boardData.js').Item[], isWay: boolean }[]}
  */
-export function milestoneRows(book, { scope, showClosed, showProvisional = false }) {
+export function milestoneRows(book, { scope, showDone, showCancelled, showProvisional = false }) {
   const { projectsOf } = milestoneLines(book)
   const matches = rowMatcher(scope, tierResolver(book.items))
-  const shown = (item) => (showClosed || !isClosed(item)) && !isHiddenProvisional(item, showProvisional)
+  const shown = (item) => (item.state === 'done' ? showDone : item.state === 'cancelled' ? showCancelled : true) && !isHiddenProvisional(item, showProvisional)
   const rows = []
   for (const item of book.items) {
     if (!isMilestone(item) || !shown(item)) continue

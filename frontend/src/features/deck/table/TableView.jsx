@@ -37,7 +37,7 @@ function BookTable({ book, page, view, tier, today, withAgent, wide, readOnly, t
     [book.items, page.rootId, view.tableGroup, view.tableSort, tier, flags, view.hiddenColumns],
   )
   const milestones = useMemo(
-    () => (page.rootId === null ? milestoneRows(book, { scope: tier, showClosed: view.closedMode !== 'hide' || view.showCancelled, showProvisional: view.showProvisional }) : []),
+    () => (page.rootId === null ? milestoneRows(book, { scope: tier, showDone: view.closedMode !== 'hide', showCancelled: view.showCancelled, showProvisional: view.showProvisional }) : []),
     [book, page.rootId, tier, view.closedMode, view.showCancelled, view.showProvisional],
   )
   const context = useMemo(() => ({ t, today, withAgent, advice: book.health_advice, readOnly }), [t, today, withAgent, book.health_advice, readOnly])

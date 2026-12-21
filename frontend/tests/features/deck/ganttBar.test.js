@@ -29,7 +29,13 @@ describe('the days of a bar', () => {
   it('are none for a row put away or cancelled', () => {
     expect(spanOf(item({ state: 'someday', start_planned: '2026-12-09' }))).toBeNull()
     expect(spanOf(item({ state: 'cancelled', due: '2026-12-20' }))).toBeNull()
-    expect(spanOf(item({ state: 'cancelled', due: '2026-12-20' }), { showClosed: true })).toMatchObject({ shape: 'diamond' })
+    expect(spanOf(item({ state: 'cancelled', due: '2026-12-20' }), { showCancelled: true })).toMatchObject({ shape: 'diamond' })
+    expect(spanOf(item({ state: 'someday', due: '2026-12-20' }), { showCancelled: true })).toBeNull()
+  })
+
+  it('is the same for a done row whether or not cancelled rows are asked for: only a cancelled row follows that choice', () => {
+    expect(spanOf(item({ state: 'done', due: '2026-12-20' }))).toMatchObject({ shape: 'diamond' })
+    expect(spanOf(item({ state: 'done', due: '2026-12-20' }), { showCancelled: true })).toMatchObject({ shape: 'diamond' })
   })
 })
 
@@ -53,7 +59,7 @@ describe('a row that has one end only', () => {
     expect(isUndated(item({ due: '2026-12-20' }))).toBe(false)
     expect(isUndated(item({ state: 'someday' }))).toBe(false)
     expect(isUndated(item({ state: 'cancelled' }))).toBe(false)
-    expect(isUndated(item({ state: 'cancelled' }), { showClosed: true })).toBe(true)
+    expect(isUndated(item({ state: 'cancelled' }), { showCancelled: true })).toBe(true)
   })
 })
 

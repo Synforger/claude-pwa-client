@@ -23,7 +23,7 @@ import './Board.css'
 export default function ListView({ scope: page = EVERY_BOOK }) {
   const t = useT()
   const { loaded, today, books: allBooks, machines, peers, readFailure, reload } = useBoard()
-  const { books: ownBooks, machines: theirMachines, scope, showClosed, closedMode, showCancelled, showProvisional, openLevels, canDrag } = useTaskRows(allBooks, machines, peers, today)
+  const { books: ownBooks, machines: theirMachines, scope, showDone, closedMode, showCancelled, showProvisional, openLevels, canDrag } = useTaskRows(allBooks, machines, peers, today)
   const withAgent = useMemo(() => hasSeveralAgents(flatBooks({ books: allBooks, machines })), [allBooks, machines])
   const headings = useMachineHeadings(machineNames(peers))
   const { pressed, toggle } = useFolds()
@@ -35,8 +35,8 @@ export default function ListView({ scope: page = EVERY_BOOK }) {
     book,
     facts: bookFacts(book),
     nodes: listTree(book.items, { scope, showClosed: closedMode !== 'hide', showCancelled, closedAtFoot: closedMode === 'bottom', rootId: page.rootId, showProvisional, pressed, openLevels }),
-    milestones: page.rootId === null ? milestoneRows(book, { scope, showClosed, showProvisional }) : [],
-  }), [scope, closedMode, showCancelled, showClosed, showProvisional, pressed, openLevels, page.rootId])
+    milestones: page.rootId === null ? milestoneRows(book, { scope, showDone, showCancelled, showProvisional }) : [],
+  }), [scope, closedMode, showCancelled, showDone, showProvisional, pressed, openLevels, page.rootId])
   const sections = useMemo(() => books.map(section), [books, section])
   // The other machines' books under the books of this one, cut and folded the same way and read only.
   const peerSections = useMemo(

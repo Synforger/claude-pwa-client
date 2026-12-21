@@ -7,11 +7,11 @@ import { rangeOf } from './ganttRange.js'
 
 /**
  * @param {import('./boardData.js').Book[]} books
- * @param {{ scope: import('./tierId.js').Tier | null, showClosed: boolean, showProvisional?: boolean, pressed: Map<string, boolean>, openLevels?: Record<string, boolean>, today: string, width: string }} view
+ * @param {{ scope: import('./tierId.js').Tier | null, showDone: boolean, showCancelled: boolean, showProvisional?: boolean, pressed: Map<string, boolean>, openLevels?: Record<string, boolean>, today: string, width: string }} view
  * @returns {{ range: ReturnType<typeof rangeOf>, rows: import('./ganttRows.js').GanttRow[], links: import('./ganttLinks.js').GanttLink[], groupCount: number }}
  */
-export function ganttChart(books, { scope, showClosed, showProvisional = false, pressed, openLevels, today, width }) {
+export function ganttChart(books, { scope, showDone, showCancelled, showProvisional = false, pressed, openLevels, today, width }) {
   const range = rangeOf(today, width)
-  const rows = ganttRows(books, { scope, showClosed, showProvisional, pressed, openLevels }, range)
+  const rows = ganttRows(books, { scope, showDone, showCancelled, showProvisional, pressed, openLevels }, range)
   return { range, rows, links: ganttLinks(books, rows), groupCount: rows.length > 0 ? rows[rows.length - 1].group + 1 : 0 }
 }
