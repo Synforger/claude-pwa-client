@@ -137,13 +137,13 @@ describe('the foot of an open sheet', () => {
 
 describe('a done row of the list', () => {
   it('keeps the tag of its level, is marked done so that only its title is grey, and says the day it was done', async () => {
-    act(() => chooseDisplay({ showClosed: true }))
+    act(() => chooseDisplay({ closedMode: 'flow' }))
     render(<ListView />)
     await act(async () => applyBoardRead({ items: { today: TODAY, books: [{ name: 'personal', items: ROWS, links: [], health_advice: {} }] }, outlook: OUTLOOK_RESPONSE }))
     const finished = screen.getAllByTestId('deck-list-row').find((node) => node.dataset.rowId === '5')
     expect(finished.className).toContain('deck-list-closed')
     expect(within(finished).getByTestId('deck-list-level').textContent).toBe('Task')
-    expect(within(finished).getByTestId('deck-list-done-day').textContent.trim()).toBe('12-21')
+    expect(within(finished).getByTestId('deck-list-done-day').textContent.trim()).toBe('12/21')
     const running = screen.getAllByTestId('deck-list-row').find((node) => node.dataset.rowId === '3')
     expect(running.className).not.toContain('deck-list-closed')
   })

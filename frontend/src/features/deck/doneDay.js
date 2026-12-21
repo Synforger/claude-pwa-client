@@ -1,5 +1,5 @@
 // The day and the time a row was done, as the screens write them: in Japan's time (+09:00) whatever the time of the machine the screen is on, as the backend writes the times of its
-// rows. No screen, no request. Used by `RowFacts.jsx`, `ItemSheet.jsx` and `pages/` (the timeline groups its entries by this day).
+// rows. No screen, no request. Used by `RowFacts.jsx`, `table/TableCells.jsx`, `kanbanData.js`, `ItemSheet.jsx` and `pages/` (the timeline groups its entries by this day).
 
 const TOKYO = 'Asia/Tokyo'
 const format = new Intl.DateTimeFormat('en-GB', { timeZone: TOKYO, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
@@ -29,5 +29,5 @@ export function clockOfTime(at) {
   return parts ? `${parts.hour}:${parts.minute}` : ''
 }
 
-/** The day a done row was done (`12-21`), empty for a row that is not done or has no time. */
-export const doneDayOf = (item) => (item.state === 'done' ? dayOfTime(item.done_at) : '')
+/** The day a done row was done (`2026-12-21`, Japan's day), the day of the line of its record that moved it into done; a row with no such line has its last change. Empty for a row with neither. The caller says which rows are done. */
+export const doneDayOf = (item) => fullDayOfTime(item.done_at || item.updated_at)

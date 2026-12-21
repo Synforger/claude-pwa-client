@@ -4,6 +4,7 @@
 import LevelTag from '../LevelTag.jsx'
 import { describeRow } from '../boardRow.js'
 import { isClosed } from '../boardData.js'
+import { doneDayOf } from '../doneDay.js'
 import { holderOf, holderText } from '../holderLabel.js'
 import { isEstimateDue } from '../dueKind.js'
 import { dayText, pctText } from '../listFormat.js'
@@ -97,7 +98,7 @@ export function DueCell({ row, today, t }) {
 export function StateCell({ row, today, t }) {
   const { item, state } = row
   const label = t(state === 'done_ready' ? 'deck.state_done_ready' : `deck.state_${state}`)
-  const doneDay = item.state === 'done' ? dayText((item.done_at || item.updated_at || '').slice(0, 10), today) : ''
+  const doneDay = item.state === 'done' ? dayText(doneDayOf(item), today) : ''
   const waiting = state === 'waiting' && item.waiting_on ? t('deck.table_waiting_on', { who: item.waiting_on }) : ''
   return (
     <div className="deck-table-cell" data-column="state" data-label={t('deck.table_column_state')}>

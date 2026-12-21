@@ -9,9 +9,9 @@ import './RowWrite.css'
 
 /** The state in words, with the day a row was done after it. */
 export function StateText({ item }) {
-  const { t } = useListBook()
+  const { t, today } = useListBook()
   const text = item.state === 'provisional' ? t('deck.list_provisional') : t(`deck.state_${item.state}`)
-  const doneDay = doneDayOf(item)
+  const doneDay = item.state === 'done' ? dayText(doneDayOf(item), today) : ''
   return <span className={`deck-row-state deck-row-state-${item.state}`} data-testid="deck-list-state">{text}{doneDay && <span className="deck-row-done-day" data-testid="deck-list-done-day"> {doneDay}</span>}</span>
 }
 

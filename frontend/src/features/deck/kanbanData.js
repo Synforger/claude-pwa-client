@@ -4,6 +4,7 @@
 // done and cancelled rows are asked for, a done task stays at any age and a cancelled one stands in the done column. The done column runs from the task done last to the one done first. No screen, no request.
 
 import { isHiddenProvisional } from './boardData.js'
+import { doneDayOf } from './doneDay.js'
 import { questionsOf } from './listStats.js'
 import { addDays } from './todayData.js'
 
@@ -14,11 +15,6 @@ export const COLUMNS = ['todo', 'doing', 'waiting', 'done']
 export const DONE_KEEP_DAYS = 7
 
 const OPEN_COLUMNS = new Set(['todo', 'doing', 'waiting'])
-
-const dayOf = (moment) => (typeof moment === 'string' ? moment.slice(0, 10) : '')
-
-/** The day a done task was done: the day of the line of its record that moved it into done; a row with no such line (one made done) has its last change. */
-const doneDayOf = (item) => dayOf(item.done_at || item.updated_at)
 
 /** The column a task stands in, null when it has none (put away, cancelled, done more than the days kept ago, or provisional while those are not asked for). */
 export function columnOf(item, today, { showClosed = false, showProvisional = false } = {}) {

@@ -14,8 +14,10 @@ describe('the day and the time a row was done', () => {
     expect(clockOfTime('later')).toBe('')
   })
 
-  it('is told of a done row only', () => {
-    expect(doneDayOf({ state: 'done', done_at: '2026-12-21T12:01:00+09:00' })).toBe('12-21')
-    expect(doneDayOf({ state: 'doing', done_at: '2026-12-21T12:01:00+09:00' })).toBe('')
+  it('is the day of the line that moved a row into done, else the day of its last change, in Japan\'s time', () => {
+    expect(doneDayOf({ done_at: '2026-12-21T12:01:00+09:00', updated_at: '2026-12-25T09:00:00+09:00' })).toBe('2026-12-21')
+    expect(doneDayOf({ done_at: '2026-12-20T15:30:00Z' })).toBe('2026-12-21')
+    expect(doneDayOf({ done_at: null, updated_at: '2026-12-10T09:00:00+09:00' })).toBe('2026-12-10')
+    expect(doneDayOf({})).toBe('')
   })
 })
