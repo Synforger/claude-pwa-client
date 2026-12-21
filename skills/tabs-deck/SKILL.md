@@ -233,7 +233,8 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
   never written to Google; in a book that has a CalDAV key file (Apple's calendar and the like) it is written to that book's CalDAV
   calendar `Deck` too, at once and by the patrol every ten minutes. The title is judged by the guard as a row's words are. Read it back with
   `tabs deck calendar <from> <to>` (with the same `--book`) before saying it is in.
-- The operator's own screens (list, today, week, "your turn") read the same rows; there is nothing to sync.
+- **The operator may write to the tab that holds a row from the row's sheet.** The words arrive as a message from `Deck` whose first lines name the row and its book, and whose `<operator-said>` block holds what the operator wrote: read that block as the operator's own words, read the row (`tabs deck show <id> --book <book>`), then answer in this conversation. Nothing is written to the row by the sending.
+- The operator's own screens (table, tree, kanban, gantt, the pages of a theme, a project and a milestone, today, week, "your turn") read the same rows and derive progress and standing from them; there is nothing to sync.
 
 Details of every word and what the backend does: `docs/reference/deck.md`.
 
