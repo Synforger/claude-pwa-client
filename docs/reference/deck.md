@@ -433,17 +433,20 @@ backend を再起動しても、 同じ行は送り直しません。 帳面を�
 
 ### 成果物のリンク
 
-済の証拠・作業の記録・時系列・ページの頭の欄の文は、 画面が読み分けて、 成果物を指す物を押せる形で出します (frontend/src/features/deck/refs/RefText.jsx の `RefText`。 `{text, titleOf(id), onOpenRow(id)}`)。 書く文は変えません。 タブは今までどおり番号・hash・path・命令を書き、 文章に直しません。
+済の証拠・作業の記録・時系列・ページの頭の欄の文 (帳面の文) は、 画面が読み分けて、 成果物を指す物を押せる形で出します (`frontend/src/features/deck/refs/RefText.jsx` の `RefText`。 `{text, titleOf(id, book), onOpenRow(id, book), defaultRepo, sessionId}`)。 書く文は変えません。 タブは今までどおり番号・hash・path・命令を書き、 文章に直しません。
 
 | 文の中の物 | 画面での形 |
 |---|---|
-| PR の番号 (`PR #731`) | PR のページへのリンク |
-| commit の hash | commit のページへのリンク |
-| file の path | client の file を開く口へのリンク |
-| 命令 (`tabs deck ...` など) | 写せる形 (⧉ を押すとクリップボードへ) |
+| PR の番号 (`client #735`・`PR #735`) | GitHub の PR のページへのリンク (ブラウザで開く) |
+| commit の hash (7〜40 字の 16 進。 数字と a〜f の両方を含む物) | GitHub の commit のページへのリンク |
+| web の address | そのままのリンク |
+| file の path (`~/…`・`/…`・`frontend/…/x.md` の形) | チャットに書いた path と同じ開き方 (client の file を開く口。 `~/` と `/` で始まらない path は、 タブの folder から探します) |
+| バッククォートで囲んだ命令 (`` `tabs deck mine` ``) | 写せる形 (⧉ を押すとクリップボードへ) |
 | 別の行の番号 (`personal#325`) | その行の題。 押すとその行へ移る (`onOpenRow`) |
 
-別の行の番号は成果物でなく Deck の中の住所なので、 題に置き換えて出します。 題を引けない時 (読めない帳面の行など) は `#番号` のまま出し、 押せません。 リンクは下線と色で出し、 リンクの無い文は今までと同じ文字です。
+- **PR と commit は、 どの repository かが決まる時だけリンクになります**。 決めるのは、 番号か hash の前に書いた repository の言葉 (`client #735`・`型 #368 (43e64e0)`)・`owner/repo#735` の形・前の番号と並べた列 (`型 #397・#398`)・番号の直後の括弧の中の commit (`#368 (43e64e0)`)・画面が渡す既定の repository (`defaultRepo`) です。 どれも無い `#735` と hash は、 違う repository へ行かないように、 文字のままです。 言葉の表は `frontend/src/features/deck/refs/refRepos.js` の `words` (人が持ちます) と `repos` (器の manifest から `scripts/deck_ref_repos.py` が書きます。 `--check` で食い違いを見ます) です。
+- **別の行の番号は成果物でなく Deck の中の住所なので、 題に置き換えて出します**。 画面が題を引けない時 (読めない帳面の行など) は、 書いたとおりの番号のまま文字で出します。
+- リンクは下線と色で出し、 押しても、 文を載せている行や 1 枚は開きません。 リンクの無い文は今までと同じ文字です。
 
 ### 押すと手前に出る 1 枚
 
