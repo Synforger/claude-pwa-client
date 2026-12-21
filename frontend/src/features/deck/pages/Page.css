@@ -5,7 +5,6 @@
 .deck-page-crumbs button, .deck-page-link { padding: 0; font: inherit; color: var(--accent, #8fb4ff); text-align: left; background: none; border: none; cursor: pointer; overflow-wrap: anywhere; }
 .deck-page-crumbs button:hover, .deck-page-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .deck-page-sec { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 18px 0 4px; font-size: 13px; font-weight: 600; color: var(--dim, #8a8f98); }
-.deck-page-closed-toggle { font-size: 12px; font-weight: 400; cursor: pointer; }
 .deck-page-note { margin: 6px 0 0; font-size: 12px; }
 
 /* The head. */
@@ -48,22 +47,11 @@ button.deck-page-chip { cursor: pointer; align-self: start; }
 .deck-page-progress .deck-page-why { margin: 2px 0 4px 0; }
 .deck-page-sub { margin: 4px 0 0; font-size: 12px; color: var(--dim, #8a8f98); }
 
-/* The rows under it. */
-.deck-page-table { display: flex; flex-direction: column; overflow: hidden; background: var(--surface, #202024); border: 1px solid var(--border, #333); border-radius: 8px; }
-.deck-page-thead, .deck-page-trow { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; gap: 4px 12px; padding: 8px 12px; }
-.deck-page-thead { font-size: 11px; color: var(--dim, #8a8f98); background: #1c1c20; border-bottom: 1px solid var(--border, #333); }
-.deck-page-trow { --lc: var(--border, #333); border-top: 1px solid var(--border, #333); border-left: 4px solid var(--lc); font-size: 13px; }
-.deck-page-trow:first-of-type { border-top: none; }
-.deck-page-trow-project { --lc: var(--deck-level-project); }
-.deck-page-trow-task { --lc: var(--deck-level-task); }
-.deck-page-trow-subtask { --lc: var(--deck-level-subtask); }
-.deck-page-trow-sub { background: #1d1d22; }
-.deck-page-trow-sub .deck-page-cell-title { padding-left: 24px; }
+/* The rows under a milestone (the rows under a goal and a project are the view's: `table/Table.css`). */
 .deck-page-cell { min-width: 0; overflow-wrap: anywhere; }
 .deck-page-cell-title { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 2px 8px; }
 .deck-page-title-text { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-weight: 600; font-size: 14px; }
 .deck-page-title-text small { font-weight: 400; font-size: 12px; }
-.deck-page-sepline { padding: 6px 12px; font-size: 12px; background: #1c1c20; border-top: 1px solid var(--border, #333); }
 .deck-page-empty { margin: 0; padding: 10px 12px; }
 
 /* The timeline and the questions. */
@@ -96,9 +84,6 @@ button.deck-page-chip { cursor: pointer; align-self: start; }
 
 @media (max-width: 719px) {
   .deck-page-facts, .deck-page-progress { grid-template-columns: minmax(0, 1fr); }
-  .deck-page-thead { display: none; }
-  /* A row is a card: the title on a line of its own, then who holds it, the day, the state and the progress beside each other. */
-  .deck-page-trow { grid-template-columns: repeat(4, minmax(0, auto)); justify-content: start; }
   .deck-page-cell-title { grid-column: 1 / -1; }
   .deck-page-milestone-project { grid-template-columns: minmax(0, 1fr); }
   .deck-page-milestone-head { display: none; }

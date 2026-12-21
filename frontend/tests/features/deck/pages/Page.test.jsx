@@ -1,15 +1,20 @@
 // @vitest-environment jsdom
 //
-// The pages of a goal, a project and a milestone: the way to the page, the head (and its ✎ that writes it), how far it has come counted from below, the rows under it (done ones left out until asked, and counted),
-// the questions and the timeline, and what a press on a title goes to.
+// The pages of a goal, a project and a milestone: the way to the page, the head (and its ✎ that writes it), how far it has come counted from below, the rows under it (the view's table, done ones left out until asked,
+// and counted; the view the page saved under its own key), the questions and the timeline, and what a press on a title goes to.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, fireEvent, screen, act, within } from '@testing-library/react'
 
-const api = vi.hoisted(() => ({ fetchItems: vi.fn(), fetchOutlook: vi.fn(), patchItem: vi.fn(), postState: vi.fn(), fetchTimeline: vi.fn(), fetchQuestionsOf: vi.fn() }))
+const api = vi.hoisted(() => ({ fetchItems: vi.fn(), fetchOutlook: vi.fn(), patchItem: vi.fn(), postState: vi.fn(), fetchTimeline: vi.fn(), fetchQuestionsOf: vi.fn(), fetchView: vi.fn(), putView: vi.fn() }))
 vi.mock('../../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
 vi.mock('../../../../src/features/deck/pages/pageApi.js', () => ({ fetchTimeline: api.fetchTimeline, fetchQuestionsOf: api.fetchQuestionsOf }))
+vi.mock('../../../../src/_common/useIsWide.js', () => ({ useIsWide: () => true }))
 
 import { applyBoardRead, resetBoard } from '../../../../src/features/deck/boardState.js'
+import { resetDeck } from '../../../../src/features/deck/deckState.js'
+import { chooseDisplay } from '../../../../src/features/deck/displayState.js'
+import { resetSeats } from '../../../../src/features/deck/seatState.js'
+import { resetSort } from '../../../../src/features/deck/sortState.js'
 import PageHost from '../../../../src/features/deck/pages/PageHost.jsx'
 import { closePage, getSnapshot as getPage, openPage } from '../../../../src/features/deck/pages/pageState.js'
 import { closeSheet, getSnapshot as getSheet } from '../../../../src/features/deck/sheetState.js'
@@ -37,21 +42,38 @@ const ROWS = [
 ]
 const LINKS = [{ id: 1, kind: 'milestone', item_id: 2, other_id: 10, external_db: null }]
 
+const BOARD = { today: TODAY, books: [{ name: 'personal', items: ROWS, links: LINKS, health_advice: {} }] }
+
 const show = async (page) => {
   render(<PageHost />)
-  await act(async () => applyBoardRead({ items: { today: TODAY, books: [{ name: 'personal', items: ROWS, links: LINKS, health_advice: {} }] }, outlook: OUTLOOK_RESPONSE }))
+  await act(async () => applyBoardRead({ items: BOARD, outlook: OUTLOOK_RESPONSE }))
   act(() => openPage({ ...page, book: 'personal' }))
 }
 const text = (testid, within_ = screen) => within_.getByTestId(testid).textContent
+// the rows under the page, as the view's table draws them
+const titles = () => screen.getAllByTestId('deck-table-row').map((node) => node.querySelector('[data-testid="deck-table-open"]').textContent)
+const rowOf = (title) => screen.getAllByTestId('deck-table-row').find((node) => node.querySelector('[data-testid="deck-table-open"]').textContent === title)
+const titleOf = (title) => within(rowOf(title)).getByTestId('deck-table-open')
+
+function makeLocalStorage() {
+  let held = {}
+  return { getItem: (key) => (key in held ? held[key] : null), setItem: (key, value) => { held[key] = String(value) }, removeItem: (key) => { delete held[key] } }
+}
 
 beforeEach(() => {
+  vi.stubGlobal('localStorage', makeLocalStorage())
   api.fetchTimeline.mockRejectedValue(new Error('no door yet'))
   api.fetchQuestionsOf.mockResolvedValue([])
+  api.fetchItems.mockResolvedValue(BOARD)
+  api.fetchOutlook.mockResolvedValue(OUTLOOK_RESPONSE)
+  api.fetchView.mockResolvedValue({ ok: true, view: null })
+  api.putView.mockResolvedValue({ ok: true })
 })
 afterEach(() => {
   cleanup()
-  act(() => { closePage(); closeSheet(); resetBoard() })
+  act(() => { closePage(); closeSheet(); resetBoard(); resetDeck(); resetSeats(); resetSort() })
   vi.resetAllMocks()
+  vi.unstubAllGlobals()
 })
 
 describe('the page of a project', () => {
@@ -82,36 +104,29 @@ describe('the page of a project', () => {
     expect(text('deck-page-look-again')).toBe('1 waiting; next day to look at them: 12/22 (1)')
   })
 
-  it('leaves done and cancelled rows out and says how many, then gathers them under the open ones, the newest done first', async () => {
+  it('puts the rows under it in the view\'s table, a request one step in under its task, and leaves done and cancelled rows out and counted until the face asks', async () => {
     await show({ kind: 'project', id: 2 })
-    const titles = () => screen.getAllByTestId('deck-page-row-title').map((node) => node.textContent)
-    expect(titles()).toEqual(['Write to the calendar', 'Agree to the permission', 'Rework proposals', 'Late for the milestone', 'Early for the milestone'])
-    expect(text('deck-page-hidden')).toBe('3 done, 1 cancelled are hidden')
-    fireEvent.click(screen.getByTestId('deck-page-show-closed'))
-    expect(titles().slice(-3)).toEqual(['Answer the why', 'Split the hands', 'Dropped'])
-    expect(screen.getByTestId('deck-page-closed-line').textContent).toContain('3 done')
-    expect(screen.queryByTestId('deck-page-hidden')).toBeNull()
+    expect(titles().sort()).toEqual(['Agree to the permission', 'Early for the milestone', 'Late for the milestone', 'Rework proposals', 'Write to the calendar'])
+    expect(rowOf('Agree to the permission').className).toContain('deck-table-request')
+    expect(rowOf('Write to the calendar').className).not.toContain('deck-table-request')
+    expect(text('deck-table-note')).toContain('hidden')
+    act(() => chooseDisplay({ closedMode: 'bottom', showCancelled: true }))
+    expect(titles().slice(-3).sort()).toEqual(['Answer the why', 'Dropped', 'Split the hands'])
+    expect(rowOf('Answer the why').className).toContain('deck-table-closed')
+    expect(rowOf('Answer the why').textContent).toContain('12/21')
   })
 
-  it('leaves a done request under a task that is still open out too, and counts it', async () => {
+  it('keeps the view the page saved under its own key and saves the one in force there', async () => {
     await show({ kind: 'project', id: 2 })
-    expect(screen.getAllByTestId('deck-page-row-title').map((node) => node.textContent)).not.toContain('Done request')
-    expect(text('deck-page-hidden')).toBe('3 done, 1 cancelled are hidden')
-  })
-
-  it('draws a request one step in, under the task it is under, and a done row with its day', async () => {
-    await show({ kind: 'project', id: 2 })
-    const request = screen.getAllByTestId('deck-page-row').find((node) => node.dataset.rowId === '6')
-    expect(request.className).toContain('deck-page-trow-sub')
-    fireEvent.click(screen.getByTestId('deck-page-show-closed'))
-    const finished = screen.getAllByTestId('deck-page-row').find((node) => node.dataset.rowId === '7')
-    expect(finished.className).toContain('deck-row-done')
-    expect(finished.textContent).toContain('Done 12-21')
+    expect(api.fetchView).toHaveBeenCalledWith('item:personal:2', expect.anything())
+    fireEvent.click(screen.getByTestId('deck-task-display'))
+    await act(async () => fireEvent.click(screen.getByTestId('deck-view-save')))
+    expect(api.putView.mock.calls[0][0]).toBe('item:personal:2')
   })
 
   it('opens a task as a sheet over this page, and goes to the page of the goal from its way', async () => {
     await show({ kind: 'project', id: 2 })
-    fireEvent.click(screen.getAllByTestId('deck-page-row-title')[0])
+    fireEvent.click(titleOf('Write to the calendar'))
     expect(getSheet().target).toEqual({ kind: 'row', book: 'personal', id: 4 })
     expect(getPage().page).toEqual({ kind: 'project', book: 'personal', id: 2 })
     fireEvent.click(screen.getAllByTestId('deck-page-crumb')[1])
@@ -188,7 +203,7 @@ describe('the page of a goal', () => {
     expect(flagged.dataset.level).toBe('late')
     expect(flagged.textContent).toContain('Make Deck')
     expect(flagged.textContent).toContain('2 open rows are past their day')
-    fireEvent.click(screen.getAllByTestId('deck-page-row-title')[0])
+    fireEvent.click(titleOf('Make Deck'))
     expect(getPage().page).toEqual({ kind: 'project', book: 'personal', id: 2 })
   })
 })

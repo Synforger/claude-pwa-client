@@ -2,6 +2,7 @@
 //
 // The Deck screen: the seats in a column beside the view on a wide screen, as a band at the foot on a narrow one; each seat opens its
 // own view (your turn, the tasks, the calendar; the list, the kanban and the gantt are views of the task seat, the week and the month of the calendar seat). It stands where an extension's page stands, and gives way to an extension when one opens.
+// The page of a goal, a project or a milestone stands where the seat's view stands while it is open; a seat or the way at the head of the page goes back to a seat.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, renderHook, cleanup, screen, act, fireEvent } from '@testing-library/react'
 
@@ -16,13 +17,16 @@ vi.mock('../../../src/features/deck/MonthGrid.jsx', () => ({ default: () => <div
 import DeckScreen from '../../../src/features/deck/DeckScreen.jsx'
 import DeckHost from '../../../src/layout/DeckHost.jsx'
 import { usePageOpen } from '../../../src/layout/usePageOpen.js'
+import { applyBoardRead, resetBoard } from '../../../src/features/deck/boardState.js'
 import { applyDeckFrame, resetDeck } from '../../../src/features/deck/deckState.js'
+import { closePage, getSnapshot as getPage, openPage } from '../../../src/features/deck/pages/pageState.js'
 import { openProposals, resetSeats } from '../../../src/features/deck/seatState.js'
 import { getSnapshot as getUiSnapshot, setOverlay } from '../../../src/state/ui.js'
+import { ITEMS_RESPONSE, OUTLOOK_RESPONSE } from './sampleBoard.js'
 
 afterEach(() => {
   cleanup()
-  act(() => { resetDeck(); resetSeats(); setOverlay('deck', false) })
+  act(() => { closePage(); resetBoard(); resetDeck(); resetSeats(); setOverlay('deck', false) })
   wide.value = false
 })
 
@@ -83,6 +87,40 @@ describe('the layout', () => {
       fireEvent.click(screen.getByTestId(`deck-calendar-view-${button}`))
       expect(screen.getByTestId(view)).toBeTruthy()
     }
+  })
+})
+
+describe('a page of a row', () => {
+  const open = async (page) => {
+    render(<DeckScreen />)
+    await act(async () => applyBoardRead({ items: ITEMS_RESPONSE, outlook: OUTLOOK_RESPONSE }))
+    act(() => openPage({ book: 'personal', ...page }))
+  }
+
+  it('stands where the seat\'s view stands, and a press on a seat goes back to the seat', async () => {
+    await open({ kind: 'project', id: 2 })
+    expect(screen.getByTestId('deck-page').dataset.kind).toBe('project')
+    expect(screen.queryByTestId('deck-your-turn')).toBeNull()
+    fireEvent.click(screen.getByTestId('deck-nav-tasks'))
+    expect(screen.queryByTestId('deck-page')).toBeNull()
+    expect(getPage().page).toBeNull()
+    expect(screen.getByTestId('deck-task-seat')).toBeTruthy()
+  })
+
+  it('goes back to the task seat from the way at its head, which names the page of the book', async () => {
+    await open({ kind: 'project', id: 2 })
+    fireEvent.click(screen.getAllByTestId('deck-page-crumb')[0])
+    expect(screen.queryByTestId('deck-page')).toBeNull()
+    expect(screen.getByTestId('deck-task-seat')).toBeTruthy()
+    expect(screen.getByTestId('deck-nav-tasks').getAttribute('aria-current')).toBe('page')
+  })
+
+  it('opens on the page the address names', async () => {
+    window.history.replaceState(null, '', '#deck/project/personal/2')
+    render(<DeckScreen />)
+    await act(async () => applyBoardRead({ items: ITEMS_RESPONSE, outlook: OUTLOOK_RESPONSE }))
+    expect(screen.getByTestId('deck-page').dataset.kind).toBe('project')
+    window.history.replaceState(null, '', '#')
   })
 })
 
