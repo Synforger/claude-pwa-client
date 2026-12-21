@@ -389,6 +389,14 @@ def test_a_row_of_mine_says_how_it_is_held_and_a_row_in_full_shows_its_request()
     assert "request_text: Make it by Friday" in one_text({"item": {**row, "request_text": "Make it by Friday"}})
 
 
+def test_a_row_in_full_names_its_themes_and_milestones_by_book_and_number() -> None:
+    row = {"book": "personal", "id": 322, "level": "project", "state": "todo", "title": "P", "owner": "a:b", "marks": []}
+    lines = one_text({"item": {**row, "theme_ids": [320, 321], "milestone_ids": [382], "candidates": ["yes", "no"]}}).splitlines()
+    assert "  theme_ids: personal#320, personal#321" in lines
+    assert "  milestone_ids: personal#382" in lines
+    assert "  candidates: yes, no" in lines
+
+
 def _through(env, tab: str, monkeypatch):
     """A `call` that sends to the real doors, and the way to run a word as `tab`."""
     monkeypatch.setenv("PWA_SID", tab)

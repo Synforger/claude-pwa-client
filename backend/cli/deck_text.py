@@ -78,6 +78,16 @@ def _off_rule_line(found: dict[str, Any]) -> str:
     return f"  {found['book']}#{found['id']}{where}: {', '.join(found['codes'])}"
 
 
+def _field_text(row: dict[str, Any], name: str, value: Any) -> str:
+    """A field of `one_text` as words: a list is joined with commas, each item as text, and a list of row numbers (`theme_ids`,
+    `milestone_ids`) names each row with the row's book (`personal#321`), the form the operator's screen turns into the row's title."""
+    if not isinstance(value, list):
+        return str(value)
+    if name.endswith("_ids"):
+        return ", ".join(f"{row['book']}#{item}" for item in value)
+    return ", ".join(str(item) for item in value)
+
+
 def one_text(body: dict[str, Any]) -> str:
     """One row in full: the way from the goal, the fields it holds, its lines and its totals."""
     row = body["item"]
@@ -86,7 +96,7 @@ def one_text(body: dict[str, Any]) -> str:
     for name, value in row.items():
         if name in ("id", "book", "level", "title", "marks", "labels", "rank", "created_at", "updated_at", "why", "state_at", "due_kind", "due_follow", *WHY_LABELS) or value in (None, "", [], False):
             continue
-        lines.append(f"  {name}: {', '.join(value) if isinstance(value, list) else value}")
+        lines.append(f"  {name}: {_field_text(row, name, value)}")
     lines += _why_lines(row.get("why") or {})
     lines += _day_lines(row)
     if row.get("labels"):
