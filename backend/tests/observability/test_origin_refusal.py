@@ -84,6 +84,7 @@ main /deck/review
 main /deck/marks
 main /deck/outlook
 main /deck/calendar
+main /deck/labels
 main /deck/operator/books
 main /deck/operator/your-turn
 main /deck/operator/changes
@@ -94,6 +95,7 @@ main /deck/operator/items/{book}/{item}/timeline
 main /deck/operator/views/{page_key}
 main /deck/operator/outlook
 main /deck/operator/calendar
+main /deck/operator/labels
 main /tickets
 main /tickets/held
 main /tickets/relocate-stays
