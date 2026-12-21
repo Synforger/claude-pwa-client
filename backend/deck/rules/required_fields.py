@@ -3,7 +3,7 @@ and its parent and answers with the codes of what is wrong, an empty list when n
 `provisional` (and a cancelled one) may leave the required fields empty; the rest is still checked. A row put away as
 `someday` holds no due or deadline. A task or subtask is asked for its three estimates when it enters `doing` and for its
 three actuals when it enters `done` (`entry_value_problems`), not while it stays there; a standing row and a question of the
-operator's are not asked. A task is made, and moved, only under a project (`given_parent_problems`). Used by
+operator's are not asked. A task is made, and moved, under a project or a theme (`given_parent_problems`). Used by
 `service/item_service.py`, `service/item_insert.py` and `rules/state_moves.py`.
 """
 from __future__ import annotations
@@ -14,19 +14,17 @@ from backend.deck.rules.done_check_rules import check_problems
 from backend.deck.rules.due_follows import follow_problems
 from backend.deck.vocabulary import OPERATOR, Level, State
 
-# The levels a row of each level may sit under while it stays where it is (a goal sits under nothing). A task made before the
-# parent was required may still sit under a goal or under nothing, and is edited and moved as it is.
+# The levels a row of each level may sit under (by `parent_id`): a theme, a milestone and a project under a theme (the first of its themes; the later ones are lines of
+# `LinkKind.THEME`), a task under a project or a theme, a subtask under a task.
 PARENT_LEVELS: dict[Level, tuple[Level, ...]] = {
-    Level.MILESTONE: (),
-    Level.GOAL: (),
+    Level.MILESTONE: (Level.GOAL,),
+    Level.GOAL: (Level.GOAL,),
     Level.PROJECT: (Level.GOAL,),
     Level.TASK: (Level.PROJECT, Level.GOAL),
     Level.SUBTASK: (Level.TASK,),
 }
 # The levels that may have no parent at all.
-PARENTLESS_LEVELS = frozenset({Level.MILESTONE, Level.GOAL, Level.TASK})
-# The levels a row of each level may be given when it is made or put under another parent: a task only under a project.
-GIVEN_PARENT_LEVELS: dict[Level, tuple[Level, ...]] = {**PARENT_LEVELS, Level.TASK: (Level.PROJECT,)}
+PARENTLESS_LEVELS = frozenset({Level.MILESTONE, Level.GOAL, Level.PROJECT, Level.TASK})
 # The states in which the required fields are asked for.
 CHECKED_STATES = frozenset({State.TODO, State.DOING, State.WAITING, State.SOMEDAY, State.DONE})
 
@@ -77,17 +75,17 @@ def _placement_problems(item: Item, parent: Item | None) -> list[str]:
     if parent is None and item.level in PARENTLESS_LEVELS:
         return []
     if parent is None or parent.level not in wanted:
-        return [f"parent_must_be:{'_or_'.join(level.value for level in GIVEN_PARENT_LEVELS[item.level])}"]
+        return [f"parent_must_be:{'_or_'.join(level.value for level in PARENT_LEVELS[item.level])}"]
     return []
 
 
 def given_parent_problems(item: Item, parent: Item | None) -> list[str]:
-    """The codes for the parent a row is made under or moved to (`item_problems` still lets a row that was made before sit where it is):
-    a task with no parent is `missing_field:parent`, a task under a row that is not a project is `parent_must_be:project`; the other
-    levels are as `item_problems` says. Asked of a new row and of a move to another parent, never of a row that stays."""
+    """The codes for the parent a row is made under or moved to: a task with no parent is `missing_field:parent`, a task under a row that is
+    neither a project nor a theme is `parent_must_be:project_or_goal`; the other levels are as `item_problems` says. Asked of a new row and of a
+    move to another parent, never of a row that stays."""
     if item.level is Level.TASK and parent is None and item.parent_id is None:
         return ["missing_field:parent"]
-    wanted = GIVEN_PARENT_LEVELS[item.level]
+    wanted = PARENT_LEVELS[item.level]
     if item.level is Level.TASK and parent is not None and parent.level not in wanted:
         return [f"parent_must_be:{'_or_'.join(level.value for level in wanted)}"]
     return []

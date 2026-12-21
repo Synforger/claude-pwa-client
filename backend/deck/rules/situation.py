@@ -41,7 +41,7 @@ def situation_of(subject: Item, items: Sequence[Item], links: Sequence[Link], to
     under = [row for row in rows_under(subject, items, links) if subject.level is not Level.MILESTONE or row.level is not Level.PROJECT]
     open_under = [row for row in under if row.state not in CLOSED_STATES]
     open_rows = open_under if subject.state in CLOSED_STATES else [subject, *open_under]
-    own_day = _end_day(subject)
+    own_day = end_day(subject)
     late_reasons = _late_reasons(open_rows, today)
     risk_reasons = [*_soon_reasons(subject, own_day, open_under, today), *_stale_wait_reasons(open_rows, today),
                     *_estimate_reasons(subject, own_day, open_under, children_of(items), today)]
@@ -50,14 +50,14 @@ def situation_of(subject: Item, items: Sequence[Item], links: Sequence[Link], to
     return Situation(Health.AT_RISK if risk_reasons else Health.ON_TRACK, tuple(risk_reasons))
 
 
-def _end_day(row: Item) -> date | None:
+def end_day(row: Item) -> date | None:
     """The first of the row's due day and deadline."""
     days = [day for day in (parse_date(row.due), parse_date(row.deadline)) if day is not None]
     return min(days, default=None)
 
 
 def _late_reasons(open_rows: Sequence[Item], today: date) -> list[str]:
-    past = sorted(((day, row) for row in open_rows if (day := _end_day(row)) is not None and day < today), key=lambda found: (found[0], found[1].id or 0))
+    past = sorted(((day, row) for row in open_rows if (day := end_day(row)) is not None and day < today), key=lambda found: (found[0], found[1].id or 0))
     if not past:
         return []
     day, oldest = past[0]

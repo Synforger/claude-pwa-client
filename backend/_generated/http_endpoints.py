@@ -1402,7 +1402,7 @@ class PostDeckLinksRequest(BaseModel):
     tab: str
     book: Optional[str] = None
     item_id: int  # for a dependency, the row that waits
-    kind: Literal["depends", "related", "duplicate", "milestone"]
+    kind: Literal["depends", "related", "duplicate", "milestone", "theme"]
     other_id: Optional[int] = None  # the row it needs first (or is tied to)
     external_db: Optional[str] = None  # instead of other_id: the name of another book the row waits on; its title is never written
     at: Optional[str] = None
@@ -1897,7 +1897,7 @@ class PostDeckOperatorLinksRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     book: str
     item_id: int  # for a milestone line, the project
-    kind: Literal["depends", "related", "duplicate", "milestone"]
+    kind: Literal["depends", "related", "duplicate", "milestone", "theme"]
     other_id: int  # the row it is tied to (for a milestone line, the milestone)
     at: Optional[str] = None
 

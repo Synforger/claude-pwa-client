@@ -1,5 +1,5 @@
-"""Reading Deck: one row, the rows under a parent, the rows of one assignee that are not done, the one order of what to do, the marks, the totals, what a goal and a project come to from the rows under them
-(the derived state, the progress and the situation), the timeline of a page, the record and the lines of a row. Reads
+"""Reading Deck: one row, the rows under a parent, the rows of one assignee that are not done, the one order of what to do, the marks, the totals, what a project, a milestone and a theme come to from the rows under them
+(the derived state, the progress, the situation and a theme's counts), the timeline of a page, the record and the lines of a row. Reads
 only; writes none. Called by the HTTP and command mouths and by the screens.
 """
 from __future__ import annotations
@@ -18,6 +18,7 @@ from backend.deck.rules.health_advice import advised_health, late_tasks
 from backend.deck.rules.priority_order import RANKED_LEVELS, priority_order
 from backend.deck.rules.rows_under import rows_under
 from backend.deck.rules.situation import Situation, situation_all
+from backend.deck.rules.theme_counts import ThemeCounts, theme_counts_all
 from backend.deck.rules.timeline_entries import TimelineEntry, timeline_of
 from backend.deck.rules.totals import Totals, totals_of
 from backend.deck.rules.working_children import working_children
@@ -185,7 +186,7 @@ def working_children_of_subtasks(database: DeckDatabase, is_working_child: Calla
 
 
 def derived_of_all(database: DeckDatabase) -> dict[int, Derived]:
-    """The derived state and the progress of every goal and project, by id (worked out from the rows under them; none is kept)."""
+    """The derived state and the progress of every project, by id (worked out from the rows under them; none is kept)."""
     return derive_all(list_items(database))
 
 
@@ -195,6 +196,14 @@ def situations_of_all(database: DeckDatabase, *, today: date | None = None) -> d
         everything = item_rows.list_all(connection)
         links = link_rows.list_all(connection)
     return situation_all(everything, links, today or database.today())
+
+
+def theme_counts_of_all(database: DeckDatabase, *, today: date | None = None) -> dict[int, ThemeCounts]:
+    """How many rows are open and how many of them are late under every theme, by id (a theme says nothing else of what is under it)."""
+    with database.reading() as connection:
+        everything = item_rows.list_all(connection)
+        links = link_rows.list_all(connection)
+    return theme_counts_all(everything, links, today or database.today())
 
 
 def timeline_under(database: DeckDatabase, item_id: int) -> list[TimelineEntry] | None:

@@ -80,6 +80,11 @@ def add(connection: sqlite3.Connection, question: Question) -> int:
     return int(cursor.lastrowid)
 
 
+def remove(connection: sqlite3.Connection, question_id: int) -> None:
+    """Delete one question (Deck takes back a question it put that no longer holds)."""
+    connection.execute("DELETE FROM questions WHERE id = ?", (question_id,))
+
+
 def save_item_question(connection: sqlite3.Connection, item: Item, *, answered_by: str | None = None) -> None:
     """Keep what the question fields of the row `item` hold as its last question: written over it, added as a new one when the row asks again after an
     answer, and removed when the fields are empty (the row's question was taken away). `answered_by` is who wrote an answer that this write brings."""

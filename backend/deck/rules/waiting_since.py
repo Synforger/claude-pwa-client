@@ -1,4 +1,4 @@
-"""When a row began to wait for the operator, read from the record of the row: the last line that made it wait for them (a task that asks has `waiting_on` written as the operator, a
+"""When a row began to wait for the operator, read from the record of the row: the last line that made it wait for them (a task that asks has `waiting_on` written as the operator, a milestone Deck asks about has its question put, a
 request made for them was given to them or made for them), else the time it was made. Pure: it takes the lines of the record. Used by `doors/your_turn.py`, whose screen puts the
 questions in the order of who has waited longest.
 """
@@ -20,6 +20,8 @@ def waiting_since(events: Sequence[Event], made_at: str | None = None) -> str | 
     a request for them; `made_at` (the row's `created_at`) when the record says none, None when that is not known either."""
     for event in reversed(events):
         if event.kind is EventKind.FIELDS_CHANGED and _says(event.payload, "waiting_on"):
+            return event.at
+        if event.kind is EventKind.FIELDS_CHANGED and (event.payload.get("question") or {}).get("to"):
             return event.at
         if event.kind is EventKind.ASSIGNEE_CHANGED and _says(event.payload, "assignee"):
             return event.at

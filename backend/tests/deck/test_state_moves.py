@@ -6,7 +6,7 @@ import pytest
 from backend.deck.rules.state_moves import ALLOWED_MOVES, move_problems
 from backend.deck.vocabulary import State, WriterKind
 from backend.deck.writer import Writer
-from backend.tests.deck.builders import ACTUALS, ESTIMATES, HUMAN, goal, operator_subtask, project, subtask, tab, task
+from backend.tests.deck.builders import ACTUALS, ESTIMATES, HUMAN, goal, milestone, operator_subtask, project, subtask, tab, task
 
 PROJECT = project(id=2)
 TASK = task(id=3)
@@ -75,9 +75,20 @@ def test_only_the_owner_closes_a_project() -> None:
 
 
 def test_only_the_operator_closes_or_cancels_a_goal() -> None:
-    assert move(goal(), State.DONE, tab("alpha"), parent=None) == ["not_the_closer:goal"]
-    assert move(goal(), State.CANCELLED, tab("alpha"), parent=None, cancel_reason="r") == ["operator_only:close_goal"]
+    assert move(goal(), State.DONE, tab("alpha"), parent=None) == ["operator_only:goal"]
+    assert move(goal(), State.CANCELLED, tab("alpha"), parent=None, cancel_reason="r") == ["operator_only:goal"]
+    assert move(goal(), State.DOING, tab("alpha"), parent=None) == ["operator_only:goal"]
     assert move(goal(), State.DONE, HUMAN, parent=None) == []
+    assert move(goal(), State.DONE, tab("alpha").with_operator_said("close it"), parent=None) == ["operator_only:goal"]
+
+
+def test_only_the_operator_closes_a_milestone_and_a_tab_still_cancels_a_provisional_one() -> None:
+    assert move(milestone(), State.DONE, tab("alpha"), parent=None) == ["operator_only:milestone"]
+    assert move(milestone(), State.CANCELLED, tab("alpha"), parent=None, cancel_reason="r") == ["operator_only:milestone"]
+    assert move(milestone(), State.DOING, tab("alpha"), parent=None) == []
+    assert move(milestone(state=State.PROVISIONAL), State.CANCELLED, tab("alpha"), parent=None, cancel_reason="r") == []
+    assert move(milestone(state=State.PROVISIONAL), State.DONE, tab("alpha"), parent=None) == ["operator_only:milestone"]
+    assert move(milestone(), State.DONE, HUMAN, parent=None) == []
 
 
 def test_a_row_that_needs_a_human_answer_is_done_only_by_a_human_write() -> None:
