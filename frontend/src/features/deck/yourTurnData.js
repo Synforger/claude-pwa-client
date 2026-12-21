@@ -41,7 +41,7 @@ const newestFirst = (a, b) => (b.item.updated_at || '').localeCompare(a.item.upd
 const readable = (list) => (Array.isArray(list) ? list.filter((entry) => entry && entry.item && Array.isArray(entry.path)) : [])
 const readableOpen = (list) => readable(list).filter((entry) => Array.isArray(entry.order_key))
 const readableNews = (list) => (Array.isArray(list) ? list.filter((line) => line && line.item && typeof line.item.book === 'string' && Number.isInteger(line.event_id)) : [])
-const newsKey = (line) => `${line.item.book}:${line.event_id}`
+const newsKey = (line) => `${line.item.machine || ''}:${line.item.book}:${line.event_id}`
 const readableProposals = (list) => (Array.isArray(list) ? list.filter((bundle) => bundle && typeof bundle.book === 'string' && Array.isArray(bundle.entries)) : [])
 const oldestFirst = (a, b) => (a.created_at || '').localeCompare(b.created_at || '') || (a.machine || '').localeCompare(b.machine || '') || a.book.localeCompare(b.book)
 
@@ -106,7 +106,7 @@ export function takeDone(turn, item) {
 
 /** The operator marked the news of `lines` (`{book, eventId}`) seen: they leave the picture at once. */
 export function takeNews(turn, lines) {
-  const gone = new Set(lines.map(({ book, eventId }) => `${book}:${eventId}`))
+  const gone = new Set(lines.map(({ book, eventId }) => `:${book}:${eventId}`))
   return { ...turn, news: turn.news.filter((line) => line.item.machine || !gone.has(newsKey(line))) }
 }
 

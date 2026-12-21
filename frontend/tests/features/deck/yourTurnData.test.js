@@ -129,6 +129,12 @@ describe('the other machine\'s rows', () => {
     expect(mergeRead(EMPTY_TURN, null, { ...SAMPLE_RESPONSE, open: [QUESTION, same] }).open).toHaveLength(2)
   })
 
+  it('tell the looks of the same book and number apart by the machine too', () => {
+    const mine = { item: { book: 'personal', id: 5 }, event_id: 9, path: [] }
+    const theirs = { item: { book: 'personal', id: 5, machine: 'home' }, event_id: 9, path: [] }
+    expect(newsKey(mine)).not.toBe(newsKey(theirs))
+  })
+
   it('are all replaced by the next read, even one of a book of this machine only, and not kept when the machine no longer gives them', () => {
     const first = mergeRead(EMPTY_TURN, null, withPeer)
     const next = mergeRead(first, ['personal'], { ...SAMPLE_RESPONSE, open: [QUESTION] })
@@ -163,7 +169,7 @@ describe('what a row asks and the news of a read', () => {
   it('keeps the news of the books not read again, replaces the news of the books read, and drops a line that is malformed', () => {
     const before = mergeRead(EMPTY_TURN, null, { open: [], answered: [], proposals: [], news: [NEWS_LINE('personal', 1), NEWS_LINE('company', 2)] })
     const after = mergeRead(before, ['personal'], { open: [], answered: [], proposals: [], news: [NEWS_LINE('personal', 3), { event_id: 4 }, { item: { book: 'personal' } }] })
-    expect(new Set(after.news.map(newsKey))).toEqual(new Set(['personal:3', 'company:2']))
+    expect(new Set(after.news.map(newsKey))).toEqual(new Set([':personal:3', ':company:2']))
     expect(mergeRead(EMPTY_TURN, null, { open: [], answered: [], proposals: [] }).news).toEqual([])
   })
 
@@ -173,6 +179,6 @@ describe('what a row asks and the news of a read', () => {
     expect(done.open).toEqual([])
     expect(done.answered).toEqual([])
     expect(takeDone(done, QUESTION.item)).toBe(done)
-    expect(takeNews(turn, [{ book: 'personal', eventId: 1 }]).news.map(newsKey)).toEqual(['personal:2'])
+    expect(takeNews(turn, [{ book: 'personal', eventId: 1 }]).news.map(newsKey)).toEqual([':personal:2'])
   })
 })

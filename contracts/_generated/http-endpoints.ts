@@ -5927,116 +5927,51 @@ export interface GetDeckOperatorLabelsResponse {
     })[]
 }
 
-/** GET /deck/operator/views/{page_key} response */
-export interface GetDeckOperatorViewsPageKeyResponse {
+/** GET /deck/operator/view-presets response */
+export interface GetDeckOperatorViewPresetsResponse {
   ok: boolean
-  view: {
-    /** the page: `book:<book>` for the page of a book, `item:<book>:<row id>` for the page of a theme, a project or a milestone */
-    page_key: string
-    /** how the rows under the page are drawn */
-    kind: "table" | "tree" | "kanban" | "gantt"
-    /** the values let through, by the name of the filter (`agent`, `machine`, `book`, `tier` ...); a filter that is not there lets everything through */
-    filters: Record<string, string[]>
-    /** the columns the rows are sorted by, the first one first (two at most: more is refused) */
-    sort: ({
-        column: string
-        direction?: "asc" | "desc"
-      })[]
-    /** the column the rows are gathered by; null for no grouping */
-    group?: string | null
-    /** the columns of a table that are left out */
-    hidden_columns: string[]
-    /** how a done row is shown: left out, gathered at the bottom of the row above it, or left in the flow by the day it was done */
-    closed_mode: "hide" | "bottom" | "flow"
-    /** requests are shown as rows of their own */
-    show_requests: boolean
-    /** provisional rows are shown */
-    show_provisional: boolean
-    /** cancelled rows are shown */
-    show_cancelled: boolean
-    /** which kinds of row a tree and a gantt open at first; a kind that is left out stays at what the screen opens first (goals and projects open, tasks shut) */
-    open_levels: {
-      goal?: boolean
-      project?: boolean
-      task?: boolean
-    }
-    /** the kanban draws requests as cards of their own */
-    requests_as_cards: boolean
-    /** false when the view is the default because none was saved for the page */
-    saved: boolean
-  }
-}
-
-/** PUT /deck/operator/views/{page_key} request body */
-export interface PutDeckOperatorViewsPageKeyRequest {
-  /** how the rows under the page are drawn */
-  kind?: "table" | "tree" | "kanban" | "gantt"
-  /** the values let through, by the name of the filter (`agent`, `machine`, `book`, `tier` ...); a filter that is not there lets everything through */
-  filters?: Record<string, string[]>
-  /** the columns the rows are sorted by, the first one first (two at most: more is refused) */
-  sort?: ({
-      column: string
-      direction?: "asc" | "desc"
+  /** false on a machine with no platform root, which keeps none */
+  available: boolean
+  presets: ({
+      /** the name the operator gave the view; it stands once for a screen */
+      name: string
+      /** the screen the view is for (`tasks` for the task seat, `page` for the page of a row, `turn` for the questions and the dos of your turn) */
+      screen: string
+      /** how the screen shows its rows: the kind (table, kanban, gantt; `turn` for your turn, whose view holds the filters, the headings stacked, the order stacked and the columns shown), the filters, the row kind (theme, milestone, project or task), the headings stacked, the order stacked, the columns shown, how done rows show, whether requests, provisional rows and cancelled rows show, whether a project's tasks are cut by label */
+      view: Record<string, unknown>
     })[]
-  /** the column the rows are gathered by; null for no grouping */
-  group?: string | null
-  /** the columns of a table that are left out */
-  hidden_columns?: string[]
-  /** how a done row is shown: left out, gathered at the bottom of the row above it, or left in the flow by the day it was done */
-  closed_mode?: "hide" | "bottom" | "flow"
-  /** requests are shown as rows of their own */
-  show_requests?: boolean
-  /** provisional rows are shown */
-  show_provisional?: boolean
-  /** cancelled rows are shown */
-  show_cancelled?: boolean
-  /** which kinds of row a tree and a gantt open at first; a kind that is left out stays at what the screen opens first (goals and projects open, tasks shut) */
-  open_levels?: {
-    goal?: boolean
-    project?: boolean
-    task?: boolean
-  }
-  /** the kanban draws requests as cards of their own */
-  requests_as_cards?: boolean
+  /** the name of the preset each screen opens with, by screen */
+  defaults: Record<string, string>
 }
 
-/** PUT /deck/operator/views/{page_key} response */
-export interface PutDeckOperatorViewsPageKeyResponse {
+/** PUT /deck/operator/view-presets request body */
+export interface PutDeckOperatorViewPresetsRequest {
+  presets?: ({
+      /** the name the operator gave the view; it stands once for a screen */
+      name: string
+      /** the screen the view is for (`tasks` for the task seat, `page` for the page of a row, `turn` for the questions and the dos of your turn) */
+      screen: string
+      /** how the screen shows its rows: the kind (table, kanban, gantt; `turn` for your turn, whose view holds the filters, the headings stacked, the order stacked and the columns shown), the filters, the row kind (theme, milestone, project or task), the headings stacked, the order stacked, the columns shown, how done rows show, whether requests, provisional rows and cancelled rows show, whether a project's tasks are cut by label */
+      view: Record<string, unknown>
+    })[]
+  /** the name of the preset each screen opens with, by screen */
+  defaults?: Record<string, string>
+}
+
+/** PUT /deck/operator/view-presets response */
+export interface PutDeckOperatorViewPresetsResponse {
   ok: boolean
-  view: {
-    /** the page: `book:<book>` for the page of a book, `item:<book>:<row id>` for the page of a theme, a project or a milestone */
-    page_key: string
-    /** how the rows under the page are drawn */
-    kind: "table" | "tree" | "kanban" | "gantt"
-    /** the values let through, by the name of the filter (`agent`, `machine`, `book`, `tier` ...); a filter that is not there lets everything through */
-    filters: Record<string, string[]>
-    /** the columns the rows are sorted by, the first one first (two at most: more is refused) */
-    sort: ({
-        column: string
-        direction?: "asc" | "desc"
-      })[]
-    /** the column the rows are gathered by; null for no grouping */
-    group?: string | null
-    /** the columns of a table that are left out */
-    hidden_columns: string[]
-    /** how a done row is shown: left out, gathered at the bottom of the row above it, or left in the flow by the day it was done */
-    closed_mode: "hide" | "bottom" | "flow"
-    /** requests are shown as rows of their own */
-    show_requests: boolean
-    /** provisional rows are shown */
-    show_provisional: boolean
-    /** cancelled rows are shown */
-    show_cancelled: boolean
-    /** which kinds of row a tree and a gantt open at first; a kind that is left out stays at what the screen opens first (goals and projects open, tasks shut) */
-    open_levels: {
-      goal?: boolean
-      project?: boolean
-      task?: boolean
-    }
-    /** the kanban draws requests as cards of their own */
-    requests_as_cards: boolean
-    saved: boolean
-  }
+  available: boolean
+  presets: ({
+      /** the name the operator gave the view; it stands once for a screen */
+      name: string
+      /** the screen the view is for (`tasks` for the task seat, `page` for the page of a row, `turn` for the questions and the dos of your turn) */
+      screen: string
+      /** how the screen shows its rows: the kind (table, kanban, gantt; `turn` for your turn, whose view holds the filters, the headings stacked, the order stacked and the columns shown), the filters, the row kind (theme, milestone, project or task), the headings stacked, the order stacked, the columns shown, how done rows show, whether requests, provisional rows and cancelled rows show, whether a project's tasks are cut by label */
+      view: Record<string, unknown>
+    })[]
+  /** the name of the preset each screen opens with, by screen */
+  defaults: Record<string, string>
 }
 
 /** GET /deck/operator/calendar response */

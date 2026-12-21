@@ -1,8 +1,8 @@
 // One page of Deck, in the one form every page has: the way to it, its head (why and what), how far it has come, the rows under it, the questions asked below it (a project's) and its timeline.
 // Which of these a kind of page has is decided here (a goal: its projects; a project: its tasks and requests, the questions; a milestone: the projects tied to it); the rows under it are the view's table
-// (`PageRowsView.jsx`: the bar and the view the page saved, table, tree, kanban or gantt). Used by `PageHost.jsx`.
+// (`PageRowsView.jsx`: the bar and the view the page opens with, table, kanban or gantt). Used by `PageHost.jsx`.
 // The page has a zoom (`ZoomPane.jsx`) with its buttons at the right of the way at the top: the head, the progress, the questions and the timeline are drawn larger and smaller with it. The rows under the
-// page are not: they are a table, a tree, a kanban or a gantt, each with the zoom of its own screen.
+// page are not: they are a table, a kanban or a gantt, each with the zoom of its own screen.
 
 import ZoomBody from '../ZoomBody.jsx'
 import ZoomControl from '../ZoomControl.jsx'

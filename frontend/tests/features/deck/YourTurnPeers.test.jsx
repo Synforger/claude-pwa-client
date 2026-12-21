@@ -13,7 +13,8 @@ import YourTurn from '../../../src/features/deck/YourTurn.jsx'
 import { applyDeckFrame, resetDeck } from '../../../src/features/deck/deckState.js'
 import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetSeats } from '../../../src/features/deck/seatState.js'
-import { chooseSort, resetSort } from '../../../src/features/deck/sortState.js'
+import { resetSort } from '../../../src/features/deck/sortState.js'
+import { chooseDisplay, resetDisplay } from '../../../src/features/deck/displayState.js'
 import { ITEMS_WITH_PEER, TURN_PEER_ASLEEP, TURN_PEER_STOPPED, TURN_WITH_PEER, talkPageOf } from './samplePeers.js'
 import { OUTLOOK_RESPONSE } from './sampleBoard.js'
 import { applyBoardRead } from '../../../src/features/deck/boardState.js'
@@ -32,7 +33,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
-  act(() => { resetDeck(); resetBoard(); resetSeats(); resetSort(); setSessions([]) })
+  act(() => { resetDeck(); resetBoard(); resetSeats(); resetSort(); resetDisplay(); setSessions([]) })
   vi.resetAllMocks()
   vi.useRealTimers()
 })
@@ -141,25 +142,27 @@ describe('the clock', () => {
 })
 
 describe('the headings of both machines', () => {
-  // Every machine has its own "within 3 days": the headings of both stand in one list, so two of them with one key left old headings on the screen when the operator
-  // changed the headings, and pushed the rows away from their heading (12-20, on the operator's phone).
+  // Every machine has its own "to do": the headings of both stand in one table, so two of them with one id left old headings on the screen when the operator
+  // changed the headings, and pushed the rows away from their heading.
   const open = () => screen.getByTestId('deck-group-open')
-  const drawn = () => [...open().querySelectorAll('[data-testid="deck-sort-heading"], [data-testid="deck-row"]')]
-  const countOf = (heading) => Number(heading.textContent.match(/\((\d+)\)$/)[1])
+  const drawn = () => [...open().querySelectorAll('[data-testid="deck-table-group"], [data-testid="deck-row"]')]
+  const countOf = (heading) => Number(heading.querySelector('.deck-table-group-count').textContent)
 
   it('stay one for each group of each machine after the headings are changed, and each stands over as many rows as it says', async () => {
     act(() => applyBoardRead({ items: ITEMS_WITH_PEER, outlook: OUTLOOK_RESPONSE }))
     await show()
     expect(open().querySelectorAll('[data-testid="deck-machine-heading"]')).toHaveLength(2)
-    act(() => chooseSort('turn', { group: 'state' }))
-    act(() => chooseSort('turn', { group: 'milestone' }))
-    act(() => chooseSort('turn', { group: 'state' }))
-    const heads = [...open().querySelectorAll('[data-testid="deck-sort-heading"]')]
-    expect(heads.every((head) => head.dataset.group.startsWith('state:'))).toBe(true)
+    act(() => chooseDisplay({ turnGroup: ['state'] }))
+    act(() => chooseDisplay({ turnGroup: ['milestone'] }))
+    act(() => chooseDisplay({ turnGroup: ['state'] }))
+    const heads = [...open().querySelectorAll('[data-testid="deck-table-group"]')]
+    expect(heads.length).toBeGreaterThan(1)
+    expect(heads.every((head) => head.dataset.group.includes('>state:'))).toBe(true)
+    expect(new Set(heads.map((head) => head.dataset.group)).size).toBe(heads.length)
     const nodes = drawn()
     heads.forEach((head) => {
       const after = nodes.slice(nodes.indexOf(head) + 1)
-      const next = after.findIndex((node) => node.dataset.testid === 'deck-sort-heading')
+      const next = after.findIndex((node) => node.dataset.testid === 'deck-table-group')
       expect(next === -1 ? after.length : next).toBe(countOf(head))
     })
     expect(heads.reduce((sum, head) => sum + countOf(head), 0)).toBe(open().querySelectorAll('[data-testid="deck-row"]').length)

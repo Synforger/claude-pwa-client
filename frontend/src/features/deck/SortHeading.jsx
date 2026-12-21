@@ -1,14 +1,10 @@
-// The heading over a group of rows when a screen puts its rows under headings (sortData.js `groupRecords`): the band of days, the state, the tier, the milestone, with how many rows it holds.
-// Used by the flat list, "your turn" and the proposals, which say the headings alike.
+// The heading over a group of rows when a screen puts its rows under headings (sortData.js `groupRecords`): the tier, with how many rows it holds. Used by the proposals.
 
 import { tierLabel } from './tierId.js'
 
 /** The words of a group's heading. */
 export function headingText(group, t, withAgent) {
-  if (group.kind === 'band') return t(`deck.sort_band_${group.value}`)
-  if (group.kind === 'state') return group.value === 'provisional' ? t('deck.list_provisional') : t(`deck.state_${group.value}`)
   if (group.kind === 'tier') return group.value ? tierLabel(group.value, { withAgent }) : t('deck.sort_no_tier')
-  if (group.kind === 'milestone') return group.value ? group.value.title : t('deck.sort_no_milestone')
   return ''
 }
 

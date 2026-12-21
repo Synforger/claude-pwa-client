@@ -1,33 +1,17 @@
-// The parts of the face of the "Display ▾" button of a page that shows rows (ViewFace.jsx), each a block with its heading: the four filters, the order (the columns of the table, up to two; the order of the
-// brothers for the tree, the kanban and the gantt), the headings, the hidden columns, how done rows show, whether requests are rows, provisional and cancelled rows, and which kinds of row are open at first.
+// The parts of the face of the "Display ▾" button of a page that shows rows (ViewFace.jsx), each a block with its heading: the four filters, the order (the stack of columns for the table; the order of the
+// brothers for the kanban and the gantt), how done rows show, whether requests are rows, provisional and cancelled rows, whether a PJ's tasks are cut by label, and which kinds of row are open at first. The parts only
+// the table has are TableChoiceParts.jsx.
 
 import { DEFAULT_OPEN_LEVELS } from '../boardData.js'
 import { chooseDisplay, chooseOpen, useDisplay } from '../displayState.js'
 import { ORDERS, LIST } from '../sortData.js'
 import { chooseTreeOrder, useSortState } from '../sortState.js'
 import SplitBar from '../SplitBar.jsx'
-import { setSortAt } from './tableSort.js'
-import { ASC, CLOSED_MODES, DESC, GROUPS, HIDEABLE_COLUMNS, MAX_SORT, SORT_COLUMNS } from './viewShape.js'
+import { Check, Radio } from './FaceInputs.jsx'
+import { TableSortPart } from './TableChoiceParts.jsx'
+import { CLOSED_MODES } from './viewShape.js'
 
 const OPEN_KINDS = Object.keys(DEFAULT_OPEN_LEVELS)
-
-function Check({ checked, onChange, testId, children }) {
-  return (
-    <label className="deck-display-check">
-      <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} data-testid={testId} />
-      {children}
-    </label>
-  )
-}
-
-function Radio({ name, value, checked, onChange, testId, children }) {
-  return (
-    <label className="deck-display-check">
-      <input type="radio" name={name} value={value} checked={checked} onChange={() => onChange(value)} data-testid={testId} />
-      {children}
-    </label>
-  )
-}
 
 export function SplitPart({ t }) {
   return (
@@ -35,35 +19,6 @@ export function SplitPart({ t }) {
       <strong>{t('deck.view_split')}</strong>
       <SplitBar t={t} testId="deck-task-split" />
     </div>
-  )
-}
-
-/** The order of the table: the first and the second column, each with the way it runs; the headings of the table press the same. */
-function TableSortPart({ display, t }) {
-  const { tableSort } = display
-  const put = (at, part) => chooseDisplay({ tableSort: setSortAt(tableSort, at, part) })
-  return (
-    <>
-      {Array.from({ length: MAX_SORT }, (_, at) => {
-        const part = tableSort[at]
-        const disabled = at > 0 && !tableSort[at - 1]
-        return (
-          <div key={at} className="deck-view-sort-line">
-            <span className="deck-view-key">{t(at === 0 ? 'deck.view_sort_first' : 'deck.view_sort_second')}</span>
-            <select value={part?.column ?? ''} disabled={disabled} onChange={(event) => put(at, event.target.value ? { column: event.target.value, direction: part?.direction ?? ASC } : null)} data-testid={`deck-view-sort-${at + 1}`}>
-              <option value="">{t('deck.view_sort_none')}</option>
-              {SORT_COLUMNS.map((column) => <option key={column} value={column}>{t(`deck.view_column_${column}`)}</option>)}
-            </select>
-            {part && (
-              <button type="button" className="deck-choice" onClick={() => put(at, { ...part, direction: part.direction === ASC ? DESC : ASC })} data-testid={`deck-view-sort-${at + 1}-direction`}>
-                {t(part.direction === ASC ? 'deck.view_sort_asc' : 'deck.view_sort_desc')}
-              </button>
-            )}
-          </div>
-        )
-      })}
-      <span className="deck-display-note">{t('deck.view_sort_note')}</span>
-    </>
   )
 }
 
@@ -79,30 +34,9 @@ function TreeOrderPart({ t }) {
 
 export function SortPart({ isTable, display, t }) {
   return (
-    <div className="deck-display-part" data-testid="deck-view-sort-part">
+    <div className="deck-display-part" data-part="sort" data-testid="deck-view-sort-part">
       <strong>{t(isTable ? 'deck.view_sort' : 'deck.task_order')}</strong>
       {isTable ? <TableSortPart display={display} t={t} /> : <TreeOrderPart t={t} />}
-    </div>
-  )
-}
-
-export function GroupPart({ display, t }) {
-  return (
-    <div className="deck-display-part" data-testid="deck-view-group-part">
-      <strong>{t('deck.view_group')}</strong>
-      {GROUPS.map((value) => <Radio key={value} name="deck-view-group" value={value} checked={display.tableGroup === value} onChange={(group) => chooseDisplay({ tableGroup: group })} testId={`deck-view-group-${value}`}>{t(`deck.view_group_${value}`)}</Radio>)}
-      <span className="deck-display-note">{t('deck.view_group_note')}</span>
-    </div>
-  )
-}
-
-export function HiddenColumnsPart({ display, t }) {
-  const toggle = (column, hide) => chooseDisplay({ hiddenColumns: HIDEABLE_COLUMNS.filter((one) => (one === column ? hide : display.hiddenColumns.includes(one))) })
-  return (
-    <div className="deck-display-part" data-testid="deck-view-hidden-part">
-      <strong>{t('deck.view_hidden')}</strong>
-      {HIDEABLE_COLUMNS.map((column) => <Check key={column} checked={display.hiddenColumns.includes(column)} onChange={(hide) => toggle(column, hide)} testId={`deck-view-hide-${column}`}>{t(`deck.view_column_${column}`)}</Check>)}
-      <span className="deck-display-note">{t('deck.view_hidden_note')}</span>
     </div>
   )
 }
@@ -122,6 +56,16 @@ export function RequestsPart({ display, t }) {
     <div className="deck-display-part" data-testid="deck-view-requests-part">
       <strong>{t('deck.view_requests')}</strong>
       <Check checked={display.showRequests} onChange={(showRequests) => chooseDisplay({ showRequests })} testId="deck-view-requests">{t('deck.view_requests_rows')}</Check>
+    </div>
+  )
+}
+
+/** Whether the tasks of a PJ are cut under a small heading for each label (the table, the kanban and the gantt read it). */
+export function LabelSplitPart({ display, t }) {
+  return (
+    <div className="deck-display-part" data-testid="deck-view-label-part">
+      <strong>{t('deck.view_label_split')}</strong>
+      <Check checked={display.labelSplit} onChange={(labelSplit) => chooseDisplay({ labelSplit })} testId="deck-view-label-split">{t('deck.view_label_split_check')}</Check>
     </div>
   )
 }

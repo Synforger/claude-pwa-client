@@ -7,7 +7,7 @@ import { isMilestone } from './milestoneData.js'
 import { rowMatcher } from './rowScope.js'
 import { tierResolver } from './tierId.js'
 
-export const ROOT = 'root'
+const ROOT = 'root'
 
 /**
  * @typedef {object} ListNode
@@ -92,17 +92,4 @@ export function listTree(items, { scope, showClosed, showCancelled = showClosed,
     }
   })
   return grow(rootId)
-}
-
-/** The rows that stand on the screen under one parent, from the top: the brothers a drag lands among. */
-export function brothersInView(nodes, parent) {
-  const found = []
-  const walk = (list) => {
-    for (const node of list) {
-      if (node.parent === parent) found.push(node)
-      if (node.open) walk(node.children)
-    }
-  }
-  walk(nodes)
-  return found
 }

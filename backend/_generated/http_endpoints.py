@@ -1694,34 +1694,29 @@ class GetDeckOperatorLabelsResponse(BaseModel):
     labels: list[dict[str, Any]]  # by name, once each, in the order the names sort
 
 
-class GetDeckOperatorViewsPageKeyResponse(BaseModel):
-    """GET /deck/operator/views/{page_key} response"""
+class GetDeckOperatorViewPresetsResponse(BaseModel):
+    """GET /deck/operator/view-presets response"""
     model_config = ConfigDict(extra="forbid")
     ok: bool
-    view: dict[str, Any]
+    available: bool  # false on a machine with no platform root, which keeps none
+    presets: list[dict[str, Any]]
+    defaults: dict[str, Any]  # the name of the preset each screen opens with, by screen
 
 
-class PutDeckOperatorViewsPageKeyRequest(BaseModel):
-    """PUT /deck/operator/views/{page_key} request body"""
+class PutDeckOperatorViewPresetsRequest(BaseModel):
+    """PUT /deck/operator/view-presets request body"""
     model_config = ConfigDict(extra="forbid")
-    kind: Optional[Literal["table", "tree", "kanban", "gantt"]] = None  # how the rows under the page are drawn
-    filters: Optional[dict[str, Any]] = None  # the values let through, by the name of the filter (`agent`, `machine`, `book`, `tier` ...); a filter that is not there lets everything through
-    sort: Optional[list[dict[str, Any]]] = None  # the columns the rows are sorted by, the first one first (two at most: more is refused)
-    group: Optional[str] = None  # the column the rows are gathered by; null for no grouping
-    hidden_columns: Optional[list[str]] = None  # the columns of a table that are left out
-    closed_mode: Optional[Literal["hide", "bottom", "flow"]] = None  # how a done row is shown: left out, gathered at the bottom of the row above it, or left in the flow by the day it was done
-    show_requests: Optional[bool] = None  # requests are shown as rows of their own
-    show_provisional: Optional[bool] = None  # provisional rows are shown
-    show_cancelled: Optional[bool] = None  # cancelled rows are shown
-    open_levels: Optional[dict[str, Any]] = None  # which kinds of row a tree and a gantt open at first; a kind that is left out stays at what the screen opens first (goals and projects open, tasks shut)
-    requests_as_cards: Optional[bool] = None  # the kanban draws requests as cards of their own
+    presets: Optional[list[dict[str, Any]]] = None
+    defaults: Optional[dict[str, Any]] = None  # the name of the preset each screen opens with, by screen
 
 
-class PutDeckOperatorViewsPageKeyResponse(BaseModel):
-    """PUT /deck/operator/views/{page_key} response"""
+class PutDeckOperatorViewPresetsResponse(BaseModel):
+    """PUT /deck/operator/view-presets response"""
     model_config = ConfigDict(extra="forbid")
     ok: bool
-    view: dict[str, Any]
+    available: bool
+    presets: list[dict[str, Any]]
+    defaults: dict[str, Any]  # the name of the preset each screen opens with, by screen
 
 
 class GetDeckOperatorCalendarResponse(BaseModel):
@@ -2431,8 +2426,8 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "GET", "/deck/operator/items/{book}/{item}/timeline"): "operator",
     ("main", "GET", "/deck/operator/outlook"): "operator",
     ("main", "GET", "/deck/operator/labels"): "operator",
-    ("main", "GET", "/deck/operator/views/{page_key}"): "operator",
-    ("main", "PUT", "/deck/operator/views/{page_key}"): "operator",
+    ("main", "GET", "/deck/operator/view-presets"): "operator",
+    ("main", "PUT", "/deck/operator/view-presets"): "operator",
     ("main", "GET", "/deck/operator/calendar"): "operator",
     ("main", "POST", "/deck/operator/answer"): "operator",
     ("main", "POST", "/deck/operator/tabs/{tab}/open"): "operator",

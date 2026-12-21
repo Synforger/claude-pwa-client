@@ -23,10 +23,10 @@ function Field({ name, testid, children }) {
   )
 }
 
-/** @param {{ entry: object, tab: object | null, today: string, t: Function }} props */
-export default function DoRow({ entry, tab, today, t }) {
-  const row = rowOf(entry, today)
-  const counterpart = counterpartOf(row.counterpart, tab)
+/** @param {{ turn: object, columns: string[], today: string | null, t: Function }} props `turn` is the row of the table (`turnRowOf`): the entry, the tab that made it and where it belongs */
+export default function DoRow({ turn, columns, today, t }) {
+  const row = rowOf(turn.entry, today)
+  const counterpart = counterpartOf(row.counterpart, turn.tab)
   const here = !row.machine
   const { go, opening, error: openError } = useGoToConversation(here ? counterpart : null, here ? { book: row.book, id: row.id } : null, null, doPrefill(row, t))
   const [open, setOpen] = useState(false)
@@ -49,13 +49,13 @@ export default function DoRow({ entry, tab, today, t }) {
   const days = [row.due && t('deck.list_due', { date: row.due }), row.deadline && t('deck.list_deadline', { date: row.deadline })].filter(Boolean)
   const shown = error || openError
   return (
-    <article className="deck-turn-row deck-do-row" data-testid="deck-do-row" data-book={row.book} data-item={row.id} data-machine={row.machine || undefined}>
+    <div className="deck-table-row deck-turn-row deck-do-row" data-testid="deck-do-row" data-line-id={`turn:${turn.key}`} data-book={row.book} data-item={row.id} data-machine={row.machine || undefined}>
       <DrawerToggle open={open} onToggle={() => setOpen(!open)} title={row.title} t={t} />
       <RowHead row={row} onGo={here ? go : null} lock={row.needsHuman ? t('deck.turn_human_mark') : undefined}>
         {row.doneCondition && <span className="deck-turn-line deck-do-condition" data-testid="deck-do-condition">{t('deck.do_done_when', { text: row.doneCondition })}</span>}
         {row.recheck && <span className="deck-turn-line deck-turn-recheck" data-testid="deck-row-recheck">{t('deck.turn_recheck')}</span>}
       </RowHead>
-      <RowCells row={row} counterpart={counterpart} t={t} onGo={null} busy={opening} />
+      <RowCells row={row} columns={columns} places={turn.places} counterpart={counterpart} t={t} onGo={null} busy={opening} />
       <div className="deck-do-actions" data-testid="deck-do-actions">
         {here ? (
           <>
@@ -79,6 +79,6 @@ export default function DoRow({ entry, tab, today, t }) {
         </div>
       )}
       {shown && <p className="deck-turn-error" role="alert" data-testid="deck-row-error">{errorText(shown, t)}</p>}
-    </article>
+    </div>
   )
 }

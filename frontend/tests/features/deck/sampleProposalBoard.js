@@ -11,7 +11,7 @@ export const PROPOSAL_BOARD = {
   books: [{
     name: 'personal',
     items: [
-      row(1, 'goal', null, 1, 'Ship Deck', { deadline: '2026-12-31', due: '2026-12-28', health: 'on_track' }),
+      row(1, 'goal', null, 1, 'Ship Deck', { theme_counts: { open: 3, late: 1 }, deadline: '2026-12-31', due: '2026-12-28', health: 'on_track' }),
       row(2, 'project', 1, 1, 'Deck core', { due: '2026-12-20', health: 'on_track', owner: TIER_DECK }),
       row(3, 'project', 1, 2, 'Deck views', { health: 'on_track', owner: TIER_DECK }),
       row(5, 'task', 2, 2, 'Tables and rules', { due: '2026-12-13', assignee: TIER_DECK, done_condition: 'Tests pass', marks: ['date_soon'] }),

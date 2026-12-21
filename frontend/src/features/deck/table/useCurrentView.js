@@ -6,6 +6,6 @@ import { useSeats } from '../seatState.js'
 /** @returns {{ kind: string } & ReturnType<typeof import('./viewShape.js').readTableView>} */
 export function useCurrentView() {
   const { taskView } = useSeats()
-  const { closedMode, showCancelled, showProvisional, showRequests, hiddenColumns, tableSort, tableGroup } = useDisplay()
-  return { kind: taskView, closedMode, showCancelled, showProvisional, showRequests, hiddenColumns, tableSort, tableGroup }
+  const { rowKind, closedMode, showCancelled, showProvisional, showRequests, labelSplit, columns, tableSort, tableGroup } = useDisplay()
+  return { kind: taskView, rowKind, closedMode, showCancelled, showProvisional, showRequests, labelSplit, columns, tableSort, tableGroup }
 }

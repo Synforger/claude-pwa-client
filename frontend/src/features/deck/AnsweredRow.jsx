@@ -12,14 +12,15 @@ import { tierLabel } from './tierId.js'
 import { useGoToConversation } from './useGoToConversation.js'
 import { counterpartOf, rowOf } from './yourTurnRow.js'
 
-export default function AnsweredRow({ entry, tab, today, t }) {
-  const row = rowOf(entry, today)
-  const counterpart = counterpartOf(row.counterpart, tab)
+/** @param {{ turn: object, columns: string[], today: string | null, t: Function }} props `turn` is the row of the table (`turnRowOf`): the entry, the tab it was asked by and where it belongs */
+export default function AnsweredRow({ turn, columns, today, t }) {
+  const row = rowOf(turn.entry, today)
+  const counterpart = counterpartOf(row.counterpart, turn.tab)
   const here = !row.machine
   const { go, opening, error } = useGoToConversation(here ? counterpart : null, here ? { book: row.book, id: row.id } : null, null, answeredPrefill(row, t))
   const [open, setOpen] = useState(false)
   return (
-    <article className="deck-turn-row" data-testid="deck-answered-row" data-book={row.book} data-item={row.id} data-machine={row.machine || undefined}>
+    <div className="deck-table-row deck-turn-row" data-testid="deck-answered-row" data-line-id={`turn:${turn.key}`} data-book={row.book} data-item={row.id} data-machine={row.machine || undefined}>
       <DrawerToggle open={open} onToggle={() => setOpen(!open)} title={row.title} t={t} />
       <RowHead row={row} onGo={go}>
         {row.answer && (
@@ -34,9 +35,9 @@ export default function AnsweredRow({ entry, tab, today, t }) {
           <span className="deck-turn-line deck-turn-dos" data-testid="deck-row-dos">{t('deck.turn_dos_made', { titles: row.dos.join(t('deck.proposal_n_sep')) })}</span>
         )}
       </RowHead>
-      <RowCells row={row} counterpart={counterpart} t={t} onGo={go} busy={opening} stateKey="deck.state_answered" whenText={row.answeredAt} />
+      <RowCells row={row} columns={columns} places={turn.places} counterpart={counterpart} t={t} onGo={go} busy={opening} stateKey="deck.state_answered" whenText={row.answeredAt} />
       {open && <RowDrawer row={row} counterpart={counterpart} t={t} />}
       {error && <p className="deck-turn-error" role="alert" data-testid="deck-row-error">{errorText(error, t)}</p>}
-    </article>
+    </div>
   )
 }

@@ -1,5 +1,5 @@
 // The drawer of a row of "your turn": a ▸ at the start of the row that opens what the row holds under it: first what it asks and why in sentences
-// (`RowSummary.jsx`), then the conclusion, the recommendation and the candidates, the days, who asked and why, and the one button that decides by the recommendation. A row is shut at first; the rest of
+// (`RowSummary.jsx`), then the conclusion and the candidates (the recommended one marked), the days, who asked and why. The recommendation itself, the button that decides by it and the line that writes the tab stand on the row. A row is shut at first; the rest of
 // the screen stays quiet and the operator opens the rows to look into. Used by the three kinds of row.
 
 import { originOf } from './originView.js'
@@ -62,7 +62,6 @@ export function RowDrawer({ row, counterpart, t, children }) {
       <RowSummary row={row} t={t} />
       <dl className="deck-turn-fields">
         {!row.hasForm && row.conclusion && <Field name={t('deck.turn_d_conclusion')} testid="deck-drawer-conclusion">{row.conclusion}</Field>}
-        {!row.hasForm && row.recommendation && <Field name={t('deck.turn_d_recommendation')} testid="deck-drawer-recommendation">{row.recommendation}</Field>}
         {!row.hasForm && row.candidates.length > 0 && (
           <Field name={t('deck.turn_d_candidates')} testid="deck-drawer-candidates">
             {row.candidates.map((candidate) => (

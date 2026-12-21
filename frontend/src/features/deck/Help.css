@@ -21,3 +21,7 @@
 @container (max-width: 680px) {
   .deck-help-row { grid-template-columns: minmax(0, 1fr); }
 }
+.deck-help-table { width: 100%; border-collapse: collapse; white-space: normal; }
+.deck-help-table th, .deck-help-table td { padding: 4px 8px 4px 0; text-align: left; vertical-align: top; border-top: 1px solid var(--border, #333); }
+.deck-help-table thead th { font-size: 11px; font-weight: 400; color: var(--dim, #8a8f98); border-top: 0; }
+.deck-help-table tbody th { white-space: nowrap; }

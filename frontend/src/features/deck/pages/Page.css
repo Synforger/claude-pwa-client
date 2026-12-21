@@ -50,8 +50,6 @@ button.deck-page-chip { cursor: pointer; align-self: start; }
 /* The rows under a milestone (the rows under a goal and a project are the view's: `table/Table.css`). */
 .deck-page-cell { min-width: 0; overflow-wrap: anywhere; }
 .deck-page-cell-title { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 2px 8px; }
-.deck-page-title-text { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-weight: 600; font-size: 14px; }
-.deck-page-title-text small { font-weight: 400; font-size: 12px; }
 .deck-page-empty { margin: 0; padding: 10px 12px; }
 
 /* The timeline and the questions. */

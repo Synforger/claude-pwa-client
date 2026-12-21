@@ -1,4 +1,4 @@
-// Golden path: a row or an event pressed on a Deck screen opens a sheet in front of it, over the sample notebook of Deck (backend/deck/sample/sample_deck.py): the sheet of a goal and of a task
+// Golden path: a row or an event pressed on a Deck screen opens a sheet in front of it, over the sample notebook of Deck (backend/deck/sample/sample_deck.py): the sheet of a task (a theme, a PJ and a milestone have a page of their own)
 // show every field the row has (an empty one as "none") and the record of the row, a field written in "Edit" is there when the sheet is shut and opened again, the sheet of an event
 // of a calendar shows what the calendar gave and has no "Edit", and at 390 and 1280 px nothing of the sheet leaves its frame. The pictures of the three sheets are kept in the test's output folder.
 
@@ -9,7 +9,6 @@ import { findOverflows } from '../../helpers/overflow.js'
 import { openClient, openDeck } from '../../helpers/pwa.js'
 
 const SID = 'ses_e2echatgld'
-const GOAL = 'Ship Deck'
 const TASK = 'Tables and rules'
 const EVENT = 'Dentist visit'
 // What every sheet of a row has a place for, whether or not the row holds a value (the fields of the sheet of a row, in the order they are read).
@@ -32,12 +31,10 @@ async function openDeckAt(page, request, seat) {
   await openClient(page, { sid: SID })
   await openDeck(page)
   await page.locator(`[data-testid=deck-nav-${seat}]`).click()
-  // the task seat opens on the table; the sheet is pressed in the tree
-  if (seat === 'tasks') await page.locator('[data-testid=deck-task-view-list]').click()
 }
 
-// Press the title of the row of the list whose own title is `title`.
-const pressRow = (page, title) => page.locator('[data-testid=deck-sheet-open]', { has: page.locator('[data-testid=deck-list-title]', { hasText: new RegExp(`^${title}$`) }) }).first().click()
+// Press the title of the row of the table whose own title is `title` (a task opens its sheet over the page of its project; a theme, a PJ and a milestone open their own page, which has no sheet).
+const pressRow = (page, title) => page.locator('[data-testid=deck-table-open]', { hasText: new RegExp(`^${title}$`) }).first().click()
 
 // A picture of the foot of the sheet (what slides under the first screen of it: the rest of the fields and the record).
 async function pictureOfFoot(page, path) {
@@ -64,25 +61,25 @@ test.describe('the sheet', () => {
 
   test.afterEach(() => dropSheetEventDeckBook())
 
-  test('a goal pressed in the list opens a sheet with every field and the record, and the cross, a press outside (on a wide screen) and Escape shut it', async ({ page, request }, testInfo) => {
+  test('a task pressed in the table opens a sheet with every field and the record, and the cross, a press outside (on a wide screen) and Escape shut it', async ({ page, request }, testInfo) => {
     await openDeckAt(page, request, 'tasks')
-    await pressRow(page, GOAL)
+    await pressRow(page, TASK)
     await expect(sheet(page)).toBeVisible()
-    await expect(sheet(page).locator('[data-testid=deck-sheet-title]')).toHaveText(GOAL)
+    await expect(sheet(page).locator('[data-testid=deck-sheet-title]')).toHaveText(TASK)
     for (const name of ROW_FIELDS) await expect(fieldOf(page, name)).toHaveCount(1)
     await expect(sheet(page).locator('[data-testid=deck-sheet-record-line]').first()).toBeVisible()
     await expectFitted(page)
-    await page.screenshot({ path: testInfo.outputPath('sheet-goal.png') })
-    await pictureOfFoot(page, testInfo.outputPath('sheet-goal-foot.png'))
+    await page.screenshot({ path: testInfo.outputPath('sheet-task-shut.png') })
+    await pictureOfFoot(page, testInfo.outputPath('sheet-task-shut-foot.png'))
     await page.locator('[data-testid=deck-sheet-close]').click()
     await expect(sheet(page)).toHaveCount(0)
-    await pressRow(page, GOAL)
+    await pressRow(page, TASK)
     await page.keyboard.press('Escape')
     await expect(sheet(page)).toHaveCount(0)
     await expect(page.locator('[data-testid=deck-screen]')).toBeVisible()
     // on a phone the sheet fills the screen, so there is no outside to press
     if (page.viewportSize().width >= WIDE_FROM_PX) {
-      await pressRow(page, GOAL)
+      await pressRow(page, TASK)
       await page.locator('[data-testid=deck-sheet-overlay]').click({ position: { x: 4, y: 4 } })
       await expect(sheet(page)).toHaveCount(0)
     }
@@ -134,7 +131,7 @@ test.describe('the sheet', () => {
         })
       })
       await openDeckAt(page, request, 'tasks')
-      await pressRow(page, GOAL)
+      await pressRow(page, TASK)
       const lines = sheet(page).locator('[data-testid=deck-sheet-record-line]')
       await expect(lines.first()).toBeVisible()
       const sources = await lines.evaluateAll((nodes) => nodes.map((node) => node.dataset.source))

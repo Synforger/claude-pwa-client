@@ -1,4 +1,4 @@
-// What a screen's zoom must do, said once for the screens that have a `ZoomPane` (your turn, its proposals, the table, the tree, the page, the sheet): the buttons draw the screen smaller at once (the CSS
+// What a screen's zoom must do, said once for the screens that have a `ZoomPane` (your turn, its proposals, the table, the page, the sheet): the buttons draw the screen smaller at once (the CSS
 // variable `--deck-zoom` on the frame), the number is kept on the device for that screen alone, and the number kept for another screen is not its own. A test file calls these in its own render.
 import { afterEach, beforeEach, expect, vi } from 'vitest'
 import { fireEvent, waitFor } from '@testing-library/react'

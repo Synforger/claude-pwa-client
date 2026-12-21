@@ -1,137 +1,135 @@
-// The rows of one page's table, out of one book's rows: which kind of row the page lists (the goals of a book, the projects of a goal, the tasks of a project, the requests of a task; the tasks
-// of every goal or project together when the rows are put under headings of them), which of them show (done, cancelled and provisional rows by the face's choices, a tier by the split), each
-// row with its facts (the state and progress Deck derives for a goal and a project, the chips of the projects of a goal, where a task stands), the order, the headings and the requests that stand
-// under their task. No screen, no request.
+// The rows of one book's table: which kind of row the table lists (the themes, the milestones, the PJs or the tasks of a book, or of the row a page stands in), which of them show (done, cancelled and
+// provisional rows by the face's choices, a tier by the split), each row with its facts (the state and progress Deck derives for a PJ, the open and late rows under a theme, where the row stands in the
+// rows above it, how many of a kind are under it), the order, the headings and the requests that stand under their task. No screen, no request.
 
-import { childrenByParent, isHiddenProvisional } from '../boardData.js'
-import { keptIds } from '../listTree.js'
-import { isMilestone } from '../milestoneData.js'
+import { isHiddenProvisional } from '../boardData.js'
 import { rowMatcher } from '../rowScope.js'
-import { compareTiers, tierResolver } from '../tierId.js'
-import { columnsOf } from './tableColumns.js'
+import { tierResolver } from '../tierId.js'
+import { groupRows, headingIds } from './groupTree.js'
 import { progressOf, shownStateOf } from './progressOf.js'
-import { STATE_ORDER, sortRows } from './tableSort.js'
+import { KIND_COLUMNS, groupFits, shownColumns } from './viewShape.js'
+import { MILESTONE, PROJECT, THEME, isAbove, kindOf, relationsOf } from './rowRelations.js'
+import { sortRows } from './tableSort.js'
 
-const LEVEL_UNDER = { goal: 'project', project: 'task', task: 'subtask' }
 const OPERATOR = 'operator'
 const NO_HOLDER = '~'
-const NO_PARENT = Number.MAX_SAFE_INTEGER
 
-const byPlace = (a, b) => a.position - b.position || a.id - b.id
 const isClosedRow = (item) => item.state === 'done' || item.state === 'cancelled'
+/** The progress of a milestone: how many of the PJs tied to it (cancelled ones apart) are done. */
+const milestoneProgress = (projects) => {
+  const counted = projects.filter((item) => item.state !== 'cancelled')
+  return { done: counted.filter((item) => item.state === 'done').length, total: counted.length, estimate_pct: null, actual_pct: null }
+}
+/**
+ * How many provisional rows a theme holds when it shows nothing else: a theme whose rows are all still proposals would look empty while the table leaves them out. Zero when it shows a confirmed row of the
+ * chosen tier (a confirmed row below a provisional one is held by the proposal), or holds no provisional row of the tier, or when the table shows the provisional rows. A row of another tier is only the way to the rows
+ * under it, so the walk goes on under it; a done or cancelled row the table leaves out is left out here too, with the rows under it.
+ */
+function proposalCountOf(theme, { childrenOf, matches, flags }) {
+  if (flags.showProvisional) return 0
+  const hidden = (item) => (item.state === 'done' && flags.closedMode === 'hide') || (item.state === 'cancelled' && !flags.showCancelled)
+  const seen = new Set([theme.id])
+  let provisional = 0
+  const walk = (row, underProposal) => {
+    for (const child of childrenOf(row)) {
+      if (seen.has(child.id) || hidden(child)) continue
+      seen.add(child.id)
+      const proposed = underProposal || child.state === 'provisional'
+      const inTier = !matches || matches(child)
+      if (inTier && !proposed) return true
+      if (inTier && child.state === 'provisional') provisional += 1
+      if (walk(child, proposed)) return true
+    }
+    return false
+  }
+  return walk(theme, false) ? 0 : provisional
+}
 const newerFirst = (a, b) => (a.item.updated_at < b.item.updated_at ? 1 : a.item.updated_at > b.item.updated_at ? -1 : 0)
 
 /** Whether a row shows by the face's choices. */
-const showsBy = (item, flags) => !isMilestone(item) && !isHiddenProvisional(item, flags.showProvisional) && (item.state !== 'done' || flags.closedMode !== 'hide') && (item.state !== 'cancelled' || flags.showCancelled)
+const showsBy = (item, flags) => !isHiddenProvisional(item, flags.showProvisional) && (item.state !== 'done' || flags.closedMode !== 'hide') && (item.state !== 'cancelled' || flags.showCancelled)
 
-/** The key the order of the tier column and the headings of tiers read: the tier's id, the operator before it, a person's name, `~` for a row held by nobody. */
-function holderKeyOf(item, tier) {
+/** The place of a row in the hand's order across parents: the places of the rows above it by the first parent each time, the highest first, then its own, each padded so that the text compares like the numbers. */
+const PLACE_DIGITS = 10
+function handKeyOf(item, parentsOf) {
+  const places = []
+  const seen = new Set()
+  for (let row = item; row && !seen.has(row.id); row = parentsOf(row)[0]) {
+    seen.add(row.id)
+    places.unshift(String(row.position).padStart(PLACE_DIGITS, '0'))
+  }
+  return places.join('/')
+}
+
+/** The key the order of the holder column and the headings of holders read: the tier's id, the operator before it, a person's name, `~` for a row held by nobody. */
+export function holderKeyOf(item, tier) {
   if (item.assignee === OPERATOR) return ' operator'
   if (item.assignee && !tier) return item.assignee
   return tier ? tier.id : NO_HOLDER
 }
 
 /**
- * @param {{ items: import('../boardData.js').Item[], rootId: number | null, group: string, sort: { column: string, direction: string }[], scope: object | null, flags: { closedMode: string, showCancelled: boolean, showProvisional: boolean, showRequests: boolean }, hidden: string[] }} input
- *   `rootId` is the row the page stands in (null for the book), `group` a heading of the face, `scope` the tier the split cuts to, `hidden` the hidden columns
- * @returns {{ level: string, across: boolean, columns: string[], groups: { id: string, kind: string, value: unknown, sample: object | null, lines: { row: object, request: boolean }[] }[], count: number, hiddenCount: { done: number, cancelled: number } }}
- *   `count` is the rows listed (requests apart); `hiddenCount` the done and cancelled rows the face leaves out
+ * @param {{ book: { items: object[], links?: object[] }, rootId: number | null, rowKind: string, groups: string[], sort: { column: string, direction: string }[], columns: string[] | null, scope: object | null,
+ *   flags: { closedMode: string, showCancelled: boolean, showProvisional: boolean, showRequests: boolean }, labelSplit: boolean, today: string | null }} input
+ *   `rootId` is the row the page stands in (null for the book), `groups` the headings of the face, `columns` the columns the face chose (null for the ones the row kind and the headings leave), `scope` the tier the split cuts to
+ * @returns {{ rowKind: string, columns: string[], nodes: object[], headingIds: string[], grouped: boolean, wayOf: (item: object) => object[], count: number, hiddenCount: { done: number, cancelled: number } }}
+ *   `count` is the rows listed (requests apart); `hiddenCount` the done and cancelled rows the face leaves out; `wayOf` the rows of an item's own kind above it, the highest first
  */
-export function buildTable({ items, rootId, group, sort, scope, flags, hidden }) {
-  const byId = new Map(items.map((item) => [item.id, item]))
-  const children = childrenByParent(items)
+export function buildTable({ book, rootId, rowKind, groups: asked, sort, columns: chosen, scope, flags, labelSplit, today }) {
+  const { items } = book
+  const relations = relationsOf(book)
   const tierOf = tierResolver(items)
-  const kept = keptIds(items, rowMatcher(scope, tierOf))
-  const rootLevel = rootId === null ? null : byId.get(rootId)?.level ?? null
-  const across = (group === 'goal' || group === 'project') && (rootLevel === null || rootLevel === 'goal')
-  const level = across ? 'task' : rootLevel === null ? 'goal' : LEVEL_UNDER[rootLevel] || 'subtask'
-  const columns = columnsOf(level, { across, hidden })
-  const stays = (item) => !kept || kept.has(item.id)
+  const matches = rowMatcher(scope, tierOf)
+  const kept = matches ? relations.ancestorIds(matches) : null
+  const under = rootId === null ? null : relations.underIds(rootId)
+  const groups = asked.filter((group) => groupFits(group, rowKind))
+  const columns = shownColumns({ columns: chosen, rowKind, groups })
+  const below = KIND_COLUMNS.filter((kind) => columns.includes(kind) && isAbove(rowKind, kind))
 
-  // the rows of the level, under the rows that show, in the tree's order
-  const collect = (ruleFlags) => {
-    const found = []
-    const walk = (parentId) => {
-      for (const item of children.get(parentId) || []) {
-        if (!showsBy(item, ruleFlags) || !stays(item)) continue
-        if (across ? item.level === 'task' : true) found.push(item)
-        if (across) walk(item.id)
-      }
-    }
-    walk(rootId)
-    return found
-  }
-  const listed = collect(flags)
-  const everything = collect({ closedMode: 'flow', showCancelled: true, showProvisional: flags.showProvisional })
+  const stays = (item) => (!kept || kept.has(item.id)) && (!under || under.has(item.id))
+  const listedWith = (ruleFlags) => items.filter((item) => kindOf(item) === rowKind && showsBy(item, ruleFlags) && stays(item))
+  const listed = listedWith(flags)
   const shownIds = new Set(listed.map((item) => item.id))
   const hiddenCount = { done: 0, cancelled: 0 }
-  for (const item of everything) {
+  for (const item of listedWith({ closedMode: 'flow', showCancelled: true, showProvisional: flags.showProvisional })) {
     if (shownIds.has(item.id)) continue
     if (item.state === 'done') hiddenCount.done += 1
     else if (item.state === 'cancelled') hiddenCount.cancelled += 1
   }
 
-  const ancestor = (item, wanted) => {
-    for (let row = byId.get(item.parent_id); row; row = byId.get(row.parent_id)) if (row.level === wanted) return row
-    return null
-  }
+  const children = new Map(items.map((item) => [item.id, []]))
+  for (const item of items) if (item.level === 'subtask' && children.has(item.parent_id)) children.get(item.parent_id).push(item)
+  const belowOf = (item, kind) => relations.belowOf(item, kind).filter((row) => showsBy(row, { ...flags, closedMode: 'flow' }))
+
   const rowOf = (item) => {
     const tier = tierOf(item)
-    const projects = item.level === 'goal' ? (children.get(item.id) || []).filter((row) => row.level === 'project') : []
-    const shownProjects = projects.filter((row) => showsBy(row, flags) && stays(row))
+    const kind = kindOf(item)
     return {
       item,
+      kind,
       tier,
       holder: holderKeyOf(item, tier),
-      state: shownStateOf(item),
-      progress: progressOf(item, children),
-      goal: ancestor(item, 'goal'),
-      pj: ancestor(item, 'project'),
-      projects: shownProjects,
-      projectsHidden: projects.length - shownProjects.length,
+      handKey: handKeyOf(item, relations.parentsOf),
+      state: kind === THEME ? null : shownStateOf(item),
+      progress: kind === MILESTONE ? milestoneProgress(relations.belowOf(item, PROJECT)) : progressOf(item, children),
+      labels: Array.isArray(item.labels) ? item.labels : [],
+      proposalCount: kind === THEME ? proposalCountOf(item, { childrenOf: relations.childrenOf, matches, flags }) : 0,
+      places: { theme: relations.placesOf(item, 'theme'), milestone: relations.placesOf(item, 'milestone'), project: relations.placesOf(item, 'project') },
+      below: Object.fromEntries(below.map((belowKind) => [belowKind, belowOf(item, belowKind)])),
     }
   }
-  const rows = listed.map(rowOf)
-  const requestsOf = (row) => {
-    if (!flags.showRequests || row.item.level !== 'task') return []
-    const own = (children.get(row.item.id) || []).filter((item) => item.level === 'subtask' && showsBy(item, flags) && stays(item)).map(rowOf)
-    return arranged(own)
-  }
-  const arranged = (list) => {
-    const ordered = sortRows(list, sort, columns)
+  const arrange = (rows) => {
+    const ordered = sortRows(rows, sort, columns, rowKind)
     if (flags.closedMode !== 'bottom') return ordered
     return [...ordered.filter((row) => !isClosedRow(row.item)), ...ordered.filter((row) => isClosedRow(row.item)).sort(newerFirst)]
   }
-  const linesOf = (list) => arranged(list).flatMap((row) => [{ row, request: false }, ...requestsOf(row).map((request) => ({ row: request, request: true }))])
-
-  return { level, across, columns, groups: groupLines(rows, group, across, linesOf), count: rows.length, hiddenCount }
-}
-
-/** The rows under the headings the face asks for, each heading's lines in the order. A heading of a goal or a project is only for the tasks of several of them (`across`). */
-function groupLines(rows, group, across, linesOf) {
-  const kind = (group === 'goal' || group === 'project') && !across ? 'none' : group
-  if (kind === 'none') return [{ id: 'all', kind, value: null, sample: null, lines: linesOf(rows) }]
-  const keyOf = { goal: (row) => row.goal?.id ?? NO_PARENT, project: (row) => row.pj?.id ?? NO_PARENT, tier: (row) => row.holder, state: (row) => row.state }[kind]
-  const by = new Map()
-  for (const row of rows) {
-    const key = keyOf(row)
-    if (!by.has(key)) by.set(key, [])
-    by.get(key).push(row)
+  const requestsOf = (row) => {
+    if (!flags.showRequests || row.item.level !== 'task') return []
+    return arrange((children.get(row.item.id) || []).filter((item) => showsBy(item, flags) && stays(item)).map(rowOf))
   }
-  const entries = [...by.entries()].map(([key, own]) => ({ id: `${kind}:${key}`, kind, value: headOf(kind, own[0]), sample: own[0], lines: linesOf(own) }))
-  const order = {
-    goal: (a, b) => byPlace(a.value ?? { position: NO_PARENT, id: NO_PARENT }, b.value ?? { position: NO_PARENT, id: NO_PARENT }),
-    project: (a, b) => byPlace(a.value ?? { position: NO_PARENT, id: NO_PARENT }, b.value ?? { position: NO_PARENT, id: NO_PARENT }),
-    tier: (a, b) => (a.value && b.value ? compareTiers(a.value, b.value) : a.value ? -1 : b.value ? 1 : a.sample.holder < b.sample.holder ? -1 : a.sample.holder > b.sample.holder ? 1 : 0),
-    state: (a, b) => STATE_ORDER.indexOf(a.value) - STATE_ORDER.indexOf(b.value),
-  }[kind]
-  return entries.sort(order)
-}
+  const lineOf = (row) => ({ type: 'line', id: `row:${row.item.id}`, row, requests: requestsOf(row) })
 
-/** What a heading stands for: the goal or the project, the tier (null for a row held by the operator, a person or nobody: the `sample` row says which), or the state. */
-function headOf(kind, row) {
-  if (kind === 'goal') return row.goal
-  if (kind === 'project') return row.pj
-  if (kind === 'tier') return row.tier
-  return row.state
+  const rows = listed.map(rowOf)
+  const nodes = groupRows(rows, groups, { arrange, lineOf, today, labelSplit, rowKind, chainOf: relations.chainOf })
+  return { rowKind, columns, nodes, headingIds: headingIds(nodes), grouped: groups.length > 0, wayOf: relations.chainOf, count: rows.length, hiddenCount }
 }
