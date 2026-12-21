@@ -350,11 +350,13 @@ async def post_item(request: Request, body: PostDeckItemsRequest) -> dict:
 
     def work() -> ChangeResult:
         if body.source:
+            if body.labels:
+                raise Refused(["labels_not_with_source"])
             name, source_id = split_source_key(body.source)
             return item_service.upsert_by_source(database, writer, name, source_id, fields, at=body.at)
-        return item_service.make_item(database, writer, item_service.item_from_fields(fields), at=body.at)
+        return item_service.make_item(database, writer, item_service.item_from_fields(fields), at=body.at, labels=body.labels or ())
 
-    result = await _write(declaration, judged_text(fields, said, parties=database.parties), work)
+    result = await _write(declaration, judged_text(fields, said, *(body.labels or ()), parties=database.parties), work)
     _tell(caller, declaration, database, result)
     return {"ok": True, "book": declaration.name, "created": result.created,
             "item": await _in_thread(_row, declaration, database, result.item.id or 0)}

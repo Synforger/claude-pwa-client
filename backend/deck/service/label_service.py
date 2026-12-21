@@ -4,6 +4,8 @@ not on the list. Called by the HTTP and command mouths.
 """
 from __future__ import annotations
 
+import sqlite3
+
 from backend.deck.refused import Refused
 from backend.deck.rules.approval_line import REVIEW_KEY
 from backend.deck.rules.required_fields import is_blank
@@ -51,20 +53,34 @@ def remove_label(database: DeckDatabase, writer: Writer, item_id: int, name: str
     return _change(database, writer, item_id, name, EventKind.LABEL_REMOVED, at)
 
 
-def _change(database: DeckDatabase, writer: Writer, item_id: int, name: str, kind: EventKind, at: str | None) -> bool:
+def attach_listed(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int, name: str) -> bool:
+    """Tie `name` of the list to the row inside the transaction of the caller, with the line of the record. → False when it was tied already (nothing is
+    recorded then). Raises `Refused` for a blank name (`empty_label`) and for a name that is not on the list (`label_not_listed:<name>`). The one judgement of
+    tying, used by the door that ties one label and by the one that makes a row with its labels."""
+    name = _stripped(name)
+    if not label_rows.is_listed(connection, name):
+        raise Refused([f"{NOT_LISTED}:{name}"])
+    changed = label_rows.attach(connection, item_id, name)
+    if changed:
+        event_log.append(connection, item_id, now, writer, EventKind.LABEL_ADDED, {"name": name})
+    return changed
+
+
+def _stripped(name: str) -> str:
     if is_blank(name):
         raise Refused(["empty_label"])
-    name = name.strip()
+    return name.strip()
+
+
+def _change(database: DeckDatabase, writer: Writer, item_id: int, name: str, kind: EventKind, at: str | None) -> bool:
+    name = _stripped(name)
     now = database.stamp(at)
     with database.transaction() as connection:
         if item_rows.get(connection, item_id) is None:
             raise Refused(["not_found"])
         if kind is EventKind.LABEL_ADDED:
-            if not label_rows.is_listed(connection, name):
-                raise Refused([f"{NOT_LISTED}:{name}"])
-            changed = label_rows.attach(connection, item_id, name)
-        else:
-            changed = label_rows.detach(connection, item_id, name)
+            return attach_listed(connection, now, writer, item_id, name)
+        changed = label_rows.detach(connection, item_id, name)
         if changed:
             event_log.append(connection, item_id, now, writer, kind, {"name": name})
         return changed

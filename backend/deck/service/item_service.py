@@ -32,6 +32,7 @@ from backend.deck.service.change_result import ChangeResult
 from backend.deck.service.estimate_rollup_service import roll_up_from
 from backend.deck.service.follow_targets import follow_target_problems
 from backend.deck.service.item_insert import checked_insert
+from backend.deck.service.label_service import attach_listed
 from backend.deck.service.milestone_question_service import refresh_within
 from backend.deck.service.proposal_attach import attach_row
 from backend.deck.store import event_log, item_rows, link_rows, proposal_rows
@@ -69,11 +70,13 @@ def create_item(database: DeckDatabase, writer: Writer, item: Item, *, at: str |
 
 
 def make_item(database: DeckDatabase, writer: Writer, item: Item, *, at: str | None = None,
-              proposal: str | None = None, words: ProposalWords | None = None) -> ChangeResult:
+              proposal: str | None = None, words: ProposalWords | None = None, labels: Sequence[str] = ()) -> ChangeResult:
     """`create_item` that also gives back the tab to tell: the tier the row was given to (not the operator, not the writer's own).
     A provisional row a tab makes is put into a proposal in the same transaction: the one named `proposal`, else the tab's of the
     day, with the texts of `words` when they are given. A `proposal` with a row that is not provisional is refused, and so is one that
-    makes a new bundle without its summary, reason and context (the door of the proposals names a `proposal`; the others do not)."""
+    makes a new bundle without its summary, reason and context (the door of the proposals names a `proposal`; the others do not).
+    The `labels` (names on the list of the book) are tied to the row in the same transaction, each with its line of the record as
+    `label_add` does; a name that is not on the list refuses the whole write (`label_not_listed:<name>`) and no row is made."""
     now = database.stamp(at)
     with database.transaction() as connection:
         if proposal is not None and item.state is not State.PROVISIONAL:
@@ -81,6 +84,8 @@ def make_item(database: DeckDatabase, writer: Writer, item: Item, *, at: str | N
         made = checked_insert(connection, now, writer, item)
         if made.state is State.PROVISIONAL and not writer.is_human:
             attach_row(connection, now, writer, made.id or 0, proposal, words, require=proposal is not None)
+        for name in labels:
+            attach_listed(connection, now, writer, made.id or 0, name)
         return _inserted(made, writer)
 
 

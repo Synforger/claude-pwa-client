@@ -780,3 +780,40 @@ def test_labels_add_needs_a_name_and_what_it_gathers_takes_the_row_it_is_told_on
     assert labels_text({"labels": []}).startswith("一覧のラベルはありません")
     assert labels_text({"labels": [{"name": "backend", "note": "the services", "added_by": "ses_a"}]}) == "backend  the services  (ses_a)"
     assert added_text({"added": True}) != added_text({"added": False})
+
+
+def test_add_takes_labels_split_at_commas_into_the_body_and_not_with_a_proposal() -> None:
+    made = plan_of("add", ["task", "T", "--parent", "3", "--due", "2026-12-20", "--label", "backend, ui"], "ses_a", "conv-1")
+    assert made.body["labels"] == ["backend", "ui"] and "label" not in made.body["fields"]
+    assert "labels" not in plan_of("add", ["task", "T", "--parent", "3"], "ses_a", "conv-1").body
+    with pytest.raises(BadWords) as refusal:
+        plan_of("add", ["task", "T", "--parent", "3", "--label", "backend", "--proposal", "p", "--summary", "s", "--reason", "r", "--context", "c",
+                        "--since-last", "l", "--now", "n", "--if-passed", "i"], "ses_a", "conv-1")
+    assert "tabs deck label <番号> <名>" in str(refusal.value)
+
+
+def _task_options(label: str) -> list[str]:
+    return ["add", "task", "Labelled task", "--assignee", "me", "--done-condition", "it works", "--start-planned", "2099-12-02", "--due", "2099-12-20",
+            "--label", label]
+
+
+def test_add_with_a_label_makes_the_row_and_ties_the_label_in_one_request_against_the_real_doors(deck_env, monkeypatch, capsys) -> None:
+    call = _through(deck_env, "ses_deck", monkeypatch)
+    assert _run(call, capsys, "labels", "add", "backend", "--note", "the services")[0] == 0
+    code, out, err = _run(call, capsys, *_task_options("backend"), "--parent", str(holding_project(deck_env)))
+    assert (code, err) == (0, "") and out.startswith("書きました: personal#")
+    task = int(out.split("#")[1].split()[0])
+    row = deck_env.client.get(f"/deck/items/personal/{task}", params={"tab": "ses_deck"}).json()["item"]
+    assert row["labels"] == ["backend"]
+    events = deck_env.client.get(f"/deck/items/personal/{task}/record", params={"tab": "ses_deck"}).json()["events"]
+    assert [event["kind"] for event in events] == ["created", "label_added"]
+
+
+def test_add_with_a_name_not_on_the_list_is_refused_and_makes_no_row_against_the_real_doors(deck_env, monkeypatch, capsys) -> None:
+    call = _through(deck_env, "ses_deck", monkeypatch)
+    parent = str(holding_project(deck_env))
+    assert _run(call, capsys, "labels", "add", "backend", "--note", "the services")[0] == 0
+    before = _run(call, capsys, "list", "--state", "all")[1]
+    code, _, err = _run(call, capsys, *_task_options("backend,nowhere"), "--parent", parent)
+    assert code == 1 and "label_not_listed:nowhere" in err
+    assert _run(call, capsys, "list", "--state", "all")[1] == before
