@@ -1,8 +1,8 @@
 """The line between what a tab does by itself and what it does only on the operator's word, in the three boxes of the decision line
 (`rules/always.md § 判断の線` of the agent's folder). **Box 1, written without a word**: progress, a due day inside every deadline above
 it, tasks and subtasks added to a project, the order of tasks, the words of a subtask, a new assignee, the subtask a tab asked for
-cancelled. **Box 2, written and told**: the title, the done condition and the deliverable of a task or a project, cancelling a task or a
-project, the order of the projects of a goal. The write goes in at once and its line of the record is marked
+cancelled. **Box 2, written and told**: the title, the done condition and the deliverable of a task or a project, the overview of a goal
+(a theme), cancelling a task or a project, the order of the projects of a goal. The write goes in at once and its line of the record is marked
 `review` (`reviewed_*`), for the operator to see and to take back. **Box 3, waiting for the operator**: a write that answers to none
 of the above is refused as `needs_approval:<field or move>` unless it carries the operator's words (`has_grounds`): a deadline put, moved or
 taken off; the title, the done condition and the cancel of a row the operator asked for or made (`Requester`); making a goal or a project, a goal's title
@@ -28,6 +28,8 @@ REVIEW_KEY = "review"
 # The words of a row that make what was asked: the title and the done condition. A project's deliverable is told too.
 GUARDED_TEXT_FIELDS = ("title", "done_condition")
 PROJECT_REVIEWED_FIELDS = ("deliverable",)
+# The words of a goal (a theme) a tab writes at once and the operator is told of: its overview. Its title and done condition are asked.
+GOAL_REVIEWED_FIELDS = ("overview",)
 # The levels whose words and cancel are told (not asked) when the operator did not ask for the row.
 LEVELS_TOLD = frozenset({Level.PROJECT, Level.TASK})
 
@@ -102,12 +104,17 @@ def edit_problems(before: Item, after: Item, requester: Requester | None, writer
 
 
 def reviewed_fields(before: Item, after: Item, requester: Requester | None, writer: Writer) -> frozenset[str]:
-    """The fields of this write that are told to the operator: the title and the done condition of a task or a project, and the
-    deliverable of a project, that a tab changes on its own (not the title and the condition of the operator's row, which are asked,
-    and not a proposal)."""
-    if has_grounds(writer) or is_own_proposal(before, after) or before.level not in LEVELS_TOLD:
+    """The fields of this write that are told to the operator: the title and the done condition of a task or a project, the
+    deliverable of a project and the overview of a goal, that a tab changes on its own (not the title and the condition of the
+    operator's row or of a goal, which are asked, and not a proposal)."""
+    if has_grounds(writer) or is_own_proposal(before, after):
         return frozenset()
-    names = (*(() if _asked_by_operator(requester) else GUARDED_TEXT_FIELDS), *(PROJECT_REVIEWED_FIELDS if before.level is Level.PROJECT else ()))
+    if before.level is Level.GOAL:
+        names: tuple[str, ...] = GOAL_REVIEWED_FIELDS
+    elif before.level in LEVELS_TOLD:
+        names = (*(() if _asked_by_operator(requester) else GUARDED_TEXT_FIELDS), *(PROJECT_REVIEWED_FIELDS if before.level is Level.PROJECT else ()))
+    else:
+        return frozenset()
     return frozenset(name for name in names if (getattr(before, name) or None) != (getattr(after, name) or None))
 
 

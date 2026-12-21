@@ -63,6 +63,16 @@ def test_a_tabs_own_change_is_unseen_until_the_operator_marks_it_and_a_second_ma
     assert [(event.writer_kind, event.payload) for event in marked] == [(WriterKind.HUMAN, {"event_id": unseen[0].id})]
 
 
+def test_a_tab_that_writes_the_overview_of_a_theme_writes_it_at_once_and_the_operator_is_told(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    item_service.update_item(database, ALPHA, ids["goal"], {"overview": "what is under it and why it was put up"})
+    assert read_service.get_item(database, ids["goal"]).overview == "what is under it and why it was put up"
+    assert [(found.kind, found.item_id, found.payload.get("review")) for found in review_service.unseen_changes(database)] == [
+        (EventKind.FIELDS_CHANGED, ids["goal"], True)]
+    item_service.update_item(database, HUMAN, ids["goal"], {"overview": "the operator's own words"})
+    assert len(review_service.unseen_changes(database)) == 1
+
+
 def test_the_operators_own_writes_and_a_tab_on_their_word_leave_nothing_to_see(database: DeckDatabase) -> None:
     ids = build_tree(database)
     item_service.create_item(database, HUMAN, project(parent_id=ids["goal"]))
