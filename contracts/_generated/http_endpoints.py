@@ -1459,7 +1459,7 @@ class PostDeckLabelsBookRequest(BaseModel):
     tab: str
     name: str
     note: str  # what the label gathers
-    on_row: Optional[int] = None  # the row the change is told on, for the operator's changes (a line of the record is a row's); none: the list changes and no line is written
+    on_row: int  # the row the change is told on in the operator's changes (a line of the record is a row's): the project the label is for
     at: Optional[str] = None
 
 

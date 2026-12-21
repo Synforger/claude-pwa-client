@@ -24,7 +24,7 @@ def list_labels(database: DeckDatabase) -> list[ListedLabel]:
 
 def add_to_list(database: DeckDatabase, writer: Writer, name: str, note: str, *, on: int | None = None, at: str | None = None) -> bool:
     """Put `name` on the list with what it gathers (`note`). → False when the name is on the list already (nothing is changed then). A tab's addition is told to the
-    operator as a change, on the row `on` names (a line of the record is a row's; an addition that names no row is on the list and in no line)."""
+    operator as a change, on the row `on` names (a line of the record is a row's; the doors always name one, and an addition that names none is on the list and in no line)."""
     if is_blank(name):
         raise Refused(["empty_label"])
     if is_blank(note):

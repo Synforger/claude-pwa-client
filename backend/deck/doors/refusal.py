@@ -291,7 +291,7 @@ def _task_parent_words(codes: list[str]) -> str:
 
 def _label_words(codes: list[str]) -> str:
     """` (…)` that says how a label that is not on the book's list gets there: the list is read with `tabs deck labels` and a label is put on it with `tabs deck labels add`."""
-    return " (一覧のラベルは `tabs deck labels` で読めます。 無ければ `tabs deck labels add <名> --note <何をまとめるか>` で足してから貼ります)" if any(code.startswith("label_not_listed:") for code in codes) else ""
+    return " (一覧のラベルは `tabs deck labels` で読めます。 無ければ `tabs deck labels add <名> --note <何をまとめるか> --on <一番関わる PJ の番号>` で足してから貼ります)" if any(code.startswith("label_not_listed:") for code in codes) else ""
 
 
 def _why_end_words(codes: list[str]) -> str:

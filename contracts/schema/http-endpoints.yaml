@@ -3251,9 +3251,9 @@ endpoints:
         tab:  { type: string }
         name: { type: string }
         note: { type: string, description: "what the label gathers" }
-        on_row: { type: integer, nullable: true, description: "the row the change is told on, for the operator's changes (a line of the record is a row's); none: the list changes and no line is written" }
+        on_row: { type: integer, description: "the row the change is told on in the operator's changes (a line of the record is a row's): the project the label is for" }
         at:   { type: string, nullable: true }
-      required: [tab, name, note]
+      required: [tab, name, note, on_row]
     response:
       type: object
       properties:

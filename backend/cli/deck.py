@@ -131,8 +131,8 @@
                                              one dated event, make a milestone and tie each project to it with `link <project> milestone <milestone>`. A tab makes it as a proposal
                                              (or with the operator's words), as a project is made
     tabs deck milestone [--state S] [--book B]   the milestones, with their due days
-    tabs deck labels [--book B]  /  labels add <name> --note <what it gathers> [--on <row>]   the labels the book lists (a label is tied to a row only when it is on
-                                             the list: `label_not_listed:<name>`) / put one on the list (the operator is told as a change, on the row `--on` names)
+    tabs deck labels [--book B]  /  labels add <name> --note <what it gathers> --on <row>   the labels the book lists (a label is tied to a row only when it is on
+                                             the list: `label_not_listed:<name>`) / put one on the list (the operator is told as a change, on the row `--on` names: the project it is for)
     tabs deck label <id> <name>  /  unlabel <id> <name>  /  reorder <parent id|root> <child ids in the new order>
     tabs deck proposals [--book a,b]         the proposals of this tab's tier that are still to decide, with their rows
     tabs deck proposals --count-missing-summary
