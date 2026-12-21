@@ -2,6 +2,7 @@
 // how done rows show, whether requests, provisional and cancelled rows show, whether a PJ's tasks are cut by label, which kinds of row a gantt opens at first and whether the kanban draws requests as cards.
 // The choices the face keeps on the device (`DEFAULT_TABLE_VIEW`, read by the views); the form a preset keeps them in is presetShape.js. Each value is taken only when it has the right shape. No screen, no request.
 
+import { readColumnList } from './columnOrder.js'
 import { MILESTONE, PROJECT, ROW_KINDS, TASK, THEME, isAbove } from './rowRelations.js'
 
 export const TABLE = 'table'
@@ -77,10 +78,8 @@ export function readSort(value) {
   return kept
 }
 
-/** The columns the choice names (null is "the ones the row kind and the headings leave"). */
-export function readColumns(value) {
-  return Array.isArray(value) ? COLUMNS.filter((column) => value.includes(column)) : null
-}
+/** The columns the choice names, each once, in the order the choice names them (null is "the ones the row kind and the headings leave"). */
+export const readColumns = (value) => readColumnList(value, COLUMNS)
 
 /** The choices of the table out of what the device remembers (a value kept in the form that held done and cancelled rows together as `showClosed` is read too). */
 export function readTableView(saved) {
@@ -99,17 +98,16 @@ export function readTableView(saved) {
   }
 }
 
-/** The columns the choice wants: the choice itself, or the ones a table starts with (before the row kind and the headings take theirs away). */
+/** The columns the choice wants, in the order of the choice: the choice itself, or the ones a table starts with (before the row kind and the headings take theirs away). */
 export const wantedColumns = (columns) => columns ?? [...KIND_COLUMNS, ...DEFAULT_FACT_COLUMNS]
 
 /** Whether the headings say what a column says, so the column goes while they are there. */
 export const isSaidByHeadings = (column, groups) => REDUNDANT_GROUPS.has(column) && groups.includes(column)
 
 /**
- * The columns the table draws, in their order: the choice (or the ones a row kind and its headings leave), without the column of the row kind itself (its rows are the title column) and the ones the headings say.
+ * The columns the table draws, in the order of the choice (or of `COLUMNS` while the choice is not made): the choice (or the ones a row kind and its headings leave), without the column of the row kind itself (its rows are the title column) and the ones the headings say.
  * @param {{ columns: string[] | null, rowKind: string, groups: string[] }} view
  */
 export function shownColumns({ columns, rowKind, groups }) {
-  const wanted = wantedColumns(columns)
-  return COLUMNS.filter((column) => wanted.includes(column) && column !== rowKind && !isSaidByHeadings(column, groups))
+  return wantedColumns(columns).filter((column) => COLUMNS.includes(column) && column !== rowKind && !isSaidByHeadings(column, groups))
 }

@@ -2,6 +2,7 @@
 // its heading; the choices go to the display state (displayState.js), which the table reads.
 
 import { chooseDisplay } from '../displayState.js'
+import ColumnChoice from './ColumnChoice.jsx'
 import { Radio } from './FaceInputs.jsx'
 import StackEditor from './StackEditor.jsx'
 import { addSort, effectiveSort, moveSort, removeSort, sortChoices, turnSort } from './tableSort.js'
@@ -68,26 +69,21 @@ export function TableSortPart({ display, t }) {
   )
 }
 
-/** The columns the table shows. The column of the row kind (its title column) and the ones the headings say are not offered. "Back to the first columns" lets the row kind and the headings choose again. */
+/** The columns the table shows, in the order the list has them from the top (▲▼ move one). The column of the row kind (its title column) and the ones the headings say are not offered. "Back to the first columns" lets the row kind and the headings choose again, in the first order. */
 export function ColumnsPart({ display, t }) {
-  const wanted = wantedColumns(display.columns)
   const groups = display.tableGroup.filter((group) => groupFits(group, display.rowKind))
-  const toggle = (column, checked) => chooseDisplay({ columns: COLUMNS.filter((one) => (one === column ? checked : wanted.includes(one))) })
   return (
     <div className="deck-display-part" data-part="columns" data-testid="deck-view-columns-part">
       <strong>{t('deck.view_columns')}</strong>
-      {COLUMNS.map((column) => {
-        const own = column === display.rowKind
-        const said = isSaidByHeadings(column, groups)
-        return (
-          <label key={column} className="deck-display-check">
-            <input type="checkbox" checked={!own && wanted.includes(column)} disabled={own || said} onChange={(event) => toggle(column, event.target.checked)} data-testid={`deck-view-column-${column}`} />
-            {t(`deck.view_column_${column}`)}
-            {own && <span className="deck-display-note"> {t('deck.view_column_own')}</span>}
-            {said && <span className="deck-display-note"> {t('deck.view_column_said')}</span>}
-          </label>
-        )
-      })}
+      <ColumnChoice
+        all={COLUMNS}
+        wanted={wantedColumns(display.columns)}
+        stateOf={(column) => ({ own: column === display.rowKind, said: isSaidByHeadings(column, groups) })}
+        labelOf={(column) => t(`deck.view_column_${column}`)}
+        testPrefix="deck-view-column"
+        onChange={(columns) => chooseDisplay({ columns })}
+        t={t}
+      />
       <button type="button" className="deck-choice" disabled={display.columns === null} onClick={() => chooseDisplay({ columns: null })} data-testid="deck-view-columns-first">{t('deck.view_columns_first')}</button>
       <span className="deck-display-note">{t('deck.view_columns_note')}</span>
     </div>

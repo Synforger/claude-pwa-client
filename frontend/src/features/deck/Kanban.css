@@ -10,10 +10,9 @@
 
 /* The heads and the cells share one grid, and the heads are inset by what the bands round the cells take (a line and a padding for the
    goal, the same for the project), so a head stands over its cells. */
-/* `--deck-kanban-band-inset` is what the lines and paddings round a band's head take from the width of the view (a goal's line and its body's padding, a project's line and its padding). */
-.deck-kanban { --deck-kanban-inset-left: 20px; --deck-kanban-inset-right: 18px; --deck-kanban-gap: 10px; --deck-kanban-band-inset: 24px; }
+.deck-kanban { --deck-kanban-inset-left: 20px; --deck-kanban-inset-right: 18px; --deck-kanban-gap: 10px; }
 .deck-kanban-heads, .deck-kanban-cells { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--deck-kanban-gap); }
-.deck-kanban-heads { position: sticky; top: -12px; z-index: 2; padding: 8px var(--deck-kanban-inset-right) 8px var(--deck-kanban-inset-left); background: var(--bg, #17181b); }
+.deck-kanban-heads { padding: 8px var(--deck-kanban-inset-right) 8px var(--deck-kanban-inset-left); }
 .deck-kanban-column-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; min-width: 0; padding: 6px 10px; background: var(--bg3, #26282d); border-radius: 8px; font-size: 13px; font-weight: 700; }
 .deck-kanban-column-count, .deck-kanban-count {
   min-width: 18px; padding: 0 6px; box-sizing: border-box; border-radius: 9px; background: #3a3e48; font-size: 11px; font-weight: 600; line-height: 18px; text-align: center;
@@ -77,9 +76,7 @@
   .deck-kanban-swipe { display: block; }
   .deck-kanban-scroll { overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; }
   .deck-kanban-board { width: max(100%, calc(328% * var(--deck-zoom, 1))); }
-  .deck-kanban-heads { position: static; }
   .deck-kanban-column-head { scroll-snap-align: start; }
-  .deck-kanban-goal .deck-goal-head, .deck-kanban-lane .deck-project-head, .deck-kanban-section-head { position: sticky; left: 0; z-index: 1; box-sizing: border-box; width: calc(100cqw / var(--deck-zoom, 1) - var(--deck-kanban-band-inset)); }
 }
 
 /* The zoom (`useZoom.js` writes `--deck-zoom` and `data-zoom-detail` on the view): the board is drawn with CSS `zoom`, so what is seen is the board of zoom 1 as large as the number says, and its words run on over the width that

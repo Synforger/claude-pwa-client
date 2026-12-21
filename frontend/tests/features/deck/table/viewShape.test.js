@@ -19,7 +19,7 @@ describe('the choices of the table', () => {
     })
     expect(read.tableSort).toEqual([{ column: 'state', direction: 'desc' }, { column: 'due', direction: 'asc' }, { column: 'name', direction: 'asc' }, { column: 'hand', direction: 'asc' }])
     expect(read.tableGroup).toEqual(['milestone', 'state'])
-    expect(read.columns).toEqual(['project', 'due'])
+    expect(read.columns).toEqual(['due', 'project'])
     expect([read.rowKind, read.closedMode]).toEqual(['task', 'hide'])
   })
 
@@ -50,8 +50,8 @@ describe('the columns shown', () => {
     expect(shownColumns({ columns: null, rowKind: 'project', groups: ['theme', 'assignee'] })).toEqual(['milestone', 'task', 'due', 'state', 'progress', 'marks'])
   })
 
-  it('are the ones chosen, in the order of the columns, still without the kind of the row and the ones the headings say (the due day is not said by a band)', () => {
-    expect(shownColumns({ columns: ['estimate', 'task', 'due', 'project'], rowKind: 'task', groups: ['due', 'project'] })).toEqual(['due', 'estimate'])
+  it('are the ones chosen, in the order they were chosen in, still without the kind of the row and the ones the headings say (the due day is not said by a band)', () => {
+    expect(shownColumns({ columns: ['estimate', 'task', 'due', 'project'], rowKind: 'task', groups: ['due', 'project'] })).toEqual(['estimate', 'due'])
     expect(COLUMNS.slice(0, 4)).toEqual(['theme', 'milestone', 'project', 'task'])
   })
 })
