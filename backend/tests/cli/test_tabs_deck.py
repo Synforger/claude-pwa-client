@@ -577,6 +577,12 @@ def test_a_log_on_a_row_with_no_folder_names_the_row_and_not_an_empty_path() -> 
     assert wrote_text({"ok": True, "work_path": "work/408-rebuild", "item": row}, "置き場を用意しました").startswith("置き場を用意しました: work/408-rebuild")
 
 
+def test_a_log_entry_carries_the_time_it_is_given() -> None:
+    made = plan_of("log", ["12", "--what", "done later", "--at", "2026-12-20T09:15:00+09:00"], "ses_a", "conv-1")
+    assert made.body["at"] == "2026-12-20T09:15:00+09:00" and made.body["what"] == "done later"
+    assert "at" not in plan_of("log", ["12", "--what", "now"], "ses_a", "conv-1").body
+
+
 def test_a_bundle_is_named_as_proposals_prints_it_or_by_its_number_alone() -> None:
     def plan(*words: str):
         made = plan_of(words[0], list(words[1:]), "ses_a", "conv-1")

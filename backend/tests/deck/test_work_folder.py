@@ -4,6 +4,7 @@ boundary of the book is neither written nor read."""
 from __future__ import annotations
 
 import re
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -279,6 +280,18 @@ def test_an_entry_of_a_row_with_no_folder_is_a_line_of_its_record_and_makes_no_f
     assert named.status_code == 200 and named.json()["work_path"] is not None
     assert [note["what"] for note in _record(deck_env, japanese)["notes"]] == ["y", "x"]
     assert [entry["what"] for entry in _record(deck_env, japanese)["work_log"]] == ["x", "y"]
+
+
+def test_an_entry_given_a_time_is_kept_at_that_time_in_the_record_and_in_the_log(deck_env, agent_folder) -> None:
+    at = "2026-12-20T09:15:00+09:00"
+    bare = _task(deck_env, _project(deck_env))
+    assert _log(deck_env, bare, what="written later", at=at).status_code == 200
+    assert [(note["what"], datetime.fromisoformat(note["at"])) for note in _record(deck_env, bare)["notes"]] == [("written later", datetime.fromisoformat(at))]
+    kept = _task(deck_env, _project(deck_env, "Other"))
+    _work(deck_env, kept)
+    path = _log(deck_env, kept, what="in the folder", at=at).json()["work_path"]
+    assert (agent_folder / path / "log.md").read_text().startswith("## 2026-12-20 09:15\n- 起きた事: in the folder\n")
+    assert [(note["what"], datetime.fromisoformat(note["at"])) for note in _record(deck_env, kept)["notes"]] == [("in the folder", datetime.fromisoformat(at))]
 
 
 def test_the_entry_of_a_subtask_goes_to_its_task_headed_with_its_number_and_is_a_line_of_its_own_record(deck_env, agent_folder) -> None:

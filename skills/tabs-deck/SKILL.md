@@ -39,7 +39,7 @@ tabs deck work <id> [--name <short name>]
                                        only a tab of the tier that holds the row (a task's assignee, a project's owner) may: any other is refused (`not_your_row`),
                                        so check the number. A row that has a folder is answered with it; with --name the holder moves the folder to that
                                        name (its `log.md` goes with it) and its `work_path` is written again (refused when that name is a folder already)
-tabs deck log <id> --what "..." [--decided "..."] [--next "..."]
+tabs deck log <id> --what "..." [--decided "..."] [--next "..."] [--at <ISO 8601 time>]
                                        add one entry (the time, what happened, what was decided, the next step) to the row's `log.md`; a `done` adds its own;
                                        what you give to `--decided` shows as a decision on the timeline of the project and the theme above it (below)
 tabs deck ask <question> --under <task id> --due D --since-last S --now N --outcome "<candidate>: <what happens>" (once for each candidate)
