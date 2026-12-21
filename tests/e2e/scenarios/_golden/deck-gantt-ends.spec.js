@@ -13,7 +13,7 @@ const WIDTHS = [390, 1280]
 const HEIGHT = 844
 
 const byId = (page, testid) => page.locator(`[data-testid=${testid}]`)
-const rowOf = (page, title) => page.locator('[data-testid=deck-gantt-row]').filter({ has: page.locator('[data-testid=deck-gantt-pick]', { hasText: new RegExp(`^${title}$`) }) })
+const rowOf = (page, title) => page.locator('[data-testid=deck-gantt-row]').filter({ has: page.locator('[data-testid=deck-table-open]', { hasText: new RegExp(`^${title}$`) }) })
 const boxOf = async (locator) => locator.evaluate((el) => { const { left, right, top, bottom } = el.getBoundingClientRect(); return { left, right, top, bottom } })
 const centreOf = (box) => (box.left + box.right) / 2
 

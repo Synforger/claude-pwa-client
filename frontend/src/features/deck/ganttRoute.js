@@ -12,16 +12,15 @@ export const BADGE_RADIUS_PX = 6
 
 /**
  * @param {import('./ganttLinks.js').GanttLink} link
- * @param {{ dayWidth: number, rowHeight: number, gapHeight?: number }} size the width of a day, the height of a row and the gap between two boxes of rows (0 when none), in pixels
+ * @param {{ dayWidth: number, rowHeight: number }} size the width of a day and the height of a row, in pixels
  * @returns {{ points: [number, number][], head: [number, number][], badge: { x: number, y: number } | null }}
  *   `points` is the line from the first bar's end to the base of the arrowhead, `head` the three corners of the arrowhead
  */
-export function linkRoute(link, { dayWidth, rowHeight, gapHeight = 0 }) {
+export function linkRoute(link, { dayWidth, rowHeight }) {
   const endX = (link.fromDay + 1) * dayWidth
   const startX = link.toDay * dayWidth
-  // a row is below the gaps of the boxes above it: one for each box before its own
-  const fromY = link.fromAt * rowHeight + (link.fromGroup ?? 0) * gapHeight + rowHeight / 2
-  const toY = link.toAt * rowHeight + (link.toGroup ?? 0) * gapHeight + rowHeight / 2
+  const fromY = link.fromAt * rowHeight + rowHeight / 2
+  const toY = link.toAt * rowHeight + rowHeight / 2
   const sideX = startX - LEAD_PX
   const baseX = startX - HEAD_LENGTH_PX
   const hasRoom = sideX >= endX + STUB_PX

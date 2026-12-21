@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { COLUMNS, DEFAULT_TABLE_VIEW, groupFits, readColumns, readGroups, readSort, readTableView, shownColumns } from '../../../../src/features/deck/table/viewShape.js'
+import { COLUMNS, DEFAULT_TABLE_VIEW, GANTT_FIRST_GROUPS, groupFits, readColumns, readGroups, readSort, readTableView, shownColumns, viewForKind } from '../../../../src/features/deck/table/viewShape.js'
 
 describe('the choices of the table', () => {
   it('start from a table of tasks that orders by state and then day, has no heading, hides done rows, shows requests and cuts a PJ by label', () => {
@@ -53,5 +53,22 @@ describe('the columns shown', () => {
   it('are the ones chosen, in the order they were chosen in, still without the kind of the row and the ones the headings say (the due day is not said by a band)', () => {
     expect(shownColumns({ columns: ['estimate', 'task', 'due', 'project'], rowKind: 'task', groups: ['due', 'project'] })).toEqual(['estimate', 'due'])
     expect(COLUMNS.slice(0, 4)).toEqual(['theme', 'milestone', 'project', 'task'])
+  })
+})
+
+describe('the first form of the gantt', () => {
+  it('is the tree of themes and their PJs, for the gantt only and only until the headings are chosen', () => {
+    expect(GANTT_FIRST_GROUPS).toEqual(['theme', 'project'])
+    expect(viewForKind(DEFAULT_TABLE_VIEW, 'gantt').tableGroup).toEqual(['theme', 'project'])
+    expect(viewForKind(DEFAULT_TABLE_VIEW, 'table').tableGroup).toEqual([])
+    expect(viewForKind(DEFAULT_TABLE_VIEW, 'kanban').tableGroup).toEqual([])
+    expect(viewForKind({ ...DEFAULT_TABLE_VIEW, groupChosen: true, tableGroup: [] }, 'gantt').tableGroup).toEqual([])
+    expect(viewForKind({ ...DEFAULT_TABLE_VIEW, groupChosen: true, tableGroup: ['state'] }, 'gantt').tableGroup).toEqual(['state'])
+  })
+
+  it('keeps every other choice of the face as it is, and a value saved before the headings were told apart reads as not chosen', () => {
+    expect(viewForKind({ ...DEFAULT_TABLE_VIEW, closedMode: 'flow' }, 'gantt')).toMatchObject({ closedMode: 'flow', rowKind: 'task' })
+    expect(readTableView({ tableGroup: ['state'] }).groupChosen).toBe(false)
+    expect(readTableView({ tableGroup: ['state'], groupChosen: true }).groupChosen).toBe(true)
   })
 })

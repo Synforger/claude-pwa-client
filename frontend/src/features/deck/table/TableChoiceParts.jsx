@@ -10,7 +10,11 @@ import { ASC, COLUMNS, GROUP_KINDS, ROW_KINDS, groupFits, isSaidByHeadings, show
 
 /** The kind of row the table lists. A heading that does not fit the new kind (a PJ heading over PJs) is taken out with it. */
 export function RowKindPart({ display, t }) {
-  const choose = (rowKind) => chooseDisplay({ rowKind, tableGroup: display.tableGroup.filter((group) => groupFits(group, rowKind)) })
+  const choose = (rowKind) => {
+    const kept = display.tableGroup.filter((group) => groupFits(group, rowKind))
+    // the headings are written down only when the kind takes one away, so that a gantt that has none chosen yet keeps its first form
+    chooseDisplay(kept.length === display.tableGroup.length ? { rowKind } : { rowKind, tableGroup: kept })
+  }
   return (
     <div className="deck-display-part" data-part="row_kind" data-testid="deck-view-row-kind-part">
       <strong>{t('deck.view_row_kind')}</strong>

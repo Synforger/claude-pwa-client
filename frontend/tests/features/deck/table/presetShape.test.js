@@ -23,7 +23,8 @@ describe('the view a preset keeps', () => {
   it('takes a view that says nothing of the new fields as the first values', () => {
     const applied = appliedOfPreset({ kind: 'gantt', filters: {} })
     expect(applied.split).toEqual({ agent: 'all', machine: 'all', kind: 'all', tier: 'all' })
-    expect(applied.display).toMatchObject({ rowKind: 'task', tableGroup: [], columns: null, labelSplit: true, openLevels: { goal: true, project: true, task: false }, showSubtasks: false })
+    expect(applied.display).toMatchObject({ rowKind: 'task', tableGroup: [], groupChosen: true, columns: null, labelSplit: true, openLevels: { goal: true, project: true, task: false }, showSubtasks: false })
+    // a preset names its headings (even none), so a gantt it puts back is not opened as the tree again
   })
 
   it('is nothing when what was kept is not a view, and the tree is no kind any more', () => {

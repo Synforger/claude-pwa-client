@@ -47,6 +47,8 @@ export const DEFAULT_TABLE_VIEW = Object.freeze({
   columns: null,
   tableSort: Object.freeze([Object.freeze({ column: 'state', direction: ASC }), Object.freeze({ column: 'due', direction: ASC })]),
   tableGroup: Object.freeze([]),
+  // Whether the operator (or a preset) chose the headings: until then the gantt opens as the tree of themes and PJs (`viewForKind`), the table with none.
+  groupChosen: false,
 })
 
 const isOneOf = (options, value) => options.includes(value)
@@ -95,8 +97,21 @@ export function readTableView(saved) {
     columns: readColumns(given.columns),
     tableSort: readSort(given.tableSort),
     tableGroup: readGroups(given.tableGroup),
+    groupChosen: asBoolean(given.groupChosen, DEFAULT_TABLE_VIEW.groupChosen),
   }
 }
+
+/** The headings the gantt opens with, before any are chosen: the tree of themes and their PJs, each folded by its head. */
+export const GANTT_FIRST_GROUPS = Object.freeze([THEME, PROJECT])
+
+/**
+ * The choices of the face as the view of `kind` reads them: the gantt that has no headings chosen yet starts as the tree (the choices stay the table's: the parts, and what they keep, are the same).
+ * @template {{ tableGroup: string[], groupChosen?: boolean }} T
+ * @param {T} display
+ * @param {string} kind
+ * @returns {T}
+ */
+export const viewForKind = (display, kind) => (kind === GANTT && !display.groupChosen ? { ...display, tableGroup: GANTT_FIRST_GROUPS } : display)
 
 /** The columns the choice wants, in the order of the choice: the choice itself, or the ones a table starts with (before the row kind and the headings take theirs away). */
 export const wantedColumns = (columns) => columns ?? [...KIND_COLUMNS, ...DEFAULT_FACT_COLUMNS]

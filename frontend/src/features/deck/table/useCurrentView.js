@@ -2,10 +2,11 @@
 
 import { useDisplay } from '../displayState.js'
 import { useSeats } from '../seatState.js'
+import { viewForKind } from './viewShape.js'
 
 /** @returns {{ kind: string } & ReturnType<typeof import('./viewShape.js').readTableView>} */
 export function useCurrentView() {
   const { taskView } = useSeats()
-  const { rowKind, closedMode, showCancelled, showProvisional, showRequests, labelSplit, columns, tableSort, tableGroup } = useDisplay()
+  const { rowKind, closedMode, showCancelled, showProvisional, showRequests, labelSplit, columns, tableSort, tableGroup } = viewForKind(useDisplay(), taskView)
   return { kind: taskView, rowKind, closedMode, showCancelled, showProvisional, showRequests, labelSplit, columns, tableSort, tableGroup }
 }

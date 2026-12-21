@@ -15,6 +15,7 @@ vi.mock('../../../src/features/deck/WeekGrid.jsx', () => ({ default: ({ zoom, on
 vi.mock('../../../src/features/deck/MonthGrid.jsx', () => ({ default: ({ zoom }) => <div data-testid="deck-month-grid" data-told={zoom} /> }))
 
 import GanttView from '../../../src/features/deck/GanttView.jsx'
+import { readTableView } from '../../../src/features/deck/table/viewShape.js'
 import KanbanView from '../../../src/features/deck/KanbanView.jsx'
 import RowsView from '../../../src/features/deck/table/RowsView.jsx'
 import { useCurrentView } from '../../../src/features/deck/table/useCurrentView.js'
@@ -64,7 +65,7 @@ const fingers = (element, type, gap) => {
   return event
 }
 
-const showGantt = async () => { const view = render(<GanttView />); await screen.findByTestId('deck-gantt-chart'); return view }
+const showGantt = async () => { const view = render(<GanttView view={readTableView({})} />); await screen.findByTestId('deck-gantt-chart'); return view }
 const showKanban = async () => { const view = render(<KanbanView />); await screen.findByTestId('deck-kanban-board'); return view }
 
 describe('the buttons of the gantt', () => {

@@ -7,7 +7,7 @@ import { dayText } from './listFormat.js'
 /**
  * The tag of a row whose shape does not say its days by itself, `''` for a bar of two days: `Due 12/21` (a dot on the due day; `Deadline 12/21` when the end is the deadline, as the rest of Deck says them),
  * `Start 12/19, no due day` (a bar that fades away), `12/19 only` (a dot, one day), `No days` (a row with no bar).
- * @param {import('./ganttRows.js').GanttRow} row
+ * @param {import('./ganttLines.js').GanttLine} row
  */
 export function tagText(row, today, t) {
   const { span } = row

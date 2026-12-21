@@ -73,19 +73,32 @@ function Blockers({ item }) {
   ))
 }
 
-/** The title: the level tag, the way up through its own kind (a theme in a theme), the title pressed to open the row, and under a task that is not closed what it does next and what it waits for. A request stands one step in. */
-export function NameCell({ row, request }) {
+/** The level tag of a row's title, as the table draws it and the gantt draws it too. */
+export function KindTag({ row }) {
+  return <LevelTag level={LEVEL_OF_KIND[row.kind]} />
+}
+
+/** The line of a title that the table and the gantt share: the way up through the row's own kind (a theme in a theme) and the title pressed to open the row. */
+export function TitleLine({ row }) {
   const { t, wayOf } = useTableBook()
   const { item, kind } = row
   const way = NESTING_KINDS.has(kind) ? wayOf(item) : []
   return (
+    <span className="deck-table-title-line">
+      <PathText way={way} t={t} />
+      <OpenButton item={item} className="deck-table-title-button">{item.title}</OpenButton>
+    </span>
+  )
+}
+
+/** The title cell: the level tag, the line of the title and, under a task that is not closed, what it does next and what it waits for. A request stands one step in. */
+export function NameCell({ row, request }) {
+  const { item, kind } = row
+  return (
     <div className="deck-table-cell deck-table-name" data-column="name">
-      <LevelTag level={LEVEL_OF_KIND[kind]} />
+      <KindTag row={row} />
       <span className="deck-table-title">
-        <span className="deck-table-title-line">
-          <PathText way={way} t={t} />
-          <OpenButton item={item} className="deck-table-title-button">{item.title}</OpenButton>
-        </span>
+        <TitleLine row={row} />
         {kind === 'task' && item.next_step && !isClosed(item) && <NextStep text={item.next_step} />}
         {(kind === 'task' || kind === 'request') && <Blockers item={item} />}
         {(kind === 'theme' || kind === 'project') && <LateTasks item={item} />}

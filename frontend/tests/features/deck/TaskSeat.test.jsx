@@ -14,6 +14,7 @@ import TaskSeat from '../../../src/features/deck/TaskSeat.jsx'
 import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetDeck } from '../../../src/features/deck/deckState.js'
 import { choose as chooseSeat, resetSeats } from '../../../src/features/deck/seatState.js'
+import { chooseDisplay } from '../../../src/features/deck/displayState.js'
 import { resetSort } from '../../../src/features/deck/sortState.js'
 import { setActiveId, setSessions } from '../../../src/state/sessions.js'
 import { ITEMS_RESPONSE, OUTLOOK_RESPONSE, OVER_OUTLOOK, PERSONAL_ITEMS, row } from './sampleBoard.js'
@@ -46,7 +47,7 @@ const optionLabels = (testId) => [...screen.getByTestId(testId).querySelectorAll
 const shown = {
   table: () => screen.queryAllByTestId('deck-table-row').map((node) => node.querySelector('[data-testid="deck-table-open"]').textContent),
   kanban: () => screen.queryAllByTestId('deck-kanban-title').map((node) => node.textContent),
-  gantt: () => screen.queryAllByTestId('deck-gantt-row').filter((node) => node.getAttribute('data-kind') === 'task').map((node) => node.querySelector('.deck-gantt-title-text').textContent),
+  gantt: () => screen.queryAllByTestId('deck-gantt-row').filter((node) => node.getAttribute('data-kind') === 'task').map((node) => node.querySelector('.deck-table-title-button').textContent),
 }
 const READY = { table: 'deck-table-section', kanban: 'deck-kanban-board', gantt: 'deck-gantt-chart' }
 
@@ -242,20 +243,21 @@ describe('the order', () => {
 
   const ORDER_LABELS = ['Nearest day first', 'What to do first', 'Hand\'s order', 'Newest made first', 'Oldest made first', 'Most recently moved first', 'Longest unmoved first', 'Heaviest first (estimate)']
 
-  it('has the order of the brothers in the face of the kanban and the gantt (what to do first at first), and the stack of columns in the face of the table', async () => {
+  it('has the order of the brothers in the face of the kanban (what to do first at first), and the stack of columns in the face of the table and of the gantt', async () => {
     await show('kanban')
     expect(screen.getByTestId(ORDER).value).toBe('rank')
     expect(optionLabels(ORDER)).toEqual(ORDER_LABELS)
     pickView('gantt')
     await screen.findByTestId(READY.gantt)
-    expect(screen.getByTestId(ORDER).value).toBe('rank')
+    expect(screen.queryByTestId(ORDER)).toBeNull()
+    expect([...screen.getByTestId('deck-view-sort').querySelectorAll('[data-id]')].map((node) => node.dataset.id)).toEqual(['state', 'due'])
     pickView('table')
     await screen.findByTestId('deck-table-pane')
     expect(screen.queryByTestId(ORDER)).toBeNull()
     expect([...screen.getByTestId('deck-view-sort').querySelectorAll('[data-id]')].map((node) => node.dataset.id)).toEqual(['state', 'due'])
   })
 
-  it('reaches the kanban, the gantt and the table', async () => {
+  it('reaches the kanban, the gantt and the table: the gantt and the table list the rows in the one stack of the face', async () => {
     await show()
     expect(shown.table()).toEqual(['first by hand', 'first by priority'])
     pickView('kanban')
@@ -266,9 +268,47 @@ describe('the order', () => {
     pickView('gantt')
     await screen.findByTestId(READY.gantt)
     expect(shown.gantt()).toEqual(['first by hand', 'first by priority'])
-    openFace()
-    pick(ORDER, 'rank')
+    act(() => chooseDisplay({ tableSort: [{ column: 'name', direction: 'desc' }] }))
     expect(shown.gantt()).toEqual(['first by priority', 'first by hand'])
+    pickView('table')
+    await screen.findByTestId('deck-table-pane')
+    expect(shown.table()).toEqual(['first by priority', 'first by hand'])
+  })
+
+  it('opens the gantt as the tree of themes and PJs, the table with no headings, until the headings are chosen; then both keep what was chosen', async () => {
+    const groups = () => [...screen.getByTestId('deck-view-group').querySelectorAll('[data-id]')].map((node) => node.dataset.id)
+    await show()
+    expect(groups()).toEqual([])
+    pickView('gantt')
+    await screen.findByTestId(READY.gantt)
+    expect(groups()).toEqual(['theme', 'project'])
+    expect(screen.getByTestId('deck-view-tag-group').textContent).toContain('Theme › PJ')
+    expect(screen.getAllByTestId('deck-gantt-heading').length).toBeGreaterThan(0)
+    // taking the headings away in the gantt is a choice: the gantt stays without them, and so does the table
+    fireEvent.click(within(screen.getByTestId('deck-view-group').querySelectorAll('[data-id]')[1]).getByTestId('deck-view-group-remove'))
+    fireEvent.click(within(screen.getByTestId('deck-view-group').querySelectorAll('[data-id]')[0]).getByTestId('deck-view-group-remove'))
+    expect(groups()).toEqual([])
+    expect(screen.queryAllByTestId('deck-gantt-heading')).toHaveLength(0)
+    pickView('table')
+    await screen.findByTestId('deck-table-pane')
+    expect(groups()).toEqual([])
+    pickView('gantt')
+    await screen.findByTestId(READY.gantt)
+    expect(groups()).toEqual([])
+  })
+
+  it('keeps the headings a table was given for the gantt too, and the "first form" button puts the gantt back to the tree', async () => {
+    const groups = () => [...screen.getByTestId('deck-view-group').querySelectorAll('[data-id]')].map((node) => node.dataset.id)
+    await show()
+    fireEvent.change(screen.getByTestId('deck-view-group-add'), { target: { value: 'state' } })
+    expect(groups()).toEqual(['state'])
+    pickView('gantt')
+    await screen.findByTestId(READY.gantt)
+    expect(groups()).toEqual(['state'])
+    fireEvent.click(screen.getByTestId('deck-view-reset'))
+    pickView('gantt')
+    await screen.findByTestId(READY.gantt)
+    expect(groups()).toEqual(['theme', 'project'])
   })
 
   it('has the handle of a row only while the hand\'s order is the first column of the table\'s order', async () => {
@@ -286,7 +326,6 @@ describe('what is chosen', () => {
   it('is kept for the seat: closed and opened again, the seat shows the view, the tiers, the order and the check as they were left', async () => {
     await show('gantt')
     pick(SCOPE, 'below:agent_a:tiers/AP/tiers/Deck')
-    pick(ORDER, 'hand')
     fireEvent.click(screen.getByTestId(CLOSED_FLOW))
     cleanup()
     render(<TaskSeat />)
@@ -294,7 +333,6 @@ describe('what is chosen', () => {
     openFace()
     expect(screen.getByTestId('deck-task-view-gantt').getAttribute('aria-pressed')).toBe('true')
     expect(screen.getByTestId(SCOPE).value).toBe('below:agent_a:tiers/AP/tiers/Deck')
-    expect(screen.getByTestId(ORDER).value).toBe('hand')
     expect(screen.getByTestId(CLOSED_FLOW).checked).toBe(true)
   })
 

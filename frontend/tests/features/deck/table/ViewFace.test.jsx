@@ -171,7 +171,7 @@ describe('the face of the table', () => {
     expect(titles()).toContain('Sign the app')
   })
 
-  it('has no kind of heading for the other views: the kanban and the gantt keep the order of brothers and the label cut, and nothing of the table', async () => {
+  it('has no kind of heading for the kanban: it keeps the order of brothers and the label cut, and nothing of the table', async () => {
     await open()
     press('deck-task-view-kanban')
     expect(screen.queryByTestId('deck-view-group-part')).toBeNull()
@@ -181,6 +181,15 @@ describe('the face of the table', () => {
     expect(screen.getByTestId('deck-view-label-split')).toBeTruthy()
     expect(screen.queryByTestId('deck-view-tag-group')).toBeNull()
     expect(screen.getByTestId('deck-view-tag-presets')).toBeTruthy()
+  })
+
+  it('has the table\'s kind of row, headings, order and requests for the gantt, which draws the table\'s rows, and not its columns', async () => {
+    await open()
+    press('deck-task-view-gantt')
+    for (const id of ['deck-view-row-kind-part', 'deck-view-group-part', 'deck-view-sort-part', 'deck-view-requests-part', 'deck-view-label-part']) expect(screen.getByTestId(id)).toBeTruthy()
+    expect(screen.queryByTestId('deck-view-columns-part')).toBeNull()
+    expect(screen.queryByTestId('deck-task-order')).toBeNull()
+    for (const part of ['row_kind', 'group', 'sort', 'presets']) expect(screen.getByTestId(`deck-view-tag-${part}`)).toBeTruthy()
   })
 })
 

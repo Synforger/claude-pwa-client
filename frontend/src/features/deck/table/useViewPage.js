@@ -11,7 +11,7 @@ import { NO_SPLIT } from '../splitScope.js'
 import { chooseSplit, getSnapshot as getSplit } from '../splitState.js'
 import { getSnapshot as getPresets, loadPresets, presetOf, savePreset } from './presetState.js'
 import { appliedOfPreset, presetViewOf } from './presetShape.js'
-import { DEFAULT_TABLE_VIEW, TABLE } from './viewShape.js'
+import { DEFAULT_TABLE_VIEW, TABLE, viewForKind } from './viewShape.js'
 
 /** Put a view back: the kind, the filters, the choices. */
 function apply({ kind, split, display }) {
@@ -57,7 +57,8 @@ export function resetOpenedPresets() {
 
 /** Keep the view in force as a preset of `screen` under `name`. Throws `DeckApiError` when the backend refuses or does not answer. */
 export function saveCurrentAs(screen, name) {
-  return savePreset(screen, name, presetViewOf({ kind: getSeats().taskView, split: getSplit(), display: getDisplay() }))
+  const kind = getSeats().taskView
+  return savePreset(screen, name, presetViewOf({ kind, split: getSplit(), display: viewForKind(getDisplay(), kind) }))
 }
 
 /** The first form: the table of tasks, no filter, the choices the face starts from. */

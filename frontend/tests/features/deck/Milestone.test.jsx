@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// The milestone: a day by which something is to be done. The table lists it as a row or a heading (table/); the gantt draws it as the first row of its book (a dot on its day, in its own colour) and names the projects; the tree of goals
+// The milestone: a day by which something is to be done. The table lists it as a row or a heading (table/); the gantt draws it as a row (a dot on its day, in its own colour) or a heading, as the table lists it; the tree of goals
 // has no root for it; the bar of tiers, done rows and provisional rows cut it as they cut the rest.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, fireEvent, screen, act, within } from '@testing-library/react'
@@ -11,14 +11,13 @@ vi.mock('../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ..
 import GanttView from '../../../src/features/deck/GanttView.jsx'
 import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetDeck } from '../../../src/features/deck/deckState.js'
-import { resetFolds } from '../../../src/features/deck/foldState.js'
-import { chooseDisplay } from '../../../src/features/deck/displayState.js'
 import { closePage, getSnapshot as getPage } from '../../../src/features/deck/pages/pageState.js'
 import { closeSheet } from '../../../src/features/deck/sheetState.js'
 import { listTree } from '../../../src/features/deck/listTree.js'
 import { milestoneLeftText, milestoneLines, milestoneRows, milestoneTagText } from '../../../src/features/deck/milestoneData.js'
 import { resetSeats } from '../../../src/features/deck/seatState.js'
 import { resetSplit } from '../../../src/features/deck/splitState.js'
+import { readTableView } from '../../../src/features/deck/table/viewShape.js'
 import { setSessions } from '../../../src/state/sessions.js'
 import { OUTLOOK_RESPONSE, TIER_CLIENT, TIER_DECK, TODAY, row } from './sampleBoard.js'
 
@@ -48,7 +47,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   act(() => { closeSheet(); closePage() })
-  act(() => { resetBoard(); resetDeck(); resetFolds(); resetSeats(); resetSplit(); setSessions([]) })
+  act(() => { resetBoard(); resetDeck(); resetSeats(); resetSplit(); setSessions([]) })
   vi.resetAllMocks()
 })
 
@@ -121,61 +120,47 @@ describe('the words of a milestone', () => {
 })
 
 describe('the gantt', () => {
-  const titleOf = (node) => node.querySelector('[data-testid="deck-gantt-title"] .deck-gantt-title-text')?.textContent
+  const titleOf = (node) => node.querySelector('[data-testid="deck-gantt-title"] .deck-table-title-button')?.textContent
+  const view = (extra = {}) => readTableView({ tableSort: [{ column: 'hand', direction: 'asc' }], ...extra })
+  const draw = async (extra) => {
+    render(<GanttView view={view(extra)} />)
+    return screen.findAllByTestId('deck-gantt-row')
+  }
 
-  it('draws the milestone as the first row of the book, a dot on its day in its own colour, with the projects tied to it', async () => {
-    render(<GanttView />)
-    const rows = await screen.findAllByTestId('deck-gantt-row')
-    expect(rows[0].dataset.kind).toBe('milestone')
+  it('draws the milestones as rows when the face lists them: a dot on its day in its own colour, with the table\'s title parts', async () => {
+    const rows = await draw({ rowKind: 'milestone' })
+    expect(rows.map((node) => node.dataset.kind)).toEqual(['milestone'])
     expect(titleOf(rows[0])).toBe('Release day')
     const bar = within(rows[0]).getByTestId('deck-gantt-bar')
     expect(bar.dataset.shape).toBe('due')
     expect(bar.className).toContain('deck-gantt-level-milestone')
-    expect(within(rows[0]).getByTestId('deck-gantt-milestone-projects').textContent).toBe('Core / Deploy')
-    expect(rows.map((node) => node.dataset.kind)).toEqual(['milestone', 'goal', 'project', 'task', 'project'])
   })
 
-  it('tags a project with the milestones it works toward', async () => {
-    render(<GanttView />)
-    const rows = await screen.findAllByTestId('deck-gantt-row')
-    const project = (title) => rows.find((node) => node.dataset.kind === 'project' && titleOf(node) === title)
-    expect([...project('Core').querySelectorAll('[data-testid="deck-gantt-milestone-tag"]')].map((node) => node.textContent)).toEqual(['→ 12/24'])
-    expect(project('Deploy').querySelectorAll('[data-testid="deck-gantt-milestone-tag"]')).toHaveLength(1)
+  it('heads the PJs by the milestone they work toward when the face says so, the heading in the order of the days', async () => {
+    await draw({ rowKind: 'project', tableGroup: ['milestone'] })
+    expect(screen.getAllByTestId('deck-gantt-heading').map((node) => node.querySelector('.deck-table-group-title').textContent.replace('◆', ''))).toEqual(['MilestoneOld event', 'MilestoneRelease day'])
   })
 
-  it('goes to the page of the milestone from the tag of a project that works toward it', async () => {
-    render(<GanttView />)
-    const rows = await screen.findAllByTestId('deck-gantt-row')
-    fireEvent.click(within(rows.find((node) => node.dataset.kind === 'project' && titleOf(node) === 'Core')).getByTestId('deck-gantt-milestone-tag'))
-    expect(getPage().page).toEqual({ kind: 'milestone', book: 'personal', id: 30 })
-  })
-
-  it('shows a done milestone when done rows are asked for, in the order of the days, and no tag toward it on the project', async () => {
-    act(() => chooseDisplay({ closedMode: 'flow', showCancelled: true }))
-    render(<GanttView />)
-    const rows = await screen.findAllByTestId('deck-gantt-row')
-    expect(rows.filter((node) => node.dataset.kind === 'milestone').map(titleOf)).toEqual(['Old event', 'Release day'])
-    expect([...rows.find((node) => node.dataset.kind === 'project' && titleOf(node) === 'Deploy').querySelectorAll('[data-testid="deck-gantt-milestone-tag"]')].map((node) => node.textContent)).toEqual(['→ 12/24'])
+  it('shows a done milestone when done rows are asked for, in the table\'s order', async () => {
+    const rows = await draw({ rowKind: 'milestone', closedMode: 'flow', showCancelled: true })
+    expect(rows.map(titleOf)).toEqual(['Release day', 'Old event'])
   })
 
   it('shows a done milestone without a cancelled one when only done rows are asked for, and the other way round', async () => {
     respondWith([...ITEMS, row(32, 'milestone', null, 7, 'Called off', { owner: TIER_DECK, due: '2026-12-02', state: 'cancelled', done_condition: 'held' })])
-    const milestonesShown = async () => (await screen.findAllByTestId('deck-gantt-row')).filter((node) => node.dataset.kind === 'milestone').map(titleOf)
-    act(() => chooseDisplay({ closedMode: 'flow', showCancelled: false }))
-    render(<GanttView />)
-    expect(await milestonesShown()).toEqual(['Old event', 'Release day'])
+    const milestonesShown = async (extra) => {
+      const rows = await draw({ rowKind: 'milestone', ...extra })
+      return rows.map(titleOf).sort()
+    }
+    expect(await milestonesShown({ closedMode: 'flow', showCancelled: false })).toEqual(['Old event', 'Release day'])
     cleanup()
-    act(() => chooseDisplay({ closedMode: 'hide', showCancelled: true }))
-    render(<GanttView />)
-    expect(await milestonesShown()).toEqual(['Called off', 'Release day'])
+    expect(await milestonesShown({ closedMode: 'hide', showCancelled: true })).toEqual(['Called off', 'Release day'])
   })
 
-  it('goes to the milestone from its title, and writes nothing over the chart about it: what it holds stands in its own row', async () => {
-    render(<GanttView />)
-    const rows = await screen.findAllByTestId('deck-gantt-row')
-    fireEvent.click(within(rows[0]).getByTestId('deck-gantt-pick'))
+  it('goes to the page of the milestone from its title', async () => {
+    const rows = await draw({ rowKind: 'milestone' })
+    fireEvent.click(within(rows[0]).getByTestId('deck-table-open'))
     expect(getPage().page).toEqual({ kind: 'milestone', book: 'personal', id: 30 })
     expect(screen.queryByTestId('deck-gantt-picked')).toBeNull()
-    expect(within(rows[0]).getByTestId('deck-gantt-milestone-projects').textContent).toBe('Core / Deploy')
   })
 })

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 //
 // The "Display ▾" button of the bars of the task seat and the calendar seat: it opens a face under the bar and shuts it again, the checklist of what is
-// open at first reaches the tree, the kanban and the gantt (a fold pressed on a row comes first), and what was chosen stays on the device. The seat is put on the tree here.
+// open at first reaches the tree and the kanban (a fold pressed on a row comes first), and what was chosen stays on the device. The seat is put on the tree here.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, fireEvent, screen, act } from '@testing-library/react'
 
@@ -44,9 +44,7 @@ const press = (testId) => fireEvent.click(screen.getByTestId(testId))
 const openFace = () => press('deck-task-display')
 // A press on a box of the checklist turns it over.
 const turn = (kind) => fireEvent.click(screen.getByTestId(`deck-open-${kind}`))
-const tableTitles = () => screen.queryAllByTestId('deck-table-open').map((node) => node.textContent)
 const laneTitles = () => screen.queryAllByTestId('deck-kanban-lane-title').map((node) => node.textContent)
-const ganttTitles = () => screen.queryAllByTestId('deck-gantt-row').map((node) => node.querySelector('.deck-gantt-title-text')?.textContent)
 
 async function show(view = 'table') {
   render(<TaskSeat />)
@@ -104,28 +102,6 @@ describe('the button', () => {
 })
 
 describe('the checklist of what is open at first', () => {
-  it('opens the subtasks of every task in the gantt when the tasks are ticked, and shuts them again (the table shows requests by its own check)', async () => {
-    await show()
-    openFace()
-    expect(tableTitles()).toContain('Write the migration')
-    turn('task')
-    press('deck-task-view-gantt')
-    expect(ganttTitles()).toContain('Write the migration')
-    turn('task')
-    expect(ganttTitles()).not.toContain('Write the migration')
-  })
-
-  it('shuts the projects under the goals in the gantt when the projects are not ticked, and a fold pressed on a row comes first', async () => {
-    await show('gantt')
-    openFace()
-    turn('project')
-    expect(ganttTitles()).toContain('Deck core')
-    expect(ganttTitles()).not.toContain('Tables and rules')
-    fireEvent.click(screen.getAllByTestId('deck-gantt-fold').find((node) => node.closest('[data-testid="deck-gantt-row"]').querySelector('.deck-gantt-title-text').textContent === 'Deck core'))
-    expect(ganttTitles()).toContain('Tables and rules')
-    expect(ganttTitles()).not.toContain('Phone signing')
-  })
-
   it('shuts the band of a goal in the kanban when the goals are not ticked, and the lanes of its projects with it', async () => {
     await show('kanban')
     openFace()
@@ -147,7 +123,7 @@ describe('what is chosen', () => {
     turn('project')
     press('deck-view-closed-flow')
     expect(JSON.parse(localStorage.getItem(LS_DECK_DISPLAY))).toEqual({
-      rowKind: 'task', closedMode: 'flow', showCancelled: false, showProvisional: false, showRequests: true, labelSplit: true, columns: null, tableSort: [{ column: 'state', direction: 'asc' }, { column: 'due', direction: 'asc' }], tableGroup: [], turnGroup: ['due'], turnSort: [{ column: 'due', direction: 'asc' }], turnColumns: null,
+      rowKind: 'task', closedMode: 'flow', showCancelled: false, showProvisional: false, showRequests: true, labelSplit: true, columns: null, tableSort: [{ column: 'state', direction: 'asc' }, { column: 'due', direction: 'asc' }], tableGroup: [], groupChosen: false, turnGroup: ['due'], turnSort: [{ column: 'due', direction: 'asc' }], turnColumns: null,
       showSubtasks: false, openLevels: { goal: true, project: false, task: false },
     })
     vi.resetModules()
@@ -159,7 +135,7 @@ describe('what is chosen', () => {
   it('starts from the first values when what the device holds is broken or of another shape', async () => {
     localStorage.setItem(LS_DECK_DISPLAY, JSON.stringify({ showClosed: 'yes', order: 'due', openLevels: { goal: false, project: 3 } }))
     vi.resetModules()
-    const first = { rowKind: 'task', closedMode: 'hide', showCancelled: false, showProvisional: false, showRequests: true, labelSplit: true, columns: null, tableSort: [{ column: 'state', direction: 'asc' }, { column: 'due', direction: 'asc' }], tableGroup: [], turnGroup: ['due'], turnSort: [{ column: 'due', direction: 'asc' }], turnColumns: null, showSubtasks: false }
+    const first = { rowKind: 'task', closedMode: 'hide', showCancelled: false, showProvisional: false, showRequests: true, labelSplit: true, columns: null, tableSort: [{ column: 'state', direction: 'asc' }, { column: 'due', direction: 'asc' }], tableGroup: [], groupChosen: false, turnGroup: ['due'], turnSort: [{ column: 'due', direction: 'asc' }], turnColumns: null, showSubtasks: false }
     const again = await import('../../../src/features/deck/displayState.js')
     expect(again.getSnapshot()).toEqual({ ...first, openLevels: { goal: false, project: true, task: false } })
     localStorage.setItem(LS_DECK_DISPLAY, '{broken')

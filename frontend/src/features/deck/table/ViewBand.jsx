@@ -1,19 +1,20 @@
 // The band under the bar of the task seat and of "your turn" that says which headings and order are in force and which preset the screen opens with, as tags ("Group: milestone › state", "Order: due ↑ › state ↑", "Default: Week"). A tag
-// is pressed to open the face at the part it stands for. The headings and the order are the table's and the turn's; the kanban and the gantt show the preset only.
+// is pressed to open the face at the part it stands for. The headings and the order are the table's, the gantt's and the turn's; the kanban shows the preset only.
 
 import { useDisplay } from '../displayState.js'
 import { TURN_KIND } from '../turn/turnShape.js'
 import { usePresetState } from './presetState.js'
 import { effectiveSort } from './tableSort.js'
-import { TABLE, groupFits, shownColumns } from './viewShape.js'
+import { GANTT, TABLE, groupFits, shownColumns, viewForKind } from './viewShape.js'
 
 const arrowOf = (direction) => (direction === 'asc' ? '↑' : '↓')
 
 /** @param {{ t: Function, kind: string, screen: string, onShow: (part: string) => void }} props `kind` is the kind of view the screen shows now (the table, "your turn" with `TURN_KIND`, the kanban or the gantt), `screen` the screen whose default preset the band names */
 export default function ViewBand({ t, kind, screen, onShow }) {
-  const display = useDisplay()
+  const display = viewForKind(useDisplay(), kind)
   const presets = usePresetState()
-  const isTable = kind === TABLE
+  // the gantt draws the table's rows, so it has the table's tags
+  const isTable = kind === TABLE || kind === GANTT
   const isTurn = kind === TURN_KIND
   const none = t('deck.band_none')
   const groups = (isTurn ? display.turnGroup : display.tableGroup.filter((group) => groupFits(group, display.rowKind)))

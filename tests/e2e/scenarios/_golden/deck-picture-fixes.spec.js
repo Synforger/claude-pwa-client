@@ -1,6 +1,6 @@
 // Golden path: five things the pictures of the Deck screens showed wrong, over the picture notebook (helpers/load_picture_deck_sample.py), at 390 and 1280 px.
 //   - the gantt: a bar that crosses an edge of the days has ◀ before it (left edge) or ▶ after it (right edge), and a row wholly outside is an arrow alone;
-//   - the gantt at 390 px: the title column is wide enough for the titles of the rows to be told from each other;
+//   - the gantt at 390 px: the title column stands at the left as it does on a wide screen, and a title is cut in it, never written beside a bar;
 //   - the table: a row that waits for another says who holds it, in the word of the tag at the right of that row ("You", a person, the tier);
 //   - the table: a due day in another year is written on one line, and every row of the table is as high as the others of its kind;
 //   - the tasks beside the calendar's grid: one line in the order of what to do first, each row with its name tag and the titles of the rows above it.
@@ -19,7 +19,7 @@ const WIDTHS = [390, 1280]
 const HEIGHT = 844
 
 const byId = (page, testid) => page.locator(`[data-testid=${testid}]`)
-const ganttRow = (page, title) => page.locator('[data-testid=deck-gantt-row]').filter({ has: page.locator('[data-testid=deck-gantt-pick]', { hasText: exactly(title) }) })
+const ganttRow = (page, title) => page.locator('[data-testid=deck-gantt-row]').filter({ has: page.locator('[data-testid=deck-table-open]', { hasText: exactly(title) }) })
 const tableRow = (page, title) => page.locator('[data-testid=deck-table-open]', { hasText: exactly(title) }).locator('xpath=ancestor::*[@data-testid="deck-table-row"][1]')
 // A title with the characters a regular expression reads (the brackets of "(間に合う)") matched as it is written.
 const exactly = (text) => new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`)
@@ -77,58 +77,30 @@ test.describe('golden: what the pictures of the Deck screens showed wrong', () =
     })
   }
 
-  // A narrow view has no title column: each title stands beside its bar (G15) in the room its columns leave, cut at 12em, and a bar that leaves none carries it.
-  test('the gantt at 390 px: the titles of the rows that wait for another are told apart beside their bars, in the frame, and a row is no higher for it', async ({ page, request }, testInfo) => {
+  // A narrow view has the title column as a wide one has it, narrower: each title stands in its column and is cut to "…" there, none is written beside a bar, and the days beside the column are still seen.
+  test('the gantt at 390 px: the title of every row stands in the column at the left, cut where it does not fit, never beside a bar, and a row is no higher for it', async ({ page, request }, testInfo) => {
     await openTasks(page, request, 390, 'gantt')
     await byId(page, 'deck-gantt-scroll').waitFor({ state: 'visible' })
     await takePicture(page, testInfo, 'gantt-titles-390.png')
     const waiting = ['依存の先 A', '依存で待つ B (間に合う)', '依存で待つ C (間に合わない)', '依存で待つ E (あなたの返事)']
     const rowHeight = (await boxOf(ganttRow(page, '端の中の棒'))).height
+    const column = await boxOf(page.locator('[data-testid=deck-gantt-title]').first())
     for (const title of waiting) {
-      const pick = page.locator('[data-testid=deck-gantt-pick]', { hasText: exactly(title) })
-      // Enough of the title is seen to tell it from the others (whole, or "依存で待つ B (" at the least), and it stands inside its row's days, not past them.
+      const pick = page.locator('[data-testid=deck-table-open]', { hasText: exactly(title) })
       const box = await boxOf(pick)
-      const cutAtRight = await pick.evaluate((button) => button.scrollWidth - button.clientWidth)
-      expect(cutAtRight <= 1 || box.right - box.left >= 100, `how much of "${title}" is seen (${Math.round(box.right - box.left)} px, ${cutAtRight} px cut at the right)`).toBe(true)
-      const track = await boxOf(ganttRow(page, title).locator('.deck-gantt-track'))
-      expect(box.right, `the right edge of the title "${title}"`).toBeLessThanOrEqual(track.right + 1)
-      expect(box.left, `the left edge of the title "${title}"`).toBeGreaterThanOrEqual(track.left - 1)
-      expect(await pick.evaluate((button) => button.scrollHeight - button.clientHeight), `how much of "${title}" is cut off below`).toBeLessThanOrEqual(1)
+      // The title stands inside the column (a long one is cut by it), and not among the days.
+      expect(box.right, `the right edge of the title "${title}"`).toBeLessThanOrEqual(column.right + 1)
+      expect(box.left, `the left edge of the title "${title}"`).toBeGreaterThanOrEqual(column.left - 1)
+      expect(await ganttRow(page, title).locator('.deck-gantt-track [data-testid=deck-table-open]').count(), `titles among the days of "${title}"`).toBe(0)
       expect((await boxOf(ganttRow(page, title))).height, `the height of the row of "${title}"`).toBeLessThanOrEqual(rowHeight + 1)
     }
-    // Whatever the days show, the first screen and the days moved to their end, the title of every row is seen (a title is held at the edge of what is seen, or stands
-    // beside its bar there): no row looks empty because its title stands beyond an edge.
+    // The title column does not follow the days when they scroll (it is not fixed), and the days beside it are seen.
+    const frame = await boxOf(byId(page, 'deck-gantt-scroll'))
+    expect(frame.right - column.right, 'the width of the days that is seen beside the title column').toBeGreaterThanOrEqual(100)
     for (const scroll of ['start', 'end']) {
       await byId(page, 'deck-gantt-scroll').evaluate((region, to) => { region.scrollLeft = to === 'end' ? region.scrollWidth : 0 }, scroll)
       await takePicture(page, testInfo, `gantt-titles-390-${scroll}.png`)
-      const unseen = await page.locator('[data-testid=deck-gantt-pick]').evaluateAll((picks) => {
-        const frame = document.querySelector('[data-testid=deck-gantt-scroll]').getBoundingClientRect()
-        return picks.map((pick) => { const box = pick.getBoundingClientRect(); return [pick.textContent, Math.round(Math.min(box.right, frame.right) - Math.max(box.left, frame.left))] }).filter(([, seen]) => seen < 40)
-      })
-      expect(unseen, `the titles seen less than 40 px of, the days at their ${scroll}`).toEqual([])
     }
-    expect(await findOverflows(page), 'what sticks out of its frame at 390 px').toEqual([])
-  })
-
-  // The operator's "show the table" brings the fixed column back at 390 px: there the titles are wide enough to be told from each other, whole on two lines.
-  test('the gantt at 390 px with the table shown: the titles of the rows that wait for another are shown whole in the column, and a row is no higher for it', async ({ page, request }) => {
-    await openTasks(page, request, 390, 'gantt')
-    await byId(page, 'deck-gantt-scroll').waitFor({ state: 'visible' })
-    await byId(page, 'deck-gantt-table-toggle').click()
-    const waiting = ['依存の先 A', '依存で待つ B (間に合う)', '依存で待つ C (間に合わない)', '依存で待つ E (あなたの返事)']
-    const rowHeight = (await boxOf(ganttRow(page, '端の中の棒'))).height
-    for (const title of waiting) {
-      const pick = page.locator('[data-testid=deck-gantt-pick]', { hasText: exactly(title) })
-      // Whole: nothing of the title is cut off (it takes a second line, and not a third) and none of it is hidden by the days beside it.
-      const cut = await pick.evaluate((button) => ({ over: button.scrollHeight - button.clientHeight, wide: button.scrollWidth - button.clientWidth }))
-      expect(cut.over, `how much of "${title}" is cut off below`).toBeLessThanOrEqual(1)
-      expect(cut.wide, `how much of "${title}" is cut off at the right`).toBeLessThanOrEqual(1)
-      expect((await boxOf(ganttRow(page, title))).height, `the height of the row of "${title}"`).toBeLessThanOrEqual(rowHeight + 1)
-    }
-    // The days beside the column are still seen.
-    const frame = await boxOf(byId(page, 'deck-gantt-scroll'))
-    const column = await boxOf(page.locator('[data-testid=deck-gantt-title]').first())
-    expect(frame.right - column.right, 'the width of the days that is seen beside the title column').toBeGreaterThanOrEqual(100)
     expect(await findOverflows(page), 'what sticks out of its frame at 390 px').toEqual([])
   })
 

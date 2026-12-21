@@ -31,7 +31,8 @@ export const subscribe = (listener) => store.subscribe(listener)
 
 /** Put `values` among the choices and keep them on the device. */
 export function chooseDisplay(values) {
-  const next = { ...store.getSnapshot(), ...values }
+  // choosing the headings is what ends the first form of the gantt (viewForKind in table/viewShape.js)
+  const next = { ...store.getSnapshot(), ...values, ...(values.tableGroup && values.groupChosen === undefined ? { groupChosen: true } : {}) }
   store.setState(next)
   if (!store.isLayered()) lsSet(LS_DECK_DISPLAY, next)
 }

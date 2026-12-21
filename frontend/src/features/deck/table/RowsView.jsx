@@ -9,6 +9,6 @@ import { EVERY_BOOK, GANTT, KANBAN } from './viewShape.js'
 /** @param {{ scope?: { book: string | null, rootId: number | null }, view: { kind: string } & ReturnType<typeof import('./viewShape.js').readTableView> }} props */
 export default function RowsView({ scope = EVERY_BOOK, view }) {
   if (view.kind === KANBAN) return <KanbanView scope={scope} />
-  if (view.kind === GANTT) return <GanttView scope={scope} />
+  if (view.kind === GANTT) return <GanttView scope={scope} view={view} />
   return <TableView scope={scope} view={view} />
 }
