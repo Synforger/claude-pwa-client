@@ -189,8 +189,10 @@ def test_a_name_that_cannot_stand_in_one_word_of_a_path_is_not_used(tmp_path):
 
 # --- the event loop never waits for the guard ---
 
-SLOW_SEC = 1.5
-QUICK_SEC = 0.5
+SLOW_SEC = 3.0
+# An open that waited for the guard takes at least SLOW_SEC, one that did not takes about 10 ms here; half of SLOW_SEC
+# is the line between the two, so a busy CI runner (an open of 0.8 s was seen) stays well under it.
+NOT_WAITED_SEC = SLOW_SEC / 2
 
 
 def _opened_on_the_loop(deck_env, seconds: float = 6.0):
@@ -213,7 +215,7 @@ def _opened_on_the_loop(deck_env, seconds: float = 6.0):
 def test_a_book_never_asked_is_opened_from_the_event_loop_without_waiting_for_a_slow_guard(deck_env, secret_tier):
     deck_env.guard.answer(roles={"names": {OUTWARD: str(secret_tier)}, "sleep": SLOW_SEC})
     took, first, landed = _opened_on_the_loop(deck_env)
-    assert took < QUICK_SEC and first.is_plain
+    assert took < NOT_WAITED_SEC and first.is_plain
     assert not landed.is_plain and landed.written(SECRET_ID) == OUTWARD_ID
 
 
@@ -238,7 +240,7 @@ def test_an_answer_gone_stale_is_asked_again_behind_and_the_old_form_is_used_unt
         return took, used, open_books.database_of(company).parties
 
     took, used, landed = asyncio.run(run())
-    assert took < QUICK_SEC and used is old
+    assert took < NOT_WAITED_SEC and used is old
     assert landed.is_plain and len(deck_env.guard.calls("roles")) == 2
 
 
