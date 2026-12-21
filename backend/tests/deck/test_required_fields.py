@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import pytest
 
-from backend.deck.rules.required_fields import entry_value_problems, given_parent_problems, item_problems
+from backend.deck.rules.confirm_rules import confirm_problems
+from backend.deck.rules.required_fields import entry_value_problems, given_owner_problems, given_parent_problems, item_problems, with_operator_owner
 from backend.deck.vocabulary import Level, State
 from backend.tests.deck.builders import ACTUALS, ESTIMATES, goal, milestone, operator_subtask, project, subtask, task
 
@@ -186,3 +187,19 @@ def test_a_standing_row_a_question_of_the_operator_a_project_and_a_goal_are_aske
     assert entry_value_problems(operator_subtask(state=State.DONE)) == []
     assert entry_value_problems(project(state=State.DOING)) == []
     assert entry_value_problems(goal(state=State.DOING)) == []
+
+
+def test_a_theme_made_or_confirmed_with_no_owner_is_refused_and_an_old_theme_with_none_is_not_asked() -> None:
+    assert given_owner_problems(goal(owner=None)) == ["missing_field:owner"]
+    assert given_owner_problems(goal(owner="  ")) == ["missing_field:owner"]
+    assert given_owner_problems(goal(owner="alpha")) == [] and given_owner_problems(goal(owner="operator")) == []
+    assert given_owner_problems(project(owner=None)) == [] and given_owner_problems(goal(owner=None, permanent_key="goal:daily")) == []
+    # a row that stays is asked nothing: not by the rules of its fields, not by the pass of the deploy that tells the rows that do not fit
+    assert item_problems(goal(owner=None), None) == [] and confirm_problems(goal(owner=None, state=State.PROVISIONAL), None) == []
+
+
+def test_a_theme_the_operator_makes_on_the_screen_with_no_owner_is_given_the_operator() -> None:
+    assert with_operator_owner({"level": "goal", "title": "t"})["owner"] == "operator"
+    assert with_operator_owner({"level": "goal", "title": "t", "owner": " "})["owner"] == "operator"
+    assert with_operator_owner({"level": "goal", "title": "t", "owner": "agent_a:tiers/X"})["owner"] == "agent_a:tiers/X"
+    assert "owner" not in with_operator_owner({"level": "project", "title": "t"})

@@ -22,7 +22,7 @@ from backend.deck.rules.deadline_rules import BROUGHT_BACK_STATES, parent_date_p
 from backend.deck.rules.edit_rules import edit_problems, unknown_or_fixed_fields
 from backend.deck.rules.notices import answer_notice, assigned_notice, dependents_of, did_notice, unblocked_notices
 from backend.deck.rules.confirm_rules import CLOSED_WITH_ROWS_BELOW, confirm_problems, open_below_problems
-from backend.deck.rules.required_fields import given_parent_problems, is_blank, item_problems
+from backend.deck.rules.required_fields import given_owner_problems, given_parent_problems, is_blank, item_problems
 from backend.deck.rules.said_evidence import evidence_with_said
 from backend.deck.rules.state_moves import back_problems, move_problems
 from backend.deck.rules.theme_links import makes_theme_cycle
@@ -408,6 +408,7 @@ def _move(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int
     confirming = back is None and before.state is State.PROVISIONAL and to_state not in CLOSED_STATES
     _refuse(move_problems(before, after, parent, writer, _prerequisites_of(connection, before), _open_below_standing(connection, before, to_state), back)
             or (confirm_problems(before, parent) if confirming else [])
+            or (given_owner_problems(before) if confirming else [])
             or (done_problems(after, evidence) if to_state is State.DONE and not writer.is_human else [])
             or (wait_problems(before, after) if to_state is State.WAITING and not writer.is_human else [])
             or parent_date_problems(None if brought_back else judged, after, above)

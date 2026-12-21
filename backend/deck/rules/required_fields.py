@@ -3,10 +3,13 @@ and its parent and answers with the codes of what is wrong, an empty list when n
 `provisional` (and a cancelled one) may leave the required fields empty; the rest is still checked. A row put away as
 `someday` holds no due or deadline. A task or subtask is asked for its three estimates when it enters `doing` and for its
 three actuals when it enters `done` (`entry_value_problems`), not while it stays there; a standing row and a question of the
-operator's are not asked. A task is made, and moved, under a project or a theme, and a project under a theme or a milestone (`given_parent_problems`). Used by
+operator's are not asked. A task is made, and moved, under a project or a theme, and a project under a theme or a milestone (`given_parent_problems`); a theme is made, and
+confirmed, with an owner (`given_owner_problems`), while an old theme with none stays as it is and may still be written and moved. Used by
 `service/item_service.py`, `service/item_insert.py` and `rules/state_moves.py`.
 """
 from __future__ import annotations
+
+from typing import Any, Mapping
 
 from backend.deck.item import ACTUAL_FIELDS, DATE_FIELDS, ESTIMATE_FIELDS, Item
 from backend.deck.rules.dates import is_valid_date
@@ -93,6 +96,20 @@ def given_parent_problems(item: Item, parent: Item | None) -> list[str]:
     if item.level in MUST_HAVE_PARENT and parent is not None and parent.level not in wanted:
         return [f"parent_must_be:{'_or_'.join(level.value for level in wanted)}"]
     return []
+
+
+def given_owner_problems(item: Item) -> list[str]:
+    """`missing_field:owner` for a theme with no owner that is made or confirmed (a standing theme of an older book holds none and is not asked). Asked of a new row and of a provisional row that is confirmed, never of a row that stays
+    (`item_problems` does not ask a theme for its owner, so an old theme with none may still be written and moved, as an old project with no parent is) and never by the pass
+    of the deploy that tells the rows that do not fit the rules."""
+    return ["missing_field:owner"] if item.level is Level.GOAL and item.permanent_key is None and is_blank(item.owner) else []
+
+
+def with_operator_owner(fields: Mapping[str, Any]) -> dict[str, Any]:
+    """`fields` of a row the operator makes on the screen, with `owner` set to `operator` when the row is a theme and names no owner; unchanged otherwise."""
+    if fields.get("level") in (Level.GOAL, Level.GOAL.value) and is_blank(fields.get("owner")):
+        return {**fields, "owner": OPERATOR}
+    return dict(fields)
 
 
 def _level_only_problems(item: Item) -> list[str]:

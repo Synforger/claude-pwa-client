@@ -116,7 +116,7 @@ def test_the_operator_moves_a_deadline_with_whom_it_was_promised_to_and_takes_it
 def test_the_screen_reads_every_book_with_the_picture_of_each_and_a_book_that_is_not_there_yet_is_left_out(deck_env):
     make_tree(deck_env)
     deck_env.client.post("/deck/items", json={"tab": "ses_company", "book": "company", "fields": {
-        "level": "goal", "title": "Company goal", "state": "provisional", "done_condition": "x", "due": "2099-12-30"}})
+        "level": "goal", "title": "Company goal", "owner": "me", "state": "provisional", "done_condition": "x", "due": "2099-12-30"}})
     picture = deck_env.screen.get("/deck/operator/items").json()
     assert [book["name"] for book in picture["books"]] == ["company", "personal"] and picture["today"]
     personal = next(book for book in picture["books"] if book["name"] == "personal")
@@ -236,3 +236,14 @@ def test_a_tab_ties_a_project_under_a_second_theme_and_the_operator_closes_the_m
     answered = deck_env.screen.post("/deck/operator/answer", json={"book": "personal", "item_id": milestone, "text": "済にする"})
     assert answered.status_code == 200 and answered.json()["item"]["state"] == "done", answered.json()
     assert all(entry["item"]["id"] != milestone for entry in deck_env.screen.get("/deck/operator/your-turn").json()["open"])
+
+
+def test_a_theme_the_operator_makes_on_the_screen_holds_the_operator_unless_they_name_an_owner(deck_env):
+    plain = deck_env.screen.post("/deck/operator/items", json={"book": "personal", "fields": {"level": "goal", "title": "Plain theme", "done_condition": "kept up"}})
+    assert plain.status_code == 200 and plain.json()["item"]["owner"] == "operator"
+    named = deck_env.screen.post("/deck/operator/items", json={"book": "personal", "fields": {
+        "level": "goal", "title": "Named theme", "done_condition": "kept up", "owner": "agent_a:tiers/AP/tiers/Deck"}})
+    assert named.status_code == 200 and named.json()["item"]["owner"] == "agent_a:tiers/AP/tiers/Deck"
+    tab = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
+        "level": "goal", "title": "Tab theme", "state": "provisional", "done_condition": "x", "due": "2099-12-30"}})
+    assert tab.status_code == 400 and tab.json()["detail"]["params"]["codes"] == ["missing_field:owner"]

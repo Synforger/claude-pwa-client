@@ -247,7 +247,7 @@ _TASK_PARENT_WORDS = ("タスクは必ずプロジェクトかテーマの下に
 # What each field a row is confirmed with is, said to a tab that left it empty (the option of the field is its name with `-`).
 _REQUIRED_MEANING = {
     "done_condition": "何が出来たら終わりかの 1 文",
-    "owner": "持ち主の段か me",
+    "owner": "持ち主の段か me か operator (テーマも持ち主が要ります)",
     "deliverable": "成果物 1 つ",
     "purpose": "何のためかの 1 文",
     "assignee": "担当の段か me",

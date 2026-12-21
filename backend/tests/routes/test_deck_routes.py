@@ -155,7 +155,7 @@ def test_a_task_under_a_row_with_a_deadline_needs_a_due_day_that_is_not_after_it
 
 def test_a_write_the_operator_has_to_agree_to_is_refused_with_the_way_out_and_goes_through_on_their_words(deck_env):
     ids = make_tree(deck_env)
-    goal_fields = {"level": "goal", "title": "Second goal", "due": "2099-12-30", "done_condition": "y"}
+    goal_fields = {"level": "goal", "title": "Second goal", "owner": "me", "due": "2099-12-30", "done_condition": "y"}
     made = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": goal_fields})
     assert _error(made) == (403, "deck_refused") and _codes(made) == ["needs_approval:make_goal"]
     message = made.json()["detail"]["message"]

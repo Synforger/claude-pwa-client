@@ -18,7 +18,7 @@
                                              `missing_field:parent` / `parent_must_be:project_or_goal`; a task with a deliverable goes under a project, a task of upkeep
                                              or operation with no end goes straight under a theme). A project is made under a theme or a milestone (--parent is required: none is refused
                                              `missing_field:parent`, any other row `parent_must_be:goal_or_milestone`); its later themes and milestones go by `link <id> theme <theme>` /
-                                             `link <id> milestone <milestone>`. A theme and a milestone take their first theme as --parent (none is allowed). A project, task or request
+                                             `link <id> milestone <milestone>`. A theme and a milestone take their first theme as --parent (none is allowed). A theme is made with an owner (--owner me|operator|<tier>: none is refused `missing_field:owner`; an old theme with none may still be written and moved). A project, task or request
                                              under a theme holds a due day (--due; only a theme holds none), and under a row that holds a start, a due day or a deadline it holds a start
                                              (--start-planned) and a due day inside the span above it. An
                                              estimate on a row that has rows with estimates under it is their sum, written by itself, and is not set by
