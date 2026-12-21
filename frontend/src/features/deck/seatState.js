@@ -1,6 +1,6 @@
 // What the operator chose in the seats of the Deck screen, kept above the seats so that a seat opened again shows what was chosen in it:
 // the seat that stands open (and, in the your-turn seat, which of its four groups shows), which a row of a list can move to;
-// in the task seat the view (list, kanban or gantt); in the calendar seat the view (month, week or today);
+// in the task seat the view (table, tree, kanban or gantt; the tree is `LIST`); in the calendar seat the view (month, week or today);
 // and whether the 7-day outlook band stands open over both. Kept in the window only (`windowOnlyGet`): a reload of the window comes back to
 // what it had chosen, and a window opened new starts from the first words. What the "Display"
 // menu chooses (what rows show, what is open at first, the order) is kept on the device, in displayState.js, and so is the split every screen shares
@@ -12,10 +12,10 @@ import { windowOnlyGet, windowOnlySet } from '../../_common/storage.js'
 import { FIRST_PANE, PANES } from './deckPanes.js'
 import { resetDisplay } from './displayState.js'
 import { resetSplit } from './splitState.js'
+import { GANTT, KANBAN, KINDS, TABLE, TREE } from './table/viewShape.js'
 
-export const LIST = 'list'
-export const KANBAN = 'kanban'
-export const GANTT = 'gantt'
+export const LIST = TREE
+export { GANTT, KANBAN, TABLE }
 export const WEEK = 'week'
 export const MONTH = 'month'
 export const TODAY = 'today'
@@ -26,7 +26,7 @@ export const TURN_PROPOSALS = 'proposals'
 export const TURN_WATCH = 'watch'
 export const TURN_VIEWS = [TURN_QUESTIONS, TURN_DOS, TURN_PROPOSALS, TURN_WATCH]
 
-const INITIAL = { pane: FIRST_PANE, turnView: TURN_QUESTIONS, taskView: LIST, calendarView: WEEK, outlookOpen: true }
+const INITIAL = { pane: FIRST_PANE, turnView: TURN_QUESTIONS, taskView: TABLE, calendarView: WEEK, outlookOpen: true }
 
 const SEATS_KEY = 'cpc.deck.seats'
 
@@ -39,7 +39,7 @@ function remembered() {
   return {
     pane: isOneOf(PANES.map((pane) => pane.id), saved.pane) ? saved.pane : INITIAL.pane,
     turnView: isOneOf(TURN_VIEWS, saved.turnView) ? saved.turnView : INITIAL.turnView,
-    taskView: isOneOf([LIST, KANBAN, GANTT], saved.taskView) ? saved.taskView : INITIAL.taskView,
+    taskView: isOneOf(KINDS, saved.taskView) ? saved.taskView : INITIAL.taskView,
     calendarView: isOneOf([WEEK, MONTH, TODAY], saved.calendarView) ? saved.calendarView : INITIAL.calendarView,
     outlookOpen: typeof saved.outlookOpen === 'boolean' ? saved.outlookOpen : INITIAL.outlookOpen,
   }

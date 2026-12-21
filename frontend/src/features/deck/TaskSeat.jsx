@@ -1,29 +1,31 @@
-// The task seat: the bar every task view shares, the 7-day outlook band, and the view the bar has picked (the list, the kanban or the gantt).
+// The task seat: the bar every task view shares, the 7-day outlook band, and the rows as the bar's view says (RowsView.jsx: the table, the tree, the kanban or the gantt). The seat is the page of every
+// book the split lets through, and it opens with the view that page saved (table/useViewPage.js).
 
 import { useSyncExternalStore } from 'react'
 import { useT } from '../../i18n/t.js'
 import { getSnapshot, subscribe } from './boardState.js'
-import GanttView from './GanttView.jsx'
-import KanbanView from './KanbanView.jsx'
-import ListView from './ListView.jsx'
 import OutlookBand from './OutlookBand.jsx'
-import { GANTT, KANBAN, useSeats } from './seatState.js'
+import { useSplit } from './splitState.js'
 import TaskBar from './TaskBar.jsx'
-
-const VIEWS = { [KANBAN]: KanbanView, [GANTT]: GanttView }
+import RowsView from './table/RowsView.jsx'
+import { useCurrentView } from './table/useCurrentView.js'
+import { useSavedView } from './table/useViewPage.js'
+import { EVERY_BOOK } from './table/viewShape.js'
+import { seatPageKey } from './table/viewStorage.js'
 
 export default function TaskSeat() {
   const t = useT()
-  const { taskView } = useSeats()
+  const view = useCurrentView()
+  const { split } = useSplit()
   // The views read the board when they open; the seat only looks at what they have read.
   const { loaded, outlook, outlookFailed } = useSyncExternalStore(subscribe, getSnapshot)
-  const View = VIEWS[taskView] || ListView
+  useSavedView(seatPageKey(split))
 
   return (
     <div className="deck-seat" data-testid="deck-task-seat">
       <TaskBar t={t} />
       <OutlookBand outlook={outlook} failed={loaded && outlookFailed} t={t} />
-      <View />
+      <RowsView scope={EVERY_BOOK} view={view} />
     </div>
   )
 }

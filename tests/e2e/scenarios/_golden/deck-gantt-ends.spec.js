@@ -24,7 +24,6 @@ async function openGantt(page, request, width) {
   await openDeck(page)
   await byId(page, 'deck-screen').waitFor({ state: 'visible' })
   await byId(page, 'deck-nav-tasks').click()
-  await byId(page, 'deck-task-split-tier').selectOption('all')
   await byId(page, 'deck-task-view-gantt').click()
   await byId(page, 'deck-gantt-scroll').waitFor({ state: 'visible' })
 }

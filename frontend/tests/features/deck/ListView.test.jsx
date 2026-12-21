@@ -150,7 +150,7 @@ describe('the tree', () => {
   it('leaves done and cancelled rows out until asked', async () => {
     await show()
     expect(titles()).not.toContain('Own calendar widget')
-    act(() => chooseDisplay({ showClosed: true }))
+    act(() => chooseDisplay({ closedMode: 'flow', showCancelled: true }))
     expect(titles()).toContain('Own calendar widget')
     expect(titles()).toContain('Write the plan')
   })
@@ -457,7 +457,7 @@ describe('closing a goal', () => {
   }
 
   it('has a ⋯ on an open goal only, and says what the goal has to reach to be done', async () => {
-    act(() => chooseDisplay({ showClosed: true }))
+    act(() => chooseDisplay({ closedMode: 'flow', showCancelled: true }))
     respondWith(GOALS)
     await show()
     expect(within(rowOf('Ship Deck')).getAllByTestId('deck-goal-close-open')).toHaveLength(1)

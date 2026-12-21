@@ -216,16 +216,16 @@ describe('what a screen offers', () => {
     expect(GROUPS[PROPOSALS]).toEqual([NONE, TIER])
   })
 
-  it('starts each surface where the plan says: the questions by the nearest day under bands, the proposals by who waited longest, the tree by what to do first, the flat list by the nearest day under bands', () => {
+  it('starts each surface where the plan says: the questions by the nearest day under bands, the proposals by who waited longest, the tree by what to do first', () => {
     expect(DEFAULT_CHOICE.turn).toEqual({ order: DUE, group: BAND })
     expect(DEFAULT_CHOICE.proposals).toEqual({ order: WAITING, group: NONE })
     expect(DEFAULT_CHOICE.list_tree).toEqual({ order: RANK, group: NONE })
-    expect(DEFAULT_CHOICE.list_flat).toEqual({ order: DUE, group: BAND })
+    expect(DEFAULT_CHOICE.list_flat).toBeUndefined()
   })
 
   it('holds a choice to what the screen offers: a value it does not have, or none, becomes the start of the surface', () => {
     expect(validChoice(PROPOSALS, 'proposals', { order: HEAVY, group: BAND })).toEqual({ order: WAITING, group: NONE })
-    expect(validChoice(LIST, 'list_flat', null)).toEqual({ order: DUE, group: BAND })
-    expect(validChoice(LIST, 'list_tree', { order: HAND, group: STATE })).toEqual({ order: HAND, group: STATE })
+    expect(validChoice(LIST, 'list_tree', null)).toEqual({ order: RANK, group: NONE })
+    expect(validChoice(LIST, 'list_tree', { order: HAND, group: STATE })).toEqual({ order: HAND, group: NONE })
   })
 })

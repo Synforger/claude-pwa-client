@@ -43,7 +43,8 @@ export const LS_MESSAGES_V2_PREFIX = `${LS_MESSAGES}_v2_`  // sid 別に 1 key �
 export const LS_INPUT = 'cpc_input'                    // {session_id: 入力中文字列}
 export const LS_SESSION_ACTIVITY = 'cpc_session_activity'  // {session_id: {length, ts}} ドロワー並び順用
 export const LS_DRAWER_DOCKED = 'cpc_drawer_docked'    // whether the tab list is kept open on a wide screen with a mouse (boolean; open when absent)
-export const LS_DECK_DISPLAY = 'cpc_deck_display'      // what the operator chose in the "Display" menu of the Deck bars ({showClosed, showProvisional, showSubtasks, order, openLevels})
+export const LS_DECK_DISPLAY = 'cpc_deck_display'      // what the operator chose in the "Display" menu of the Deck bars (features/deck/displayState.js)
+export const LS_DECK_VIEWS = 'cpc_deck_views'          // the view saved for each page of Deck, by page key (features/deck/table/viewStorage.js)
 export const LS_DECK_SPLIT = 'cpc_deck_split'          // what the operator chose in the three steps every Deck screen is split by ({machine, kind, tier}, see features/deck/splitScope.js)
 export const LS_DECK_SORT = 'cpc_deck_sort'            // what the operator chose in the order, the headings and the tree or flat of the list, your turn and the proposals (features/deck/sortState.js)
 // 旧キー (マイグレーション用)

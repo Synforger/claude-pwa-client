@@ -1,29 +1,24 @@
-// What the operator chose in the "Display" menu of the bars of the task seat and the calendar seat: whether done and cancelled rows show,
-// whether provisional rows show (one value for both seats), whether the kanban shows the subtasks as cards, and which kinds
-// of row are open at first (`openLevels`, see boardData.js). Unlike the choices of seatState.js, these are kept on this device, so a reload
-// starts from what was chosen. Read by the three task views, the calendar seat and the bars.
+// What the operator chose in the "Display" face of the task seat and of the calendar seat, and what the table of the task seat reads: how the done rows show (`closedMode`: hidden,
+// together at the foot of their parent, or in the flow of the order), whether the cancelled rows, the provisional rows (one value for both seats) and the requests as rows of the table show,
+// the columns the table hides, the order of its columns (up to two, `tableSort`), the headings it puts its rows under (`tableGroup`), whether the kanban shows the subtasks as cards, and which kinds of row
+// are open at first (`openLevels`, see boardData.js). Unlike the choices of seatState.js these are kept on this device, so a reload starts from what was chosen. The view of a page that is
+// saved (table/viewStorage.js) is a copy of these. Read by the views, the calendar seat and the bars.
 
 import { useSyncExternalStore } from 'react'
 import { LS_DECK_DISPLAY } from '../../_common/constants.js'
 import { lsGet, lsRemove, lsSet } from '../../_common/storage.js'
 import { createStore } from '../../state/_store.js'
 import { DEFAULT_OPEN_LEVELS } from './boardData.js'
+import { DEFAULT_TABLE_VIEW, readTableView } from './table/viewShape.js'
 
-const INITIAL = { showClosed: false, showProvisional: false, showSubtasks: false, openLevels: DEFAULT_OPEN_LEVELS }
-
-const isTrue = (value) => value === true
+const INITIAL = { ...DEFAULT_TABLE_VIEW, showSubtasks: false, openLevels: DEFAULT_OPEN_LEVELS }
 
 /** What the device remembers, each value taken only when it has the right shape (a broken or older value starts from the first one). */
 function remembered() {
   const saved = lsGet(LS_DECK_DISPLAY, null)
   if (!saved || typeof saved !== 'object') return INITIAL
   const openLevels = Object.fromEntries(Object.entries(DEFAULT_OPEN_LEVELS).map(([kind, open]) => [kind, typeof saved.openLevels?.[kind] === 'boolean' ? saved.openLevels[kind] : open]))
-  return {
-    showClosed: isTrue(saved.showClosed),
-    showProvisional: isTrue(saved.showProvisional),
-    showSubtasks: isTrue(saved.showSubtasks),
-    openLevels,
-  }
+  return { ...readTableView(saved), showSubtasks: saved.showSubtasks === true, openLevels }
 }
 
 const store = createStore(remembered(), { name: 'deck-display' })
@@ -47,8 +42,8 @@ export function resetDisplay() {
   store.setState(INITIAL)
 }
 
-/** → the choices of the menu, `choose` and `chooseOpen`. */
+/** → the choices of the face, `choose` and `chooseOpen`. `showClosed` is true when any closed row shows (a done row or a cancelled one), for the views that draw both alike. */
 export function useDisplay() {
   const display = useSyncExternalStore(subscribe, getSnapshot)
-  return { ...display, choose: chooseDisplay, chooseOpen }
+  return { ...display, showClosed: display.closedMode !== 'hide' || display.showCancelled, choose: chooseDisplay, chooseOpen }
 }

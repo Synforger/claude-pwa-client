@@ -32,6 +32,8 @@ async function openDeckAt(page, request, seat) {
   await openClient(page, { sid: SID })
   await openDeck(page)
   await page.locator(`[data-testid=deck-nav-${seat}]`).click()
+  // the task seat opens on the table; the sheet is pressed in the tree
+  if (seat === 'tasks') await page.locator('[data-testid=deck-task-view-list]').click()
 }
 
 // Press the title of the row of the list whose own title is `title`.

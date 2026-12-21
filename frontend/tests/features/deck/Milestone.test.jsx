@@ -144,7 +144,7 @@ describe('the gantt', () => {
   })
 
   it('shows a done milestone when done rows are asked for, in the order of the days, and no tag toward it on the project', async () => {
-    act(() => chooseDisplay({ showClosed: true }))
+    act(() => chooseDisplay({ closedMode: 'flow', showCancelled: true }))
     render(<GanttView />)
     const rows = await screen.findAllByTestId('deck-gantt-row')
     expect(rows.filter((node) => node.dataset.kind === 'milestone').map(titleOf)).toEqual(['Old event', 'Release day'])

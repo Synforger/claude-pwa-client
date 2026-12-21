@@ -3,7 +3,7 @@
 // The screens write an agent by the name its settings give it, never by its id: a row of the other machine is named by that machine's table (an agent id is the id of that machine's own
 // settings), the choices of the bar are named the same way, and an id no table holds is said as an unknown agent and kept in the console once.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { render, cleanup, screen, act, within } from '@testing-library/react'
+import { render, cleanup, fireEvent, screen, act, within } from '@testing-library/react'
 
 const api = vi.hoisted(() => ({ fetchItems: vi.fn(), fetchOutlook: vi.fn(), fetchCalendar: vi.fn(), postReorder: vi.fn() }))
 vi.mock('../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
@@ -13,7 +13,7 @@ import { machineLabel, resetAgentNames, takeAgentNames } from '../../../src/feat
 import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetDeck } from '../../../src/features/deck/deckState.js'
 import { resetFolds } from '../../../src/features/deck/foldState.js'
-import { resetSeats } from '../../../src/features/deck/seatState.js'
+import { choose as chooseSeat, resetSeats } from '../../../src/features/deck/seatState.js'
 import { resetSplit } from '../../../src/features/deck/splitState.js'
 import { setSessions } from '../../../src/state/sessions.js'
 import { ITEMS_RESPONSE, OUTLOOK_RESPONSE, row } from './sampleBoard.js'
@@ -51,10 +51,14 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+// The seat is put on the tree, which the rows below are read from; the four choices stand in the face of the "Display ▾" button.
 async function show() {
+  act(() => chooseSeat({ taskView: 'list' }))
   render(<TaskSeat />)
   await screen.findAllByTestId('deck-list-book')
 }
+
+const openFace = () => fireEvent.click(screen.getByTestId('deck-task-display'))
 
 const peerBook = () => screen.getAllByTestId('deck-list-book').find((book) => book.dataset.machine === MACHINE)
 const tagOf = (title) => {
@@ -77,8 +81,9 @@ describe('the names of the agents', () => {
     expect(kept).toHaveLength(1)
   })
 
-  it('name the choices of the bar: the agents and the tiers of each, by name', async () => {
+  it('name the choices of the face: the agents and the tiers of each, by name', async () => {
     await show()
+    openFace()
     const labels = (testId) => [...screen.getByTestId(testId).querySelectorAll('option')].map((node) => node.textContent)
     expect(labels('deck-task-split-agent')).toEqual(expect.arrayContaining(['All', 'Alpha', 'Helper']))
     expect(labels('deck-task-split-agent').join(' ')).not.toMatch(/agent_/)

@@ -512,7 +512,7 @@ describe('the bar of the task seat', () => {
     ], [])
     await show()
     expect(screen.queryByText('finished')).toBeNull()
-    act(() => chooseDisplay({ showClosed: true }))
+    act(() => chooseDisplay({ closedMode: 'flow', showCancelled: true }))
     expect(barOf('finished').className).toBe('deck-gantt-bar deck-gantt-level-task deck-gantt-bar-diamond')
     expect(within(rowOf('finished')).getByTestId('deck-gantt-state').textContent).toBe('✓')
     expect(barOf('put away').className).toContain('deck-gantt-bar-cancelled')

@@ -44,7 +44,8 @@ const SCREENS = [
   { name: 'turn-proposals', open: async (page) => { await press('deck-switch-proposals')(page); await openAll('deck-inbox')(page) }, ready: 'deck-proposal' },
   { name: 'turn-watch', open: async (page) => { await press('deck-switch-watch')(page); await openAll('deck-watch')(page) }, ready: 'deck-changed-body' },
   { name: 'turn-help', open: press('deck-turn-help'), ready: 'deck-help-panel' },
-  { name: 'task-list', open: async (page) => { await openSeat('tasks')(page); await allRows('deck-task-split-tier')(page) }, ready: 'deck-list-row' },
+  { name: 'task-table', open: openSeat('tasks'), ready: 'deck-table-row' },
+  { name: 'task-list', open: press('deck-task-view-list'), ready: 'deck-list-row' },
   { name: 'task-list-display', open: press('deck-task-display'), ready: 'deck-display-face' },
   { name: 'task-list-help', open: press('deck-task-help'), ready: 'deck-help-panel' },
   { name: 'task-kanban', open: async (page) => { await press('deck-task-help')(page); await press('deck-task-view-kanban')(page) }, ready: 'deck-kanban-card' },
@@ -82,7 +83,6 @@ test.describe('golden: Deck screens keep their content in their frames', () => {
   test('the kanban and the gantt move sideways inside their own region on a phone, and the screen, the bars and the page stay', async ({ page, request }, testInfo) => {
     await openDeckAt(page, request, PHONE)
     await openSeat('tasks')(page)
-    await allRows('deck-task-split-tier')(page)
     const scrollLeftOf = (selector) => page.evaluate((sel) => document.querySelector(sel).scrollLeft, selector)
     // The stops: the kanban stops at the head of the 2nd and of the last column (the board's end), the gantt at a third and at the end of its days.
     const stops = {

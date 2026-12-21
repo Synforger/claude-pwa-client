@@ -1,7 +1,7 @@
-// How the screens of Deck put rows in order and under headings, in one place: the list (the task seat), "your turn" (the questions) and the proposals call these same functions.
+// How the screens of Deck put rows in order and under headings, in one place: the tree (the task seat), "your turn" (the questions) and the proposals call these same functions.
 // A screen turns what it has (a row of a book, an entry of "your turn", a bundle of a tab) into a record of the fields the orders and the headings read (`itemRecord`,
 // `turnRecord`, `bundleRecord`), asks for the order (`sortRecords`) and the headings (`groupRecords`), and draws what comes back. The orders of the tree (`siblingOrder`)
-// put the brothers of each parent in the order, so that an order of the tree holds only among brothers; the flat list and the other two screens put the whole in it.
+// put the brothers of each parent in the order, so that an order of the tree holds only among brothers; the other two screens put the whole in it.
 // What each screen offers (`ORDERS`, `GROUPS`) and what it starts with (`DEFAULT_CHOICE`) is also here. No screen, no request.
 
 import { childrenByParent } from './boardData.js'
@@ -29,27 +29,23 @@ export const STATE = 'state'
 export const TIER = 'tier'
 export const MILESTONE = 'milestone'
 
-export const TREE = 'tree'
-export const FLAT = 'flat'
-
-/** The orders each screen offers, in the order they are listed: only those that mean something there (the heavy order is the list's, the count of entries the proposals'). */
+/** The orders each screen offers, in the order they are listed: only those that mean something there (the heavy order is the tree's, the count of entries the proposals'). */
 export const ORDERS = {
   [LIST]: [DUE, RANK, HAND, CREATED_NEW, CREATED_OLD, MOVED_NEW, MOVED_OLD, HEAVY],
   [TURN]: [DUE, RANK, WAITING, CREATED_NEW, CREATED_OLD, MOVED_NEW, MOVED_OLD],
   [PROPOSALS]: [WAITING, CREATED_NEW, CREATED_OLD, COUNT],
 }
 
-/** The headings each screen offers. The proposals have no day, no state of a row and no milestone to be grouped by. */
+/** The headings each screen offers. The tree stands under its goals and has none (the table of the task seat has its own, table/tableRows.js); the proposals have no day, no state of a row and no milestone to be grouped by. */
 export const GROUPS = {
-  [LIST]: [NONE, BAND, STATE, TIER, MILESTONE],
+  [LIST]: [NONE],
   [TURN]: [NONE, BAND, STATE, TIER, MILESTONE],
   [PROPOSALS]: [NONE, TIER],
 }
 
-/** What each surface starts with: the tree of the list holds the order of what to do first, the flat list the nearest day under the bands of days, "your turn" the same, and the proposals who has waited longest. */
+/** What each surface starts with: the tree holds the order of what to do first, "your turn" the nearest day under the bands of days, and the proposals who has waited longest. */
 export const DEFAULT_CHOICE = Object.freeze({
   list_tree: Object.freeze({ order: RANK, group: NONE }),
-  list_flat: Object.freeze({ order: DUE, group: BAND }),
   turn: Object.freeze({ order: DUE, group: BAND }),
   proposals: Object.freeze({ order: WAITING, group: NONE }),
 })

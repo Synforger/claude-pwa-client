@@ -58,7 +58,7 @@ describe('the lines under the title of a task', () => {
     await show()
     expect(textsOf('Tables and rules', 'deck-list-next-step')).toEqual(['Next: Narrow the filter to three terms'])
     expect(within(rowOf('Doors for the tabs')).queryByTestId('deck-list-next-step')).toBeNull()
-    act(() => chooseDisplay({ showClosed: true }))
+    act(() => chooseDisplay({ closedMode: 'flow', showCancelled: true }))
     expect(within(rowOf('Write the plan')).queryByTestId('deck-list-next-step')).toBeNull()
   })
 
@@ -107,7 +107,7 @@ describe('a cancelled row', () => {
       row(31, 'subtask', TASK, 4, 'Dropped idea', { state: 'cancelled', assignee: 'operator', cancel_reason: 'Not needed any more' })) })
     await show()
     expect(screen.queryByTestId('deck-list-cancel-reason')).toBeNull()
-    act(() => chooseDisplay({ showClosed: true }))
+    act(() => chooseDisplay({ closedMode: 'flow', showCancelled: true }))
     fireEvent.click(foldOf('Tables and rules'))
     expect(textsOf('Own calendar widget', 'deck-list-cancel-reason')).toEqual(['Cancelled because: We build on the system calendar'])
     expect(textsOf('Dropped idea', 'deck-list-cancel-reason')).toEqual(['Cancelled because: Not needed any more'])

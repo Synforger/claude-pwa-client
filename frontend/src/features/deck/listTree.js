@@ -1,5 +1,5 @@
-// A book's rows as the one tree the list draws: goals, their projects, the tasks of each project and the subtasks of each task, in the
-// hand's order, each row once. A tier narrows the tree to the rows it holds and the rows above them (the way, drawn faint). No screen,
+// A book's rows as the one tree the tree view draws: goals, their projects, the tasks of each project and the subtasks of each task, in the
+// hand's order, each row once (from a row downwards when the page is that row's). A tier narrows the tree to the rows it holds and the rows above them (the way, drawn faint). No screen,
 // no request.
 
 import { DEFAULT_OPEN_LEVELS, childrenByParent, isClosed, isHiddenProvisional, isOpen } from './boardData.js'
@@ -21,7 +21,7 @@ export const ROOT = 'root'
  */
 
 /** The ids of the rows `matches` (or every row when it is null) and of the rows above them. */
-function keptIds(items, matches) {
+export function keptIds(items, matches) {
   if (!matches) return null
   const byId = new Map(items.map((item) => [item.id, item]))
   const kept = new Set()
@@ -38,12 +38,12 @@ function keptIds(items, matches) {
  * provisional row of the tier, or when the list shows the provisional rows. A row of another tier is only the way to the rows under it, so the
  * walk goes on under it; a done or cancelled row the list leaves out is left out here too, with the rows under it.
  */
-function proposalCountOf(goal, groups, { matches, showClosed, showProvisional }) {
+function proposalCountOf(goal, groups, { matches, closedHidden, showProvisional }) {
   if (showProvisional) return 0
   let provisional = 0
   const walk = (parentId, underProposal) => {
     for (const row of groups.get(parentId) || []) {
-      if (!showClosed && isClosed(row)) continue
+      if (closedHidden(row)) continue
       const proposed = underProposal || row.state === 'provisional'
       const inTier = !matches || matches(row)
       if (inTier && !proposed) return true
@@ -57,19 +57,22 @@ function proposalCountOf(goal, groups, { matches, showClosed, showProvisional })
 
 /**
  * @param {import('./boardData.js').Item[]} items every row of one book
- * @param {{ scope: import('./tierId.js').Tier | null, showClosed: boolean, showProvisional?: boolean, pressed: Map<string, boolean>, openLevels?: Record<string, boolean> }} view `scope` is
- *   the tier the list is narrowed to (null for every row); done and cancelled rows, and the
- *   rows under them, are left out unless `showClosed`, and so are provisional rows unless `showProvisional`; a row not pressed is open as `openLevels` says of its kind
- * @returns {ListNode[]} the goals
+ * @param {{ scope: import('./tierId.js').Tier | null, showClosed: boolean, showCancelled?: boolean, closedAtFoot?: boolean, rootId?: number | null, showProvisional?: boolean, pressed: Map<string, boolean>, openLevels?: Record<string, boolean> }} view `scope` is
+ *   the tier the tree is narrowed to (null for every row); done rows are left out unless `showClosed`, cancelled rows unless `showCancelled` (as `showClosed` says when it is not given), the rows
+ *   under them with them, and provisional rows unless `showProvisional`; `closedAtFoot` puts the done and cancelled rows after the others of their parent; `rootId` draws the rows under that row
+ *   only (null for the goals); a row not pressed is open as `openLevels` says of its kind
+ * @returns {ListNode[]} the goals (the rows under `rootId`)
  */
-export function listTree(items, { scope, showClosed, showProvisional = false, pressed, openLevels = DEFAULT_OPEN_LEVELS }) {
+export function listTree(items, { scope, showClosed, showCancelled = showClosed, closedAtFoot = false, rootId = null, showProvisional = false, pressed, openLevels = DEFAULT_OPEN_LEVELS }) {
   const groups = childrenByParent(items)
   const tierOf = tierResolver(items)
   const matches = rowMatcher(scope, tierOf)
   const kept = keptIds(items, matches)
+  const closedHidden = (item) => (item.state === 'done' ? !showClosed : item.state === 'cancelled' ? !showCancelled : false)
   // A milestone is on an axis of its own (milestoneData.js): it is no root of this tree.
-  const shown = (item) => !isMilestone(item) && (showClosed || !isClosed(item)) && !isHiddenProvisional(item, showProvisional) && (!kept || kept.has(item.id))
-  const grow = (parentId) => (groups.get(parentId) || []).filter(shown).map((item) => {
+  const shown = (item) => !isMilestone(item) && !closedHidden(item) && !isHiddenProvisional(item, showProvisional) && (!kept || kept.has(item.id))
+  const footed = (rows) => (closedAtFoot ? [...rows.filter((item) => !isClosed(item)), ...rows.filter(isClosed)] : rows)
+  const grow = (parentId) => footed((groups.get(parentId) || []).filter(shown)).map((item) => {
     const tier = tierOf(item)
     return {
       item,
@@ -77,11 +80,11 @@ export function listTree(items, { scope, showClosed, showProvisional = false, pr
       tier,
       isWay: !!matches && !matches(item),
       open: isOpen(item, pressed, openLevels),
-      proposalCount: item.level === 'goal' ? proposalCountOf(item, groups, { matches, showClosed, showProvisional }) : 0,
+      proposalCount: item.level === 'goal' ? proposalCountOf(item, groups, { matches, closedHidden, showProvisional }) : 0,
       children: grow(item.id),
     }
   })
-  return grow(null)
+  return grow(rootId)
 }
 
 /** The rows that stand on the screen under one parent, from the top: the brothers a drag lands among. */

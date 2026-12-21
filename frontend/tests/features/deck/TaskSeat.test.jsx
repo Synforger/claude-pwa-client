@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 //
-// The task seat: one bar over the list, the kanban and the gantt (the switch of the view, the tiers' rows, the "Display ▾" button and the "?"),
-// kept for the seat, and the 7-day outlook band that folds under it. Each choice of the bar and of its Display face reaches all three views.
+// The task seat: one bar over the table, the tree, the kanban and the gantt (the switch of the view, the "Display ▾" button and the "?"), kept for the seat,
+// and the 7-day outlook band that folds under it. Each choice of the Display face (the four filters among them) reaches the views. The rows below are read from the tree unless a test picks another view.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, fireEvent, screen, act, within } from '@testing-library/react'
 
@@ -13,7 +13,7 @@ vi.mock('../../../src/_common/useIsWide.js', () => ({ useIsWide: () => wide.valu
 import TaskSeat from '../../../src/features/deck/TaskSeat.jsx'
 import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetDeck } from '../../../src/features/deck/deckState.js'
-import { resetSeats } from '../../../src/features/deck/seatState.js'
+import { choose as chooseSeat, resetSeats } from '../../../src/features/deck/seatState.js'
 import { resetSort } from '../../../src/features/deck/sortState.js'
 import { setActiveId, setSessions } from '../../../src/state/sessions.js'
 import { ITEMS_RESPONSE, OUTLOOK_RESPONSE, OVER_OUTLOOK, PERSONAL_ITEMS, row } from './sampleBoard.js'
@@ -32,7 +32,8 @@ afterEach(() => {
 
 const SCOPE = 'deck-task-split-tier'
 const ORDER = 'deck-task-order'
-const CLOSED = 'deck-task-closed'
+const CLOSED_FLOW = 'deck-view-closed-flow'
+const CANCELLED = 'deck-view-cancelled'
 const FACE = 'deck-display-face'
 const pressDisplay = () => fireEvent.click(screen.getByTestId('deck-task-display'))
 /** Open the face of the Display button unless it stands open. */
@@ -49,40 +50,45 @@ const shown = {
 }
 const READY = { list: 'deck-list-book', kanban: 'deck-kanban-board', gantt: 'deck-gantt-chart' }
 
-async function show(view = 'list') {
+/** The seat on `view` (the tree at first) with the face of the "Display ▾" button open, unless `face` is false. */
+async function show(view = 'list', { face = true } = {}) {
+  act(() => chooseSeat({ taskView: 'list' }))
   render(<TaskSeat />)
   await screen.findByTestId('deck-list-book')
   if (view !== 'list') {
     pickView(view)
     await screen.findByTestId(READY[view])
   }
+  if (face) openFace()
 }
 
 describe('the bar', () => {
-  it('has the switch of the view (list, kanban, gantt), the split, the "Display ▾" button and the "?" and nothing else, in one line when wide', async () => {
-    await show()
+  it('has the switch of the view (table, tree, kanban, gantt), the "Display ▾" button and the "?" and nothing else, in one line when wide', async () => {
+    await show('list', { face: false })
     const bar = screen.getByTestId('deck-task-bar')
     expect(bar.className).not.toContain('deck-task-bar-two')
-    expect([...bar.querySelectorAll('[data-testid^="deck-task-view-"]')].map((node) => node.getAttribute('data-testid'))).toEqual(['deck-task-view-list', 'deck-task-view-kanban', 'deck-task-view-gantt'])
-    for (const id of [SCOPE, 'deck-task-display', 'deck-task-help']) expect(within(bar).getByTestId(id)).toBeTruthy()
-    // the checks and the order stand in the face of the button, not in the bar
-    for (const id of [ORDER, CLOSED, 'deck-task-provisional', 'deck-task-subtasks']) expect(within(bar).queryByTestId(id)).toBeNull()
+    expect([...bar.querySelectorAll('[data-testid^="deck-task-view-"]')].map((node) => node.getAttribute('data-testid'))).toEqual(['deck-task-view-table', 'deck-task-view-list', 'deck-task-view-kanban', 'deck-task-view-gantt'])
+    for (const id of ['deck-task-display', 'deck-task-help']) expect(within(bar).getByTestId(id)).toBeTruthy()
+    // the four filters, the order and the checks stand in the face of the button, not in the bar
+    for (const id of [SCOPE, ORDER, CLOSED_FLOW, 'deck-task-provisional', 'deck-task-subtasks']) expect(within(bar).queryByTestId(id)).toBeNull()
     expect(screen.queryByTestId(FACE)).toBeNull()
+    openFace()
+    for (const id of [SCOPE, ORDER, CLOSED_FLOW, 'deck-task-provisional', 'deck-task-subtasks']) expect(within(screen.getByTestId(FACE)).getByTestId(id)).toBeTruthy()
   })
 
-  it('opens on the list, and a press on a view fills the seat with it and paints it', async () => {
-    await show()
-    expect(screen.getByTestId('deck-task-view-list').getAttribute('aria-pressed')).toBe('true')
-    expect(screen.getByTestId('deck-list')).toBeTruthy()
-    for (const view of ['kanban', 'gantt', 'list']) {
+  it('opens on the table, and a press on a view fills the seat with it and paints it', async () => {
+    render(<TaskSeat />)
+    await screen.findByTestId('deck-table-pane')
+    expect(screen.getByTestId('deck-task-view-table').getAttribute('aria-pressed')).toBe('true')
+    for (const [view, pane] of [['kanban', 'deck-kanban'], ['gantt', 'deck-gantt'], ['list', 'deck-list'], ['table', 'deck-table-pane']]) {
       pickView(view)
       expect(screen.getByTestId(`deck-task-view-${view}`).getAttribute('aria-pressed')).toBe('true')
-      expect(screen.getByTestId(`deck-${view}`)).toBeTruthy()
+      expect(screen.getByTestId(pane)).toBeTruthy()
     }
-    expect(screen.getAllByTestId('deck-list')).toHaveLength(1)
+    expect(screen.getAllByTestId('deck-table-pane')).toHaveLength(1)
   })
 
-  it('stands in two lines on a narrow bar: the view, then "Display ▾" and the "?", then the split', async () => {
+  it('stands in two lines on a narrow bar: the view, then "Display ▾" and the "?", then the face with the split', async () => {
     wide.value = false
     await show()
     const bar = screen.getByTestId('deck-task-bar')
@@ -95,7 +101,7 @@ describe('the bar', () => {
   })
 
   it('keeps the help of the list behind the "?", with the name tags among its rows', async () => {
-    await show()
+    await show('list', { face: false })
     expect(screen.queryByTestId('deck-help-panel')).toBeNull()
     fireEvent.click(screen.getByTestId('deck-task-help'))
     const panel = screen.getByTestId('deck-help-panel')
@@ -171,18 +177,22 @@ describe('the tiers', () => {
   })
 })
 
-describe('the check of done and cancelled rows', () => {
-  it('reaches the list, the kanban and the gantt', async () => {
+describe('what the face says of done and cancelled rows', () => {
+  it('reaches the tree, the kanban and the gantt: a check of cancelled rows, and done rows in the flow of the order', async () => {
     await show()
-    openFace()
     expect(shown.list()).not.toContain('Own calendar widget')
-    fireEvent.click(screen.getByTestId(CLOSED))
+    expect(shown.list()).not.toContain('Write the plan')
+    fireEvent.click(screen.getByTestId(CANCELLED))
     expect(shown.list()).toContain('Own calendar widget')
+    expect(shown.list()).not.toContain('Write the plan')
+    fireEvent.click(screen.getByTestId(CLOSED_FLOW))
+    expect(shown.list()).toContain('Write the plan')
     pickView('kanban')
     expect(shown.kanban()).toContain('Own calendar widget')
     pickView('gantt')
     expect(shown.gantt()).toContain('Own calendar widget')
-    fireEvent.click(screen.getByTestId(CLOSED))
+    fireEvent.click(screen.getByTestId('deck-view-closed-hide'))
+    fireEvent.click(screen.getByTestId(CANCELLED))
     expect(shown.gantt()).not.toContain('Own calendar widget')
     pickView('kanban')
     expect(shown.kanban()).not.toContain('Own calendar widget')
@@ -190,13 +200,8 @@ describe('the check of done and cancelled rows', () => {
 })
 
 describe('the check of subtasks', () => {
-  it('stands in the face of the kanban only, off at first, and puts the subtasks on cards when it is checked', async () => {
-    await show()
-    openFace()
-    expect(screen.queryByTestId('deck-task-subtasks')).toBeNull()
-    pickView('gantt')
-    expect(screen.queryByTestId('deck-task-subtasks')).toBeNull()
-    pickView('kanban')
+  it('stands in the face under "kanban only", off at first, and puts the subtasks on cards when it is checked', async () => {
+    await show('kanban')
     expect(screen.getByTestId('deck-task-subtasks').checked).toBe(false)
     expect(shown.kanban()).not.toContain('Write the migration')
     fireEvent.click(screen.getByTestId('deck-task-subtasks'))
@@ -237,15 +242,17 @@ describe('the order', () => {
 
   const ORDER_LABELS = ['Nearest day first', 'What to do first', 'Hand\'s order', 'Newest made first', 'Oldest made first', 'Most recently moved first', 'Longest unmoved first', 'Heaviest first (estimate)']
 
-  it('has the order of the brothers in the face of the kanban and the gantt only, with the orders of the list, what to do first at first', async () => {
+  it('has the order of the brothers in the face of the tree, the kanban and the gantt, with the orders of the tree, what to do first at first, and the columns of the table in the face of the table', async () => {
     await show()
-    openFace()
-    expect(screen.queryByTestId(ORDER)).toBeNull()
-    pickView('kanban')
-    await screen.findByTestId(READY.kanban)
-    openFace()
     expect(screen.getByTestId(ORDER).value).toBe('rank')
     expect(optionLabels(ORDER)).toEqual(ORDER_LABELS)
+    pickView('kanban')
+    await screen.findByTestId(READY.kanban)
+    expect(screen.getByTestId(ORDER).value).toBe('rank')
+    pickView('table')
+    await screen.findByTestId('deck-table-pane')
+    expect(screen.queryByTestId(ORDER)).toBeNull()
+    expect(screen.getByTestId('deck-view-sort-1').value).toBe('due')
   })
 
   it('reaches the list, the kanban and the gantt', async () => {
@@ -283,10 +290,9 @@ describe('the order', () => {
 describe('what is chosen', () => {
   it('is kept for the seat: closed and opened again, the seat shows the view, the tiers, the order and the check as they were left', async () => {
     await show('gantt')
-    openFace()
     pick(SCOPE, 'below:agent_a:tiers/AP/tiers/Deck')
     pick(ORDER, 'hand')
-    fireEvent.click(screen.getByTestId(CLOSED))
+    fireEvent.click(screen.getByTestId(CLOSED_FLOW))
     cleanup()
     render(<TaskSeat />)
     await screen.findByTestId('deck-gantt-chart')
@@ -294,7 +300,7 @@ describe('what is chosen', () => {
     expect(screen.getByTestId('deck-task-view-gantt').getAttribute('aria-pressed')).toBe('true')
     expect(screen.getByTestId(SCOPE).value).toBe('below:agent_a:tiers/AP/tiers/Deck')
     expect(screen.getByTestId(ORDER).value).toBe('hand')
-    expect(screen.getByTestId(CLOSED).checked).toBe(true)
+    expect(screen.getByTestId(CLOSED_FLOW).checked).toBe(true)
   })
 
   it('shows "all" again for a tier that no row stands in any more', async () => {

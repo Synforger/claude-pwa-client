@@ -38,6 +38,9 @@ test.describe('golden: the tiers of the bar and the goal that holds only proposa
       await openClient(page, { sid: SID })
       await openDeck(page)
       await byId(page, 'deck-nav-tasks').click()
+      // the seat opens on the table; the tree is what this scenario reads, and the filters stand in the face of the Display button
+      await byId(page, 'deck-task-view-list').click()
+      await byId(page, 'deck-task-display').click()
       await byId(page, 'deck-list-book').first().waitFor({ state: 'visible' })
 
       // the choices: all, then a tier's name with 以下 (and のみ for a tier with tiers below it), and nothing else
