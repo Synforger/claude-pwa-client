@@ -3,7 +3,8 @@
 // for the operator has. No screen, no request.
 
 import { MILESTONE, PROJECT, THEME } from '../table/rowRelations.js'
-import { ASC, DESC, filtersOf, isSaidByHeadings, readGroups, splitOf } from '../table/viewShape.js'
+import { filtersOf, splitOf } from '../table/presetShape.js'
+import { ASC, DESC, isSaidByHeadings, readGroups } from '../table/viewShape.js'
 
 /** The screen the presets of this table are kept for. */
 export const SCREEN_TURN = 'turn'

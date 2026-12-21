@@ -10,7 +10,8 @@ import { chooseTreeOrder } from '../sortState.js'
 import { NO_SPLIT } from '../splitScope.js'
 import { chooseSplit, getSnapshot as getSplit } from '../splitState.js'
 import { getSnapshot as getPresets, loadPresets, presetOf, savePreset } from './presetState.js'
-import { DEFAULT_TABLE_VIEW, TABLE, appliedOfPreset, presetViewOf } from './viewShape.js'
+import { appliedOfPreset, presetViewOf } from './presetShape.js'
+import { DEFAULT_TABLE_VIEW, TABLE } from './viewShape.js'
 
 /** Put a view back: the kind, the filters, the choices. */
 function apply({ kind, split, display }) {

@@ -1,0 +1,34 @@
+import { describe, it, expect } from 'vitest'
+import { appliedOfPreset, presetViewOf } from '../../../../src/features/deck/table/presetShape.js'
+import { DEFAULT_TABLE_VIEW } from '../../../../src/features/deck/table/viewShape.js'
+
+describe('the view a preset keeps', () => {
+  const display = {
+    ...DEFAULT_TABLE_VIEW, rowKind: 'project', closedMode: 'bottom', showCancelled: true, labelSplit: false, tableGroup: ['milestone', 'state'], columns: ['theme', 'task'],
+    tableSort: [{ column: 'hand', direction: 'asc' }, { column: 'due', direction: 'desc' }, { column: 'name', direction: 'asc' }], openLevels: { goal: false, project: true, task: true }, showSubtasks: true,
+  }
+  const split = { agent: 'all', machine: 'here', kind: 'personal', tier: 'below:agent_a:tiers/AP' }
+
+  it('is written with the row kind, the headings and the order as lists, and the columns as a list (null while they follow the row kind and the headings), and puts the same choices back', () => {
+    const saved = presetViewOf({ kind: 'table', split, display })
+    expect(saved).toMatchObject({ kind: 'table', filters: { machine: ['here'], book: ['personal'], tier: ['below:agent_a:tiers/AP'] }, row_kind: 'project', group: ['milestone', 'state'], columns: ['theme', 'task'], closed_mode: 'bottom',
+      show_cancelled: true, show_requests: true, label_split: false, open_levels: { goal: false, project: true, task: true }, requests_as_cards: true })
+    expect(saved.filters).not.toHaveProperty('agent')
+    expect(saved.sort).toEqual(display.tableSort)
+    expect(presetViewOf({ kind: 'table', split, display: { ...display, columns: null } }).columns).toBeNull()
+    expect(appliedOfPreset(saved)).toEqual({ kind: 'table', split, display: expect.objectContaining({ rowKind: 'project', closedMode: 'bottom', showCancelled: true, labelSplit: false, tableGroup: ['milestone', 'state'],
+      columns: ['theme', 'task'], tableSort: display.tableSort, openLevels: { goal: false, project: true, task: true }, showSubtasks: true }) })
+  })
+
+  it('takes a view that says nothing of the new fields as the first values', () => {
+    const applied = appliedOfPreset({ kind: 'gantt', filters: {} })
+    expect(applied.split).toEqual({ agent: 'all', machine: 'all', kind: 'all', tier: 'all' })
+    expect(applied.display).toMatchObject({ rowKind: 'task', tableGroup: [], columns: null, labelSplit: true, openLevels: { goal: true, project: true, task: false }, showSubtasks: false })
+  })
+
+  it('is nothing when what was kept is not a view, and the tree is no kind any more', () => {
+    expect(appliedOfPreset(null)).toBeNull()
+    expect(appliedOfPreset({ kind: 'cards' })).toBeNull()
+    expect(appliedOfPreset({ kind: 'tree' })).toBeNull()
+  })
+})
