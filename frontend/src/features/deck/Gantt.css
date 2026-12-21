@@ -51,10 +51,9 @@
 .deck-gantt-axis, .deck-gantt-row, .deck-gantt-gap { display: grid; grid-template-columns: var(--gantt-title) minmax(0, 1fr); }
 .deck-gantt-chart-inline .deck-gantt-gap { grid-template-columns: minmax(0, 1fr); }
 /* The rows of a goal (and the milestones) stand in a box of their own, as high as its rows (the outline is drawn inside the box, so that it adds no height the lines of dependence
-   would have to know of); between two boxes stands a gap of `--gantt-gap`, which carries today's line on, as a row's track does. `overflow: clip` keeps the sticky titles working. */
+   would have to know of); between two boxes stands a gap of `--gantt-gap`, which carries today's line on, as a row's track does. `overflow: clip` keeps the round corners. */
 .deck-gantt-box { border-radius: 8px; outline: 1px solid var(--border, #333); outline-offset: -1px; overflow: clip; }
 .deck-gantt-gap { height: var(--gantt-gap); background: var(--bg2, #16171a); }
-.deck-gantt-gap .deck-gantt-title { background: var(--bg2, #16171a); }
 .deck-gantt-gap .deck-gantt-track { background-color: var(--bg2, #16171a); }
 .deck-gantt-note { margin: 0; font-size: 12px; }
 .deck-gantt-row { height: var(--gantt-row); box-sizing: border-box; border-top: 1px solid var(--border, #333); background: var(--surface, #202024); }
@@ -64,10 +63,9 @@
 .deck-gantt-row-goal.deck-list-way { opacity: 1; }
 
 .deck-gantt-title {
-  position: sticky; left: 0; z-index: 3; display: flex; align-items: center; gap: 4px; min-width: 0; box-sizing: border-box; padding: 0 8px 0 0;
-  background: inherit; font-size: max(6px, calc(12px * var(--deck-zoom, 1))); white-space: nowrap; overflow: hidden;
+  display: flex; align-items: center; gap: 4px; min-width: 0; box-sizing: border-box; padding: 0 8px 0 0;
+  font-size: max(6px, calc(12px * var(--deck-zoom, 1))); white-space: nowrap; overflow: hidden;
 }
-.deck-gantt-axis .deck-gantt-title { background: var(--surface, #202024); }
 /* The lines at the left, one for each level down to the row's own, in that level's colour as the list's rows have theirs. */
 .deck-gantt-guide { flex: none; align-self: stretch; width: max(3px, calc(12px * var(--deck-zoom, 1))); box-sizing: border-box; border-left: 3px solid var(--deck-level-task); }
 .deck-gantt-guide-goal { border-left-color: var(--deck-level-goal); }
@@ -173,7 +171,7 @@
 }
 .deck-gantt-tag-after { grid-column: calc(var(--at) + 2) / -1; justify-self: start; margin-left: 6px; }
 .deck-gantt-tag-before { grid-column: 1 / calc(var(--at) + 1); justify-self: end; margin-right: 6px; }
-.deck-gantt-tag-none { grid-column: 1 / -1; justify-self: start; position: sticky; left: calc(var(--gantt-title) + 6px); max-width: calc(100% - 12px); }
+.deck-gantt-tag-none { grid-column: 1 / -1; justify-self: start; margin-left: calc(var(--gantt-title) + 6px); max-width: calc(100% - var(--gantt-title) - 12px); }
 /* The flag line of a deadline: a line as tall as the row at the middle of the day, the flag at its top. */
 .deck-gantt-deadline {
   grid-row: 1; grid-column: calc(var(--at) + 1) / span 1; justify-self: center; align-self: stretch; width: 0;
@@ -205,13 +203,12 @@
 .deck-gantt-inline-fill { flex: 1 1 0; min-width: 0; }
 .deck-gantt-inline-tail { flex: none; width: calc((var(--gantt-days) - var(--at)) / var(--gantt-days) * 100% + var(--gap)); }
 .deck-gantt-inline-label {
-  position: sticky; left: 0; z-index: 1; flex: 0 1 auto; display: flex; align-items: center; gap: 6px; min-width: 0; box-sizing: border-box;
+  flex: 0 1 auto; display: flex; align-items: center; gap: 6px; min-width: 0; box-sizing: border-box;
   padding: calc(1px * var(--deck-zoom, 1)) 4px; border-radius: 6px; background: var(--surface, #202024); pointer-events: auto; overflow: hidden;
 }
-.deck-gantt-inline-before > .deck-gantt-inline-label { right: 0; }
 .deck-gantt-row-goal .deck-gantt-inline-label { background: #2a2617; }
 .deck-gantt-row-project .deck-gantt-inline-label { background: var(--bg3, #26282d); }
-.deck-gantt-title.deck-gantt-title-inline { position: static; z-index: auto; flex: 0 1 auto; padding: 0; overflow: visible; background: none; }
+.deck-gantt-title.deck-gantt-title-inline { flex: 0 1 auto; padding: 0; overflow: visible; }
 .deck-gantt-inline .deck-gantt-title-text {
   display: block; max-width: 12em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: max(6px, calc(12px * var(--deck-zoom, 1))); line-height: normal; -webkit-line-clamp: unset;
 }

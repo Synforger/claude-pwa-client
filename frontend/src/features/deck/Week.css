@@ -110,9 +110,8 @@
 .deck-week-calendar[data-zoom-detail="dots"] .fc-timegrid-slot { font-size: 0; line-height: 0; }
 .deck-week-calendar[data-zoom-detail="compact"] .fc-timegrid-slot-label-cushion,
 .deck-week-calendar[data-zoom-detail="dots"] .fc-timegrid-slot-label-cushion { display: block; height: 0; overflow: visible; font-size: 7px; line-height: 0; }
-/* The month is drawn larger from 1 up: the grid is as large as the zoom times its frame, which scrolls, and its bar stays where it is while it does. */
-.deck-month .deck-week-calendar { overflow: auto; container-type: inline-size; }
+/* The month is drawn larger from 1 up: the grid is as large as the zoom times its frame, which scrolls with its bar. */
+.deck-month .deck-week-calendar { overflow: auto; }
 .deck-month .deck-week-grid { width: calc(100% * var(--deck-zoom, 1)); height: calc(100% * var(--deck-zoom, 1)); }
-.deck-month .fc .fc-header-toolbar { position: sticky; top: 0; left: 0; z-index: 5; box-sizing: border-box; width: 100cqw; background: var(--bg2); }
 /* The pinch of two fingers is the zoom's, not the page's; one finger still scrolls. */
 .deck-week-calendar { touch-action: pan-x pan-y; }
