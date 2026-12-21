@@ -8,6 +8,7 @@
 
 import { useSyncExternalStore } from 'react'
 import { createStore } from '../../state/_store.js'
+import { layered } from './viewLayer.js'
 import { windowOnlyGet, windowOnlySet } from '../../_common/storage.js'
 import { FIRST_PANE, PANES } from './deckPanes.js'
 import { resetDisplay } from './displayState.js'
@@ -44,7 +45,8 @@ function remembered() {
   }
 }
 
-const store = createStore(remembered(), { name: 'deck-seats' })
+// the view of the task seat is the choice a page of a row has its own of (viewLayer.js); the seat that stands open and the others go on the same way under a page
+const store = layered(createStore(remembered(), { name: 'deck-seats' }), ['taskView'])
 
 export const getSnapshot = () => store.getSnapshot()
 export const subscribe = (listener) => store.subscribe(listener)
@@ -53,7 +55,7 @@ export const subscribe = (listener) => store.subscribe(listener)
 export function choose(values) {
   const next = { ...store.getSnapshot(), ...values }
   store.setState(next)
-  windowOnlySet(SEATS_KEY, next)
+  windowOnlySet(SEATS_KEY, store.baseSnapshot())
 }
 
 /** Move to the proposals of the your-turn seat. */

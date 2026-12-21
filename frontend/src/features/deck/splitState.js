@@ -6,9 +6,10 @@ import { useSyncExternalStore } from 'react'
 import { LS_DECK_SPLIT } from '../../_common/constants.js'
 import { lsGet, lsRemove, lsSet } from '../../_common/storage.js'
 import { createStore } from '../../state/_store.js'
+import { layered } from './viewLayer.js'
 import { NO_SPLIT, readSplit } from './splitScope.js'
 
-const store = createStore(readSplit(lsGet(LS_DECK_SPLIT, null)), { name: 'deck-split' })
+const store = layered(createStore(readSplit(lsGet(LS_DECK_SPLIT, null)), { name: 'deck-split' }))
 
 export const getSnapshot = () => store.getSnapshot()
 export const subscribe = (listener) => store.subscribe(listener)
@@ -17,7 +18,7 @@ export const subscribe = (listener) => store.subscribe(listener)
 export function chooseSplit(values) {
   const next = { ...store.getSnapshot(), ...values }
   store.setState(next)
-  lsSet(LS_DECK_SPLIT, next)
+  if (!store.isLayered()) lsSet(LS_DECK_SPLIT, next)
 }
 
 /** Forget what was chosen, on the device too (a test starts from the same place). */

@@ -15,7 +15,7 @@ import { resetDeck } from '../../../../src/features/deck/deckState.js'
 import { chooseDisplay, getSnapshot as getDisplay, resetDisplay } from '../../../../src/features/deck/displayState.js'
 import { resetPresets } from '../../../../src/features/deck/table/presetState.js'
 import { resetOpenedPresets } from '../../../../src/features/deck/table/useViewPage.js'
-import { resetSeats } from '../../../../src/features/deck/seatState.js'
+import { getSnapshot as getSeats, resetSeats } from '../../../../src/features/deck/seatState.js'
 import { resetSort } from '../../../../src/features/deck/sortState.js'
 import PageHost from '../../../../src/features/deck/pages/PageHost.jsx'
 import { closePage, getSnapshot as getPage, openPage } from '../../../../src/features/deck/pages/pageState.js'
@@ -126,6 +126,34 @@ describe('the page of a project', () => {
     fireEvent.click(screen.getByTestId('deck-task-display'))
     expect((await screen.findByTestId('deck-view-presets-part')).textContent).toContain('By state')
     expect(screen.getByTestId('deck-view-tag-presets').textContent).toContain('By state')
+  })
+
+  it('keeps what is chosen under a page in the page: the seat shows what it had once the page is left, and nothing of it is kept on the device', async () => {
+    act(() => chooseDisplay({ rowKind: 'project', tableGroup: ['theme'] }))
+    const seat = getDisplay()
+    const onDevice = localStorage.getItem('cpc_deck_display')
+    await show({ kind: 'project', id: 2 })
+    expect(getDisplay().rowKind).toBe('project')
+    act(() => chooseDisplay({ rowKind: 'task', tableGroup: ['state'] }))
+    fireEvent.click(screen.getByTestId('deck-task-view-kanban'))
+    expect(getDisplay().tableGroup).toEqual(['state'])
+    expect(getSeats().taskView).toBe('kanban')
+    expect(localStorage.getItem('cpc_deck_display')).toBe(onDevice)
+    act(() => closePage())
+    expect(getDisplay()).toEqual(seat)
+    expect(getSeats().taskView).toBe('table')
+  })
+
+  it('puts the default preset of the pages in the page alone, and again in the page of another row', async () => {
+    api.fetchViewPresets.mockResolvedValue({ ok: true, available: true, presets: [{ name: 'By state', screen: 'page', view: { kind: 'kanban', row_kind: 'task', group: ['state'] } }], defaults: { page: 'By state' } })
+    await show({ kind: 'project', id: 2 })
+    await waitFor(() => expect(getSeats().taskView).toBe('kanban'))
+    act(() => chooseDisplay({ tableGroup: ['label'] }))
+    act(() => openPage({ kind: 'project', book: 'personal', id: 3 }))
+    await waitFor(() => expect(getDisplay().tableGroup).toEqual(['state']))
+    act(() => closePage())
+    expect(getSeats().taskView).toBe('table')
+    expect(getDisplay().tableGroup).toEqual([])
   })
 
   it('opens a task as a sheet over this page, and goes to the page of the goal from its way', async () => {

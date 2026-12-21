@@ -9,6 +9,7 @@ import { useSyncExternalStore } from 'react'
 import { LS_DECK_DISPLAY } from '../../_common/constants.js'
 import { lsGet, lsRemove, lsSet } from '../../_common/storage.js'
 import { createStore } from '../../state/_store.js'
+import { layered } from './viewLayer.js'
 import { DEFAULT_OPEN_LEVELS } from './boardData.js'
 import { DEFAULT_TABLE_VIEW, readTableView } from './table/viewShape.js'
 import { DEFAULT_TURN_VIEW, readTurnView } from './turn/turnShape.js'
@@ -23,7 +24,7 @@ function remembered() {
   return { ...readTableView(saved), ...readTurnView(saved), showSubtasks: saved.showSubtasks === true, openLevels }
 }
 
-const store = createStore(remembered(), { name: 'deck-display' })
+const store = layered(createStore(remembered(), { name: 'deck-display' }))
 
 export const getSnapshot = () => store.getSnapshot()
 export const subscribe = (listener) => store.subscribe(listener)
@@ -32,7 +33,7 @@ export const subscribe = (listener) => store.subscribe(listener)
 export function chooseDisplay(values) {
   const next = { ...store.getSnapshot(), ...values }
   store.setState(next)
-  lsSet(LS_DECK_DISPLAY, next)
+  if (!store.isLayered()) lsSet(LS_DECK_DISPLAY, next)
 }
 
 /** Open (or fold) one kind of row at first: `kind` is a key of `openLevels`. */

@@ -6,6 +6,7 @@ import { useSyncExternalStore } from 'react'
 import { LS_DECK_SORT } from '../../_common/constants.js'
 import { lsGet, lsRemove, lsSet } from '../../_common/storage.js'
 import { createStore } from '../../state/_store.js'
+import { layered } from './viewLayer.js'
 import { DEFAULT_CHOICE, LIST, PROPOSALS, validChoice } from './sortData.js'
 
 /** The surface a screen's choice is kept under. */
@@ -21,14 +22,15 @@ function remembered() {
   return Object.fromEntries(Object.keys(SCREEN_OF).map((surface) => [surface, validChoice(SCREEN_OF[surface], surface, isRecord(given[surface]) ? given[surface] : null)]))
 }
 
-const store = createStore(remembered(), { name: 'deck-sort' })
+// the order of the brothers is the choice a page of a row has its own of (viewLayer.js); the proposals' stays as it is
+const store = layered(createStore(remembered(), { name: 'deck-sort' }), ['list_tree'])
 
 export const getSnapshot = () => store.getSnapshot()
 export const subscribe = (listener) => store.subscribe(listener)
 
 const keep = (next) => {
   store.setState(next)
-  lsSet(LS_DECK_SORT, next)
+  if (!store.isLayered()) lsSet(LS_DECK_SORT, next)
 }
 
 /** The choice a screen is read by now: `{ order, group }`. */
