@@ -41,3 +41,12 @@ export function columnsFromPx(columns, widths = COLUMN_WIDTH) {
   const all = ['name', ...columns]
   return MARK_PX + PAD_PX + GAP_PX * all.length + all.reduce((sum, column) => sum + widths[column].least, 0)
 }
+
+/**
+ * The width of the frame from which the cells stand in columns: the columns the table draws need `columnsFromPx(columns)`, but a table with more columns than it starts with does not ask for more than the ones it starts
+ * with (`defaults`), so the rest is sent sideways inside the frame. The rows are drawn at the zoom, so their own width is the frame's over the zoom: drawn smaller, the same frame holds a wider row.
+ * @param {string[]} columns the columns drawn after the title
+ * @param {string[]} defaults the columns the table starts with
+ * @param {number} zoom the zoom of the frame
+ */
+export const columnsSwitchPx = (columns, defaults, widths = COLUMN_WIDTH, zoom = 1) => Math.min(columnsFromPx(columns, widths), columnsFromPx(defaults, widths)) * zoom

@@ -4,13 +4,15 @@
 import { useDisplay } from '../displayState.js'
 import '../Display.css'
 import PresetPart from '../table/PresetPart.jsx'
+import { usePartCall } from '../table/usePartCall.js'
 import { TurnColumnsPart, TurnGroupPart, TurnSortPart } from './TurnChoiceParts.jsx'
 import { SCREEN_TURN } from './turnShape.js'
 import { applyTurnPreset, saveTurnAs } from './useTurnPresets.js'
 
-/** @param {{ t: Function, faceRef: import('react').RefObject<HTMLElement> }} props */
-export default function TurnFace({ t, faceRef }) {
+/** @param {{ t: Function, faceRef: import('react').RefObject<HTMLElement>, part?: string | null }} props `part` is the part of the face a tag of the band asked for: the face goes to it */
+export default function TurnFace({ t, faceRef, part = null }) {
   const display = useDisplay()
+  usePartCall(faceRef, part)
   return (
     <section className="deck-display-face deck-view-face" ref={faceRef} aria-label={t('deck.display')} data-testid="deck-turn-face">
       <TurnGroupPart display={display} t={t} />

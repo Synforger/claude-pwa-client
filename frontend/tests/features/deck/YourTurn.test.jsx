@@ -9,12 +9,14 @@ import { render, cleanup, fireEvent, screen, act, waitFor } from '@testing-libra
 
 const api = vi.hoisted(() => ({
   fetchYourTurn: vi.fn(), postAnswer: vi.fn(), postConfirm: vi.fn(), postOpenTab: vi.fn(), postOpenRowConversation: vi.fn(), postDecideProposal: vi.fn(), postConfirmEntry: vi.fn(), postOpenProposalConversation: vi.fn(), postWithdrawProposal: vi.fn(),
-  fetchChanges: vi.fn(), postSeenChanges: vi.fn(), patchItem: vi.fn(), postState: vi.fn(), postReorder: vi.fn(), fetchItems: vi.fn(),
+  fetchChanges: vi.fn(), postSeenChanges: vi.fn(), patchItem: vi.fn(), postState: vi.fn(), postReorder: vi.fn(), fetchItems: vi.fn(), postRowMessage: vi.fn(),
 }))
 vi.mock('../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
+vi.mock('../../../src/features/deck/sheetSend.js', () => ({ postRowMessage: api.postRowMessage }))
 // A pane has no width under jsdom: the table is laid in columns (with its line of column names) or as cards as the test says.
 const wide = vi.hoisted(() => ({ value: false }))
-vi.mock('../../../src/_common/useIsWide.js', () => ({ useIsWide: () => wide.value }))
+const widthAsks = vi.hoisted(() => ({ widths: [] }))
+vi.mock('../../../src/_common/useIsWide.js', () => ({ useIsWide: (_ref, minWidth) => { widthAsks.widths.push(minWidth); return wide.value } }))
 
 import YourTurn from '../../../src/features/deck/YourTurn.jsx'
 import { DeckApiError } from '../../../src/features/deck/deckApi.js'
@@ -27,6 +29,8 @@ import { PROPOSAL_BOARD } from './sampleProposalBoard.js'
 import { getSnapshot as getBoardSnapshot, resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetSeats } from '../../../src/features/deck/seatState.js'
 import { chooseDisplay, resetDisplay } from '../../../src/features/deck/displayState.js'
+import { TURN_COLUMN_WIDTH, columnsSwitchPx } from '../../../src/features/deck/table/tableWidth.js'
+import { shownTurnColumns } from '../../../src/features/deck/turn/turnShape.js'
 import { resetSort } from '../../../src/features/deck/sortState.js'
 import { CHANGES, DECISION, LOOSE, OPEN_TALK, PROPOSAL, QUESTION, RECHECKING, SAMPLE_RESPONSE, TASK_QUESTION, answeredVersionOf } from './sampleYourTurn.js'
 import { expectButtonsZoom, keep, kept, percentOf, zoomOf, useDeviceStorage } from './zoomAssert.js'
@@ -81,7 +85,10 @@ describe('the rows', () => {
     expect(part(row, 'deck-row-toggle').getAttribute('aria-expanded')).toBe('false')
     expect(part(row, 'deck-row-drawer')).toBeNull()
     expect(part(row, 'deck-row-conclusion')).toBeNull()
-    expect(part(row, 'deck-decide')).toBeNull()
+    // what is pressed needs no drawer: the recommendation, the button that decides by it and the line that writes the tab stand on the row
+    expect(textOf(row, 'deck-row-recommend')).toBe('Recommended: Under the boundary')
+    expect(part(row, 'deck-decide')).not.toBeNull()
+    expect(part(row, 'deck-row-send-input')).not.toBeNull()
   })
 
   it('puts every value in a cell of its own column, empty where the row has none, in the same order in every row', async () => {
@@ -139,6 +146,45 @@ describe('the rows', () => {
   })
 })
 
+describe('the line of actions of a question', () => {
+  it('holds "Talk ›", the button that decides by the recommendation and the one line that writes the tab, with no drawer opened', async () => {
+    await show()
+    const actions = part(rowOf('Where do the books live?'), 'deck-turn-actions')
+    expect(textOf(actions, 'deck-row-go')).toBe('Talk ›')
+    expect(textOf(actions, 'deck-decide')).toBe('Decide by the recommendation')
+    expect(part(actions, 'deck-row-send-input')).not.toBeNull()
+    expect(part(rowOf('Where do the books live?'), 'deck-row-drawer')).toBeNull()
+  })
+
+  it('writes the tab that holds the row in the words of the sheet: the sentence goes as the operator\'s own, and what came of it is said under the line', async () => {
+    api.postRowMessage.mockResolvedValueOnce({ ok: true, tab: 'tab-deck', kept: false })
+    await show()
+    const row = rowOf('Where do the books live?')
+    expect(part(row, 'deck-row-send-send').disabled).toBe(true)
+    fireEvent.change(part(row, 'deck-row-send-input'), { target: { value: 'Take the small one' } })
+    await act(async () => fireEvent.click(part(row, 'deck-row-send-send')))
+    expect(api.postRowMessage).toHaveBeenCalledWith({ book: 'personal', id: 13, text: 'Take the small one' })
+    expect(textOf(row, 'deck-row-send-sent')).toBe('Sent')
+    expect(part(row, 'deck-row-send-input').value).toBe('')
+    api.postRowMessage.mockRejectedValueOnce(new DeckApiError('deck_no_conversation', 'no tab', 409))
+    fireEvent.change(part(row, 'deck-row-send-input'), { target: { value: 'Again' } })
+    await act(async () => fireEvent.click(part(row, 'deck-row-send-send')))
+    expect(part(row, 'deck-row-send-failed')).not.toBeNull()
+    expect(part(row, 'deck-row-send-input').value).toBe('Again')
+  })
+
+  it('says the recommendation in one line under the title, and a press opens it whole and shuts it again', async () => {
+    await show()
+    const line = part(rowOf('Where do the books live?'), 'deck-row-recommend')
+    expect(line.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(line)
+    expect(line.getAttribute('aria-expanded')).toBe('true')
+    expect(line.parentElement.className).toContain('deck-turn-recommend-open')
+    fireEvent.click(line)
+    expect(line.getAttribute('aria-expanded')).toBe('false')
+  })
+})
+
 describe('the drawer', () => {
   const open = (title) => fireEvent.click(part(rowOf(title), 'deck-row-toggle'))
 
@@ -148,7 +194,8 @@ describe('the drawer', () => {
     const row = rowOf('Where do the books live?')
     expect(part(row, 'deck-row-toggle').getAttribute('aria-expanded')).toBe('true')
     expect(textOf(row, 'deck-drawer-conclusion')).toContain('One file for each boundary')
-    expect(textOf(row, 'deck-drawer-recommendation')).toContain('Under the boundary')
+    expect(part(row, 'deck-drawer-recommendation')).toBeNull()
+    expect(textOf(row, 'deck-row-recommend')).toContain('Under the boundary')
     const candidates = [...row.querySelectorAll('[data-testid="deck-drawer-candidates"] .deck-turn-candidate')]
     expect(candidates.map((candidate) => candidate.textContent)).toEqual(['Under the boundary', 'In the state folder'])
     expect(candidates[0].className).toContain('deck-turn-candidate-recommended')
@@ -213,7 +260,7 @@ describe('the drawer', () => {
     expect(part(row, 'deck-row-lock')).not.toBeNull()
     open('Where do the books live?')
     expect(textOf(row, 'deck-row-human')).toContain('different answer in the conversation')
-    expect(row.querySelector('input')).toBeNull()
+    expect([...row.querySelectorAll('input')].map((node) => node.dataset.testid)).toEqual(['deck-row-send-input'])
     fireEvent.click(part(row, 'deck-decide'))
     await waitFor(() => expect(api.postAnswer).toHaveBeenCalledWith({ book: 'personal', id: 13, recommend: true }))
   })
@@ -247,7 +294,8 @@ describe('the drawer', () => {
     const row = rowOf('Build the seat')
     expect(textOf(row, 'deck-drawer-summary-ask')).toBe("AP / Deck asks 'Which seat to buy?' on the task 'Build the seat' within Ship Deck › Deck core.")
     expect(textOf(row, 'deck-drawer-conclusion')).toContain('Two seats fit')
-    expect(textOf(row, 'deck-drawer-recommendation')).toContain('The small one')
+    expect(part(row, 'deck-drawer-recommendation')).toBeNull()
+    expect(textOf(row, 'deck-row-recommend')).toContain('The small one')
     expect(part(row, 'deck-drawer-days').querySelector('dd').textContent).toBe('due 12/14')
     expect(textOf(row, 'deck-row-human')).toContain('needs you at the PC')
   })
@@ -965,6 +1013,16 @@ describe('a notebook in the shape of the operator\'s: the questions stand under 
 
 describe('the zoom', () => {
   useDeviceStorage()
+
+  it('asks for the columns it starts with by the width the pane has at the zoom: drawn smaller, the same pane holds a wider row, so the cards turn into a table', async () => {
+    const columns = shownTurnColumns({ columns: null, groups: ['due'] })
+    const start = columnsSwitchPx(columns, columns, TURN_COLUMN_WIDTH)
+    widthAsks.widths.length = 0
+    keep({ turn: 0.5 })
+    await show()
+    expect(widthAsks.widths).toContain(start * 0.5)
+    expect(widthAsks.widths).not.toContain(start)
+  })
 
   it('has its buttons at the right of the heading, a zoom of its own for the questions and another for the proposals, each kept for its own screen', async () => {
     keep({ gantt: 0.5, proposals: 0.5 })

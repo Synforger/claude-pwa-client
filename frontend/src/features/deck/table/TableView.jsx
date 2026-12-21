@@ -32,7 +32,7 @@ import TableHead from './TableHead.jsx'
 import { buildTable } from './tableRows.js'
 import { useHeadingFolds } from './useHeadingFolds.js'
 import { effectiveSort, pressHeading, sortableColumns } from './tableSort.js'
-import { columnsFromPx, templateOf } from './tableWidth.js'
+import { columnsFromPx, columnsSwitchPx, templateOf } from './tableWidth.js'
 import { EVERY_BOOK, HAND, groupFits, shownColumns } from './viewShape.js'
 import './Table.css'
 
@@ -75,9 +75,11 @@ function BookTable({ book, table, page, view, today, withAgent, wide, readOnly, 
       </div>
       {table.count > 0 && (
         <TableContext.Provider value={context}>
-          <div className={`deck-table${wide ? '' : ' deck-table-narrow'}`} style={{ '--deck-table-template': templateOf(table.columns) }} data-testid="deck-table">
+          <div className="deck-table-frame" data-testid="deck-table-frame">
+          <div className={`deck-table${wide ? '' : ' deck-table-narrow'}`} style={{ '--deck-table-template': templateOf(table.columns), '--deck-table-min': `${columnsFromPx(table.columns)}px` }} data-testid="deck-table">
             {wide && <TableHead columns={table.columns} rowKind={table.rowKind} sort={effectiveSort(view.tableSort, table.columns, table.rowKind)} sortable={sortableColumns(table.columns, table.rowKind)} onPress={(column) => chooseDisplay({ tableSort: pressHeading(view.tableSort, column) })} t={t} />}
             <TableBody nodes={table.nodes} columns={table.columns} />
+          </div>
           </div>
         </TableContext.Provider>
       )}
@@ -105,10 +107,12 @@ export default function TableView({ scope: page = EVERY_BOOK, view }) {
 function TablePane({ page, view, widthRef }) {
   const t = useT()
   const { zoom } = useZoomPane().zoom
-  // The cells stand in columns from the width the columns need. Drawn larger, the table has less room (the rows are laid out over the width over the zoom), so it asks for more width; drawn smaller it asks no less,
-  // since the columns are as wide in a table that is drawn small as in one that is not.
+  // The cells stand in columns from the width the columns the table starts with need (`columnsSwitchPx`): drawn larger the rows have less room, so it asks for more width; drawn smaller the same frame holds a wider
+  // row, so a card turns into a table at a zoom. The columns beyond the ones it starts with go sideways inside the frame, the title staying at the left.
   const columns = useMemo(() => shownColumns({ columns: view.columns, rowKind: view.rowKind, groups: view.tableGroup.filter((group) => groupFits(group, view.rowKind)) }), [view.columns, view.rowKind, view.tableGroup])
-  const wide = useIsWide(widthRef, columnsFromPx(columns) * Math.max(zoom, 1))
+  const groups = useMemo(() => view.tableGroup.filter((group) => groupFits(group, view.rowKind)), [view.tableGroup, view.rowKind])
+  const startColumns = useMemo(() => shownColumns({ columns: null, rowKind: view.rowKind, groups }), [view.rowKind, groups])
+  const wide = useIsWide(widthRef, columnsSwitchPx(columns, startColumns, undefined, zoom))
   const { loaded, today, books: allBooks, machines, peers, readFailure, reload } = useBoard()
   const [problem, setProblem] = useState(null)
   const { books: ownBooks, machines: theirMachines, scope: tier } = useTaskRows(allBooks, machines, peers, today, { ordered: false })

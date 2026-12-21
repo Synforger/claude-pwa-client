@@ -34,17 +34,18 @@ import { useMachineHeadings } from './MachineHeading.jsx'
 import SortMenu from './SortMenu.jsx'
 import { PROPOSALS } from './sortData.js'
 import { useSort } from './sortState.js'
-import { TURN_COLUMN_WIDTH, columnsFromPx } from './table/tableWidth.js'
+import { TURN_COLUMN_WIDTH, columnsSwitchPx } from './table/tableWidth.js'
 import { useBoard } from './useBoard.js'
 import { useDisplay } from './displayState.js'
 import { useDisplayMenu } from './useDisplayMenu.js'
 import { splitTurn } from './turnSplit.js'
 import { useSplitScope } from './useSplitScope.js'
+import ViewBand from './table/ViewBand.jsx'
 import TurnFace from './turn/TurnFace.jsx'
 import TurnTable from './turn/TurnTable.jsx'
 import { ANSWERED_ROW, DO_ROW, NEWS_ROW, QUESTION_ROW } from './turn/turnRows.js'
 import { placesResolverOf } from './turn/turnPlaces.js'
-import { shownTurnColumns } from './turn/turnShape.js'
+import { SCREEN_TURN, TURN_KIND, shownTurnColumns } from './turn/turnShape.js'
 import { useDefaultTurnPreset } from './turn/useTurnPresets.js'
 import WatchView from './WatchView.jsx'
 import { DO, QUESTION, entryKey, kindOf, newsKey } from './yourTurnData.js'
@@ -103,10 +104,11 @@ function TurnPane() {
   // the columns after the title: the face's choice for the rows that wait, and the ones no heading is over for the rows answered and the looks
   const waitingColumns = useMemo(() => shownTurnColumns({ columns: display.turnColumns, groups: display.turnGroup }), [display.turnColumns, display.turnGroup])
   const plainColumns = useMemo(() => shownTurnColumns({ columns: display.turnColumns, groups: [] }), [display.turnColumns])
-  // the table is laid in columns when the pane has the room for them (at the zoom the pane is drawn at), else each row is a card
-  const wideFor = (columns) => columnsFromPx(columns, TURN_COLUMN_WIDTH) * Math.max(zoom, 1)
-  const tableWide = useIsWide(paneRef, wideFor(waitingColumns))
-  const plainWide = useIsWide(paneRef, wideFor(plainColumns))
+  // the table is laid in columns when the pane has the room for the columns it starts with (at the zoom the pane is drawn at: drawn smaller the same pane holds a wider row), else each row is a card
+  const startWaiting = useMemo(() => shownTurnColumns({ columns: null, groups: display.turnGroup }), [display.turnGroup])
+  const startPlain = useMemo(() => shownTurnColumns({ columns: null, groups: [] }), [])
+  const tableWide = useIsWide(paneRef, columnsSwitchPx(waitingColumns, startWaiting, TURN_COLUMN_WIDTH, zoom))
+  const plainWide = useIsWide(paneRef, columnsSwitchPx(plainColumns, startPlain, TURN_COLUMN_WIDTH, zoom))
   const renderRow = useCallback((turnRow) => {
     const Row = ROW_OF[turnRow.turnKind]
     const waiting = turnRow.turnKind === QUESTION_ROW || turnRow.turnKind === DO_ROW
@@ -144,7 +146,8 @@ function TurnPane() {
             <DisplayButton t={t} open={menu.open} onToggle={menu.toggle} buttonRef={menu.buttonRef} testId="deck-turn-display" />
           </div>
         )}
-        {(view === TURN_QUESTIONS || view === TURN_DOS) && menu.open && <TurnFace t={t} faceRef={menu.faceRef} />}
+        {(view === TURN_QUESTIONS || view === TURN_DOS) && <ViewBand t={t} kind={TURN_KIND} screen={SCREEN_TURN} onShow={menu.show} />}
+        {(view === TURN_QUESTIONS || view === TURN_DOS) && menu.open && <TurnFace t={t} faceRef={menu.faceRef} part={menu.part} />}
         <SplitBar t={t} testId="deck-turn-split" />
         {readFailure && (
           <div className="deck-read-failure" role="alert" data-testid="deck-read-failure">

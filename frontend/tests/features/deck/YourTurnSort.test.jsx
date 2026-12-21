@@ -4,7 +4,7 @@
 // face of the table (or by pressing the name of a column), and the proposals by who has waited longest at first (a bundle a tab must mend last), by the day they were made or by the count of their entries, under the tier, chosen in the
 // menu on the bar. The face and the menu write the choice, the screen reads it.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { render, cleanup, fireEvent, screen, act } from '@testing-library/react'
+import { render, cleanup, fireEvent, screen, act, waitFor } from '@testing-library/react'
 
 const api = vi.hoisted(() => ({
   fetchYourTurn: vi.fn(), postAnswer: vi.fn(), postConfirm: vi.fn(), postOpenTab: vi.fn(), postOpenRowConversation: vi.fn(), postDecideProposal: vi.fn(), postConfirmEntry: vi.fn(), postOpenProposalConversation: vi.fn(), postWithdrawProposal: vi.fn(),
@@ -110,6 +110,20 @@ describe('the questions', () => {
     expect(idsOfRows()).toEqual([19, 23, 13])
     expect(getDisplay().turnSort).toEqual([{ column: 'waiting', direction: 'asc' }])
     expect(getDisplay().turnGroup).toEqual([])
+  })
+
+  it('say the headings, the order and the default preset in a band, and a press on a tag opens the face at its part', async () => {
+    await showQuestions()
+    expect(screen.getByTestId('deck-view-tag-group').textContent).toBe('Group: Due day (bands)')
+    expect(screen.getByTestId('deck-view-tag-sort').textContent).toBe('Order: Due day (⚑ deadline first) ↑')
+    expect(screen.getByTestId('deck-view-tag-presets').textContent).toBe('Default: none')
+    expect(screen.queryByTestId('deck-turn-face')).toBeNull()
+    press('deck-view-tag-sort')
+    const face = screen.getByTestId('deck-turn-face')
+    await waitFor(() => expect(face.querySelector('[data-part="sort"]').className).toContain('deck-display-part-called'))
+    act(() => chooseDisplay({ turnGroup: ['state', 'milestone'], turnSort: [{ column: 'waiting', direction: 'desc' }] }))
+    expect(screen.getByTestId('deck-view-tag-group').textContent).toBe('Group: State › Milestone')
+    expect(screen.getByTestId('deck-view-tag-sort').textContent).toBe('Order: Time waiting ↓')
   })
 
   it('are put in order by a press on the name of a column, and turned round by a second press', async () => {

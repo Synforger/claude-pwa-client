@@ -5,7 +5,13 @@
 .deck-table-book-name { margin: 0; font-size: 20px; }
 .deck-table-note { font-size: 12px; color: var(--dim, #8a8f98); }
 
-.deck-table { display: flex; flex-direction: column; margin-top: 6px; overflow: hidden; background: var(--surface, #202024); border: 1px solid var(--border, #333); border-radius: 8px; font-size: 13px; }
+/* The frame of a table: it holds the border and the round corners and sends sideways what the columns need beyond its width, while the mark and the title of each row stay at its left. */
+.deck-table-frame { margin-top: 6px; overflow-x: auto; background: var(--surface, #202024); border: 1px solid var(--border, #333); border-radius: 8px; }
+.deck-table { display: flex; flex-direction: column; font-size: 13px; }
+.deck-table:not(.deck-table-narrow) { min-width: var(--deck-table-min, 0); }
+.deck-table:not(.deck-table-narrow) .deck-table-row > :first-child, .deck-table:not(.deck-table-narrow) .deck-table-head > :first-child { position: sticky; left: 16px; z-index: 1; background: var(--surface, #202024); }
+.deck-table:not(.deck-table-narrow) .deck-table-row > .deck-table-name, .deck-table:not(.deck-table-narrow) .deck-table-head > :nth-child(2) { position: sticky; left: 52px; z-index: 1; background: var(--surface, #202024); }
+.deck-table:not(.deck-table-narrow) .deck-table-head > :first-child, .deck-table:not(.deck-table-narrow) .deck-table-head > :nth-child(2) { background: #1c1c20; }
 .deck-table-head, .deck-table-row { display: grid; grid-template-columns: var(--deck-table-template); align-items: start; gap: 4px 12px; padding: 8px 12px; }
 .deck-table-head { align-items: center; font-size: 11px; color: var(--dim, #8a8f98); background: #1c1c20; border-bottom: 1px solid var(--border, #333); }
 .deck-table-heading { padding: 0; font: inherit; color: inherit; text-align: left; background: none; border: 0; }

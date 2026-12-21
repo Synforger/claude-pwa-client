@@ -87,6 +87,14 @@ a.deck-turn-link { text-decoration: none; }
 .deck-do-actions { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-width: 0; }
 .deck-do-actions:empty { display: none; }
 .deck-do-actions .deck-proposal-note-input { flex: 1 1 160px; width: auto; max-width: 320px; }
+
+/* A question: the same line of actions under the cells ("Talk ›", the button that decides by the recommendation, the one line that writes the tab), and the recommendation in one line under the title. */
+.deck-turn-actions .deck-row-send-form { flex: 1 1 200px; min-width: 0; max-width: 420px; }
+.deck-turn-actions .deck-row-send-form input { flex: 1 1 auto; min-width: 0; }
+.deck-turn-actions .deck-row-send-note { flex: 1 1 100%; margin: 0; font-size: 12px; }
+.deck-turn-recommend { color: var(--text); }
+.deck-turn-recommend-button { display: block; max-width: 100%; padding: 0; font: inherit; color: inherit; text-align: left; background: none; border: 0; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deck-turn-recommend-open .deck-turn-recommend-button { overflow: visible; text-overflow: clip; white-space: normal; }
 .deck-turn-moved, .deck-turn-dos { color: var(--text); }
 
 /* The zoom (ZoomPane.jsx): the bar of the heading stays as it is, with the buttons at its right (it wraps, so a narrow bar is two lines: the heading, "?" and the buttons, then the switch); what is under it is the zoomed part. */

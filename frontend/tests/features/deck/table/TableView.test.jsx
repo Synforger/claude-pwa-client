@@ -9,7 +9,8 @@ import { render, cleanup, fireEvent, screen, act, waitFor, within } from '@testi
 const api = vi.hoisted(() => ({ fetchItems: vi.fn(), fetchOutlook: vi.fn(), postReorder: vi.fn(), postState: vi.fn(), patchItem: vi.fn() }))
 vi.mock('../../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
 const wide = vi.hoisted(() => ({ value: true }))
-vi.mock('../../../../src/_common/useIsWide.js', () => ({ useIsWide: () => wide.value }))
+const asked = vi.hoisted(() => ({ widths: [] }))
+vi.mock('../../../../src/_common/useIsWide.js', () => ({ useIsWide: (_ref, minWidth) => { asked.widths.push(minWidth); return wide.value } }))
 
 import { resetBoard } from '../../../../src/features/deck/boardState.js'
 import { resetDeck } from '../../../../src/features/deck/deckState.js'
@@ -20,6 +21,8 @@ import { closePage, getSnapshot as getPage } from '../../../../src/features/deck
 import { closeSheet, getSnapshot as getSheet } from '../../../../src/features/deck/sheetState.js'
 import { getSnapshot as getSplit, resetSplit } from '../../../../src/features/deck/splitState.js'
 import RowsView from '../../../../src/features/deck/table/RowsView.jsx'
+import { columnsFromPx } from '../../../../src/features/deck/table/tableWidth.js'
+import { shownColumns } from '../../../../src/features/deck/table/viewShape.js'
 import { useCurrentView } from '../../../../src/features/deck/table/useCurrentView.js'
 import { DeckApiError } from '../../../../src/features/deck/deckApi.js'
 import { ITEMS_RESPONSE, OUTLOOK_RESPONSE, PERSONAL_ITEMS, row } from '../sampleBoard.js'
@@ -473,9 +476,28 @@ describe('the zoom', () => {
     await waitFor(() => expect(kept()).toEqual({ gantt: 0.5, table: 0.8 }))
   })
 
-  it('asks for its columns by the width it has at the zoom: a table drawn smaller has the room for them in a narrower screen', async () => {
+  it('asks for the columns it starts with by the width it has at the zoom: a table drawn smaller has the room for them in a narrower screen, so a card turns into a table', async () => {
+    const start = columnsFromPx(shownColumns({ columns: null, rowKind: 'task', groups: [] }))
+    const lastAsk = () => asked.widths[asked.widths.length - 1]
     await mount()
     expect(screen.getByTestId('deck-table-pane').className).toContain('deck-zoom-body')
-    expect(screen.getByTestId('deck-table-pane').closest('[data-zoom-screen="table"]')).not.toBeNull()
+    expect(lastAsk()).toBe(start)
+    cleanup()
+    keep({ table: 0.5 })
+    await mount()
+    expect(lastAsk()).toBe(start * 0.5)
+    cleanup()
+    keep({ table: 1.25 })
+    await mount()
+    expect(lastAsk()).toBe(start * 1.25)
+  })
+
+  it('does not ask for more than the columns it starts with when more are chosen: the rest goes sideways inside the frame, in a frame that keeps the width the columns need', async () => {
+    const start = columnsFromPx(shownColumns({ columns: null, rowKind: 'task', groups: [] }))
+    await mount(undefined, { columns: ['theme', 'milestone', 'project', 'assignee', 'due', 'state', 'progress', 'estimate', 'marks'] })
+    expect(asked.widths[asked.widths.length - 1]).toBe(start)
+    const frame = screen.getByTestId('deck-table-frame')
+    expect(frame.contains(screen.getByTestId('deck-table'))).toBe(true)
+    expect(screen.getByTestId('deck-table').style.getPropertyValue('--deck-table-min')).toBe(`${columnsFromPx(['theme', 'milestone', 'project', 'assignee', 'due', 'state', 'progress', 'estimate', 'marks'])}px`)
   })
 })
