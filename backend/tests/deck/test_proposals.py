@@ -106,6 +106,15 @@ def test_a_cancel_and_a_new_parent_are_written_by_the_decision(database: DeckDat
     assert (cancelled.state, cancelled.cancel_reason) == (State.CANCELLED, "not needed")
 
 
+def test_the_overview_of_a_theme_is_put_forward_and_written_when_the_operator_decides_it(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    bundle, _ = proposal_service.propose_change(database, ALPHA, ids["goal"], {"overview": "what is under it and what it aims at"}, proposal="themes",
+                                                words=words_of("the theme has no overview"))
+    assert read_service.get_item(database, ids["goal"]).overview is None
+    proposal_service.decide(database, HUMAN, bundle.id)
+    assert read_service.get_item(database, ids["goal"]).overview == "what is under it and what it aims at"
+
+
 def test_a_change_that_cannot_be_recorded_is_refused_with_its_code(database: DeckDatabase) -> None:
     ids = build_tree(database)
 
