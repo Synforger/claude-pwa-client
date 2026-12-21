@@ -586,6 +586,7 @@
   "deck.view_column_state": "State",
   "deck.view_column_progress": "Progress",
   "deck.view_column_estimate": "Estimate and actual",
+  "deck.view_column_marks": "Marks",
   "deck.view_group": "Headings (add to stack)",
   "deck.view_group_none": "None",
   "deck.view_group_project": "PJ",

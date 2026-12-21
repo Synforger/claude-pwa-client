@@ -134,6 +134,8 @@ describe('the face of the table', () => {
     expect(screen.getByTestId('deck-view-column-task').checked).toBe(false)
     expect(screen.getByTestId('deck-view-column-theme').checked).toBe(true)
     expect(screen.getByTestId('deck-view-column-estimate').checked).toBe(false)
+    expect(screen.getByTestId('deck-view-column-marks').checked).toBe(true)
+    expect(screen.getByTestId('deck-view-column-marks').parentElement.textContent).toBe('Marks')
     pick('deck-view-group-add', 'state')
     expect(screen.getByTestId('deck-view-column-state').disabled).toBe(true)
     press('deck-view-column-estimate')
