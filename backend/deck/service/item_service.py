@@ -97,6 +97,12 @@ def update_item(database: DeckDatabase, writer: Writer, item_id: int, changes: M
         return _update(connection, now, writer, item_id, changes)
 
 
+
+def _theme_due_problems(after: Item, above: Sequence[Item]) -> list[str]:
+    """A proposal confirmed under a theme must hold a due day, as a row made there does; the rest of the span (a start under a dated row) is not asked of it."""
+    return [problem for problem in parent_date_problems(None, after, above)
+            if problem == "missing_field:due" and any(row.level is Level.GOAL and row.permanent_key is None for row in above)]
+
 def move_state(database: DeckDatabase, writer: Writer, item_id: int, to_state: State | str, *, reason: str | None = None,
                evidence: str | None = None, session_id: str | None = None, filled: Mapping[str, float] | None = None,
                due: str | None = None, at: str | None = None) -> ChangeResult:
@@ -404,7 +410,8 @@ def _move(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int
             or (confirm_problems(before, parent) if confirming else [])
             or (done_problems(after, evidence) if to_state is State.DONE and not writer.is_human else [])
             or (wait_problems(before, after) if to_state is State.WAITING and not writer.is_human else [])
-            or parent_date_problems(None if brought_back or confirming else judged, after, above)
+            or parent_date_problems(None if brought_back else judged, after, above)
+            or (_theme_due_problems(after, above) if confirming else [])
             or _cancel_problems(connection, judged, above, writer, to_state, from_outside_list)
             or _open_below_closed(connection, before, to_state))
     item_rows.replace(connection, after)
