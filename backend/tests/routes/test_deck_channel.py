@@ -31,6 +31,7 @@ def test_the_picture_gives_a_revision_for_each_declared_book_and_how_many_rows_w
 
 def test_a_write_wakes_the_screens_and_a_wake_with_no_change_sends_nothing(deck_env) -> None:
     ids = make_tree(deck_env)
+    deck_env.client.post("/deck/labels/personal", json={"tab": "ses_deck", "name": "x", "note": "the label the write puts on", "on_row": ids["project"]})
 
     async def run() -> list[dict]:
         conn = us.UnifiedConn(conn_id="deck-c")
