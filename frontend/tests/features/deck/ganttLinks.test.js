@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { foldKey } from '../../../src/features/deck/boardData.js'
 import { ganttLinks } from '../../../src/features/deck/ganttLinks.js'
 import { rangeOf } from '../../../src/features/deck/ganttRange.js'
-import { ganttRows } from '../../../src/features/deck/ganttRows.js'
+import { ganttLines } from '../../../src/features/deck/ganttLines.js'
+import { buildTable } from '../../../src/features/deck/table/tableRows.js'
 import { TODAY, row } from './sampleBoard.js'
 
 const range = rangeOf(TODAY, 'quarter')
@@ -14,21 +14,24 @@ const ITEMS = [
 ]
 const dependsOn = (id, itemId, otherId, extra = {}) => ({ id, kind: 'depends', item_id: itemId, other_id: otherId, external_db: null, ...extra })
 
-function linesOf(links, { items = ITEMS, pressed = new Map() } = {}) {
+const FLAGS = { closedMode: 'hide', showCancelled: false, showProvisional: false, showRequests: true }
+
+/** The lines of dependence of the gantt of the tasks of one book, by the hand's order (`groups` put the headings in, which count as lines). */
+function linesOf(links, { items = ITEMS, groups = [] } = {}) {
   const books = [{ name: 'personal', items, links }]
-  return ganttLinks(books, ganttRows(books, { scope: null, showDone: false, showCancelled: false, pressed }, range))
+  const table = buildTable({ books, rootId: null, rowKind: 'task', groups, sort: [{ column: 'hand', direction: 'asc' }], columns: null, scope: null, flags: FLAGS, labelSplit: true, today: TODAY })
+  return ganttLinks(books, ganttLines([{ machine: null, table }], { range, shut: new Set(), showCancelled: false, named: false }))
 }
 
 describe('the line of a dependence', () => {
-  it('carries the box each of its rows stands in, so that the gaps between boxes are part of its height', () => {
-    const items = [row(1, 'goal', null, 1, 'G1'), row(2, 'task', 1, 1, 'first', { start_planned: '2026-12-08', due: '2026-12-14' }),
-      row(3, 'goal', null, 2, 'G2'), row(4, 'task', 3, 1, 'then', { start_planned: '2026-12-15', due: '2026-12-20' })]
-    expect(linesOf([dependsOn(1, 4, 2)], { items })[0]).toMatchObject({ fromAt: 1, toAt: 3, fromGroup: 0, toGroup: 1 })
+  it('runs from the end of the row that comes first to the start of the row that waits, with the places of the rows among the lines and of the days', () => {
+    // lines: first (0), then (1), the request `inside` under it (2)
+    expect(linesOf([dependsOn(1, 3, 2)])).toEqual([{ key: 'personal:1', fromAt: 0, toAt: 1, fromDay: 9, toDay: 10, broken: false }])
   })
 
-  it('runs from the end of the row that comes first to the start of the row that waits, with the places of the rows and of the days', () => {
-    // rows: P (0), first (1), then (2), the line of the subtasks of `then` (3)
-    expect(linesOf([dependsOn(1, 3, 2)])).toEqual([{ key: 'personal:1', fromAt: 1, toAt: 2, fromGroup: 0, toGroup: 0, fromDay: 9, toDay: 10, broken: false }])
+  it('counts a heading as a line, so a row is found at its place when the rows stand under headings', () => {
+    // the heading "no label" (0), first (1), then (2), inside (3)
+    expect(linesOf([dependsOn(1, 3, 2)], { groups: ['label'] })).toMatchObject([{ fromAt: 1, toAt: 2 }])
   })
 
   it('is broken when the row that waits starts before the first is done', () => {
@@ -48,13 +51,11 @@ describe('the line of a dependence', () => {
 
   it('goes up when the row that comes first stands below the one that waits', () => {
     const [line] = linesOf([dependsOn(1, 2, 3)])
-    expect(line).toMatchObject({ fromAt: 2, toAt: 1 })
+    expect(line).toMatchObject({ fromAt: 1, toAt: 0 })
   })
 
-  it('reaches a subtask once the fold of its task is pressed open, and has no line while it is folded', () => {
-    expect(linesOf([dependsOn(1, 4, 2)])).toEqual([])
-    const open = linesOf([dependsOn(1, 4, 2)], { pressed: new Map([[foldKey(ITEMS[2]), true]]) })
-    expect(open).toMatchObject([{ fromAt: 1, toAt: 4 }])
+  it('reaches a request, which stands as a line under its task', () => {
+    expect(linesOf([dependsOn(1, 4, 2)])).toMatchObject([{ fromAt: 0, toAt: 2 }])
   })
 
   it('is none for a link that is not a dependence, for a book outside the book, and for a row with no place among the days shown', () => {

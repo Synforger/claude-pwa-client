@@ -13,6 +13,7 @@ import GanttView from '../../../src/features/deck/GanttView.jsx'
 import KanbanView from '../../../src/features/deck/KanbanView.jsx'
 import RowsView from '../../../src/features/deck/table/RowsView.jsx'
 import { useCurrentView } from '../../../src/features/deck/table/useCurrentView.js'
+import { readTableView } from '../../../src/features/deck/table/viewShape.js'
 import { applyBoardRead, resetBoard } from '../../../src/features/deck/boardState.js'
 import { DeckApiError } from '../../../src/features/deck/deckApi.js'
 import { resetDeck } from '../../../src/features/deck/deckState.js'
@@ -209,8 +210,8 @@ describe('what presses the sheet open', () => {
     expect(within(sheet()).getByTestId('deck-sheet-title').textContent).toBe('Doors for the tabs')
     act(() => closeSheet())
     view.unmount()
-    render(<><GanttView /><DeckSheet /></>)
-    const pick = (await screen.findAllByTestId('deck-gantt-pick')).find((node) => node.textContent === 'Doors for the tabs')
+    render(<><GanttView view={readTableView({})} /><DeckSheet /></>)
+    const pick = (await screen.findAllByTestId('deck-table-open')).find((node) => node.textContent === 'Doors for the tabs')
     fireEvent.click(pick)
     expect(within(sheet()).getByTestId('deck-sheet-title').textContent).toBe('Doors for the tabs')
   })

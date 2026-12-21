@@ -9,7 +9,7 @@ import { tierResolver } from '../tierId.js'
 import { groupRows, headingIds } from './groupTree.js'
 import { progressOf, shownStateOf } from './progressOf.js'
 import { KIND_COLUMNS, groupFits, shownColumns } from './viewShape.js'
-import { MILESTONE, PROJECT, THEME, isAbove, kindOf, relationsOf } from './rowRelations.js'
+import { MILESTONE, PROJECT, TASK, THEME, isAbove, kindOf, relationsOf } from './rowRelations.js'
 import { sortRows } from './tableSort.js'
 
 const OPERATOR = 'operator'
@@ -128,6 +128,7 @@ export function buildTable({ books, rootId, rowKind, groups: asked, sort, column
       proposalCount: kind === THEME ? proposalCountOf(item, { childrenOf: relations.childrenOf, matches: one.matches, flags }) : 0,
       places: { theme: relations.placesOf(item, 'theme'), milestone: relations.placesOf(item, 'milestone'), project: relations.placesOf(item, 'project') },
       below: Object.fromEntries(below.map((belowKind) => [belowKind, belowOf(one, item, belowKind)])),
+      tasks: rowKind === TASK ? [] : one.relations.belowOf(item, TASK).filter((task) => showsBy(task, flags) && one.stays(task)),
     }
   }
   const arrange = (rows) => {

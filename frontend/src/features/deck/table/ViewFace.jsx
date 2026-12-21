@@ -1,4 +1,4 @@
-// The face the "Display ▾" button opens under the bar of a page that shows rows: the four filters, for the table the kind of row, the headings, the order and the columns, how done rows show, whether requests
+// The face the "Display ▾" button opens under the bar of a page that shows rows: the four filters, for the table and the gantt the kind of row, the headings and the order (and for the table the columns), how done rows show, whether requests
 // are rows, provisional and cancelled rows, whether a PJ's tasks are cut by label, which kinds of row are open at first, the presets of the screen, and at its foot "back to the first form". What is chosen is kept
 // on the device and reaches the views (displayState.js); the presets are kept by this machine's backend (presetState.js). `part` is the part of the face a tag of the band asked for: the face goes to it.
 
@@ -9,22 +9,24 @@ import { usePartCall } from './usePartCall.js'
 import { ColumnsPart, GroupPart, RowKindPart } from './TableChoiceParts.jsx'
 import { ClosedPart, KeptPart, LabelSplitPart, OpenPart, RequestsPart, SortPart, SplitPart } from './ViewFaceParts.jsx'
 import { resetView } from './useViewPage.js'
-import { TABLE } from './viewShape.js'
+import { GANTT, TABLE } from './viewShape.js'
 
 /** @param {{ t: Function, faceRef: import('react').RefObject<HTMLElement>, kind: string, screen: string, part?: string | null }} props `kind` is the kind of view the page shows now, `screen` the screen the presets are for */
 export default function ViewFace({ t, faceRef, kind, screen, part = null }) {
   const display = useDisplay()
   const isTable = kind === TABLE
+  // the gantt draws the table's rows, so the kind of row, the headings, the order and the requests are the table's choices for it too; only the columns are the table's alone
+  const hasRows = isTable || kind === GANTT
   usePartCall(faceRef, part)
   return (
     <section className="deck-display-face deck-view-face" ref={faceRef} aria-label={t('deck.display')} data-testid="deck-display-face">
       <SplitPart t={t} />
-      {isTable && <RowKindPart display={display} t={t} />}
-      {isTable && <GroupPart display={display} t={t} />}
-      <SortPart isTable={isTable} display={display} t={t} />
+      {hasRows && <RowKindPart display={display} t={t} />}
+      {hasRows && <GroupPart display={display} t={t} />}
+      <SortPart isTable={hasRows} display={display} t={t} />
       {isTable && <ColumnsPart display={display} t={t} />}
       <ClosedPart display={display} t={t} />
-      {isTable && <RequestsPart display={display} t={t} />}
+      {hasRows && <RequestsPart display={display} t={t} />}
       <KeptPart display={display} t={t} />
       <LabelSplitPart display={display} t={t} />
       <OpenPart t={t} />

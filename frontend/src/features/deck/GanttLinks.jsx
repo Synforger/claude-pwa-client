@@ -21,16 +21,16 @@ function useWidth(ref, fallback) {
   return measured || fallback
 }
 
-export default function GanttLinks({ links, rowCount, groupCount, rowHeight, gapHeight, dayCount, dayPx }) {
+export default function GanttLinks({ links, rowCount, rowHeight, dayCount, dayPx }) {
   const ref = useRef(null)
   const width = useWidth(ref, dayCount * dayPx)
-  const size = { dayWidth: width / dayCount, rowHeight, gapHeight }
+  const size = { dayWidth: width / dayCount, rowHeight }
   // The layer stands even with no line, so its width is measured from the first and a line that comes later (a fold opened, a width
   // picked) is drawn at the width on the screen.
   return (
     <div ref={ref} className="deck-gantt-links" aria-hidden="true" data-testid="deck-gantt-links">
       {links.length > 0 && (
-        <svg width={width} height={rowCount * rowHeight + Math.max(0, groupCount - 1) * gapHeight}>
+        <svg width={width} height={rowCount * rowHeight}>
           {links.map((link) => {
             const { points, head, badge } = linkRoute(link, size)
             return (

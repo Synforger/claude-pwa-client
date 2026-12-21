@@ -73,7 +73,7 @@ const shown = {
   // the books the rows of the table are of, each once, in the order of the rows (the table does not name them: a book is not a division the operator reads)
   books: () => [...new Set(screen.queryAllByTestId('deck-table-row').map((node) => node.dataset.book))],
   kanban: () => screen.queryAllByTestId('deck-kanban-title').map((node) => node.textContent),
-  gantt: () => screen.queryAllByTestId('deck-gantt-row').filter((node) => node.getAttribute('data-kind') === 'task').map((node) => node.querySelector('.deck-gantt-title-text').textContent),
+  gantt: () => screen.queryAllByTestId('deck-gantt-row').filter((node) => node.getAttribute('data-kind') === 'task').map((node) => node.querySelector('.deck-table-title-button').textContent),
 }
 
 // The four choices stand in the face of the "Display ▾" button of the task seat, which is opened here; the seat is put on the table, which the rows below are read from.

@@ -53,15 +53,3 @@ describe('the path of a line of dependence', () => {
     expect(points[3][0]).toBe(400 - HEAD_LENGTH_PX)
   })
 })
-
-describe('the gap between two boxes of rows', () => {
-  it('lowers a row by the gap of each box above its own, so a line into a row of the next box ends in that row', () => {
-    const { points } = linkRoute(link({ fromAt: 1, toAt: 3, fromGroup: 0, toGroup: 1 }), { ...SIZE, gapHeight: 12 })
-    expect(points.map(([, y]) => y)).toEqual([42, 42, 110, 110])
-  })
-
-  it('is none when the size names none or the link carries no box, as before', () => {
-    expect(linkRoute(link({ fromGroup: 1, toGroup: 2 }), SIZE).points).toEqual(linkRoute(link(), SIZE).points)
-    expect(linkRoute(link(), { ...SIZE, gapHeight: 12 }).points).toEqual(linkRoute(link(), SIZE).points)
-  })
-})

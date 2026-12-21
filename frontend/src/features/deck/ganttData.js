@@ -1,17 +1,17 @@
-// What the gantt draws: the days of the chosen width, the rows of the tree (the list's, with its folds) with a bar each, in boxes (one for each goal), and the lines of
-// dependence between them. The parts are in ganttRange.js, ganttBar.js, ganttRows.js and ganttLinks.js. No screen, no request.
+// What the gantt draws: the days of the chosen width, the lines of the tables the page draws (a heading, a row with its bar, a folded line) in the order and under the headings the face chose, and the lines of
+// dependence between the rows. The parts are in ganttRange.js, ganttBar.js, ganttLines.js and ganttLinks.js. No screen, no request.
 
+import { ganttLines } from './ganttLines.js'
 import { ganttLinks } from './ganttLinks.js'
-import { ganttRows } from './ganttRows.js'
 import { rangeOf } from './ganttRange.js'
 
 /**
- * @param {import('./boardData.js').Book[]} books
- * @param {{ scope: import('./tierId.js').Tier | null, showDone: boolean, showCancelled: boolean, showProvisional?: boolean, pressed: Map<string, boolean>, openLevels?: Record<string, boolean>, labelSplit?: boolean, today: string, width: string }} view
- * @returns {{ range: ReturnType<typeof rangeOf>, rows: import('./ganttRows.js').GanttRow[], links: import('./ganttLinks.js').GanttLink[], groupCount: number }}
+ * @param {{ machine: string | null, books: import('./boardData.js').Book[], table: object }[]} sections the tables of the page (`table/useTablePage.js`)
+ * @param {{ shut: Set<string>, showCancelled: boolean, named: boolean, today: string, width: string }} view
+ * @returns {{ range: ReturnType<typeof rangeOf>, lines: import('./ganttLines.js').GanttLine[], links: import('./ganttLinks.js').GanttLink[] }}
  */
-export function ganttChart(books, { scope, showDone, showCancelled, showProvisional = false, labelSplit = true, pressed, openLevels, today, width }) {
+export function ganttChart(sections, { shut, showCancelled, named, today, width }) {
   const range = rangeOf(today, width)
-  const rows = ganttRows(books, { scope, showDone, showCancelled, showProvisional, labelSplit, pressed, openLevels }, range)
-  return { range, rows, links: ganttLinks(books, rows), groupCount: rows.length > 0 ? rows[rows.length - 1].group + 1 : 0 }
+  const lines = ganttLines(sections, { range, shut, showCancelled, named })
+  return { range, lines, links: ganttLinks(sections.flatMap(({ books }) => books), lines) }
 }

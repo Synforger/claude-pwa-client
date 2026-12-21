@@ -1,8 +1,7 @@
-/* The gantt: a title column that stays at the left and, beside it, a track whose columns are the days of the width chosen. Every row is one
-   height (`--gantt-row`). A bar, a dot, an arrow and a deadline's flag line are items of the track's grid placed by days (`--from`, `--span`,
-   `--at`, as counts of days), and today's line is the track's own background. The lines of dependence are drawn in pixels in one layer over the
-   rows (GanttLinks.jsx), which has the width of the track and the height of the rows. A narrow view (the list's own width) narrows the title column and the
-   days scroll inside the chart. The colours of the levels are those of `.deck-list` (Board.css), which the view takes as its own class. */
+/* The gantt: a title column that stands at the left on every screen and, beside it, a track whose columns are the days of the width chosen. The title column is the table's own parts (the mark, the level tag, the title and the
+   headings of the face); it is narrower on a narrow screen and cuts a long title to "…", and it does not follow the days when they scroll. Every line (a heading, a row) is one height (`--gantt-row`). A bar, a dot, an arrow and
+   a deadline's flag line are items of the track's grid placed by days (`--from`, `--span`, `--at`, as counts of days), and today's line is the track's own background. The lines of dependence are drawn in pixels in one
+   layer over the rows (GanttLinks.jsx), which has the width of the track and the height of the lines. The colours of the levels are those of `.deck-list` (Board.css), which the view takes as its own class. */
 .deck-gantt-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 10px; }
 /* The five widths wrap inside the head when the words are wider than the screen (a font wider than the one the buttons were measured in), and never stand out of it. */
 .deck-gantt-width { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
@@ -41,77 +40,45 @@
   min-width: calc(var(--gantt-title) + var(--gantt-days) * var(--gantt-day));
 }
 @container (max-width: 680px) {
-  .deck-gantt-chart { --gantt-title: max(44px, calc(224px * var(--deck-zoom, 1))); }
-  .deck-gantt-guide { width: 8px; }
+  .deck-gantt-chart { --gantt-title: max(44px, calc(160px * var(--deck-zoom, 1))); }
 }
-/* A narrow view with no title column (GanttView.jsx; the operator's "show the table" brings the column back): the days take the whole width and each row's title stands
-   in them, beside its bar. */
-.deck-gantt-chart.deck-gantt-chart-inline { --gantt-title: 0px; }
-.deck-gantt-chart-inline .deck-gantt-axis, .deck-gantt-chart-inline .deck-gantt-row { grid-template-columns: minmax(0, 1fr); }
-.deck-gantt-axis, .deck-gantt-row, .deck-gantt-gap { display: grid; grid-template-columns: var(--gantt-title) minmax(0, 1fr); }
-.deck-gantt-chart-inline .deck-gantt-gap { grid-template-columns: minmax(0, 1fr); }
-/* The rows of a goal (and the milestones) stand in a box of their own, as high as its rows (the outline is drawn inside the box, so that it adds no height the lines of dependence
-   would have to know of); between two boxes stands a gap of `--gantt-gap`, which carries today's line on, as a row's track does. `overflow: clip` keeps the round corners. */
-.deck-gantt-box { border-radius: 8px; outline: 1px solid var(--border, #333); outline-offset: -1px; overflow: clip; }
-.deck-gantt-gap { height: var(--gantt-gap); background: var(--bg2, #16171a); }
-.deck-gantt-gap .deck-gantt-track { background-color: var(--bg2, #16171a); }
+.deck-gantt-axis, .deck-gantt-row { display: grid; grid-template-columns: var(--gantt-title) minmax(0, 1fr); }
 .deck-gantt-note { margin: 0; font-size: 12px; }
 .deck-gantt-row { height: var(--gantt-row); box-sizing: border-box; border-top: 1px solid var(--border, #333); background: var(--surface, #202024); }
 .deck-gantt-row-goal { background: #2a2617; }
 .deck-gantt-row-project { background: var(--bg3, #26282d); }
-/* A goal holds no tier of its own, so it is always the way when the view is narrowed: its row stays as it is, as the list's band does. */
-.deck-gantt-row-goal.deck-list-way { opacity: 1; }
+/* A heading of the face, the name of a machine and the folded line of a row that stands in two places are lines of one row's height, in the colour of the table's headings. */
+.deck-gantt-row-heading, .deck-gantt-row-machine, .deck-gantt-row-folded { background: #1c1c20; }
+.deck-gantt-row-milestone { background: #2a1a22; }
 
+/* The title cell is the table's parts in a line: the mark of the state, the level tag and the title, which is cut to "…" where the column ends. A tag and what is next to it stand a `--deck-tag-gap` apart, as on every screen. */
 .deck-gantt-title {
-  display: flex; align-items: center; gap: 4px; min-width: 0; box-sizing: border-box; padding: 0 8px 0 0;
-  font-size: max(6px, calc(12px * var(--deck-zoom, 1))); white-space: nowrap; overflow: hidden;
+  display: flex; align-items: center; gap: var(--deck-tag-gap); min-width: 0; box-sizing: border-box; padding: 0 8px; overflow: hidden;
+  font-size: max(6px, calc(12px * var(--deck-zoom, 1))); white-space: nowrap;
 }
-/* The lines at the left, one for each level down to the row's own, in that level's colour as the list's rows have theirs. */
-.deck-gantt-guide { flex: none; align-self: stretch; width: max(3px, calc(12px * var(--deck-zoom, 1))); box-sizing: border-box; border-left: 3px solid var(--deck-level-task); }
-.deck-gantt-guide-goal { border-left-color: var(--deck-level-goal); }
-.deck-gantt-guide-project { border-left-color: var(--deck-level-project); }
-.deck-gantt-guide-task { border-left-color: var(--deck-level-task); }
-.deck-gantt-guide-subtask { border-left-color: var(--deck-level-subtask); }
-.deck-gantt-guide-milestone { border-left-color: var(--deck-level-milestone); }
-.deck-gantt-guide-label { border-left-color: var(--accent); }
-.deck-gantt-fold { width: auto; padding: 0 2px; color: var(--dim, #8a8f98); }
-.deck-gantt-title .deck-list-fold { flex: none; height: auto; }
-.deck-gantt-title .deck-list-fold-none { width: 14px; }
-.deck-gantt-title-text {
-  min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: 0; font: inherit; color: inherit; text-align: left; white-space: nowrap;
-  background: none; border: 0; cursor: pointer;
-}
-.deck-gantt-title-text:hover { text-decoration: underline; text-underline-offset: 3px; }
-/* On a narrow view the title column is 224 px (above) and a title that does not fit on a line goes on to a second (the row is as high as two lines of this size),
-   so that the titles of rows that begin alike ("depends: B", "depends: C") can be told from each other. */
-@container (max-width: 680px) {
-  .deck-gantt-title-text {
-    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; font-size: max(6px, calc(11px * var(--deck-zoom, 1))); line-height: max(7px, calc(13px * var(--deck-zoom, 1)));
-  }
-}
-.deck-gantt-row-goal .deck-gantt-title-text, .deck-gantt-row-project .deck-gantt-title-text, .deck-gantt-row-milestone .deck-gantt-title-text { font-weight: 700; }
-/* The projects tied to a milestone follow its title, cut where they do not fit. */
-.deck-gantt-milestone-projects { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--dim, #8a8f98); font-size: 10px; }
-.deck-gantt-title .deck-tag-milestone { flex: 0 20 auto; min-width: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* The title keeps its room over the tag of a milestone it works toward: the tag is what gives way, so that a project is always named. */
-.deck-gantt-title-text { flex: 0 1 auto; }
-.deck-gantt-row-task .deck-gantt-title-text { font-weight: 600; }
-/* A band of one label under a project: the label's name in the accent colour with how many tasks it holds; a folded line under another label is faint, with where else the task stands. */
-.deck-gantt-row-label { background: var(--bg3, #26282d); }
-.deck-gantt-label-name { flex: none; font-weight: 600; color: var(--accent); }
-.deck-gantt-label-name.dim { color: var(--dim, #8a8f98); font-weight: 400; }
-.deck-gantt-row-folded .deck-gantt-title { opacity: .75; }
-.deck-gantt-folded-note { flex: none; font-size: 10px; }
-.deck-gantt-row-subs .deck-gantt-title { color: #9aa0a8; }
-.deck-gantt-title .deck-you { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.deck-gantt-state { flex: none; min-width: 12px; text-align: center; color: var(--dim, #8a8f98); font-size: 10px; }
-/* A provisional row's mark is a dashed box, as the list's box for it is. */
-.deck-gantt-state[data-state="provisional"] { padding: 0 2px; box-sizing: border-box; border: 1px dashed var(--dim, #8a8f98); border-radius: 3px; }
+.deck-gantt-title .deck-table-mark { flex: none; min-width: 12px; text-align: center; font-size: 10px; line-height: 1; }
+.deck-gantt-title .deck-level { flex: none; }
+.deck-gantt-title .deck-table-title-line { flex: 0 1 auto; flex-wrap: nowrap; min-width: 0; margin: 0; overflow: hidden; align-items: center; }
+.deck-gantt-title .deck-table-title-button { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.deck-gantt-row-goal .deck-table-title-button, .deck-gantt-row-project .deck-table-title-button, .deck-gantt-row-milestone .deck-table-title-button { font-weight: 700; }
+.deck-gantt-row-request .deck-gantt-title { padding-left: 20px; }
+.deck-gantt-row-request .deck-table-title-button { font-weight: 400; }
+/* A heading is the table's heading in the title column: one line, its facts and its late tasks left out (the column has no room for them), its title cut to "…". */
+.deck-gantt-title > .deck-table-group { flex: 1 1 auto; flex-wrap: nowrap; min-width: 0; height: 100%; box-sizing: border-box; padding: 0 0 0 calc(var(--deck-table-depth, 0) * 10px); gap: var(--deck-tag-gap); overflow: hidden; background: none; border-top: 0; border-left: 0; font-size: inherit; }
+.deck-gantt-title .deck-table-group-title { display: flex; align-items: center; gap: var(--deck-tag-gap); min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.deck-gantt-title .deck-table-group-facts, .deck-gantt-title .deck-table-group-late { display: none; }
+.deck-gantt-title .deck-table-fold { flex: none; }
+.deck-gantt-title .deck-table-group-count { flex: none; }
+.deck-gantt-title .deck-table-folded { display: flex; align-items: center; gap: var(--deck-tag-gap); min-width: 0; padding: 0; overflow: hidden; white-space: nowrap; }
+.deck-gantt-title .deck-table-folded .deck-table-title-button { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.deck-gantt-title .deck-table-other { flex: none; }
+.deck-gantt-title .deck-machine-heading { margin: 0; font-size: inherit; overflow: hidden; text-overflow: ellipsis; }
+.deck-gantt-row[data-state="done"] .deck-table-title-button, .deck-gantt-row[data-state="cancelled"] .deck-table-title-button { color: var(--dim, #8a8f98); }
 
+.deck-gantt-level-heading { --gantt-ink: #9aa0a8; }
 .deck-gantt-level-goal { --gantt-ink: var(--deck-level-goal); }
 .deck-gantt-level-project { --gantt-ink: var(--deck-level-project); }
-.deck-gantt-level-label { --gantt-ink: var(--accent); }
-.deck-gantt-level-task, .deck-gantt-level-subs { --gantt-ink: var(--deck-level-task); }
+.deck-gantt-level-task { --gantt-ink: var(--deck-level-task); }
 .deck-gantt-level-subtask { --gantt-ink: var(--deck-level-subtask); }
 .deck-gantt-level-milestone { --gantt-ink: var(--deck-level-milestone); }
 
@@ -169,7 +136,7 @@
 }
 .deck-gantt-tag-after { grid-column: calc(var(--at) + 2) / -1; justify-self: start; margin-left: 6px; }
 .deck-gantt-tag-before { grid-column: 1 / calc(var(--at) + 1); justify-self: end; margin-right: 6px; }
-.deck-gantt-tag-none { grid-column: 1 / -1; justify-self: start; margin-left: calc(var(--gantt-title) + 6px); max-width: calc(100% - var(--gantt-title) - 12px); }
+.deck-gantt-tag-none { grid-column: 1 / -1; justify-self: start; margin-left: 6px; max-width: calc(100% - 12px); }
 /* The flag line of a deadline: a line as tall as the row at the middle of the day, the flag at its top. */
 .deck-gantt-deadline {
   grid-row: 1; grid-column: calc(var(--at) + 1) / span 1; justify-self: center; align-self: stretch; width: 0;
@@ -188,30 +155,6 @@
 .deck-gantt-link-badge circle { fill: #f4f6f8; stroke: #202024; stroke-width: 1; }
 .deck-gantt-link-badge text { fill: #202024; font-size: 10px; font-weight: 800; }
 
-/* The title beside a bar (a narrow view with no title column). The holder is as wide as the days of the row and has no ground of its own; in it a space puts the label (the
-   title and its tag) by its bar: `lead` is the columns up to the bar's last day (`--at`) and the margin `--gap` for a label after the bar, up to the bar's first day for a
-   label on the bar; `fill` and `tail` are the rest and the columns from the bar's first day for a label before it. The label is as long as its words (a title is cut at 12em)
-   and gives way where the room is short; ganttInline.js sets it on a side only where the room is enough for it, at the zoom (`--deck-zoom` scales its words and the columns, below). It is held at the left edge of what is seen when the days are moved
-   past its place, and a label before its bar at the right edge too, so that a title is read whatever the days show (it stands on a ground of the row's colour, as it may
-   be held over a bar). Percentages are of the holder, which is the width of the track. What does not fit the label is cut at its box, so that the holder never makes the days wider. */
-.deck-gantt-inline { --gap: 6px; grid-row: 1; grid-column: 1 / -1; display: flex; align-items: center; min-width: 0; font-size: max(6px, calc(12px * var(--deck-zoom, 1))); white-space: nowrap; pointer-events: none; }
-.deck-gantt-inline-edge-before, .deck-gantt-inline-edge-after { --gap: 16px; }
-.deck-gantt-inline-lead { flex: none; width: calc((var(--at) + 1) / var(--gantt-days) * 100% + var(--gap)); }
-.deck-gantt-inline-over > .deck-gantt-inline-lead { width: calc(var(--at) / var(--gantt-days) * 100%); }
-.deck-gantt-inline-fill { flex: 1 1 0; min-width: 0; }
-.deck-gantt-inline-tail { flex: none; width: calc((var(--gantt-days) - var(--at)) / var(--gantt-days) * 100% + var(--gap)); }
-.deck-gantt-inline-label {
-  flex: 0 1 auto; display: flex; align-items: center; gap: 6px; min-width: 0; box-sizing: border-box;
-  padding: calc(1px * var(--deck-zoom, 1)) 4px; border-radius: 6px; background: var(--surface, #202024); pointer-events: auto; overflow: hidden;
-}
-.deck-gantt-row-goal .deck-gantt-inline-label { background: #2a2617; }
-.deck-gantt-row-project .deck-gantt-inline-label { background: var(--bg3, #26282d); }
-.deck-gantt-title.deck-gantt-title-inline { flex: 0 1 auto; padding: 0; overflow: visible; }
-.deck-gantt-inline .deck-gantt-title-text {
-  display: block; max-width: 12em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: max(6px, calc(12px * var(--deck-zoom, 1))); line-height: normal; -webkit-line-clamp: unset;
-}
-.deck-gantt-inline .deck-gantt-tag { position: static; grid-column: auto; flex: 0 1 auto; margin: 0; max-width: none; }
-
 /* The zoom (`useZoom.js` writes `--deck-zoom` and `data-zoom-detail` on the view): the sizes above are the ones of zoom 1 times it, with a floor under each so that a mark is never
    lost; the row's height is the one number the JS draws the links' lines from too (`--gantt-row`, GanttChart.jsx). A title is cut where it does not fit, to "…" at the least, and
    a press on it opens the row's sheet as at any zoom. Where the words are too small for the eye ("dots") the dates over the days, the tags and the arrows are left out: the bars,
@@ -220,9 +163,7 @@
 .deck-gantt[data-zoom-detail="dots"] .deck-gantt-tag,
 .deck-gantt[data-zoom-detail="dots"] .deck-gantt-edge,
 .deck-gantt[data-zoom-detail="dots"] .deck-gantt-cut { display: none; }
-.deck-gantt[data-zoom-detail="dots"] .deck-gantt-title .deck-gantt-state,
-.deck-gantt[data-zoom-detail="dots"] .deck-gantt-title .deck-you { display: none; }
-.deck-gantt[data-zoom-detail="compact"] .deck-gantt-title .deck-you { display: none; }
+.deck-gantt[data-zoom-detail="dots"] .deck-gantt-title .deck-table-mark { display: none; }
 /* The name tag of a level in a row's title is drawn at the zoom as well, so that it stays inside its row. */
 .deck-gantt-title .deck-level { font-size: max(5px, calc(10px * var(--deck-zoom, 1))); padding: 0 max(2px, calc(6px * var(--deck-zoom, 1))); line-height: 1.3; }
 /* The estimate is drawn hatched, so that it reads as unsure at a glance whatever the colour of its level. */

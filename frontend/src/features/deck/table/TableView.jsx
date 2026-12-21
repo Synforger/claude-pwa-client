@@ -10,8 +10,7 @@ import { useIsWide } from '../../../_common/useIsWide.js'
 import { orderAfterDrag, siblingIds } from '../boardData.js'
 import { machineLabel } from '../agentNames.js'
 import { reorderRows } from '../boardReader.js'
-import { bookFacts } from '../listStats.js'
-import MachineHeading, { groupByMachine, useMachineHeadings } from '../MachineHeading.jsx'
+import MachineHeading from '../MachineHeading.jsx'
 import PeerDownNote from '../PeerDownNote.jsx'
 import { chooseDisplay } from '../displayState.js'
 import RowWriteDialog from '../RowWriteDialog.jsx'
@@ -21,25 +20,17 @@ import ZoomBody from '../ZoomBody.jsx'
 import ZoomControl from '../ZoomControl.jsx'
 import ZoomPane from '../ZoomPane.jsx'
 import { useZoomPane } from '../ZoomContext.js'
-import { flatBooks, machineNames, shownBooks } from '../splitScope.js'
-import { hasSeveralAgents } from '../tierId.js'
-import { useBoard } from '../useBoard.js'
-import { useTaskRows } from '../useTaskRows.js'
 import TableBody from './TableBody.jsx'
 import { TableContext } from './TableContext.js'
 import TableHead from './TableHead.jsx'
 import { readParentKey } from './dragParent.js'
-import { buildTable } from './tableRows.js'
+import { readsOf } from './readsOf.js'
 import { useHeadingFolds } from './useHeadingFolds.js'
+import { useTablePage } from './useTablePage.js'
 import { effectiveSort, pressHeading, sortableColumns } from './tableSort.js'
 import { columnsFromPx, columnsSwitchPx, templateOf } from './tableWidth.js'
 import { EVERY_BOOK, HAND } from './viewShape.js'
 import './Table.css'
-
-/** What each book gives its rows: the lookups of the book, its late tasks and the child tabs at work, and the writes (none for a book of another machine, whose rows are only read). */
-function readsOf(books, ask) {
-  return new Map(books.map((book) => [book.name, { facts: bookFacts(book), obstacles: book.obstacles, workingChildren: book.working_children, ask: book.machine ? undefined : ask }]))
-}
 
 /** One machine's rows as one table: the rows of its books, under the headings the face chose. `readOnly` is a table of another machine's rows. */
 function RowsTable({ books, table, readOnly, view, today, withAgent, wide, onProblem, onRefused, t }) {
@@ -119,34 +110,8 @@ function TablePane({ page, view, widthRef }) {
   // The cells stand in columns from the width a row has after the zoom (`columnsSwitchPx`): drawn smaller the same frame holds a wider row, so a card turns into a table at a zoom. What the columns need beyond the
   // frame goes sideways inside it, the title staying at the left.
   const wide = useIsWide(widthRef, columnsSwitchPx(zoom))
-  const { loaded, today, books: allBooks, machines, peers, readFailure, reload } = useBoard()
+  const { loaded, today, peers, readFailure, reload, withAgent, headings, tables, hasRows, hasShown } = useTablePage(page, view)
   const [problem, setProblem] = useState(null)
-  const { books: ownBooks, machines: theirMachines, scope: tier } = useTaskRows(allBooks, machines, peers, today, { ordered: false })
-  const withAgent = useMemo(() => hasSeveralAgents(flatBooks({ books: allBooks, machines })), [allBooks, machines])
-  const headings = useMachineHeadings(machineNames(peers))
-  // the books the page draws, this machine's first and then the other machines' (a book of another machine stands as `<machine>/<book>`, so no two books share a name)
-  const books = useMemo(() => {
-    const own = page.book === null ? ownBooks : ownBooks.filter((book) => book.name === page.book)
-    // the rows of a row's page are this machine's (the numbers of another machine's rows are its own)
-    const theirs = page.rootId === null ? theirMachines.map((block) => ({ ...block, books: block.books.filter((book) => page.book === null || book.name === page.book) })) : []
-    return shownBooks(own, theirs)
-  }, [ownBooks, theirMachines, page.book, page.rootId])
-  const hasRows = allBooks.some((book) => book.items.length > 0) || machines.some(({ books: theirs }) => theirs.some((book) => book.items.length > 0))
-  const flags = useMemo(
-    () => ({ closedMode: view.closedMode, showCancelled: view.showCancelled, showProvisional: view.showProvisional, showRequests: view.showRequests }),
-    [view.closedMode, view.showCancelled, view.showProvisional, view.showRequests],
-  )
-  // one table for the rows of this machine, and one for each other machine's rows while their names stand over them (a machine is a heading the operator reads; a book is not)
-  const tables = useMemo(
-    () => (headings.show ? groupByMachine(books, (book) => book.machine, headings.order) : [{ machine: null, items: books }]).map(({ machine, items }) => ({
-      machine,
-      books: items,
-      readOnly: items.length > 0 && items.every((book) => book.machine),
-      table: buildTable({ books: items, rootId: page.rootId, rowKind: view.rowKind, groups: view.tableGroup, sort: view.tableSort, columns: view.columns, scope: tier, flags, labelSplit: view.labelSplit, today }),
-    })),
-    [books, headings.show, headings.order, page.rootId, view.rowKind, view.tableGroup, view.tableSort, view.columns, tier, flags, view.labelSplit, today],
-  )
-  const hasShown = tables.some(({ table }) => table.count > 0 || table.hiddenCount.done + table.hiddenCount.cancelled > 0)
   const common = { view, today, withAgent, wide, onProblem: setProblem, onRefused: reload, t }
 
   return (

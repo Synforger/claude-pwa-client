@@ -8,8 +8,6 @@
  * @property {string} key
  * @property {number} fromAt the place of the row that comes first among the rows from the top
  * @property {number} toAt the place of the row that waits
- * @property {number} fromGroup the box of the row that comes first (the gap between boxes is part of the line's height)
- * @property {number} toGroup the box of the row that waits
  * @property {number} fromDay the place among the days of the last day of the first row's bar
  * @property {number} toDay the place among the days of the first day of the waiting row's bar
  * @property {boolean} broken
@@ -17,12 +15,12 @@
 
 /**
  * @param {import('./boardData.js').Book[]} books
- * @param {import('./ganttRows.js').GanttRow[]} rows
+ * @param {import('./ganttLines.js').GanttLine[]} lines every line of the chart, a heading and a folded line too (a line is one row high)
  * @returns {GanttLink[]} a link whose row is folded away, left out by the view, outside the days shown or without a bar has no line
  */
-export function ganttLinks(books, rows) {
-  const placed = new Map(rows.filter((row) => row.kind !== 'subs' && row.bar && !row.bar.edge).map((row) => [row.key, { row, at: rows.indexOf(row) }]))
-  const lines = []
+export function ganttLinks(books, lines) {
+  const placed = new Map(lines.map((line, at) => [line, at]).filter(([line]) => line.type === 'row' && line.bar && !line.bar.edge).map(([line, at]) => [line.key, { row: line, at }]))
+  const drawn = []
   for (const book of books) {
     for (const link of book.links) {
       if (link.kind !== 'depends' || link.other_id == null) continue
@@ -31,10 +29,10 @@ export function ganttLinks(books, rows) {
       if (!first || !waits) continue
       const startsEarly = first.row.span.hasEndDay && waits.row.span.hasStartDay && first.row.span.end > waits.row.span.start
       const pastDeadline = !!waits.row.span.deadline && first.row.span.end > waits.row.span.deadline
-      lines.push({
-        key: `${book.name}:${link.id}`, fromAt: first.at, toAt: waits.at, fromGroup: first.row.group, toGroup: waits.row.group, fromDay: first.row.bar.to, toDay: waits.row.bar.from, broken: startsEarly || pastDeadline,
+      drawn.push({
+        key: `${book.name}:${link.id}`, fromAt: first.at, toAt: waits.at, fromDay: first.row.bar.to, toDay: waits.row.bar.from, broken: startsEarly || pastDeadline,
       })
     }
   }
-  return lines
+  return drawn
 }
