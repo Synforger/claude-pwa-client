@@ -138,7 +138,7 @@ describe('the face of the table', () => {
     expect(screen.getByTestId('deck-view-column-state').disabled).toBe(true)
     press('deck-view-column-estimate')
     press('deck-view-column-theme')
-    expect(getDisplay().columns).toEqual(['milestone', 'project', 'task', 'assignee', 'due', 'state', 'progress', 'estimate'])
+    expect(getDisplay().columns).toEqual(['milestone', 'project', 'task', 'assignee', 'due', 'state', 'progress', 'estimate', 'marks'])
     expect(screen.queryByTestId('deck-table-heading-theme')).toBeNull()
     expect(screen.getByTestId('deck-table-heading-estimate')).toBeTruthy()
     press('deck-view-columns-first')
@@ -206,7 +206,7 @@ describe('the presets of the screen', () => {
       name: 'By milestone', screen: 'tasks',
       view: {
         kind: 'table', filters: { book: ['personal'] }, row_kind: 'project', group: ['milestone'], sort: [{ column: 'state', direction: 'asc' }, { column: 'due', direction: 'asc' }, { column: 'name', direction: 'asc' }],
-        columns: ['theme', 'milestone', 'project', 'task', 'assignee', 'due', 'state', 'progress', 'estimate'], closed_mode: 'bottom', show_requests: true, show_provisional: false, show_cancelled: false, label_split: true,
+        columns: ['theme', 'milestone', 'project', 'task', 'assignee', 'due', 'state', 'progress', 'estimate', 'marks'], closed_mode: 'bottom', show_requests: true, show_provisional: false, show_cancelled: false, label_split: true,
         open_levels: { goal: true, project: true, task: false }, requests_as_cards: true,
       },
     }])

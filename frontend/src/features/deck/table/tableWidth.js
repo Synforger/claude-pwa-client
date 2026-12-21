@@ -2,16 +2,17 @@
 // cells stand in columns (below it a row is a card), so the two cannot disagree. No screen, no request.
 
 const COLUMN_WIDTH = {
-  name: { least: 170, share: 2 },
-  theme: { least: 104, share: 1.2 },
-  milestone: { least: 104, share: 1.2 },
-  project: { least: 104, share: 1.2 },
-  task: { least: 104, share: 1.2 },
-  assignee: { least: 84, share: 0 },
-  due: { least: 84, share: 0 },
-  state: { least: 112, share: 0 },
-  progress: { least: 100, share: 0 },
+  name: { least: 150, share: 2 },
+  theme: { least: 92, share: 1.2 },
+  milestone: { least: 92, share: 1.2 },
+  project: { least: 92, share: 1.2 },
+  task: { least: 92, share: 1.2 },
+  assignee: { least: 80, share: 0 },
+  due: { least: 80, share: 0 },
+  state: { least: 100, share: 0 },
+  progress: { least: 92, share: 0 },
   estimate: { least: 104, share: 0 },
+  marks: { least: 84, share: 0 },
 }
 /** The widths "your turn" draws its columns at: its state, days, tab and way to the conversation are shorter words than the task table's, and it has the day of a ⚑ deadline, the tab that asks and the way to its conversation besides. */
 export const TURN_COLUMN_WIDTH = {

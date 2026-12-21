@@ -48,13 +48,13 @@ describe('the rows a table lists', () => {
 
 describe('the columns of a table', () => {
   it('are the four kinds without the one a row is, and the facts, at first', () => {
-    expect(build().columns).toEqual(['theme', 'milestone', 'project', 'assignee', 'due', 'state', 'progress'])
-    expect(build({ rowKind: 'theme' }).columns).toEqual(['milestone', 'project', 'task', 'assignee', 'due', 'state', 'progress'])
-    expect(build({ rowKind: 'project' }).columns).toEqual(['theme', 'milestone', 'task', 'assignee', 'due', 'state', 'progress'])
+    expect(build().columns).toEqual(['theme', 'milestone', 'project', 'assignee', 'due', 'state', 'progress', 'marks'])
+    expect(build({ rowKind: 'theme' }).columns).toEqual(['milestone', 'project', 'task', 'assignee', 'due', 'state', 'progress', 'marks'])
+    expect(build({ rowKind: 'project' }).columns).toEqual(['theme', 'milestone', 'task', 'assignee', 'due', 'state', 'progress', 'marks'])
   })
 
   it('leave out the kind and the holder or state the headings use, and keep what the face chose', () => {
-    expect(build({ groups: ['milestone', 'state'] }).columns).toEqual(['theme', 'project', 'assignee', 'due', 'progress'])
+    expect(build({ groups: ['milestone', 'state'] }).columns).toEqual(['theme', 'project', 'assignee', 'due', 'progress', 'marks'])
     expect(build({ columns: ['project', 'estimate', 'task'] }).columns).toEqual(['project', 'estimate'])
   })
 })
@@ -93,7 +93,7 @@ describe('the headings of a table', () => {
       '  # Platform (2)',
       '    Client app',
       '    Deck table',
-      '# Upkeep (0)',
+      '# Upkeep (1)',
       '  > Deck table (also 1)',
       '# none (1)',
       '  Lonely',
@@ -121,10 +121,10 @@ describe('the headings of a table', () => {
 
   it('cut the tasks of a PJ by label, the ones with none last, and fold the task with two labels under its second', () => {
     expect(outline(build({ groups: ['project'] }).nodes)).toEqual([
-      '# Deck table (3)',
+      '# Deck table (4)',
       '  # backend (1)',
       '    Doors for the presets',
-      '  # frontend (1)',
+      '  # frontend (2)',
       '    Write the table',
       '      - Write the migration',
       '    > Doors for the presets (also 1)',

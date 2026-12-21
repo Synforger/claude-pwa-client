@@ -112,7 +112,8 @@ function finish(headings, group, rest, context) {
   })
 }
 
-const countLines = (nodes) => nodes.reduce((sum, node) => sum + (node.type === 'line' ? 1 : node.type === 'heading' ? node.count : 0), 0)
+/** The lines under a heading, a folded line counted as one (so a heading that holds only folded lines does not read as empty). */
+const countLines = (nodes) => nodes.reduce((sum, node) => sum + (node.type === 'heading' ? node.count : 1), 0)
 
 /** Give each folded line the headings above its row's own line, so a press can open them and go there. */
 function annotateHomes(nodes) {

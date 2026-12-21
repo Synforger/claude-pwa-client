@@ -10,6 +10,8 @@ import { createContext, useContext } from 'react'
  * @property {boolean} withAgent more than one agent holds rows, so a tier's name has its agent in front
  * @property {(item: object) => object[]} wayOf the rows of the item's own kind above it, the highest first
  * @property {Record<string, string>} advice `health_advice` of the book
+ * @property {Record<string, string[]> | undefined} obstacles `obstacles` of the book: by the id of a theme or a PJ, the titles of the late tasks under it
+ * @property {Record<string, number> | undefined} workingChildren `working_children` of the book: by the id of a request, how many child tabs work on it now
  * @property {import('../listStats.js').BookFacts | undefined} facts the lookups of the book (what holds a row back is worked out from them)
  * @property {boolean} canDrag a row can be dragged (only while the first of the order is the hand's, and the book is this machine's)
  * @property {object} handlers the handlers of a drag handle

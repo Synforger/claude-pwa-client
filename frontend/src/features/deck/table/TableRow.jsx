@@ -4,10 +4,11 @@
 import { useState } from 'react'
 import { isAbove } from './rowRelations.js'
 import { BelowCell, BelowList, PlacesCell } from './KindCells.jsx'
+import MarksCell from './MarksCell.jsx'
 import { DueCell, EstimateCell, HolderCell, MarkCell, NameCell, ProgressCell, StateCell } from './TableCells.jsx'
 import { useTableBook } from './TableContext.js'
 
-const FACT_CELLS = { assignee: HolderCell, due: DueCell, state: StateCell, progress: ProgressCell, estimate: EstimateCell }
+const FACT_CELLS = { assignee: HolderCell, due: DueCell, state: StateCell, progress: ProgressCell, estimate: EstimateCell, marks: MarksCell }
 
 /** The cell of a column for a row: a kind above the row's lists where it stands, a kind below it counts what is under it (and a request, which stands under its task, has none of them). */
 function CellOf({ column, row, request, open, onToggle }) {

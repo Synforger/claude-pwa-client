@@ -34,6 +34,8 @@ button.deck-table-heading { cursor: pointer; }
 .deck-table-next { display: block; min-width: 0; font-size: 11px; font-weight: 400; color: var(--dim, #8a8f98); }
 .deck-table-next-button { display: block; max-width: 100%; padding: 0; font: inherit; color: inherit; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: none; border: 0; cursor: pointer; }
 /* what a task waits for: one line for each row it depends on */
+.deck-table-note-line { display: block; min-width: 0; font-size: 11px; font-weight: 400; color: var(--dim, #8a8f98); }
+.deck-table-marks { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; }
 .deck-table-blocker { display: block; min-width: 0; font-size: 11px; font-weight: 400; color: var(--dim, #8a8f98); }
 .deck-table-next-open .deck-table-next-button { overflow: visible; white-space: normal; text-overflow: clip; }
 
@@ -71,6 +73,7 @@ button.deck-table-heading { cursor: pointer; }
 .deck-table-diamond { color: var(--deck-level-milestone); }
 .deck-table-fold { padding: 0 2px; font: inherit; color: var(--dim, #8a8f98); background: none; border: 0; cursor: pointer; }
 .deck-table-group-count { font-size: 11px; font-weight: 400; color: var(--dim, #8a8f98); }
+.deck-table-group-late { flex-basis: 100%; min-width: 0; font-size: 11px; font-weight: 400; color: var(--dim, #8a8f98); overflow-wrap: anywhere; }
 .deck-table-group-facts { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin-left: auto; font-size: 12px; font-weight: 400; }
 
 /* the folded line of a row that stands in a second place */
@@ -104,6 +107,8 @@ button.deck-table-heading { cursor: pointer; }
 .deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="dots"] .deck-table-estimate-tag,
 .deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="dots"] .deck-table-head,
 .deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="dots"] .deck-table-group-facts,
+.deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="dots"] .deck-table-group-late,
+.deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="dots"] .deck-table-note-line,
 .deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="dots"] .deck-table-below-list,
 .deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="dots"] .deck-table-cell:not([data-column="name"]) { display: none; }
 .deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="dots"] .deck-table { --deck-table-template: 24px minmax(0, 1fr) !important; }

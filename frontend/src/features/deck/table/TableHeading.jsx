@@ -8,6 +8,7 @@ import { holderOf, holderText } from '../holderLabel.js'
 import { dayText } from '../listFormat.js'
 import { milestoneLeftText } from '../milestoneData.js'
 import { STATE_MARK } from '../stateMarks.js'
+import { LateTasks } from './NameNotes.jsx'
 import { CloseButton } from './TableCells.jsx'
 import { shownStateOf } from './progressOf.js'
 import { openRowTarget } from './openRowTarget.js'
@@ -84,6 +85,7 @@ export default function TableHeading({ node, depth, open }) {
       {item && group === 'milestone' && <MilestoneFacts item={item} />}
       {item && group === 'theme' && <ThemeFacts item={item} />}
       {item && <CloseButton item={item} />}
+      {item && (group === 'theme' || group === 'project') && <LateTasks item={item} className="deck-table-group-late" />}
     </div>
   )
 }

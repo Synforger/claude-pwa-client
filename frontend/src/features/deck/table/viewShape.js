@@ -20,16 +20,16 @@ export { ROW_KINDS }
 /** The columns that hold the rows above or below a row, the kinds in the order of their height. */
 export const KIND_COLUMNS = ROW_KINDS
 /** The columns of a row's own facts. */
-export const FACT_COLUMNS = ['assignee', 'due', 'state', 'progress', 'estimate']
+export const FACT_COLUMNS = ['assignee', 'due', 'state', 'progress', 'estimate', 'marks']
 export const COLUMNS = [...KIND_COLUMNS, ...FACT_COLUMNS]
 /** The columns shown when the choice is not made: the facts a row of any kind has an answer for. */
-export const DEFAULT_FACT_COLUMNS = ['assignee', 'due', 'state', 'progress']
+export const DEFAULT_FACT_COLUMNS = ['assignee', 'due', 'state', 'progress', 'marks']
 /** What the rows can be headed by: a kind above the row's (or its own kind, for a theme in a theme and a milestone in a milestone), the holder, the state, the band of the due day, the label. A task is never a heading. */
 export const GROUP_KINDS = [THEME, MILESTONE, PROJECT, 'assignee', 'state', 'due', 'label']
 /** The headings whose column says the same thing, so the column goes while the heading is there. */
 const REDUNDANT_GROUPS = new Set([THEME, MILESTONE, PROJECT, 'assignee', 'state'])
-/** What an order can be made of: the hand's order, the title, the columns that stand above the row, and the facts. */
-export const SORT_COLUMNS = ['hand', 'name', THEME, MILESTONE, PROJECT, ...FACT_COLUMNS]
+/** What an order can be made of: the hand's order, the title, the columns that stand above the row, and the facts (the marks are words, not an order). */
+export const SORT_COLUMNS = ['hand', 'name', THEME, MILESTONE, PROJECT, ...FACT_COLUMNS.filter((column) => column !== 'marks')]
 export const HAND = 'hand'
 export const CLOSED_MODES = ['hide', 'bottom', 'flow']
 export const ASC = 'asc'

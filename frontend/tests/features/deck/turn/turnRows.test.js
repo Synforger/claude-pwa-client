@@ -30,9 +30,9 @@ describe('under the headings of the places', () => {
     ])
   })
 
-  it('count the lines under a heading (nested ones too, a folded line is not a line of its own), and give each folded line the headings above the place of its own line', () => {
+  it('count the lines under a heading (nested ones too, a folded line counted as one), and give each folded line the headings above the place of its own line', () => {
     const { nodes, headingIds } = build([sourceOf(WRITE_TABLE), sourceOf(KEEP_SERVERS)], ['theme'])
-    expect(nodes.map((node) => node.count)).toEqual([1, 1])
+    expect(nodes.map((node) => node.count)).toEqual([1, 2])
     const folded = nodes[1].nodes.find((node) => node.type === 'folded')
     expect(folded.homePath).toEqual([nodes[0].id, nodes[0].nodes[0].id])
     expect(headingIds).toHaveLength(3)

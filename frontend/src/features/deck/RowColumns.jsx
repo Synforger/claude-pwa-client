@@ -13,7 +13,7 @@ import TierTag from './TierTag.jsx'
 export const MARKS_SHOWN = 2
 
 /** The marks that are red: a date passed (late) or a deadline that is near or passed. The rest of the marks are not coloured. */
-const RED_MARKS = new Set(['late_start', 'overdue', 'due_passed', 'deadline_soon'])
+export const RED_MARKS = new Set(['late_start', 'overdue', 'due_passed', 'deadline_soon'])
 
 function MarkCell({ item }) {
   const { t } = useListBook()

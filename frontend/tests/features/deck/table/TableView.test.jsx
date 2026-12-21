@@ -68,7 +68,7 @@ describe('the table of tasks of a book', () => {
     expect(titles()).toEqual(['Doors for the presets', 'Keep the servers', 'Plain task', 'Write the table', 'Write the migration'])
     expect(rowOf('Write the migration').className).toContain('deck-table-request')
     expect([...screen.getByTestId('deck-table-head').querySelectorAll('.deck-table-heading')].map((node) => node.dataset.testid)).toEqual(
-      ['name', 'theme', 'milestone', 'project', 'assignee', 'due', 'state', 'progress'].map((column) => `deck-table-heading-${column}`),
+      ['name', 'theme', 'milestone', 'project', 'assignee', 'due', 'state', 'progress', 'marks'].map((column) => `deck-table-heading-${column}`),
     )
     expect(heading('name').textContent).toContain('Task')
     expect(screen.getByTestId('deck-table-note').textContent).toBe('4 tasks · 1 done hidden (show them with Display ▾)')
@@ -192,7 +192,7 @@ describe('the table of another kind of row', () => {
     expect(within(rowOf('Platform')).queryByTestId('deck-table-state')).toBeNull()
     expect(screen.getByTestId('deck-table-note').textContent).toBe('3 themes')
     expect([...screen.getByTestId('deck-table-head').querySelectorAll('.deck-table-heading')].map((node) => node.dataset.testid.replace('deck-table-heading-', ''))).toEqual(
-      ['name', 'milestone', 'project', 'task', 'assignee', 'due', 'state', 'progress'],
+      ['name', 'milestone', 'project', 'task', 'assignee', 'due', 'state', 'progress', 'marks'],
     )
     expect(within(rowOf('Platform')).queryByTestId('deck-table-way')?.textContent.trim()).toBe('Enrich life ›')
   })

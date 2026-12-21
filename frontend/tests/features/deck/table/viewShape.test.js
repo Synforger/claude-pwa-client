@@ -46,8 +46,8 @@ describe('the headings a kind of row can have', () => {
 
 describe('the columns shown', () => {
   it('are, when none was chosen, the kinds without the one a row is and without the ones the headings use, then the facts', () => {
-    expect(shownColumns({ columns: null, rowKind: 'task', groups: [] })).toEqual(['theme', 'milestone', 'project', 'assignee', 'due', 'state', 'progress'])
-    expect(shownColumns({ columns: null, rowKind: 'project', groups: ['theme', 'assignee'] })).toEqual(['milestone', 'task', 'due', 'state', 'progress'])
+    expect(shownColumns({ columns: null, rowKind: 'task', groups: [] })).toEqual(['theme', 'milestone', 'project', 'assignee', 'due', 'state', 'progress', 'marks'])
+    expect(shownColumns({ columns: null, rowKind: 'project', groups: ['theme', 'assignee'] })).toEqual(['milestone', 'task', 'due', 'state', 'progress', 'marks'])
   })
 
   it('are the ones chosen, in the order of the columns, still without the kind of the row and the ones the headings say (the due day is not said by a band)', () => {

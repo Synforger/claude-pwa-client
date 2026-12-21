@@ -17,6 +17,7 @@ import { chooseSplit } from '../splitState.js'
 import { BELOW, tierChoiceOf } from '../splitScope.js'
 import { ROW_MARK, STATE_MARK } from '../stateMarks.js'
 import { hasPage, openRowTarget } from './openRowTarget.js'
+import { CancelReason, LateTasks, WorkingChildren } from './NameNotes.jsx'
 import PathText from './PathText.jsx'
 import { useTableBook } from './TableContext.js'
 
@@ -82,6 +83,9 @@ export function NameCell({ row, request }) {
         </span>
         {kind === 'task' && item.next_step && !isClosed(item) && <NextStep text={item.next_step} />}
         {(kind === 'task' || kind === 'request') && <Blockers item={item} />}
+        {(kind === 'theme' || kind === 'project') && <LateTasks item={item} />}
+        <WorkingChildren item={item} />
+        <CancelReason item={item} />
       </span>
       <CloseButton item={item} />
       {request && <span className="deck-table-request-mark" aria-hidden="true" />}
