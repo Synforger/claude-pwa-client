@@ -278,7 +278,7 @@ def test_an_entry_of_a_row_with_no_folder_is_a_line_of_its_record_and_makes_no_f
     named = _log(deck_env, japanese, what="y", name="jp")
     assert named.status_code == 200 and named.json()["work_path"] is not None
     assert [note["what"] for note in _record(deck_env, japanese)["notes"]] == ["y", "x"]
-    assert [entry["what"] for entry in _record(deck_env, japanese)["work_log"]] == ["y"]
+    assert [entry["what"] for entry in _record(deck_env, japanese)["work_log"]] == ["x", "y"]
 
 
 def test_the_entry_of_a_subtask_goes_to_its_task_headed_with_its_number_and_is_a_line_of_its_own_record(deck_env, agent_folder) -> None:

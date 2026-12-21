@@ -3,7 +3,7 @@ entry to the `log.md` (`add_log`, `note_done`) and read the entries (`read_log`)
 row (the task's assignee, the project's owner), or inside the folder of its project when the project has one of the same agent, and its path is kept in
 the row (`work_path`, from the agent's folder). Only the tier that holds the row (`not_your_row` for another) makes the folder, and it can give it another short name
 (`open_work` with a name for a row that has one: the folder is moved, with the folders inside it, and the paths are written again). A subtask writes in the `log.md`
-of its task, its entries headed with `<book>#<number>`. Called by
+of its task, its entries headed with `<book>#<number>`. The work written on a row while it had no folder (lines of its record) is written into the `log.md` when the folder is made. Called by
 `routes/deck.py` (the writes) and `routes/deck_operator.py` (the read for the sheet).
 """
 from __future__ import annotations
@@ -121,8 +121,19 @@ def _ensure_folder(database: DeckDatabase, declaration: BookDeclaration, writer:
         raise Refused(["work_holder_not_here"])
     _agent, tier = split_tier_id(tier_id) or ("", "")
     path = work_path_of(tier_folder="" if tier == DEFAULT_TIER else tier, parent_path=_projects_path(item, rows, tier_id), item_id=item.id or 0, name=short_name(name, item.title))
-    _place(declaration, folders).make(path)
+    place = _place(declaration, folders)
+    place.make(path)
+    _carry_notes(database, place, path, item.id or 0)
     return OpenedWork(item_service.set_work_path(database, writer, item.id or 0, path).item, True)
+
+
+def _carry_notes(database: DeckDatabase, place: WorkPlace, path: str, item_id: int) -> None:
+    """Write into the new `log.md` the work already written on the row while it had no folder (the lines of its record), oldest first and in the form of an entry, each with its own time, so that
+    it is read in the `log.md` from now on as an entry written there. The path is written into the row only after this, so that a failure leaves the row as it was and the call can be made again."""
+    for note in reversed(read_service.notes_of(database, item_id)):
+        moment = parse_time(note.at)
+        if moment is not None:
+            place.append(path, entry_text(moment, what=note.payload.get("what", ""), decided=note.payload.get("decided"), next_step=note.payload.get("next")))
 
 
 def _rename_folder(database: DeckDatabase, declaration: BookDeclaration, writer: Writer, item: Item, rows: dict[int | None, Item], name: str) -> OpenedWork:

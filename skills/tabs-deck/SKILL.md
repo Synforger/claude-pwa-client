@@ -33,7 +33,7 @@ tabs deck done <id> --evidence <text|@file> [--actual-head-pct %] [--actual-chil
                                        (an actual left out is counted from the records of the tab, see below)
 tabs deck wait <id> | todo <id> | someday <id> | cancel <id> --reason "..."
 tabs deck work <id> [--name <short name>]
-                                       make the folder of a project or a task (`work/<number>-<short name>/`, with its `log.md`) and keep its path in the row (`work_path`)
+                                       make the folder of a project or a task (`work/<number>-<short name>/`, with its `log.md`) and keep its path in the row (`work_path`); the work you wrote with `log` while the row had no folder is copied into the new `log.md`, oldest first
                                        only a tab of the tier that holds the row (a task's assignee, a project's owner) may: any other is refused (`not_your_row`),
                                        so check the number. A row that has a folder is answered with it; with --name the holder moves the folder to that
                                        name (its `log.md` goes with it) and its `work_path` is written again (refused when that name is a folder already)

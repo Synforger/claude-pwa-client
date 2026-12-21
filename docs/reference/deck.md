@@ -799,7 +799,7 @@ tabs deck done <番号> --evidence <文か @file> --actual-head-pct <%> --actual
 `tiers/<A>/tiers/<B>/work/245-c1-c2/` の形。 `show` と `GET /deck/items/{book}/{item}` の `item.work_path` に出ます)。 文章は folder の中の `log.md` だけが持ち、 Deck の帳面には入りません。
 `work_path` は `set` や `add` の欄ではなく、 次の `work` だけが書きます (`field_not_editable:work_path`)。
 
-- **`tabs deck work <id> [--name <短い名>]`**: プロジェクトかタスクの folder を作り、 空の `log.md` を置いて、 path を行に書きます (`POST /deck/items/{book}/{item}/work`)。 folder は、
+- **`tabs deck work <id> [--name <短い名>]`**: プロジェクトかタスクの folder を作り、 `log.md` を置いて (folder の無い間に `tabs deck log` で書いた作業の記録があれば、 時刻の古い順に、 それぞれの時刻のまま `log.md` の項目へ写して置きます。 名前を直すだけの時は何も写しません)、 path を行に書きます (`POST /deck/items/{book}/{item}/work`)。 folder は、
   親のプロジェクトが同じエージェントの folder を持てばその下、 無ければ行を持つ段 (タスクは担当、 プロジェクトは持ち主) の folder の `work/` の下に、 `<番号>-<短い名>/` で作ります。
   段の folder が根の `normal` なら、 エージェントの folder の直下の `work/` です。 この線が入る前に作られた、 親が目標のタスクと親の無いタスクは、 下に入れるプロジェクトが無いので、 いつも担当の段の `work/` の下に作ります。 すでに置き場のある行には何も作らず、 その path を答えます (2 回打っても同じ)。
   打てるのは、 その行を持つ段 (タスクは担当、 プロジェクトは持ち主) のタブだけです。 ほかの段のタブは、 置き場のある行でも `not_your_row` (403) で断られ、 何も作りません (番号の打ち間違いで、 ほかの段の `work/` の下に folder ができないように)。 子のタブと fork は、 親のタブの段として数えます
