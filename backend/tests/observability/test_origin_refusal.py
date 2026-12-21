@@ -93,6 +93,7 @@ main /deck/operator/items/{book}/{item}/record
 main /deck/operator/items/{book}/{item}/questions
 main /deck/operator/items/{book}/{item}/timeline
 main /deck/operator/views/{page_key}
+main /deck/operator/view-presets
 main /deck/operator/outlook
 main /deck/operator/calendar
 main /deck/operator/labels
