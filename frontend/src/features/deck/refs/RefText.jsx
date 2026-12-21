@@ -2,7 +2,7 @@
 // hash open on GitHub, a file path opens the way a path written in the chat does, a command in backticks has a button that copies it, and the number
 // of another row (`personal#325`) becomes the link of its title. A number whose repository the sentence does not say stays text (see `refReader.js`).
 // `titleOf(id, book)` gives a row's title (or `null`), `onOpenRow(id, book)` opens the row. `defaultRepo` names the repository a bare number is read as
-// (a repository of `refRepos.json` or an `owner/repo`). `sessionId` is the tab whose folders a path written without its start is searched from
+// (a repository of `refRepos.js` or an `owner/repo`). `sessionId` is the tab whose folders a path written without its start is searched from
 // (the tab of the chat the screen is over when it is not given). Used by the pages and sheets of Deck.
 
 import React, { useContext, useMemo } from 'react'

@@ -13,7 +13,7 @@ vi.mock('../../../src/features/chat/writtenPath.js', async (importOriginal) => (
 
 import RefText from '../../../src/features/deck/refs/RefText.jsx'
 import { readRefs } from '../../../src/features/deck/refs/refReader.js'
-import refRepos from '../../../src/features/deck/refs/refRepos.json'
+import refRepos from '../../../src/features/deck/refs/refRepos.js'
 
 const linksOf = (container) => [...container.querySelectorAll('a.deck-ref')].map((a) => [a.textContent, a.getAttribute('href')])
 

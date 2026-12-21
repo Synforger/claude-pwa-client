@@ -1,11 +1,11 @@
 // Reads a sentence of a book into the parts a screen draws: plain text, and the references in it that point at a
 // deliverable (a pull request, a commit, a file path, a web address), a command to copy, and a row of a book. A pull
 // request or a commit gets its repository from the word written before it (`client #735`, `型 #368 (43e64e0)`: the table
-// of words is in `refRepos.json`), from a list it continues (`型 #397・#398`), or from the repository the caller names as
+// of words is in `refRepos.js`), from a list it continues (`型 #397・#398`), or from the repository the caller names as
 // the default; a number whose repository none of these decides stays plain text, so no link goes to a wrong repository.
 // No screen, no request. Used by `RefText.jsx`.
 
-import refRepos from './refRepos.json'
+import refRepos from './refRepos.js'
 import {
   findBackticks, findHashes, findOwnerPulls, findPaths, findPulls, findRows, findUrls, wholeRef,
 } from './refFinders.js'

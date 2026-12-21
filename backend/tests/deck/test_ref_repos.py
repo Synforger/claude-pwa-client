@@ -24,12 +24,16 @@ url = ""
 """
 
 
+def module(refs: dict) -> str:
+    return "// kept\n" + "export default " + json.dumps(refs) + "\n"
+
+
 @pytest.fixture
 def files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path]:
     manifest = tmp_path / "repos.toml"
     manifest.write_text(MANIFEST, encoding="utf-8")
-    refs = tmp_path / "refRepos.json"
-    refs.write_text(json.dumps({"words": {"a": "tool-a"}, "repos": {}}), encoding="utf-8")
+    refs = tmp_path / "refRepos.js"
+    refs.write_text(module({"words": {"a": "tool-a"}, "repos": {}}), encoding="utf-8")
     monkeypatch.setattr(script, "REFS_FILE", refs)
     return manifest, refs
 
@@ -37,8 +41,9 @@ def files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path]:
 def test_writes_the_github_name_of_each_repository_and_keeps_the_words(files: tuple[Path, Path]) -> None:
     manifest, refs = files
     assert script.main(["--manifest", str(manifest)]) == 0
-    assert json.loads(refs.read_text(encoding="utf-8")) == {
-        "words": {"a": "tool-a"}, "repos": {"tool-a": "Org/tool-a", "tool-b": "Org/tool-b"}}
+    header, written = script.split_module(refs.read_text(encoding="utf-8"))
+    assert header == "// kept\n"
+    assert written == {"words": {"a": "tool-a"}, "repos": {"tool-a": "Org/tool-a", "tool-b": "Org/tool-b"}}
 
 
 def test_check_says_whether_the_file_is_what_the_manifest_says(files: tuple[Path, Path]) -> None:
@@ -50,7 +55,7 @@ def test_check_says_whether_the_file_is_what_the_manifest_says(files: tuple[Path
 
 def test_refuses_a_word_that_names_no_repository_and_writes_nothing(files: tuple[Path, Path], capsys: pytest.CaptureFixture[str]) -> None:
     manifest, refs = files
-    refs.write_text(json.dumps({"words": {"a": "tool-a", "b": "gone"}, "repos": {}}), encoding="utf-8")
+    refs.write_text(module({"words": {"a": "tool-a", "b": "gone"}, "repos": {}}), encoding="utf-8")
     before = refs.read_text(encoding="utf-8")
     assert script.main(["--manifest", str(manifest)]) == 1
     assert "b" in capsys.readouterr().err

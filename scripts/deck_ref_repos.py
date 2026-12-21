@@ -1,7 +1,7 @@
 """Keep the repository table of Deck's reference links in step with the platform manifest.
 
 Deck writes a pull request or a commit as a number or a hash next to a word that names the repository (`client #735`).
-`frontend/src/features/deck/refs/refRepos.json` holds two tables: `repos` (a repository's name in the manifest -> its
+`frontend/src/features/deck/refs/refRepos.js` (a module that exports one object) holds two tables: `repos` (a repository's name in the manifest -> its
 GitHub `owner/repo`), which this script writes from the manifest's `repos.toml`, and `words` (a word a book uses for a
 repository -> that repository's name), which a person keeps. The code of the screen reads the file and names no repository.
 
@@ -18,7 +18,7 @@ import sys
 import tomllib
 from pathlib import Path
 
-REFS_FILE = Path(__file__).resolve().parent.parent / "frontend/src/features/deck/refs/refRepos.json"
+REFS_FILE = Path(__file__).resolve().parent.parent / "frontend/src/features/deck/refs/refRepos.js"
 DEFAULT_MANIFEST = Path.home() / "agent-platform/manifest/repos.toml"
 GITHUB_URL = re.compile(r"^(?:git@github\.com:|https://github\.com/)(?P<slug>[^/]+/[^/]+?)(?:\.git)?$")
 
@@ -34,6 +34,12 @@ def github_slugs(manifest_path: Path) -> dict[str, str]:
     return slugs
 
 
+def split_module(text: str) -> tuple[str, dict]:
+    """The comment before `export default` and the object it exports (written as JSON)."""
+    header, _, body = text.partition("export default ")
+    return header, json.loads(body)
+
+
 def unknown_words(refs: dict) -> list[str]:
     """The words of the file that name a repository the file's `repos` does not hold."""
     return sorted(word for word, name in refs["words"].items() if name not in refs["repos"])
@@ -45,9 +51,9 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args(argv)
 
-    current = json.loads(REFS_FILE.read_text(encoding="utf-8"))
+    header, current = split_module(REFS_FILE.read_text(encoding="utf-8"))
     wanted = {"words": current["words"], "repos": dict(sorted(github_slugs(args.manifest).items()))}
-    text = json.dumps(wanted, ensure_ascii=False, indent=2) + "\n"
+    text = header + "export default " + json.dumps(wanted, ensure_ascii=False, indent=2) + "\n"
 
     bad = unknown_words(wanted)
     if bad:
