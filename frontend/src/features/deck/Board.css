@@ -210,3 +210,11 @@ button.deck-tag-milestone:hover, button.deck-tag-milestone:focus-visible { text-
 .deck-situation-at_risk { color: #e0b341; border-color: #e0b341; }
 .deck-tree-hidden { margin: 4px 0 0; padding-left: 12px; font-size: 12px; }
 .deck-book-note { margin-left: 12px; font-size: 12px; font-weight: 400; color: var(--dim, #8a8f98); }
+
+/* The zoom of the tree (ZoomPane.jsx; `data-zoom-detail` is what it draws): where the words are too small the lines under a task's title and the project's facts are left out (`compact`), and a row is its tag and its
+   title with nothing at its right (`dots`). */
+.deck-zoom-pane[data-zoom-screen="tree"][data-zoom-detail="compact"] .deck-task-main > :not(.deck-task-name),
+.deck-zoom-pane[data-zoom-screen="tree"][data-zoom-detail="compact"] .deck-project-meta,
+.deck-zoom-pane[data-zoom-screen="tree"][data-zoom-detail="dots"] .deck-task-main > :not(.deck-task-name),
+.deck-zoom-pane[data-zoom-screen="tree"][data-zoom-detail="dots"] .deck-project-meta,
+.deck-zoom-pane[data-zoom-screen="tree"][data-zoom-detail="dots"] .deck-task-right { display: none; }

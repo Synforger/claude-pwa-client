@@ -112,3 +112,22 @@ a.deck-turn-link { text-decoration: none; }
 .deck-do-actions:empty { display: none; }
 .deck-do-actions .deck-proposal-note-input { flex: 1 1 160px; width: auto; max-width: 320px; }
 .deck-turn-moved, .deck-turn-dos { color: var(--text); }
+
+/* The zoom (ZoomPane.jsx): the bar of the heading stays as it is, with the buttons at its right (it wraps, so a narrow bar is two lines: the heading, "?" and the buttons, then the switch); what is under it is the zoomed part. */
+.deck-turn-bar { flex-wrap: wrap; }
+.deck-turn-body { display: flex; flex-direction: column; gap: 14px; }
+
+/* Where the words are too small (the zoom's `data-zoom-detail`): the lines under a title and the notes are left out (`compact`), and a row is its mark and its title, cut to one line (`dots`). */
+.deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="compact"] .deck-turn-line,
+.deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="compact"] .deck-turn-tab-note,
+.deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="dots"] .deck-turn-line,
+.deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="dots"] .deck-turn-tab-note,
+.deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="dots"] .deck-turn-cell,
+.deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="dots"] .deck-turn-heads,
+.deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="dots"] .deck-turn-step,
+.deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="dots"] .deck-proposal-meta,
+.deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="dots"] .deck-proposal-reason,
+.deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="dots"] .deck-proposal-context,
+.deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="dots"] .deck-proposal-touch { display: none; }
+.deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="dots"] .deck-your-turn { --turn-cols: 26px minmax(0, 1fr); }
+.deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="dots"] .deck-turn-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

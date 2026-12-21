@@ -96,3 +96,12 @@
 .deck-sheet-questions h3, .deck-sheet-artifacts h3 { margin: 0; font-size: 13px; }
 .deck-sheet-questions article p { margin: 4px 0 0; overflow-wrap: anywhere; }
 .deck-sheet-artifacts ul { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+
+/* The zoom (ZoomPane.jsx): the buttons stand in the head before the ×; what slides is the zoomed part, in the column the body is. On a narrow sheet the × keeps the first line and the buttons are a line of their own at the right. */
+.deck-sheet-zoomed { display: flex; flex-direction: column; gap: 14px; }
+.deck-sheet-head { flex-wrap: wrap; }
+.deck-sheet-headline { flex: 1 1 220px; }
+@media (max-width: 719px) {
+  .deck-sheet-head .deck-sheet-close { order: 2; }
+  .deck-sheet-head .deck-zoom { order: 3; margin-left: auto; }
+}

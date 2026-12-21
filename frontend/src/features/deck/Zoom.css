@@ -5,3 +5,9 @@
 .deck-zoom-percent { min-width: 56px; font-size: 12px; font-variant-numeric: tabular-nums; }
 .deck-zoom-fit { padding: 4px 10px; font-size: 12px; }
 .deck-zoomable { touch-action: pan-x pan-y; }
+/* A screen of words (your turn, the table, the tree, a page, the sheet): the part that is zoomed (`ZoomBody.jsx`) is drawn with CSS `zoom`, and the row of the buttons stays at the right of the screen's
+   heading, as large as ever. In the row of the heading the buttons do not take the heading's room first: the row wraps, so a narrow screen's bar is not more than two lines. */
+.deck-zoom-body { zoom: var(--deck-zoom, 1); min-width: 0; container-type: inline-size; } /* the width the rows ask the screen about (`@container`) is the width they have at this zoom */
+.deck-zoom-bar { display: flex; justify-content: flex-end; }
+.deck-zoom-bar + .deck-zoom-body { margin-top: 6px; }
+.deck-zoom { flex-wrap: wrap; justify-content: flex-end; }

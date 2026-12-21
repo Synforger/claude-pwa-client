@@ -3,7 +3,7 @@
 // The pages of a goal, a project and a milestone: the way to the page, the head (and its ✎ that writes it), how far it has come counted from below, the rows under it (the view's table, done ones left out until asked,
 // and counted; the view the page saved under its own key), the questions and the timeline, and what a press on a title goes to.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { render, cleanup, fireEvent, screen, act, within } from '@testing-library/react'
+import { render, cleanup, fireEvent, screen, act, waitFor, within } from '@testing-library/react'
 
 const api = vi.hoisted(() => ({ fetchItems: vi.fn(), fetchOutlook: vi.fn(), patchItem: vi.fn(), postState: vi.fn(), fetchTimeline: vi.fn(), fetchQuestionsOf: vi.fn(), fetchView: vi.fn(), putView: vi.fn() }))
 vi.mock('../../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
@@ -19,6 +19,7 @@ import PageHost from '../../../../src/features/deck/pages/PageHost.jsx'
 import { closePage, getSnapshot as getPage, openPage } from '../../../../src/features/deck/pages/pageState.js'
 import { closeSheet, getSnapshot as getSheet } from '../../../../src/features/deck/sheetState.js'
 import { OUTLOOK_RESPONSE, TIER_DECK, TODAY, row } from '../sampleBoard.js'
+import { expectButtonsZoom, frameOf, keep, kept, percentOf, zoomOf, useDeviceStorage } from '../zoomAssert.js'
 
 const evidence = (n) => `Made ${n}. PR #${n}`
 const done = (id, parent, title, at) => row(id, 'task', parent, id, title, { state: 'done', done_at: at, done_evidence: evidence(id), assignee: TIER_DECK })
@@ -257,5 +258,44 @@ describe('the head of a project\'s timeline', () => {
   it('is not on the page of a goal', async () => {
     await show({ kind: 'goal', id: 1 })
     expect(screen.queryByTestId('deck-page-now')).toBeNull()
+  })
+})
+
+describe('the zoom of a page', () => {
+  useDeviceStorage()
+
+  it('has its buttons at the right of the way at the top and a zoom of its own, and the rows under it keep the zoom of the table, apart from the page\'s', async () => {
+    keep({ table: 0.5 })
+    await show({ kind: 'project', id: 2 })
+    await screen.findAllByTestId('deck-table-row')
+    expect(screen.getByTestId('deck-page').querySelector('.deck-page-top [data-testid="deck-page-crumbs"] + [data-testid="deck-zoom"]')).not.toBeNull()
+    expect(percentOf('page')).toBe('100%')
+    expect(percentOf('table')).toBe('50%')
+    await expectButtonsZoom('page')
+    // the page's zoom did not move the table's, and the table is not inside what the page zooms
+    expect(zoomOf('table')).toBe(0.5)
+    expect(frameOf('table').closest('.deck-zoom-body')).toBeNull()
+    expect(frameOf('page').querySelectorAll(':scope > .deck-zoom-body').length).toBe(2)
+  })
+
+  it('leaves Ctrl with the wheel over the rows to the rows: the table is zoomed and the page round it is not', async () => {
+    await show({ kind: 'project', id: 2 })
+    const rows = await screen.findAllByTestId('deck-table-row')
+    const wheel = new WheelEvent('wheel', { deltaY: 100, ctrlKey: true, bubbles: true, cancelable: true })
+    rows[0].dispatchEvent(wheel)
+    expect(wheel.defaultPrevented).toBe(true)
+    expect(zoomOf('table')).toBeLessThan(0.9)
+    expect(zoomOf('page')).toBe(1)
+    // over the head of the page it is the page that is zoomed
+    screen.getByTestId('deck-page-head').dispatchEvent(new WheelEvent('wheel', { deltaY: 100, ctrlKey: true, bubbles: true, cancelable: true }))
+    expect(zoomOf('page')).toBeLessThan(0.9)
+    await waitFor(() => expect(kept().page).toBeLessThan(0.9))
+  })
+
+  it('says a milestone\'s page whole in the zoomed part, since its projects are not a view of their own', async () => {
+    await show({ kind: 'milestone', id: 10 })
+    expect(frameOf('page').querySelectorAll(':scope > .deck-zoom-body').length).toBe(2)
+    expect(frameOf('table')).toBeNull()
+    expect(frameOf('page').querySelector('.deck-zoom-body [data-testid="deck-page-head"]')).not.toBeNull()
   })
 })

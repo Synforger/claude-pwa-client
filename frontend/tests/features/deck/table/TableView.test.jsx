@@ -3,7 +3,7 @@
 // The table view: the goals of a book as rows with the chips of their projects, the projects of a goal, the tasks of a project with their requests one step in; a press on a heading orders the
 // rows (again to turn it round), a press on the tag of a tier narrows the split to it, the hidden columns are not drawn, and a narrow screen draws a card for each row.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { render, cleanup, fireEvent, screen, act, within } from '@testing-library/react'
+import { render, cleanup, fireEvent, screen, act, waitFor, within } from '@testing-library/react'
 
 const api = vi.hoisted(() => ({ fetchItems: vi.fn(), fetchOutlook: vi.fn(), postReorder: vi.fn() }))
 vi.mock('../../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
@@ -21,6 +21,7 @@ import { getSnapshot as getSplit } from '../../../../src/features/deck/splitStat
 import RowsView from '../../../../src/features/deck/table/RowsView.jsx'
 import { useCurrentView } from '../../../../src/features/deck/table/useCurrentView.js'
 import { ITEMS_RESPONSE, OUTLOOK_RESPONSE, row } from '../sampleBoard.js'
+import { expectButtonsZoom, keep, kept, percentOf, useDeviceStorage } from '../zoomAssert.js'
 
 // The rows are read as the seat reads them: from the view the bar and the face keep.
 function Page({ scope }) {
@@ -199,5 +200,24 @@ describe('what the face chose', () => {
     expect(titles()).not.toContain('Maybe a map screen')
     act(() => chooseDisplay({ showProvisional: true }))
     await screen.findByText('Maybe a map screen')
+  })
+})
+
+describe('the zoom', () => {
+  useDeviceStorage()
+
+  it('has its buttons at the right over the rows and a zoom of its own, kept for the table and not for the tree beside it', async () => {
+    keep({ tree: 0.5 })
+    await mount({ book: null, rootId: null })
+    expect(percentOf('table')).toBe('100%')
+    await expectButtonsZoom('table')
+    fireEvent.click(screen.getByTestId('deck-zoom-out'))
+    await waitFor(() => expect(kept()).toEqual({ tree: 0.5, table: 0.8 }))
+  })
+
+  it('asks for its columns by the width it has at the zoom: a table drawn smaller has the room for them in a narrower screen', async () => {
+    await mount({ book: null, rootId: null })
+    expect(screen.getByTestId('deck-table-pane').className).toContain('deck-zoom-body')
+    expect(screen.getByTestId('deck-table-pane').closest('[data-zoom-screen="table"]')).not.toBeNull()
   })
 })

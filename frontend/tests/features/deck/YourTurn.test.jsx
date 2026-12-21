@@ -25,6 +25,7 @@ import { getSnapshot as getBoardSnapshot, resetBoard } from '../../../src/featur
 import { resetSeats } from '../../../src/features/deck/seatState.js'
 import { chooseSort, resetSort } from '../../../src/features/deck/sortState.js'
 import { CHANGES, DECISION, LOOSE, OPEN_TALK, PROPOSAL, QUESTION, RECHECKING, SAMPLE_RESPONSE, TASK_QUESTION, answeredVersionOf } from './sampleYourTurn.js'
+import { expectButtonsZoom, keep, kept, percentOf, zoomOf, useDeviceStorage } from './zoomAssert.js'
 
 beforeEach(() => {
   // Only the date is fake: the days of the rows are written against it, and the timers the screen waits on stay real.
@@ -932,5 +933,26 @@ describe('a notebook in the shape of the operator\'s: the questions stand under 
     for (const row of rows) expect([...row.querySelectorAll('[data-testid="deck-row-way-step"]')].map((step) => step.textContent).at(-1)).toBe(WAITING)
     expect(screen.getAllByTestId('deck-answered-row')).toHaveLength(4)
     for (const row of screen.getAllByTestId('deck-answered-row')) expect(row.querySelectorAll('[data-testid="deck-row-way-step"]')).toHaveLength(3)
+  })
+})
+
+describe('the zoom', () => {
+  useDeviceStorage()
+
+  it('has its buttons at the right of the heading, a zoom of its own for the questions and another for the proposals, each kept for its own screen', async () => {
+    keep({ gantt: 0.5, proposals: 0.5 })
+    await show()
+    expect(screen.getByTestId('deck-your-turn').querySelector('.deck-turn-bar [data-testid="deck-zoom"]')).not.toBeNull()
+    expect(percentOf('turn')).toBe('100%')
+    await expectButtonsZoom('turn')
+    // the proposals are another screen: they start from what was kept for them, and the questions' zoom is not theirs
+    fireEvent.click(screen.getByTestId('deck-switch-proposals'))
+    expect(percentOf('proposals')).toBe('50%')
+    expect(zoomOf('proposals')).toBe(0.5)
+    fireEvent.click(screen.getByTestId('deck-zoom-in'))
+    await waitFor(() => expect(kept()).toEqual({ gantt: 0.5, proposals: 0.625 }))
+    fireEvent.click(screen.getByTestId('deck-switch-questions'))
+    expect(percentOf('turn')).toBe('100%')
+    expect(zoomOf('turn')).toBe(1)
   })
 })

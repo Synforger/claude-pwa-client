@@ -22,6 +22,7 @@ import { closeSheet, openRowSheet } from '../../../src/features/deck/sheetState.
 import en from '../../../src/i18n/en.json'
 import { setSessions } from '../../../src/state/sessions.js'
 import { OUTLOOK_RESPONSE, TIER_DECK, TODAY, row } from './sampleBoard.js'
+import { expectButtonsZoom, keep, kept, percentOf, useDeviceStorage } from './zoomAssert.js'
 
 const ROWS = [
   row(1, 'goal', null, 1, 'Ship Deck', { deadline: '2026-12-31', deadline_with: 'the customer', done_condition: 'Deck is used for real' }),
@@ -239,5 +240,25 @@ describe('what presses the sheet open', () => {
     expect(opened('event_meeting')).toEqual(['Join the meeting', 'https://meet.google.com/aaa', '_blank', 'noopener noreferrer'])
     expect(opened('event_attachments')).toEqual(['Slides', 'https://drive.google.com/file/d/1/view', '_blank', 'noopener noreferrer'])
     expect(screen.queryByTestId('deck-sheet-event-note')).toBeNull()
+  })
+})
+
+describe('the zoom of the sheet', () => {
+  useDeviceStorage()
+
+  it('has its buttons in the head before the ×, draws what slides larger and smaller, and keeps a zoom of its own for the sheets', async () => {
+    keep({ table: 0.5 })
+    await show()
+    act(() => openRowSheet('personal', 3))
+    const head = await screen.findByTestId('deck-sheet').then((node) => node.querySelector('.deck-sheet-head'))
+    expect(head.querySelector('[data-testid="deck-zoom"]')).not.toBeNull()
+    expect(screen.getByTestId('deck-sheet-body').querySelector('.deck-zoom-body')).not.toBeNull()
+    expect(percentOf('sheet')).toBe('100%')
+    await expectButtonsZoom('sheet')
+    fireEvent.click(screen.getByTestId('deck-zoom-out'))
+    await waitFor(() => expect(kept()).toEqual({ table: 0.5, sheet: 0.8 }))
+    // the next sheet starts from what the device kept for the sheets
+    act(() => openRowSheet('personal', 4))
+    await waitFor(() => expect(percentOf('sheet')).toBe('80%'))
   })
 })

@@ -1,6 +1,8 @@
 // The table view: the rows of a page in a table with a column for each fact, in place of the tree. The page is a book (the goals, with the chips of their projects), a goal (its projects), a project (its
 // tasks, and the requests under their task) or a task; the face of the "Display ▾" button says the order (up to two columns, each heading of the table presses one), the headings the rows stand under,
 // the columns that are hidden, how done, cancelled and provisional rows show and whether requests are rows. A narrow screen (an iPhone) draws each row as a card, the cells with their names.
+// It has a zoom of its own (`ZoomPane.jsx`): the buttons stand at the right over the rows, and the rows are drawn larger and smaller; a table drawn larger turns to cards sooner, and where the words are too
+// small it leaves the cells out and keeps the titles (Table.css).
 
 import { useMemo, useRef } from 'react'
 import { useT } from '../../../i18n/t.js'
@@ -12,6 +14,10 @@ import { milestoneRows } from '../milestoneData.js'
 import MilestoneBand from '../MilestoneBand.jsx'
 import PeerDownNote from '../PeerDownNote.jsx'
 import { chooseDisplay } from '../displayState.js'
+import ZoomBody from '../ZoomBody.jsx'
+import ZoomControl from '../ZoomControl.jsx'
+import ZoomPane from '../ZoomPane.jsx'
+import { useZoomPane } from '../ZoomContext.js'
 import { flatBooks, machineNames } from '../splitScope.js'
 import { hasSeveralAgents } from '../tierId.js'
 import { useBoard } from '../useBoard.js'
@@ -76,7 +82,21 @@ function BookTable({ book, page, view, tier, today, withAgent, wide, readOnly, t
 export default function TableView({ scope: page = EVERY_BOOK, view }) {
   const t = useT()
   const ref = useRef(null)
-  const wide = useIsWide(ref, COLUMNS_FROM_PX)
+  return (
+    <ZoomPane screen="table" data-testid="deck-table-zoom">
+      <div className="deck-zoom-bar" ref={ref}><ZoomControl t={t} /></div>
+      <TablePane page={page} view={view} widthRef={ref} />
+    </ZoomPane>
+  )
+}
+
+/** The rows of the table, drawn at the zoom of the frame round them. `widthRef` is the bar over them, which is as wide as the frame (the rows are zoomed, so their own width is not what the frame has). */
+function TablePane({ page, view, widthRef }) {
+  const t = useT()
+  const { zoom } = useZoomPane().zoom
+  // The cells stand in columns from the width the columns need. Drawn larger, the table has less room (the rows are laid out over the width over the zoom), so it asks for more width; drawn smaller it asks no less,
+  // since the columns are as wide in a table that is drawn small as in one that is not.
+  const wide = useIsWide(widthRef, COLUMNS_FROM_PX * Math.max(zoom, 1))
   const { loaded, today, books: allBooks, machines, peers, readFailure, reload } = useBoard()
   const { books: ownBooks, machines: theirMachines, scope: tier } = useTaskRows(allBooks, machines, peers, today)
   const withAgent = useMemo(() => hasSeveralAgents(flatBooks({ books: allBooks, machines })), [allBooks, machines])
@@ -87,7 +107,7 @@ export default function TableView({ scope: page = EVERY_BOOK, view }) {
   const common = { page, view, tier, today, withAgent, wide, t }
 
   return (
-    <div className="deck-pane deck-pane-board deck-table-pane" ref={ref} data-testid="deck-table-pane">
+    <ZoomBody className="deck-pane deck-pane-board deck-table-pane" data-testid="deck-table-pane">
       {readFailure && (
         <div className="deck-read-failure" role="alert" data-testid="deck-read-failure">
           <span>{t('deck.read_failed')}</span>
@@ -103,6 +123,6 @@ export default function TableView({ scope: page = EVERY_BOOK, view }) {
         headings.show && book.machine !== peerBooks[at - 1]?.machine && <MachineHeading key={`heading-${book.machine}`} machine={book.machine} t={t} />,
         <BookTable key={`${book.machine}:${book.name}`} book={book} readOnly {...common} />,
       ])}
-    </div>
+    </ZoomBody>
   )
 }

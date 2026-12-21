@@ -88,3 +88,16 @@ button.deck-page-chip { cursor: pointer; align-self: start; }
   .deck-page-milestone-project { grid-template-columns: minmax(0, 1fr); }
   .deck-page-milestone-head { display: none; }
 }
+
+/* The zoom (ZoomPane.jsx): the buttons stand at the right of the way at the top; the head, the progress, the questions and the timeline are the zoomed parts, in the column the page is (the rows under the page
+   have the zoom of their own screen). Where the words are too small the facts and the notes are left out and the titles stay. */
+.deck-page-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 4px 10px; }
+.deck-page-top .deck-page-crumbs { flex: 1 1 200px; margin-bottom: 0; }
+.deck-page-part { display: flex; flex-direction: column; gap: 6px; }
+.deck-zoom-pane[data-zoom-screen="page"][data-zoom-detail="compact"] .deck-page-why,
+.deck-zoom-pane[data-zoom-screen="page"][data-zoom-detail="compact"] .deck-page-tl-refs,
+.deck-zoom-pane[data-zoom-screen="page"][data-zoom-detail="dots"] .deck-page-why,
+.deck-zoom-pane[data-zoom-screen="page"][data-zoom-detail="dots"] .deck-page-tl-refs,
+.deck-zoom-pane[data-zoom-screen="page"][data-zoom-detail="dots"] .deck-page-facts,
+.deck-zoom-pane[data-zoom-screen="page"][data-zoom-detail="dots"] .deck-page-progress,
+.deck-zoom-pane[data-zoom-screen="page"][data-zoom-detail="dots"] .deck-page-remaining { display: none; }
