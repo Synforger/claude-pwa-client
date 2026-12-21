@@ -427,24 +427,13 @@ Deck のどの画面も、拡大と縮小ができます。予定 (今日・週�
 | 「これより前の N 件 ›」 | その場で伸びる |
 | 頭の ✎ | その場で頭が書く形になる (「戻る」で読む形に戻る) |
 
-### 見え方の保存
+### 見え方の保存 (プリセット)
 
-ページごとの見え方は backend の表 `views` に持ちます (DB の step 22。 `backend/deck/store/view_rows.py`、 値は `backend/deck/view.py`)。 `page_key` は `book:<帳面>` (帳面のページ) か `item:<帳面>:<番号>` (テーマ・PJ・マイルストーンのページ) で、 欄は次のとおりです。
+見え方 (ビューの種類・台・まとめ・並び・表示する列・絞り・済の出し方) は、 名前を付けた「プリセット」と、 画面ごとの「既定のプリセット」として、 機械ごとの 1 つの file (プラットフォームの根の `state/` の下の `deck/` にある `view-presets.json`) に持ちます (`backend/deck/store/view_presets.py`)。 帳面の DB には入れません。 会社の Mac と自宅の Mac は別の物を持ち、 同じ機械を見る PC と iPhone は同じ物を使います。 プラットフォームの根が無い機械は何も持ちません。
 
-| 欄 | 値 |
-|---|---|
-| `kind` | `table` (既定)・`tree`・`kanban`・`gantt` |
-| `filters` | 絞りの名 (`agent`・`machine`・`book`・`tier` など) → 通す値の並び。 無い名は全部を通します |
-| `sort` | `[{column, direction}]` (`direction` は `asc` か `desc`)。 2 つまで、 同じ列は 2 度入れません |
-| `group` | まとめる列 (まとめない時は `null`) |
-| `hidden_columns` | 表で隠す列 |
-| `closed_mode` | 済の出し方: `hide` (既定)・`bottom` (親の中の下にまとめる)・`flow` (流れのまま) |
-| `show_requests` | 依頼も行にするか (既定は `true`) |
-| `show_provisional`・`show_cancelled` | 仮の行・取りやめの行も出すか (既定は `false`) |
-| `open_levels` | 木とガントが初めから開く段 `{goal, project, task}` の真偽 (既定は `goal` と `project` が `true`、 `task` が `false`。 送らなかった段は既定のままです。 DB の step 23) |
-| `requests_as_cards` | カンバンが依頼もカードにするか (既定は `false`。 DB の step 23) |
+`GET /deck/operator/view-presets` は、 この機械のプリセットと画面ごとの既定を返します。 `PUT /deck/operator/view-presets` は、 送った全量で置き換えます。 数・名前の長さ・1 つの大きさには上限があり、 超えた欄は欄の名前で断って何も書きません。 書くのは操作者の画面だけで、 タブの口はありません。 画面は「表示 ▾」の面で、 今の見え方を名前を付けて保存し、 選び、 既定にし、 消します。 既定が無い画面は、 何も選んでいない窓と端末の初めの形 (表・済は隠す・依頼も行) で開きます。
 
-`GET /deck/operator/views/{page_key}` は `{ok, view}` を返し、 `view` は保存した形か、 無ければ既定 (表・済は隠す・依頼も行) で、 `saved` が保存した物かどうかを言います。 `PUT /deck/operator/views/{page_key}` は、 前に保存した形の代わりに、 送った欄で作った形を保存します (送らなかった欄は既定になります。 部分の更新ではありません)。 欄の形が違うと `invalid_view:<欄>`、 `page_key` の形が違うと `invalid_view:page_key`、 帳面に無い行のページ (`item:`) は `not_found`、 宣言の無い帳面は `deck_unknown_book` で断ります。 書くのは操作者の画面だけで、 タブの口はありません (`backend/deck/doors/view_door.py`)。 画面は「表示 ▾」の面の「この見え方をこのページに保存」で PUT し、 保存の無いページは、 今効いている見え方のまま開きます (何も選んでいない窓と端末では、 表・済は隠す・依頼も行の初めの形です)。 保存のあるページだけが、 開く時にその形へ戻ります。 見え方は端末でなく backend に持つので、 機械や端末が替わっても同じ形で開きます。
+以前のページごとの保存 (`GET`・`PUT /deck/operator/views/{page_key}`) は無くなりました。 DB の表 `views` (step 22・23) は移行のために残してあり、 読む物はありません。
 
 ### 成果物のリンク
 
