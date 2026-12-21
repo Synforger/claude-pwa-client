@@ -1,19 +1,23 @@
-// The heading line of the table: a press on a column's heading puts the rows in the order of that column (a second press turns it round), and the column that was first becomes the second.
-// The place of a column in the order stands beside its name with the way it runs.
+// The heading line of the table: a press on a column's heading puts the rows in the order of that column (a second press turns it round) and makes it the first of the order. The place of a column in the order
+// stands beside its name with the way it runs. The column of a kind that is not an order (the count of what is under a row) is only a name.
 
 import { rankOf } from './tableSort.js'
+import { SORT_COLUMNS } from './viewShape.js'
 
-const SUPERSCRIPT = { 1: '¹', 2: '²' }
+const SUPERSCRIPT = ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹']
+const superscriptOf = (rank) => String(rank).split('').map((digit) => SUPERSCRIPT[Number(digit)]).join('')
 
-/** @param {{ columns: string[], level: string, sort: { column: string, direction: string }[], onPress: (column: string) => void, t: Function }} props `level` is the kind of row the table lists (its title column is named "Title" for tasks and requests) */
-export default function TableHead({ columns, level, sort, onPress, t }) {
+/** @param {{ columns: string[], rowKind: string, sort: { column: string, direction: string }[], onPress: (column: string) => void, t: Function }} props `rowKind` is the kind of row the table lists (the title column is named after it) */
+export default function TableHead({ columns, rowKind, sort, onPress, t }) {
   return (
     <div className="deck-table-head" data-testid="deck-table-head">
       <span />
-      {columns.map((column) => {
+      {['name', ...columns].map((column) => {
+        const label = t(column === 'name' ? `deck.table_column_name_${rowKind}` : `deck.table_column_${column}`)
+        if (!SORT_COLUMNS.includes(column)) return <span key={column} className="deck-table-heading" data-testid={`deck-table-heading-${column}`}>{label}</span>
         const rank = rankOf(sort, column)
         const part = rank ? sort[rank - 1] : null
-        const arrow = part ? `${part.direction === 'asc' ? '↑' : '↓'}${sort.length > 1 ? SUPERSCRIPT[rank] : ''}` : '↕'
+        const arrow = part ? `${part.direction === 'asc' ? '↑' : '↓'}${sort.length > 1 ? superscriptOf(rank) : ''}` : '↕'
         return (
           <button
             key={column}
@@ -23,7 +27,7 @@ export default function TableHead({ columns, level, sort, onPress, t }) {
             onClick={() => onPress(column)}
             data-testid={`deck-table-heading-${column}`}
           >
-            {t(column === 'name' && (level === 'task' || level === 'subtask') ? 'deck.table_column_name_task' : `deck.table_column_${column}`)} <span aria-hidden="true">{arrow}</span>
+            {label} <span aria-hidden="true">{arrow}</span>
           </button>
         )
       })}

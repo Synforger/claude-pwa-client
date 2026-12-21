@@ -1,8 +1,9 @@
 // What the operator chose in the "Display" face of the task seat and of the calendar seat, and what the table of the task seat reads: how the done rows show (`closedMode`: hidden,
 // together at the foot of their parent, or in the flow of the order), whether the cancelled rows, the provisional rows (one value for both seats) and the requests as rows of the table show,
-// the columns the table hides, the order of its columns (up to two, `tableSort`), the headings it puts its rows under (`tableGroup`), whether the kanban shows the subtasks as cards, and which kinds of row
-// are open at first (`openLevels`, see boardData.js). Unlike the choices of seatState.js these are kept on this device, so a reload starts from what was chosen. The view of a page that is
-// saved (table/viewStorage.js) is a copy of these. Read by the views, the calendar seat and the bars.
+// the kind of row the table lists (`rowKind`), the columns it shows (`columns`, null for the ones the row kind and the headings leave), the order of its columns (any number, `tableSort`), the headings it puts its rows under
+// (`tableGroup`, any number), whether a PJ's tasks are cut by label (`labelSplit`, read by the kanban and the gantt too), whether the kanban shows the subtasks as cards, and which kinds of row
+// are open at first (`openLevels`, see boardData.js). Unlike the choices of seatState.js these are kept on this device, so a reload starts from what was chosen. The view a preset keeps
+// (table/presetState.js) is a copy of these. Read by the views, the calendar seat and the bars.
 
 import { useSyncExternalStore } from 'react'
 import { LS_DECK_DISPLAY } from '../../_common/constants.js'

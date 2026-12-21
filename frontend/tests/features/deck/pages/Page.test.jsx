@@ -1,18 +1,20 @@
 // @vitest-environment jsdom
 //
 // The pages of a goal, a project and a milestone: the way to the page, the head (and its ✎ that writes it), how far it has come counted from below, the rows under it (the view's table, done ones left out until asked,
-// and counted; the view the page saved under its own key), the questions and the timeline, and what a press on a title goes to.
+// and counted; the preset the pages of rows open with), the questions and the timeline, and what a press on a title goes to.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, fireEvent, screen, act, waitFor, within } from '@testing-library/react'
 
-const api = vi.hoisted(() => ({ fetchItems: vi.fn(), fetchOutlook: vi.fn(), patchItem: vi.fn(), postState: vi.fn(), fetchTimeline: vi.fn(), fetchQuestionsOf: vi.fn(), fetchView: vi.fn(), putView: vi.fn() }))
+const api = vi.hoisted(() => ({ fetchItems: vi.fn(), fetchOutlook: vi.fn(), patchItem: vi.fn(), postState: vi.fn(), fetchTimeline: vi.fn(), fetchQuestionsOf: vi.fn(), fetchViewPresets: vi.fn(), putViewPresets: vi.fn() }))
 vi.mock('../../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
 vi.mock('../../../../src/features/deck/pages/pageApi.js', () => ({ fetchTimeline: api.fetchTimeline, fetchQuestionsOf: api.fetchQuestionsOf }))
 vi.mock('../../../../src/_common/useIsWide.js', () => ({ useIsWide: () => true }))
 
 import { applyBoardRead, resetBoard } from '../../../../src/features/deck/boardState.js'
 import { resetDeck } from '../../../../src/features/deck/deckState.js'
-import { chooseDisplay } from '../../../../src/features/deck/displayState.js'
+import { chooseDisplay, getSnapshot as getDisplay, resetDisplay } from '../../../../src/features/deck/displayState.js'
+import { resetPresets } from '../../../../src/features/deck/table/presetState.js'
+import { resetOpenedPresets } from '../../../../src/features/deck/table/useViewPage.js'
 import { resetSeats } from '../../../../src/features/deck/seatState.js'
 import { resetSort } from '../../../../src/features/deck/sortState.js'
 import PageHost from '../../../../src/features/deck/pages/PageHost.jsx'
@@ -67,12 +69,12 @@ beforeEach(() => {
   api.fetchQuestionsOf.mockResolvedValue([])
   api.fetchItems.mockResolvedValue(BOARD)
   api.fetchOutlook.mockResolvedValue(OUTLOOK_RESPONSE)
-  api.fetchView.mockResolvedValue({ ok: true, view: null })
-  api.putView.mockResolvedValue({ ok: true })
+  api.fetchViewPresets.mockResolvedValue({ ok: true, available: true, presets: [], defaults: {} })
+  api.putViewPresets.mockResolvedValue({ ok: true, available: true, presets: [], defaults: {} })
 })
 afterEach(() => {
   cleanup()
-  act(() => { closePage(); closeSheet(); resetBoard(); resetDeck(); resetSeats(); resetSort() })
+  act(() => { closePage(); closeSheet(); resetBoard(); resetDeck(); resetSeats(); resetSort(); resetDisplay(); resetPresets(); resetOpenedPresets() })
   vi.resetAllMocks()
   vi.unstubAllGlobals()
 })
@@ -117,12 +119,13 @@ describe('the page of a project', () => {
     expect(rowOf('Answer the why').textContent).toContain('12/21')
   })
 
-  it('keeps the view the page saved under its own key and saves the one in force there', async () => {
+  it('opens with the preset the pages of rows chose as their default, and keeps the presets of the screen "page" apart from the task seat\'s', async () => {
+    api.fetchViewPresets.mockResolvedValue({ ok: true, available: true, presets: [{ name: 'By state', screen: 'page', view: { kind: 'table', row_kind: 'task', group: ['state'] } }], defaults: { page: 'By state' } })
     await show({ kind: 'project', id: 2 })
-    expect(api.fetchView).toHaveBeenCalledWith('item:personal:2', expect.anything())
+    await waitFor(() => expect(getDisplay().tableGroup).toEqual(['state']))
     fireEvent.click(screen.getByTestId('deck-task-display'))
-    await act(async () => fireEvent.click(screen.getByTestId('deck-view-save')))
-    expect(api.putView.mock.calls[0][0]).toBe('item:personal:2')
+    expect((await screen.findByTestId('deck-view-presets-part')).textContent).toContain('By state')
+    expect(screen.getByTestId('deck-view-tag-presets').textContent).toContain('By state')
   })
 
   it('opens a task as a sheet over this page, and goes to the page of the goal from its way', async () => {
@@ -202,7 +205,7 @@ describe('the page of a goal', () => {
     expect(flagged.dataset.level).toBe('late')
     expect(flagged.textContent).toContain('Make Deck')
     expect(flagged.textContent).toContain('2 open rows are past their day')
-    fireEvent.click(titleOf('Make Deck'))
+    fireEvent.click(within(flagged).getAllByRole('button')[0])
     expect(getPage().page).toEqual({ kind: 'project', book: 'personal', id: 2 })
   })
 })

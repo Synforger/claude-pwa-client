@@ -1,6 +1,6 @@
 // What the operator chose in the seats of the Deck screen, kept above the seats so that a seat opened again shows what was chosen in it:
 // the seat that stands open (and, in the your-turn seat, which of its four groups shows), which a row of a list can move to;
-// in the task seat the view (table, tree, kanban or gantt; the tree is `LIST`); in the calendar seat the view (month, week or today);
+// in the task seat the view (table, kanban or gantt); in the calendar seat the view (month, week or today);
 // and whether the 7-day outlook band stands open over both. Kept in the window only (`windowOnlyGet`): a reload of the window comes back to
 // what it had chosen, and a window opened new starts from the first words. What the "Display"
 // menu chooses (what rows show, what is open at first, the order) is kept on the device, in displayState.js, and so is the split every screen shares
@@ -12,9 +12,8 @@ import { windowOnlyGet, windowOnlySet } from '../../_common/storage.js'
 import { FIRST_PANE, PANES } from './deckPanes.js'
 import { resetDisplay } from './displayState.js'
 import { resetSplit } from './splitState.js'
-import { GANTT, KANBAN, KINDS, TABLE, TREE } from './table/viewShape.js'
+import { GANTT, KANBAN, KINDS, TABLE } from './table/viewShape.js'
 
-export const LIST = TREE
 export { GANTT, KANBAN, TABLE }
 export const WEEK = 'week'
 export const MONTH = 'month'

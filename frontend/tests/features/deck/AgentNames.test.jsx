@@ -51,19 +51,19 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-// The seat is put on the tree, which the rows below are read from; the four choices stand in the face of the "Display ▾" button.
+// The seat is put on the table, which the rows below are read from; the four choices stand in the face of the "Display ▾" button.
 async function show() {
-  act(() => chooseSeat({ taskView: 'list' }))
+  act(() => chooseSeat({ taskView: 'table' }))
   render(<TaskSeat />)
-  await screen.findAllByTestId('deck-list-book')
+  await screen.findAllByTestId('deck-table-book')
 }
 
 const openFace = () => fireEvent.click(screen.getByTestId('deck-task-display'))
 
-const peerBook = () => screen.getAllByTestId('deck-list-book').find((book) => book.dataset.machine === MACHINE)
+const peerBook = () => screen.getAllByTestId('deck-table-book').find((book) => book.dataset.machine === MACHINE)
 const tagOf = (title) => {
-  const node = within(peerBook()).getAllByTestId('deck-list-row').find((each) => each.querySelector('[data-testid="deck-list-title"]').textContent === title)
-  return node.querySelector('[data-testid="deck-list-tier-tag"]').textContent
+  const node = within(peerBook()).getAllByTestId('deck-table-row').find((each) => each.querySelector('[data-testid="deck-table-open"]').textContent === title)
+  return node.querySelector('[data-testid="deck-table-tier"]').textContent
 }
 
 describe('the names of the agents', () => {
@@ -107,6 +107,6 @@ describe('the names of the machines', () => {
   it('head each machine\'s rows with that name, and the tag of a row of the other machine too', async () => {
     api.fetchItems.mockResolvedValue({ ...RESPONSE, machine: 'work', machine_display_name: 'Work Mac', peer_machine_names: { [MACHINE]: 'Shed Mac' } })
     await show()
-    expect(peerBook().querySelector('[data-testid="deck-list-machine"]').textContent).toBe('Shed Mac')
+    expect(peerBook().querySelector('[data-testid="deck-table-machine"]').textContent).toBe('Shed Mac')
   })
 })

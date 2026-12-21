@@ -1,5 +1,5 @@
-// The task seat: the bar every task view shares, the 7-day outlook band, and the rows as the bar's view says (RowsView.jsx: the table, the tree, the kanban or the gantt). The seat is the page of every
-// book the split lets through, and it opens with the view that page saved (table/useViewPage.js).
+// The task seat: the bar every task view shares, the 7-day outlook band, and the rows as the bar's view says (RowsView.jsx: the table, the kanban or the gantt). The seat is the page of every
+// book the split lets through, and it opens with the preset it chose as its default (table/useViewPage.js).
 
 import { useSyncExternalStore } from 'react'
 import { useT } from '../../i18n/t.js'
@@ -8,8 +8,8 @@ import OutlookBand from './OutlookBand.jsx'
 import TaskBar from './TaskBar.jsx'
 import RowsView from './table/RowsView.jsx'
 import { useCurrentView } from './table/useCurrentView.js'
-import { useSeatPageKey } from './table/useSeatPageKey.js'
-import { useSavedView } from './table/useViewPage.js'
+import { SCREEN_TASKS } from './table/presetState.js'
+import { useDefaultPreset } from './table/useViewPage.js'
 import { EVERY_BOOK } from './table/viewShape.js'
 
 export default function TaskSeat() {
@@ -17,7 +17,7 @@ export default function TaskSeat() {
   const view = useCurrentView()
   // The views read the board when they open; the seat only looks at what they have read.
   const { loaded, outlook, outlookFailed } = useSyncExternalStore(subscribe, getSnapshot)
-  useSavedView(useSeatPageKey())
+  useDefaultPreset(SCREEN_TASKS, { once: true })
 
   return (
     <div className="deck-seat" data-testid="deck-task-seat">

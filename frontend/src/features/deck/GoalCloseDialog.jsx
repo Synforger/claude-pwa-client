@@ -1,5 +1,5 @@
-// The window that closes a goal: done, or cancelled with the reason in a line. The state the goal has to reach to be done is read out above, since it
-// is what the operator judges by. Only the operator closes a goal.
+// The window that closes a theme or a milestone: done (a theme is "put away"), or cancelled with the reason in a line. The state the row has to reach to be done is read out above, since it
+// is what the operator judges by. Only the operator closes a theme or a milestone.
 
 import { useState } from 'react'
 import RowDialog from './RowDialog.jsx'
@@ -12,7 +12,9 @@ export default function GoalCloseDialog({ item, codes, busy, onSubmit, onClose, 
   const [to, setTo] = useState(CLOSE_DONE)
   const [reason, setReason] = useState('')
   const request = closeRequest({ to, reason })
-  const submit = <button type="button" className="deck-choice deck-row-submit" disabled={!request || busy} onClick={() => request && onSubmit(request)} data-testid="deck-goal-close-submit">{t(`deck.goal_close_submit_${to}`)}</button>
+  const isTheme = item.level === 'goal'
+  const wordOf = (name) => t(isTheme && name === CLOSE_DONE ? `deck.goal_close_${name}_theme` : `deck.goal_close_${name}`)
+  const submit = <button type="button" className="deck-choice deck-row-submit" disabled={!request || busy} onClick={() => request && onSubmit(request)} data-testid="deck-goal-close-submit">{isTheme && to === CLOSE_DONE ? t('deck.goal_close_submit_done_theme') : t(`deck.goal_close_submit_${to}`)}</button>
 
   return (
     <RowDialog title={t('deck.goal_close_title', { title: item.title })} testId="deck-goal-close" codes={codes} onClose={onClose} t={t} foot={submit}>
@@ -21,7 +23,7 @@ export default function GoalCloseDialog({ item, codes, busy, onSubmit, onClose, 
         {CLOSE_CHOICES.map((choice) => (
           <label key={choice}>
             <input type="radio" name="deck-goal-close" value={choice} checked={to === choice} onChange={() => setTo(choice)} data-testid={`deck-goal-close-${choice}`} />
-            {t(`deck.goal_close_${choice}`)}
+            {wordOf(choice)}
           </label>
         ))}
       </fieldset>

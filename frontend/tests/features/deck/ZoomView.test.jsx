@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// The zoom of the gantt, the kanban, the week, the today view and the month (and the hands of the screens of words, which stand in a `ZoomPane`: your turn, the table, the tree, the page and the sheet are tried in their own test files): the buttons (−, the percent, +) and Ctrl with the wheel and two fingers change the zoom the screen is drawn at
+// The zoom of the gantt, the kanban, the week, the today view and the month (and the hands of the screens of words, which stand in a `ZoomPane`: your turn, the table, the page and the sheet are tried in their own test files): the buttons (−, the percent, +) and Ctrl with the wheel and two fingers change the zoom the screen is drawn at
 // (the CSS variable `--deck-zoom` and what it draws, `data-zoom-detail`, on the screen's own element), each screen keeps its own choice on the device and starts from it, and the screen's own
 // way of drawing follows (the rows of the gantt, the buttons that cannot go further). How it looks is tried in a browser (the screens' pictures); here is what the screens are told.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
@@ -16,7 +16,8 @@ vi.mock('../../../src/features/deck/MonthGrid.jsx', () => ({ default: ({ zoom })
 
 import GanttView from '../../../src/features/deck/GanttView.jsx'
 import KanbanView from '../../../src/features/deck/KanbanView.jsx'
-import ListView from '../../../src/features/deck/ListView.jsx'
+import RowsView from '../../../src/features/deck/table/RowsView.jsx'
+import { useCurrentView } from '../../../src/features/deck/table/useCurrentView.js'
 import MonthView from '../../../src/features/deck/MonthView.jsx'
 import TodayView from '../../../src/features/deck/TodayView.jsx'
 import WeekView from '../../../src/features/deck/WeekView.jsx'
@@ -197,14 +198,18 @@ describe('the calendar', () => {
   })
 })
 
-describe('the screens of words (the tree stands for them: your turn, the table, the page and the sheet are drawn in the same frame)', () => {
-  const showTree = async () => { const view = render(<ListView />); await screen.findByTestId('deck-list-book'); return view }
-  const frame = () => document.querySelector('[data-zoom-screen="tree"]')
+function Rows() {
+  return <RowsView view={useCurrentView()} />
+}
+
+describe('the screens of words (the table stands for them: your turn, the page and the sheet are drawn in the same frame)', () => {
+  const showTable = async () => { const view = render(<Rows />); await screen.findByTestId('deck-table'); return view }
+  const frame = () => document.querySelector('[data-zoom-screen="table"]')
 
   it('are zoomed by Ctrl with the wheel and by two fingers anywhere in their frame, and what is kept is theirs alone', async () => {
-    await showTree()
+    await showTable()
     const out = new WheelEvent('wheel', { deltaY: 100, ctrlKey: true, bubbles: true, cancelable: true })
-    screen.getByTestId('deck-list').dispatchEvent(out)
+    screen.getByTestId('deck-table-pane').dispatchEvent(out)
     expect(out.defaultPrevented).toBe(true)
     // a wheel of 100 pixels is a quarter
     expect(zoomOf(frame())).toBeCloseTo(0.25, 5)
@@ -213,15 +218,15 @@ describe('the screens of words (the tree stands for them: your turn, the table, 
     fingers(frame(), 'touchmove', 400)
     expect(zoomOf(frame())).toBeCloseTo(0.5, 5)
     fingers(frame(), 'touchend', 0)
-    await waitFor(() => expect(kept().tree).toBeCloseTo(0.5, 5))
-    expect(Object.keys(kept())).toEqual(['tree'])
+    await waitFor(() => expect(kept().table).toBeCloseTo(0.5, 5))
+    expect(Object.keys(kept())).toEqual(['table'])
   })
 
   it('draw only the part under the heading with the zoom (the buttons stay their own size), and say what they draw on the frame', async () => {
-    await showTree()
-    const body = screen.getByTestId('deck-list')
+    await showTable()
+    const body = screen.getByTestId('deck-table-pane')
     expect(body.className).toContain('deck-zoom-body')
-    expect(body.closest('[data-zoom-screen="tree"]')).toBe(frame())
+    expect(body.closest('[data-zoom-screen="table"]')).toBe(frame())
     expect(screen.getByTestId('deck-zoom').closest('.deck-zoom-body')).toBeNull()
     expect(screen.queryByTestId('deck-zoom-fit')).toBeNull()
     for (let press = 0; press < 3; press += 1) fireEvent.click(screen.getByTestId('deck-zoom-out'))
@@ -254,13 +259,12 @@ describe('the stylesheets', () => {
   it('draw the part of a screen of words under its heading with CSS zoom, and keep the title of a row where the words are too small for the rest', () => {
     expect(css('Zoom.css')).toContain('.deck-zoom-body { zoom: var(--deck-zoom, 1);')
     expect(css('table/Table.css')).toContain('.deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="dots"] .deck-table-cell:not([data-column="name"])')
-    expect(css('table/Table.css')).toContain('--deck-table-columns: minmax(0, 1fr) !important')
-    expect(css('Board.css')).toContain('.deck-zoom-pane[data-zoom-screen="tree"][data-zoom-detail="dots"] .deck-task-right')
+    expect(css('table/Table.css')).toContain('--deck-table-template: 24px minmax(0, 1fr) !important')
     expect(css('YourTurn.css')).toContain('.deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="dots"] .deck-turn-cell')
     expect(css('pages/Page.css')).toContain('.deck-zoom-pane[data-zoom-screen="page"][data-zoom-detail="dots"] .deck-page-facts')
   })
 
-  it('leave the words out only by the zoom of the screen they stand in, not by the zoom of a page round it (the table and the tree under a page keep their own)', () => {
+  it('leave the words out only by the zoom of the screen they stand in, not by the zoom of a page round it (the table under a page keeps its own)', () => {
     for (const name of ['table/Table.css', 'Board.css', 'YourTurn.css', 'pages/Page.css']) {
       expect(css(name)).not.toMatch(/\.deck-zoom-pane\[data-zoom-detail=/)
     }

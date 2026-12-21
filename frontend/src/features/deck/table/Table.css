@@ -1,55 +1,89 @@
-/* The table view (TableView.jsx): a grid with a line of headings, a row for each row of the page, in the colour line of its level; a narrow screen draws each row as a card with its cells named. */
+/* The table view (TableView.jsx): a grid with a line of headings, a row for each row the table lists, in the colour line of its kind; a narrow screen draws each row as a card with its cells named. The columns of the
+   grid are `--deck-table-template` (tableWidth.js). */
 .deck-table-pane { display: flex; flex-direction: column; gap: 10px; }
 .deck-table-title-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-top: 4px; }
 .deck-table-book-name { margin: 0; font-size: 20px; }
 .deck-table-note { font-size: 12px; color: var(--dim, #8a8f98); }
 
-.deck-table {
-  --deck-table-name: minmax(0, 1.6fr); --deck-table-pj: minmax(0, 1.7fr); --deck-table-assignee: 88px; --deck-table-due: 112px;
-  --deck-table-state: 150px; --deck-table-progress: 150px; --deck-table-estimate: 120px;
-  display: flex; flex-direction: column; margin-top: 6px; overflow: hidden; background: var(--surface, #202024); border: 1px solid var(--border, #333); border-radius: 8px; font-size: 13px;
-}
-.deck-table-head, .deck-table-row { display: grid; grid-template-columns: 24px var(--deck-table-columns); align-items: start; gap: 4px 12px; padding: 8px 12px; }
+.deck-table { display: flex; flex-direction: column; margin-top: 6px; overflow: hidden; background: var(--surface, #202024); border: 1px solid var(--border, #333); border-radius: 8px; font-size: 13px; }
+.deck-table-head, .deck-table-row { display: grid; grid-template-columns: var(--deck-table-template); align-items: start; gap: 4px 12px; padding: 8px 12px; }
 .deck-table-head { align-items: center; font-size: 11px; color: var(--dim, #8a8f98); background: #1c1c20; border-bottom: 1px solid var(--border, #333); }
-.deck-table-heading { padding: 0; font: inherit; color: inherit; text-align: left; background: none; border: 0; cursor: pointer; }
+.deck-table-heading { padding: 0; font: inherit; color: inherit; text-align: left; background: none; border: 0; }
+button.deck-table-heading { cursor: pointer; }
 .deck-table-heading-sorted { color: var(--text, #e6e6e6); }
 .deck-table-row { border-top: 1px solid var(--border, #333); border-left: 4px solid var(--deck-table-line, transparent); }
-.deck-table-body:first-child > .deck-table-row:first-child { border-top: 0; }
+.deck-table-head + .deck-table-row, .deck-table-head + .deck-table-body > .deck-table-group, .deck-table > .deck-table-row:first-child, .deck-table > .deck-table-body:first-child > .deck-table-group { border-top: 0; }
 .deck-table-level-goal { --deck-table-line: var(--deck-level-goal); }
+.deck-table-level-milestone { --deck-table-line: var(--deck-level-milestone); }
 .deck-table-level-project { --deck-table-line: var(--deck-level-project); }
 .deck-table-level-task { --deck-table-line: var(--deck-level-task); }
 .deck-table-level-subtask { --deck-table-line: var(--deck-level-subtask); }
 .deck-table-request { padding-left: 34px; background: #1d1d22; }
 .deck-table-closed .deck-table-title-button { color: var(--dim, #8a8f98); }
 .deck-table-mark { color: var(--dim, #8a8f98); line-height: 1.5; }
+.deck-table-handle { padding: 0; font-size: 15px; line-height: 1.4; color: var(--dim, #8a8f98); background: none; border: 0; cursor: grab; touch-action: none; }
+.deck-table-handle-dragging { color: var(--text, #e6e6e6); cursor: grabbing; }
 .deck-table-cell { min-width: 0; overflow-wrap: anywhere; line-height: 1.5; }
 .deck-table-name { display: flex; align-items: flex-start; gap: 8px; }
 .deck-table-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-weight: 700; }
-.deck-table-title small { font-size: 11px; font-weight: 400; color: var(--dim, #8a8f98); }
+.deck-table-title-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 2px; }
 .deck-table-title-button { padding: 0; font: inherit; color: inherit; text-align: left; background: none; border: 0; cursor: pointer; }
 .deck-table-title-button:hover { text-decoration: underline; }
 
-.deck-table-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+/* what a task does next: one line cut with "…"; a press opens it whole */
+.deck-table-next { display: block; min-width: 0; font-size: 11px; font-weight: 400; color: var(--dim, #8a8f98); }
+.deck-table-next-button { display: block; max-width: 100%; padding: 0; font: inherit; color: inherit; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: none; border: 0; cursor: pointer; }
+.deck-table-next-open .deck-table-next-button { overflow: visible; white-space: normal; text-overflow: clip; }
+
+/* the way up through a kind (a theme in a theme) in small type before a title or a tag */
+.deck-table-way { font-size: 10px; font-weight: 400; color: var(--dim, #8a8f98); }
+.deck-table-way-button, .deck-table-way-more { padding: 0; font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+.deck-table-way-button:hover, .deck-table-way-more:hover { text-decoration: underline; }
+
+.deck-table-places { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.deck-table-place { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 2px; max-width: 100%; }
 .deck-table-chip { max-width: 100%; padding: 0 7px; font-size: 11px; line-height: 18px; text-align: left; border: 1px solid transparent; border-radius: 10px; cursor: pointer; }
 .deck-table-chip-project { color: var(--deck-level-project); background: #16222e; border-color: #25425b; }
 .deck-table-chip-goal { color: var(--deck-level-goal); background: #2a2617; border-color: #4a3f1c; }
+.deck-table-chip-milestone { color: var(--deck-level-milestone); background: #2a1a22; border-color: #4a2a3a; }
+.deck-table-chip-task { color: var(--deck-level-task); background: #15261e; border-color: #1f4733; }
 .deck-table-more { font-size: 12px; color: var(--dim, #8a8f98); }
+.deck-table-none { color: var(--dim, #8a8f98); }
+.deck-table-below-button { padding: 0; font: inherit; color: var(--text, #e6e6e6); background: none; border: 0; border-bottom: 1px dotted var(--dim, #8a8f98); cursor: pointer; }
+.deck-table-below-list { grid-column: 1 / -1; margin: 0; padding: 4px 12px 8px 44px; list-style: none; font-size: 12px; background: #1d1d22; border-top: 1px solid var(--border, #333); }
+.deck-table-below-list li { display: flex; align-items: baseline; gap: 6px; line-height: 1.7; }
+.deck-table-below-mark, .deck-table-below-state { color: var(--dim, #8a8f98); }
 .deck-table-tier { cursor: pointer; }
+.deck-table-theme-counts { color: var(--dim, #8a8f98); }
 .deck-table-estimate-tag { margin-left: 4px; font-size: 10px; color: var(--dim, #8a8f98); }
 .deck-table-meter { display: inline-block; width: 84px; height: 6px; margin-left: 8px; vertical-align: middle; overflow: hidden; background: #2c2c32; border-radius: 3px; }
 .deck-table-meter > i { display: block; height: 100%; background: var(--deck-level-task); }
-.deck-table-meter-goal > i { background: var(--deck-level-project); }
+.deck-table-meter-milestone > i { background: var(--deck-level-milestone); }
+.deck-table-meter-project > i { background: var(--deck-level-project); }
 
-.deck-table-group { display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: 13px; font-weight: 700; background: #1c1c20; border-top: 1px solid var(--border, #333); }
+/* a heading over a group of rows: one step further in for each heading it stands inside */
+.deck-table-group { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; padding: 8px 12px 8px calc(12px + var(--deck-table-depth, 0) * 18px); font-size: 13px; font-weight: 700; background: #1c1c20; border-top: 1px solid var(--border, #333); }
+.deck-table-group-milestone { background: #2a1a22; border-left: 4px solid var(--deck-level-milestone); padding-left: calc(8px + var(--deck-table-depth, 0) * 18px); }
+.deck-table-diamond { color: var(--deck-level-milestone); }
+.deck-table-fold { padding: 0 2px; font: inherit; color: var(--dim, #8a8f98); background: none; border: 0; cursor: pointer; }
 .deck-table-group-count { font-size: 11px; font-weight: 400; color: var(--dim, #8a8f98); }
 .deck-table-group-facts { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin-left: auto; font-size: 12px; font-weight: 400; }
 
+/* the folded line of a row that stands in a second place */
+.deck-table-folded { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; padding: 4px 12px 4px 28px; font-size: 12px; color: var(--dim, #8a8f98); border-top: 1px solid var(--border, #333); }
+.deck-table-fold-mark { color: var(--dim, #8a8f98); }
+.deck-table-other { padding: 0 7px; font-size: 11px; line-height: 18px; color: var(--text, #e6e6e6); background: #2c2c32; border: 1px solid var(--border, #333); border-radius: 10px; cursor: pointer; }
+.deck-table-flash { animation: deck-table-flash 1.6s ease-out; }
+@keyframes deck-table-flash { from { background: #3a3320; } to { background: transparent; } }
+
 .deck-table-narrow .deck-table-row { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 8px 10px; }
-.deck-table-narrow .deck-table-mark { order: -2; width: 18px; }
+.deck-table-narrow .deck-table-mark, .deck-table-narrow .deck-table-handle { order: -2; width: 18px; }
 .deck-table-narrow .deck-table-name { order: -1; flex: 1 1 calc(100% - 30px); }
 .deck-table-narrow .deck-table-request { padding-left: 24px; }
 .deck-table-narrow .deck-table-cell[data-label]:not(:empty)::before { content: attr(data-label) " "; font-size: 10px; color: var(--dim, #8a8f98); }
-.deck-table-narrow .deck-table-chips { flex: 1 1 100%; }
+.deck-table-narrow .deck-table-places { flex: 1 1 100%; }
+.deck-table-narrow .deck-table-below-list { padding-left: 24px; }
+.deck-table-narrow .deck-table-group { padding-left: calc(10px + var(--deck-table-depth, 0) * 14px); }
 
 .deck-table-state { white-space: normal; }
 .deck-table-state-doing, .deck-table-state-done_ready { color: var(--text, #e6e6e6); }
@@ -58,14 +92,15 @@
 
 /* The zoom (ZoomPane.jsx; `data-zoom-detail` is what it draws): where the words are too small the second lines and the meters are left out (`compact`), and a row is its mark and its title, cut to one line, over no
    headings (`dots`). The columns of the rows are one column then; `!important` is what puts the one column over the columns the table says in its own style. */
-.deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="compact"] .deck-table-title small,
+.deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="compact"] .deck-table-next,
 .deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="compact"] .deck-table-meter,
 .deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="compact"] .deck-table-estimate-tag,
-.deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="dots"] .deck-table-title small,
+.deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="dots"] .deck-table-next,
 .deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="dots"] .deck-table-meter,
 .deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="dots"] .deck-table-estimate-tag,
 .deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="dots"] .deck-table-head,
 .deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="dots"] .deck-table-group-facts,
+.deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="dots"] .deck-table-below-list,
 .deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="dots"] .deck-table-cell:not([data-column="name"]) { display: none; }
-.deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="dots"] .deck-table { --deck-table-columns: minmax(0, 1fr) !important; }
+.deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="dots"] .deck-table { --deck-table-template: 24px minmax(0, 1fr) !important; }
 .deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="dots"] .deck-table-title-button { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

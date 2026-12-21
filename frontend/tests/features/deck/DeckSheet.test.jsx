@@ -11,12 +11,12 @@ vi.mock('../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ..
 import DeckSheet from '../../../src/features/deck/DeckSheet.jsx'
 import GanttView from '../../../src/features/deck/GanttView.jsx'
 import KanbanView from '../../../src/features/deck/KanbanView.jsx'
-import ListView from '../../../src/features/deck/ListView.jsx'
+import RowsView from '../../../src/features/deck/table/RowsView.jsx'
+import { useCurrentView } from '../../../src/features/deck/table/useCurrentView.js'
 import { applyBoardRead, resetBoard } from '../../../src/features/deck/boardState.js'
 import { DeckApiError } from '../../../src/features/deck/deckApi.js'
 import { resetDeck } from '../../../src/features/deck/deckState.js'
 import { pressEvent } from '../../../src/features/deck/eventPress.js'
-import { resetFolds } from '../../../src/features/deck/foldState.js'
 import { resetSeats } from '../../../src/features/deck/seatState.js'
 import { closeSheet, openRowSheet } from '../../../src/features/deck/sheetState.js'
 import en from '../../../src/i18n/en.json'
@@ -39,6 +39,10 @@ const RECORD = [
   { id: 3, at: '2026-12-12T11:00:00+09:00', writer_kind: 'human', writer_id: 'operator', kind: 'dates_changed', payload: { due: { from: '2026-12-18', to: '2026-12-20' } } },
 ]
 
+function Rows() {
+  return <RowsView view={useCurrentView()} />
+}
+
 const show = async () => {
   render(<DeckSheet />)
   await read()
@@ -55,16 +59,16 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
-  act(() => { closeSheet(); resetBoard(); resetDeck(); resetFolds(); resetSeats(); setSessions([]) })
+  act(() => { closeSheet(); resetBoard(); resetDeck(); resetSeats(); setSessions([]) })
   vi.restoreAllMocks()
   vi.resetAllMocks()
 })
 
 describe('the sheet of a row', () => {
-  it('is opened by pressing the title of a row in the list, and shows the fields the row holds and leaves out the ones it does not', async () => {
-    render(<><ListView /><DeckSheet /></>)
-    await screen.findByTestId('deck-list-book')
-    fireEvent.click(screen.getAllByTestId('deck-sheet-open').find((node) => node.textContent === 'Doors for the tabs'))
+  it('is opened by pressing the title of a row in the table, and shows the fields the row holds and leaves out the ones it does not', async () => {
+    render(<><Rows /><DeckSheet /></>)
+    await screen.findByTestId('deck-table-book')
+    fireEvent.click(screen.getAllByTestId('deck-table-open').find((node) => node.textContent === 'Doors for the tabs'))
     expect(within(sheet()).getByTestId('deck-sheet-title').textContent).toBe('Doors for the tabs')
     expect(within(sheet()).getByTestId('deck-sheet-path').textContent).toContain('Ship Deck › Deck core')
     expect(fieldOf('description').textContent).toContain('The doors a tab writes through')

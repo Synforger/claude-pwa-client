@@ -11,7 +11,7 @@ beforeEach(() => vi.stubGlobal('localStorage', makeStorage()))
 
 describe('how far a screen zooms', () => {
   it('goes from a twentieth to four times for the screens that are drawn small and large, and from 100% up for the month, which is the whole month in one screen already', () => {
-    expect(ZOOM_SCREENS).toEqual(['turn', 'proposals', 'today', 'week', 'month', 'table', 'tree', 'gantt', 'kanban', 'page', 'sheet'])
+    expect(ZOOM_SCREENS).toEqual(['turn', 'proposals', 'today', 'week', 'month', 'table', 'gantt', 'kanban', 'page', 'sheet'])
     expect(clampZoom('week', 0.001)).toBe(ZOOM_MIN)
     expect(clampZoom('gantt', 100)).toBe(ZOOM_MAX)
     expect(clampZoom('month', 0.3)).toBe(1)

@@ -12,12 +12,12 @@ vi.mock('../../../src/features/deck/sheetSend.js', () => ({ postRowMessage: api.
 vi.mock('../../../src/features/deck/pages/pageApi.js', () => ({ fetchQuestionsOf: api.fetchQuestionsOf, fetchTimeline: vi.fn() }))
 
 import DeckSheet from '../../../src/features/deck/DeckSheet.jsx'
-import ListView from '../../../src/features/deck/ListView.jsx'
+import RowsView from '../../../src/features/deck/table/RowsView.jsx'
+import { useCurrentView } from '../../../src/features/deck/table/useCurrentView.js'
 import { applyBoardRead, resetBoard } from '../../../src/features/deck/boardState.js'
 import { DeckApiError } from '../../../src/features/deck/deckApi.js'
 import { chooseDisplay } from '../../../src/features/deck/displayState.js'
 import { resetDeck } from '../../../src/features/deck/deckState.js'
-import { resetFolds } from '../../../src/features/deck/foldState.js'
 import { closePage, getSnapshot as getPage } from '../../../src/features/deck/pages/pageState.js'
 import { resetSeats } from '../../../src/features/deck/seatState.js'
 import { closeSheet, getSnapshot as getSheet, openRowSheet } from '../../../src/features/deck/sheetState.js'
@@ -47,7 +47,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
-  act(() => { closeSheet(); closePage(); resetBoard(); resetDeck(); resetFolds(); resetSeats(); setSessions([]) })
+  act(() => { closeSheet(); closePage(); resetBoard(); resetDeck(); resetSeats(); setSessions([]) })
   vi.resetAllMocks()
 })
 
@@ -135,17 +135,21 @@ describe('the foot of an open sheet', () => {
   })
 })
 
-describe('a done row of the list', () => {
+function Rows() {
+  return <RowsView view={useCurrentView()} />
+}
+
+describe('a done row of the table', () => {
   it('keeps the tag of its level, is marked done so that only its title is grey, and says the day it was done', async () => {
     act(() => chooseDisplay({ closedMode: 'flow' }))
-    render(<ListView />)
+    render(<Rows />)
     await act(async () => applyBoardRead({ items: { today: TODAY, books: [{ name: 'personal', items: ROWS, links: [], health_advice: {} }] }, outlook: OUTLOOK_RESPONSE }))
-    const finished = screen.getAllByTestId('deck-list-row').find((node) => node.dataset.rowId === '5')
-    expect(finished.className).toContain('deck-list-closed')
+    const finished = screen.getAllByTestId('deck-table-row').find((node) => node.dataset.rowId === '5')
+    expect(finished.className).toContain('deck-table-closed')
     expect(within(finished).getByTestId('deck-list-level').textContent).toBe('Task')
-    expect(within(finished).getByTestId('deck-list-done-day').textContent.trim()).toBe('12/21')
-    const running = screen.getAllByTestId('deck-list-row').find((node) => node.dataset.rowId === '3')
-    expect(running.className).not.toContain('deck-list-closed')
+    expect(within(finished).getByTestId('deck-table-state').textContent).toContain('12/21')
+    const running = screen.getAllByTestId('deck-table-row').find((node) => node.dataset.rowId === '3')
+    expect(running.className).not.toContain('deck-table-closed')
   })
 })
 

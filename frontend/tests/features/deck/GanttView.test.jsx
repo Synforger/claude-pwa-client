@@ -13,7 +13,6 @@ const press = vi.hoisted(() => ({ pressRow: vi.fn() }))
 vi.mock('../../../src/features/deck/openSheetPress.js', () => press)
 
 import GanttView from '../../../src/features/deck/GanttView.jsx'
-import ListView from '../../../src/features/deck/ListView.jsx'
 import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetDeck } from '../../../src/features/deck/deckState.js'
 import { resetFolds } from '../../../src/features/deck/foldState.js'
@@ -97,19 +96,6 @@ describe('the tree', () => {
     expect(rowOf('Sketch').getAttribute('data-kind')).toBe('subtask')
     fireEvent.click(within(rowOf('Core')).getByTestId('deck-gantt-fold'))
     expect(screen.getAllByTestId('deck-gantt-row').map((node) => node.getAttribute('data-kind'))).toEqual(['goal', 'project', 'project'])
-  })
-
-  it('shares the folds with the list: a fold pressed here stands in the list, and the other way', async () => {
-    await show()
-    fireEvent.click(within(rowOf('Core')).getByTestId('deck-gantt-fold'))
-    cleanup()
-    render(<ListView />)
-    await screen.findAllByTestId('deck-list-row')
-    expect(screen.getAllByTestId('deck-list-title').map((node) => node.textContent)).toEqual(['Ship', 'Core', 'Empty'])
-    fireEvent.click(screen.getAllByTestId('deck-list-fold')[1])
-    cleanup()
-    await show()
-    expect(screen.getAllByTestId('deck-gantt-row')).toHaveLength(9)
   })
 
   it('says nothing is drawn when the view leaves no row', async () => {
