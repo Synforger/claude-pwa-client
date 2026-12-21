@@ -1,5 +1,6 @@
 // The kanban: a board of the tasks (and the subtasks too when the bar's check asks for them). The columns are states (not started, in progress, waiting, done in the last seven days), the bands across
 // are the projects under their goals (a goal's band shuts the projects under it), and a task is a card in the cell of its project and its state.
+// A project's band whose tasks carry labels is cut into a section for each label unless the display menu's `labelSplit` is off (read from `useTaskRows`; on when it says nothing).
 // The bar of the task seat (the split of machine, company or personal and tier, the order, done and cancelled rows) cuts the cards. The folds of the bands are the list's and the
 // gantt's (foldState.js): a band shut here is shut there. The board only looks: a press on a card goes to the row's page and a press on a band's title to its page (openSheetPress.js);
 // a card is not moved from here, the state of a row is changed with `tabs deck` or in the sheet.
@@ -33,7 +34,7 @@ export default function KanbanView({ scope: page = EVERY_BOOK }) {
   const t = useT()
   const { loaded, today, books: allBooks, machines, peers, readFailure, reload } = useBoard()
   // `books` are this machine's and the other machines' rows the split lets through, in one list (a row of another machine is read here, opened there and never moved here)
-  const { shown, scope, showDone, showCancelled, showProvisional, showSubtasks, openLevels } = useTaskRows(allBooks, machines, peers, today)
+  const { shown, scope, showDone, showCancelled, showProvisional, showSubtasks, openLevels, labelSplit } = useTaskRows(allBooks, machines, peers, today)
   const books = useMemo(() => booksInScope(shown, page), [shown, page])
   const withAgent = useMemo(() => hasSeveralAgents(flatBooks({ books: allBooks, machines })), [allBooks, machines])
   const headings = useMachineHeadings(machineNames(peers))
@@ -42,8 +43,8 @@ export default function KanbanView({ scope: page = EVERY_BOOK }) {
   const scrollRef = useRef(null)
   const zoom = useZoom('kanban', paneRef, { scrollerRef: scrollRef })
   const board = useMemo(
-    () => (today ? kanbanBoard(books, taskEntries(books, scope, { withSubtasks: showSubtasks }), today, { showDone, showCancelled, showProvisional }) : null),
-    [books, scope, showDone, showCancelled, showProvisional, showSubtasks, today],
+    () => (today ? kanbanBoard(books, taskEntries(books, scope, { withSubtasks: showSubtasks }), today, { showDone, showCancelled, showProvisional, labelSplit: labelSplit !== false }) : null),
+    [books, scope, showDone, showCancelled, showProvisional, showSubtasks, labelSplit, today],
   )
 
   const hasRows = allBooks.some((book) => book.items.length > 0) || machines.some(({ books: theirs }) => theirs.some((book) => book.items.length > 0))

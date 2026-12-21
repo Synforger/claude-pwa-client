@@ -29,7 +29,7 @@ const BORDER_PX = 2
 export default function GanttView({ scope: page = EVERY_BOOK }) {
   const t = useT()
   const { loaded, today, books: allBooks, machines, peers, readFailure, reload } = useBoard()
-  const { shown, scope, showDone, showCancelled, showProvisional, openLevels } = useTaskRows(allBooks, machines, peers, today)
+  const { shown, scope, showDone, showCancelled, showProvisional, openLevels, labelSplit } = useTaskRows(allBooks, machines, peers, today)
   const books = useMemo(() => booksInScope(shown, page), [shown, page])
   const { pressed, toggle } = useFolds()
   const [width, setWidth] = useState(DEFAULT_WIDTH)
@@ -42,8 +42,8 @@ export default function GanttView({ scope: page = EVERY_BOOK }) {
   const inline = narrow && !tableChosen
   const [full, toggleFull] = useGanttFull()
   const chart = useMemo(
-    () => (today ? ganttChart(books, { scope, showDone, showCancelled, showProvisional, pressed, openLevels, today, width }) : null),
-    [books, scope, showDone, showCancelled, showProvisional, pressed, openLevels, today, width],
+    () => (today ? ganttChart(books, { scope, showDone, showCancelled, showProvisional, labelSplit: labelSplit !== false, pressed, openLevels, today, width }) : null),
+    [books, scope, showDone, showCancelled, showProvisional, labelSplit, pressed, openLevels, today, width],
   )
   // The full screen stands only while the chart has rows (its way out is in the bar over them).
   const stand = full && !!chart && chart.rows.length > 0
