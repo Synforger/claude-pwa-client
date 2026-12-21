@@ -1,42 +1,27 @@
-/* The your-turn screen: a bar with its heading and "?", then the rows as cards. A card is a grid of fixed columns (the head, state, due,
-   deadline, counterpart tab, tier, and the way to the conversation); the names of the columns stand once over the first group in the
-   same grid. The colours of the levels are the list's (Board.css), so the line at the left of each step of the way is the colour of its
-   level and runs down over what is inside it. */
-.deck-your-turn {
-  --turn-cols: 26px minmax(220px, 1fr) 92px 68px 60px 130px 76px 84px;
-  gap: 14px;
-}
+/* The your-turn screen: a bar with its heading and "?", then the groups as tables (turn/TurnTable.jsx), the task table's own look (table/Table.css): a grid with a line of column names, a row for each thing that waits.
+   The columns are `--deck-table-template` (table/tableWidth.js); a screen narrower than they need draws each row as a card (`deck-table-narrow`). The colours of the levels are the list's (Board.css), so the line at the
+   left of a title is the colour of its level. */
+.deck-your-turn { gap: 14px; }
 .deck-turn-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .deck-turn-heading { margin: 0 auto 0 0; font-size: 16px; font-weight: 600; }
 /* The "?" sits at the right of the heading and its note under the bar, so the bar wraps when the note is open. */
 .deck-turn-bar:has(.deck-help) { flex-wrap: wrap; }
 
-.deck-turn-heads { display: grid; grid-template-columns: var(--turn-cols); gap: 4px 10px; padding: 0 12px; font-size: 12px; color: var(--dim, #8a8f98); }
-.deck-turn-heads .deck-turn-head-way { padding-left: 4px; }
-.deck-turn-heads .deck-turn-head-toggle { grid-column: 1; }
-
-.deck-turn-row {
-  display: grid; grid-template-columns: var(--turn-cols); align-items: start; gap: 4px 10px; padding: 10px 12px;
-  background: var(--surface, #1e2127); border: 1px solid var(--border, #333); border-radius: 8px; font-size: 12px; line-height: 1.5; color: var(--dim, #8a8f98);
-}
+.deck-turn-row { font-size: 12px; color: var(--dim, #8a8f98); }
 .deck-turn-row-waiting { opacity: .75; }
-.deck-turn-cell { min-width: 0; display: flex; flex-direction: column; gap: 1px; overflow-wrap: anywhere; }
-.deck-turn-state .deck-row-state { align-self: flex-start; color: var(--text); font-weight: 600; border-bottom: none; }
-.deck-turn-cell .deck-tag { align-self: flex-start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; box-sizing: border-box; }
+.deck-table-cell[data-column="state"] .deck-row-state { align-self: flex-start; color: var(--text); font-weight: 600; border-bottom: none; }
+.deck-table-cell .deck-tag { align-self: flex-start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; box-sizing: border-box; }
 .deck-turn-tab-note { font-size: 11px; }
 .deck-turn-go { align-items: flex-end; }
 
-/* The head: the steps of the way one inside the other, each with the line of its level, and the title innermost. Spans made into blocks,
-   because the whole head is a button and a button holds no block element. */
+/* The title cell: the title under the line of its level, and the lines that explain it. Spans made into blocks, because the whole head is a button and a button holds no block element. */
 .deck-turn-head { display: block; min-width: 0; padding: 0; background: none; border: none; color: var(--text); text-align: left; font: inherit; }
 .deck-turn-head-tap { cursor: pointer; }
 .deck-turn-level { display: block; padding-left: 12px; border-left: 3px solid var(--deck-level-subtask); }
-.deck-turn-level + .deck-turn-level, .deck-turn-step + .deck-turn-level { margin-top: 2px; }
 .deck-turn-level-goal { border-left-color: var(--deck-level-goal); }
 .deck-turn-level-project { border-left-color: var(--deck-level-project); }
 .deck-turn-level-task { border-left-color: var(--deck-level-task); }
 .deck-turn-level-subtask { border-left-color: var(--deck-level-subtask); }
-.deck-turn-step { display: block; padding: 1px 0; font-size: 11px; color: var(--dim, #8a8f98); overflow-wrap: anywhere; }
 .deck-turn-title { display: block; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
 .deck-turn-line { display: block; margin-top: 2px; font-size: 12px; line-height: 1.5; color: var(--dim, #8a8f98); overflow-wrap: anywhere; }
 .deck-turn-line.deck-turn-recheck { font-weight: 600; }
@@ -53,7 +38,7 @@
 
 /* The drawer of a row: what the row holds in a list of fields, then the note and the one button, under the cells of the row. */
 .deck-turn-toggle {
-  grid-column: 1; align-self: start; width: 26px; height: 26px; padding: 0; font-size: 13px; color: var(--dim, #8a8f98); background: none;
+  align-self: start; width: 24px; height: 24px; padding: 0; font-size: 13px; color: var(--dim, #8a8f98); background: none;
   border: none; border-radius: 6px; cursor: pointer;
 }
 .deck-turn-toggle:hover, .deck-turn-toggle[aria-expanded="true"] { color: var(--text); }
@@ -90,21 +75,12 @@
 .deck-turn-lock { font-size: 12px; }
 .deck-turn-error { grid-column: 2 / -1; margin: 0; font-size: 13px; color: #e5534b; overflow-wrap: anywhere; white-space: pre-line; }
 
-/* A screen narrower than the columns need: the head over a line of state, due and deadline, a line of the tab and the tier, and the way
-   to the conversation at the right. */
-@container (max-width: 850px) {
-  .deck-turn-heads { display: none; }
-  .deck-turn-row { grid-template-columns: 26px repeat(3, minmax(0, 1fr)); }
-  .deck-turn-head { grid-column: 2 / -1; }
-  .deck-turn-state { grid-column: 2; }
-  .deck-turn-due { grid-column: 3; }
-  .deck-turn-deadline { grid-column: 4; }
-  .deck-turn-tab { grid-column: 2 / 4; }
-  .deck-turn-tier { grid-column: 4; }
-  .deck-turn-go { grid-column: 2 / -1; align-items: flex-end; }
-  .deck-turn-go:empty { display: none; }
-  .deck-turn-field { grid-template-columns: 70px minmax(0, 1fr); }
-}
+/* A screen narrower than the columns need (`deck-table-narrow`): the mark, then the title over the cells, which carry their names; what stands under a row takes the whole width. */
+.deck-table-narrow .deck-turn-toggle { order: -2; width: 18px; }
+.deck-table-narrow .deck-turn-drawer, .deck-table-narrow .deck-do-actions, .deck-table-narrow .deck-turn-error, .deck-table-narrow .deck-turn-go { flex: 1 1 100%; }
+.deck-table-narrow .deck-turn-go { align-items: flex-start; }
+.deck-turn-go:empty { display: none; }
+.deck-table-narrow .deck-turn-field { grid-template-columns: 70px minmax(0, 1fr); }
 a.deck-turn-link { text-decoration: none; }
 
 /* A thing the operator does: under the cells of the row, "Talk ›", "Did it" and the one line for a sentence, always there (no drawer to open to press). */
@@ -122,12 +98,13 @@ a.deck-turn-link { text-decoration: none; }
 .deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="compact"] .deck-turn-tab-note,
 .deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="dots"] .deck-turn-line,
 .deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="dots"] .deck-turn-tab-note,
-.deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="dots"] .deck-turn-cell,
-.deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="dots"] .deck-turn-heads,
-.deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="dots"] .deck-turn-step,
-.deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="dots"] .deck-proposal-meta,
-.deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="dots"] .deck-proposal-reason,
-.deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="dots"] .deck-proposal-context,
-.deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="dots"] .deck-proposal-touch { display: none; }
-.deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="dots"] .deck-your-turn { --turn-cols: 26px minmax(0, 1fr); }
+.deck-zoom-pane[data-zoom-screen="turn"][data-zoom-detail="dots"] .deck-turn-table .deck-table-cell:not([data-column="name"]),
+.deck-zoom-pane[data-zoom-screen="turn"][data-zoom-detail="dots"] .deck-turn-table .deck-table-head,
+.deck-zoom-pane[data-zoom-screen="turn"][data-zoom-detail="dots"] .deck-turn-table .deck-table-group-facts,
+.deck-zoom-pane[data-zoom-screen="turn"][data-zoom-detail="dots"] .deck-turn-table .deck-do-actions,
+.deck-zoom-pane[data-zoom-screen="proposals"][data-zoom-detail="dots"] .deck-proposal-meta,
+.deck-zoom-pane[data-zoom-screen="proposals"][data-zoom-detail="dots"] .deck-proposal-reason,
+.deck-zoom-pane[data-zoom-screen="proposals"][data-zoom-detail="dots"] .deck-proposal-context,
+.deck-zoom-pane[data-zoom-screen="proposals"][data-zoom-detail="dots"] .deck-proposal-touch { display: none; }
+.deck-zoom-pane[data-zoom-screen="turn"][data-zoom-detail="dots"] .deck-turn-table { --deck-table-template: 24px minmax(0, 1fr) !important; }
 .deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="dots"] .deck-turn-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

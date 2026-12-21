@@ -30,9 +30,10 @@ export const errorText = (error, t, titleOf = null) => {
   return SCREEN_WORDS[error.code] ? t(SCREEN_WORDS[error.code], { machine: machineLabel(error.params?.machine) }) : error.message
 }
 
-export default function YourTurnRow({ entry, tab, today, t }) {
-  const row = rowOf(entry, today)
-  const counterpart = counterpartOf(row.counterpart, tab)
+/** @param {{ turn: object, columns: string[], today: string | null, t: Function }} props `turn` is the row of the table (`turnRowOf`): the entry, the tab that asks and where it belongs */
+export default function YourTurnRow({ turn, columns, today, t }) {
+  const row = rowOf(turn.entry, today)
+  const counterpart = counterpartOf(row.counterpart, turn.tab)
   // A row of another machine is read here and talked about there: it has no conversation on this machine and nothing the operator writes
   const here = !row.machine
   const { go, opening, error: openError } = useGoToConversation(here ? counterpart : null, here ? { book: row.book, id: row.id } : null, null, questionPrefill(row, t))
@@ -54,7 +55,7 @@ export default function YourTurnRow({ entry, tab, today, t }) {
 
   const shown = error || openError
   return (
-    <article className={`deck-turn-row${row.state === 'waiting' ? ' deck-turn-row-waiting' : ''}`} data-testid="deck-row" data-book={row.book} data-item={row.id} data-machine={row.machine || undefined}>
+    <div className={`deck-table-row deck-turn-row${row.state === 'waiting' ? ' deck-turn-row-waiting' : ''}`} data-testid="deck-row" data-line-id={`turn:${turn.key}`} data-book={row.book} data-item={row.id} data-machine={row.machine || undefined}>
       <DrawerToggle open={open} onToggle={() => setOpen(!open)} title={row.title} t={t} />
       <RowHead row={row} onGo={go} lock={row.needsHuman ? t('deck.turn_human_mark') : undefined}>
         {row.touchKnown && <span className="deck-turn-line deck-turn-touch" data-testid="deck-row-touch">{touchText(row.touch, t)}</span>}
@@ -62,7 +63,7 @@ export default function YourTurnRow({ entry, tab, today, t }) {
         {row.waiting && <span className="deck-turn-line" data-testid="deck-row-waiting">{t('deck.turn_waiting', { text: row.waiting })}</span>}
         {row.recheck && <span className="deck-turn-line deck-turn-recheck" data-testid="deck-row-recheck">{t('deck.turn_recheck')}</span>}
       </RowHead>
-      <RowCells row={row} counterpart={counterpart} t={t} onGo={go} busy={opening} />
+      <RowCells row={row} columns={columns} places={turn.places} counterpart={counterpart} t={t} onGo={go} busy={opening} />
       {open && (
         <RowDrawer row={row} counterpart={counterpart} t={t}>
           {row.needsHuman && <p className="deck-turn-human-note" data-testid="deck-row-human">🔒 {t('deck.turn_human_note')}</p>}
@@ -72,6 +73,6 @@ export default function YourTurnRow({ entry, tab, today, t }) {
         </RowDrawer>
       )}
       {shown && <p className="deck-turn-error" role="alert" data-testid="deck-row-error">{errorText(shown, t)}</p>}
-    </article>
+    </div>
   )
 }

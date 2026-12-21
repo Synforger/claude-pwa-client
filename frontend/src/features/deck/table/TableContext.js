@@ -17,6 +17,7 @@ import { createContext, useContext } from 'react'
  * @property {{ closeGoal: (item: object) => void, moveDeadline: (item: object) => void } | undefined} ask what the operator writes from the table (a book of another machine gives none: its rows are only read)
  * @property {(id: string) => void} toggle fold or open a heading
  * @property {(homePath: string[], homeId: string) => void} jump open the headings above a row's own place and go there
+ * @property {((line: object) => import('react').ReactNode) | undefined} renderLine what draws a line of the table when the screen's rows are not the table's own ("your turn")
  */
 
 export const TableContext = createContext(/** @type {TableBook | null} */ (null))

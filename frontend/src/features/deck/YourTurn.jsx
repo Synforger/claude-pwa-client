@@ -1,13 +1,15 @@
 // The "your turn" view, with a switch between the four groups of what the operator does here: the questions to answer (and under them the rows already
 // answered), the things they do with their own hands, the proposals the tabs put forward to decide, and what they only look at (the changes a tab already wrote and the rows they asked for that were done).
-// Every row of a question or a do stands in the same fixed columns (way and title, state, due, deadline, counterpart tab, tier, and the way to the conversation).
+// Every group but the proposals is the same table as the tasks' (turn/TurnTable.jsx): a row of it stands in the columns the face chooses (where it belongs, state, due, deadline, counterpart tab, holder, and the way to the conversation),
+// under the headings and in the order the face stacks (the bands of the due day, nearest first, to begin with); the proposals stay cards.
 // It has a zoom (`ZoomPane.jsx`), kept for the proposals and for the rest (the questions, the dos and the looks) apart: the buttons stand at the right of the heading, and what is under the heading is drawn larger and smaller.
 
-import { useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useT } from '../../i18n/t.js'
 import { useIsWide } from '../../_common/useIsWide.js'
 import { subscribe as subscribeSessions, getSnapshot as getSessionsSnapshot } from '../../state/sessions.js'
 import AnsweredRow from './AnsweredRow.jsx'
+import DisplayButton from './DisplayButton.jsx'
 import DoRow from './DoRow.jsx'
 import './Board.css'
 import HelpButton from './HelpButton.jsx'
@@ -15,6 +17,7 @@ import HelpPanel from './HelpPanel.jsx'
 import { helpRows } from './helpRows.js'
 import Inbox from './Inbox.jsx'
 import { TURN_DOS, TURN_PROPOSALS, TURN_QUESTIONS, TURN_WATCH, useSeats } from './seatState.js'
+import NewsRow from './NewsRow.jsx'
 import YourTurnRow from './YourTurnRow.jsx'
 import './YourTurn.css'
 import './Proposals.css'
@@ -27,40 +30,31 @@ import { useYourTurn } from './useYourTurn.js'
 import { cardCount } from './changesTree.js'
 import PeerDownNote from './PeerDownNote.jsx'
 import SplitBar from './SplitBar.jsx'
-import MachineHeading, { groupByMachine, useMachineHeadings } from './MachineHeading.jsx'
-import SortHeading from './SortHeading.jsx'
+import { useMachineHeadings } from './MachineHeading.jsx'
 import SortMenu from './SortMenu.jsx'
-import { PROPOSALS, TURN, groupRecords, sortRecords, turnRecord } from './sortData.js'
+import { PROPOSALS } from './sortData.js'
 import { useSort } from './sortState.js'
-import { splitTurn, tierOfRow } from './turnSplit.js'
+import { columnsFromPx } from './table/tableWidth.js'
+import { useBoard } from './useBoard.js'
+import { useDisplay } from './displayState.js'
+import { useDisplayMenu } from './useDisplayMenu.js'
+import { splitTurn } from './turnSplit.js'
 import { useSplitScope } from './useSplitScope.js'
+import TurnFace from './turn/TurnFace.jsx'
+import TurnTable from './turn/TurnTable.jsx'
+import { ANSWERED_ROW, DO_ROW, NEWS_ROW, QUESTION_ROW } from './turn/turnRows.js'
+import { placesResolverOf } from './turn/turnPlaces.js'
+import { shownTurnColumns } from './turn/turnShape.js'
+import { useDefaultTurnPreset } from './turn/useTurnPresets.js'
 import WatchView from './WatchView.jsx'
-import { DO, QUESTION, entryKey, kindOf } from './yourTurnData.js'
+import { DO, QUESTION, entryKey, kindOf, newsKey } from './yourTurnData.js'
 import { todayText } from './yourTurnRow.js'
 
-const COLUMNS = ['way', 'state', 'due', 'deadline', 'tab', 'tier']
-// From this width of the pane the order and the headings are two buttons; below it one (SortMenu.jsx).
+// From this width of the pane the order and the headings of the proposals are two buttons; below it one (SortMenu.jsx).
 const SORT_WIDE_PX = 640
-
-function Group({ name, title, count, heads, children }) {
-  return (
-    <section className="deck-group" data-testid={`deck-group-${name}`}>
-      <div className="deck-group-title">{title} ({count})</div>
-      {heads}
-      <div className="deck-group-rows">{children}</div>
-    </section>
-  )
-}
-
-/** The names of the columns, once over the rows; the rows of a narrow screen hold their values as lines, so it is hidden there. */
-function ColumnHeads({ t }) {
-  return (
-    <div className="deck-turn-heads" aria-hidden="true" data-testid="deck-turn-heads">
-      <span className="deck-turn-head-toggle" />
-      {COLUMNS.map((name) => <span key={name} className={`deck-turn-head-${name}`}>{t(`deck.turn_col_${name}`)}</span>)}
-    </div>
-  )
-}
+// What the rows answered and the looks are shown in: no headings, the one moved last first.
+const PLAIN_VIEW = Object.freeze({ turnGroup: [], turnSort: [{ column: 'moved', direction: 'desc' }] })
+const ROW_OF = { [QUESTION_ROW]: YourTurnRow, [DO_ROW]: DoRow, [ANSWERED_ROW]: AnsweredRow, [NEWS_ROW]: NewsRow }
 
 export default function YourTurn() {
   const { turnView } = useSeats()
@@ -83,37 +77,48 @@ function TurnPane() {
   const { sessions } = useSyncExternalStore(subscribeSessions, getSessionsSnapshot)
   const tabs = useMemo(() => Object.fromEntries(sessions.map((session) => [session.id, session])), [sessions])
   const { turnView: view, choose } = useSeats()
-  const turnSort = useSort(TURN)
   const proposalSort = useSort(PROPOSALS)
+  const display = useDisplay()
+  const menu = useDisplayMenu()
+  useDefaultTurnPreset()
   const cut = useSplitScope()
-  const tabOf = (entry) => (entry.item.machine ? null : tabs[entry.item.counterpart_tab] || null)
   const today = todayText()
   // what the split every screen shares leaves of what waits (machine, company or personal, tier)
   const shown = useMemo(() => splitTurn(turn, changes, { ...cut, tabs }), [turn, changes, cut, tabs])
   const { open, proposals, answered, news } = shown
   const cutAway = (kind) => turn.open.some((entry) => kindOf(entry) === kind) && !open.some((entry) => kindOf(entry) === kind)
-  // the questions in the order chosen (the one order of what to do, the nearest day, who has waited longest ...), and each one's record for the headings
-  const records = useMemo(
-    () => sortRecords(open.map((entry) => turnRecord(entry, tierOfRow(entry.item, tabs, entry.path))), turnSort.order, today),
-    [open, tabs, turnSort.order, today],
+  // what waits, as the rows of the tables: the questions to answer, the things to do, the rows answered and the looks
+  const sourcesOf = (kind, entries) => entries.map((entry) => ({ kind, key: `${kind}:${entryKey(entry)}`, entry }))
+  const questions = useMemo(() => sourcesOf(QUESTION_ROW, open.filter((entry) => kindOf(entry) === QUESTION)), [open])
+  const dos = useMemo(() => sourcesOf(DO_ROW, open.filter((entry) => kindOf(entry) === DO)), [open])
+  const answeredRows = useMemo(() => sourcesOf(ANSWERED_ROW, answered), [answered])
+  const looks = useMemo(() => news.map((line) => ({ kind: NEWS_ROW, key: `${NEWS_ROW}:${newsKey(line)}`, entry: { item: line.item, path: line.path || [] }, payload: line })), [news])
+  // where each row belongs, read from the rows of every book (this machine's and the others')
+  const { books: ownBooks, machines } = useBoard()
+  const resolver = useMemo(
+    () => placesResolverOf([...ownBooks.map((book) => ({ ...book, machine: null })), ...machines.flatMap((block) => block.books.map((book) => ({ ...book, machine: block.machine })))]),
+    [ownBooks, machines],
   )
-  const recordOf = useMemo(() => new Map(records.map((record) => [record.ref, record])), [records])
-  // the rows to answer and the rows to do, each in the order chosen
-  const questions = useMemo(() => records.map((record) => record.ref).filter((entry) => kindOf(entry) === QUESTION), [records])
-  const dos = useMemo(() => records.map((record) => record.ref).filter((entry) => kindOf(entry) === DO), [records])
+  // the columns after the title: the face's choice for the rows that wait, and the ones no heading is over for the rows answered and the looks
+  const waitingColumns = useMemo(() => shownTurnColumns({ columns: display.turnColumns, groups: display.turnGroup }), [display.turnColumns, display.turnGroup])
+  const plainColumns = useMemo(() => shownTurnColumns({ columns: display.turnColumns, groups: [] }), [display.turnColumns])
+  // the table is laid in columns when the pane has the room for them (at the zoom the pane is drawn at), else each row is a card
+  const wideFor = (columns) => columnsFromPx(columns) * Math.max(zoom, 1)
+  const tableWide = useIsWide(paneRef, wideFor(waitingColumns))
+  const plainWide = useIsWide(paneRef, wideFor(plainColumns))
+  const renderRow = useCallback((turnRow) => {
+    const Row = ROW_OF[turnRow.turnKind]
+    const waiting = turnRow.turnKind === QUESTION_ROW || turnRow.turnKind === DO_ROW
+    return <Row key={turnRow.key} turn={turnRow} columns={waiting ? waitingColumns : plainColumns} today={today} t={t} />
+  }, [waitingColumns, plainColumns, today, t])
   // with every machine chosen the rows stand under the name of the machine they are of
   const headings = useMachineHeadings(cut.names)
-  // the questions of one machine (or of all) under the headings chosen; the key of a heading holds the machine, since every machine has a "within 3 days" and the
-  // headings of all the machines stand in one list (two headings with one key leave old headings on the screen and push the rows away)
-  const underHeadings = (entries, render, machine = null) => groupRecords(entries.map((entry) => recordOf.get(entry)), turnSort.group, today).flatMap((group) => [
-    <SortHeading key={`${machine ?? ''}:${group.id}`} group={group} t={t} withAgent={false} />, ...group.records.map((record) => render(record.ref)),
-  ])
-  const groupedOpen = (list, render) => (headings.show
-    ? groupByMachine(list, (entry) => entry.item.machine, headings.order).flatMap(({ machine, items }) => [<MachineHeading key={`heading-${machine ?? ''}`} machine={machine} t={t} />, ...underHeadings(items, render, machine)])
-    : underHeadings(list, render))
-  const grouped = (entries, render) => (headings.show
-    ? groupByMachine(entries, (entry) => entry.item.machine, headings.order).flatMap(({ machine, items }) => [<MachineHeading key={`heading-${machine ?? ''}`} machine={machine} t={t} />, ...items.map(render)])
-    : entries.map(render))
+  const table = (name, title, sources, { plain = false } = {}) => (
+    <TurnTable
+      name={name} title={title} sources={sources} display={plain ? PLAIN_VIEW : display} columns={plain ? plainColumns : waitingColumns} resolver={resolver} tabs={tabs} today={today}
+      wide={plain ? plainWide : tableWide} headings={headings} head={!plain} renderRow={renderRow} t={t}
+    />
+  )
 
   return (
     <div className="deck-pane deck-pane-board deck-list deck-your-turn" data-testid="deck-your-turn" ref={paneRef}>
@@ -128,11 +133,17 @@ function TurnPane() {
         {helpOpen && <HelpPanel t={t} screen="turn" rows={helpRows(t, 'turn')} />}
       </div>
       <ZoomBody className="deck-turn-body">
-        {view !== TURN_WATCH && (
+        {view === TURN_PROPOSALS && (
           <div className="deck-sort-bar" data-testid="deck-turn-sortbar">
-            <SortMenu screen={view === TURN_PROPOSALS ? PROPOSALS : TURN} narrow={!wide} t={t} testId="deck-turn-sort" />
+            <SortMenu screen={PROPOSALS} narrow={!wide} t={t} testId="deck-turn-sort" />
           </div>
         )}
+        {(view === TURN_QUESTIONS || view === TURN_DOS) && (
+          <div className="deck-sort-bar" data-testid="deck-turn-sortbar">
+            <DisplayButton t={t} open={menu.open} onToggle={menu.toggle} buttonRef={menu.buttonRef} testId="deck-turn-display" />
+          </div>
+        )}
+        {(view === TURN_QUESTIONS || view === TURN_DOS) && menu.open && <TurnFace t={t} faceRef={menu.faceRef} />}
         <SplitBar t={t} testId="deck-turn-split" />
         {readFailure && (
           <div className="deck-read-failure" role="alert" data-testid="deck-read-failure">
@@ -143,26 +154,19 @@ function TurnPane() {
         <PeerDownNote down={peers.down} t={t} />
         {!loaded && !readFailure && <span className="dim" data-testid="deck-loading">{t('deck.loading')}</span>}
         {view === TURN_PROPOSALS && <Inbox bundles={proposals} sort={proposalSort} today={today} tabOf={(id) => tabs[id] || null} loaded={loaded} headings={headings} t={t} />}
-        {view === TURN_WATCH && <WatchView news={news} changes={shown.changes} today={today} tabOf={(id) => tabs[id] || null} loaded={loaded} t={t} />}
+        {view === TURN_WATCH && (
+          <WatchView
+            newsTable={looks.length > 0 ? table('news', t('deck.watch_news'), looks, { plain: true }) : null} newsCount={looks.length} changes={shown.changes}
+            tabOf={(id) => tabs[id] || null} loaded={loaded} t={t}
+          />
+        )}
         {view === TURN_QUESTIONS && loaded && questions.length === 0 && !cutAway(QUESTION) && <p className="dim" data-testid="deck-empty">{t('deck.empty')}</p>}
         {view === TURN_QUESTIONS && loaded && cutAway(QUESTION) && <p className="dim" data-testid="deck-turn-none-shown">{t('deck.turn_none_shown')}</p>}
-        {view === TURN_QUESTIONS && questions.length > 0 && (
-          <Group name="open" title={t('deck.group_question')} count={questions.length} heads={<ColumnHeads t={t} />}>
-            {groupedOpen(questions, (entry) => <YourTurnRow key={entryKey(entry)} entry={entry} tab={tabOf(entry)} today={today} t={t} />)}
-          </Group>
-        )}
+        {view === TURN_QUESTIONS && questions.length > 0 && table('open', t('deck.group_question'), questions)}
         {view === TURN_DOS && loaded && dos.length === 0 && !cutAway(DO) && <p className="dim" data-testid="deck-do-empty">{t('deck.do_empty')}</p>}
         {view === TURN_DOS && loaded && cutAway(DO) && <p className="dim" data-testid="deck-turn-none-shown">{t('deck.turn_none_shown')}</p>}
-        {view === TURN_DOS && dos.length > 0 && (
-          <Group name="do" title={t('deck.group_do')} count={dos.length} heads={<ColumnHeads t={t} />}>
-            {groupedOpen(dos, (entry) => <DoRow key={entryKey(entry)} entry={entry} tab={tabOf(entry)} today={today} t={t} />)}
-          </Group>
-        )}
-        {view === TURN_QUESTIONS && answered.length > 0 && (
-          <Group name="answered" title={t('deck.group_answered')} count={answered.length}>
-            {grouped(answered, (entry) => <AnsweredRow key={entryKey(entry)} entry={entry} tab={tabOf(entry)} today={today} t={t} />)}
-          </Group>
-        )}
+        {view === TURN_DOS && dos.length > 0 && table('do', t('deck.group_do'), dos)}
+        {view === TURN_QUESTIONS && answeredRows.length > 0 && table('answered', t('deck.group_answered'), answeredRows, { plain: true })}
       </ZoomBody>
     </div>
   )

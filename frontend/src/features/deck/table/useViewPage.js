@@ -31,9 +31,9 @@ const openedOnce = new Set()
 /**
  * Open a screen with the preset it chose as its default (read from the backend; a screen with none opens as it is). `once`: only the first time in this window; a page of a row asks it every time it opens.
  * @param {string} screen `SCREEN_TASKS` or `SCREEN_PAGE`
- * @param {{ once?: boolean, key?: string | number | null }} [options] `key` is what the screen is opened for (the row of a page): a new key opens it again
+ * @param {{ once?: boolean, key?: string | number | null, apply?: (preset: object) => void }} [options] `key` is what the screen is opened for (the row of a page): a new key opens it again; `apply` puts a preset of the screen back (the task seat's by default)
  */
-export function useDefaultPreset(screen, { once = false, key = null } = {}) {
+export function useDefaultPreset(screen, { once = false, key = null, apply: put = applyPreset } = {}) {
   useEffect(() => {
     if (once && openedOnce.has(screen)) return undefined
     let stopped = false
@@ -43,10 +43,10 @@ export function useDefaultPreset(screen, { once = false, key = null } = {}) {
       const name = state.defaults[screen]
       const preset = name ? presetOf(state, screen, name) : null
       if (once) openedOnce.add(screen)
-      if (preset) applyPreset(preset)
+      if (preset) put(preset)
     })
     return () => { stopped = true }
-  }, [screen, once, key])
+  }, [screen, once, key, put])
 }
 
 /** Forget which screens have opened with their default (a test starts from the same place). */

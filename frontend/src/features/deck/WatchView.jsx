@@ -1,10 +1,8 @@
 // The "look" group of your turn: what the operator only looks at, and a press of "Seen" takes away. The changes a tab already wrote (a card for each tab and day, `ChangedCard.jsx`: the one place they are shown)
-// and the rows the operator asked for that someone else did (`NewsRow.jsx`, for the days the backend keeps them). The count of the group is what is left to look at.
+// and the rows the operator asked for that someone else did (a table of `NewsRow.jsx` rows, for the days the backend keeps them). The count of the group is what is left to look at.
 
 import { cardKey, cardsOf } from './changesTree.js'
 import ChangedCard from './ChangedCard.jsx'
-import NewsRow from './NewsRow.jsx'
-import { newsKey } from './yourTurnData.js'
 
 function Column({ name, title, count, children }) {
   return (
@@ -15,17 +13,16 @@ function Column({ name, title, count, children }) {
   )
 }
 
-/** @param {{ news: object[], changes: object[], today: string, tabOf: (id: string | null) => object | null, loaded: boolean, t: Function }} props `changes` are the lines of the record the backend gave */
-export default function WatchView({ news, changes, today, tabOf, loaded, t }) {
+/** @param {{ newsTable: import('react').ReactNode, newsCount: number, changes: object[], tabOf: (id: string | null) => object | null, loaded: boolean, t: Function }} props `changes` are the lines of the record the backend gave; `newsTable` is the table of the rows done for the operator (null when there are none) */
+export default function WatchView({ newsTable, newsCount, changes, tabOf, loaded, t }) {
   const cards = cardsOf(changes)
   return (
     <div className="deck-inbox" data-testid="deck-watch">
-      <Column name="news" title={t('deck.watch_news')} count={news.length}>
-        {loaded && news.length === 0 && <p className="dim" data-testid="deck-news-empty">{t('deck.watch_news_empty')}</p>}
-        <div className="deck-group-rows">
-          {news.map((line) => <NewsRow key={newsKey(line)} line={line} tab={tabOf(line.writer_id)} today={today} t={t} />)}
-        </div>
-      </Column>
+      {newsTable ?? (
+        <Column name="news" title={t('deck.watch_news')} count={newsCount}>
+          {loaded && <p className="dim" data-testid="deck-news-empty">{t('deck.watch_news_empty')}</p>}
+        </Column>
+      )}
       <Column name="changed" title={t('deck.inbox_changed')} count={cards.length}>
         {loaded && cards.length === 0 && <p className="dim" data-testid="deck-changed-empty">{t('deck.changed_empty')}</p>}
         <div className="deck-group-rows">

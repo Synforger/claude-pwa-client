@@ -29,29 +29,11 @@ import TableBody from './TableBody.jsx'
 import { TableContext } from './TableContext.js'
 import TableHead from './TableHead.jsx'
 import { buildTable } from './tableRows.js'
+import { useHeadingFolds } from './useHeadingFolds.js'
 import { pressHeading } from './tableSort.js'
 import { columnsFromPx, templateOf } from './tableWidth.js'
 import { EVERY_BOOK, HAND, groupFits, shownColumns } from './viewShape.js'
 import './Table.css'
-
-const FLASH_MS = 1600
-
-/** The folds of the headings of one table, and the step that opens the headings above a row's own place and goes there. */
-function useHeadingFolds(containerRef) {
-  const [shut, setShut] = useState(() => new Set())
-  const toggle = useCallback((id) => setShut((was) => { const next = new Set(was); if (next.has(id)) next.delete(id); else next.add(id); return next }), [])
-  const jump = useCallback((homePath, homeId) => {
-    setShut((was) => (homePath.some((id) => was.has(id)) ? new Set([...was].filter((id) => !homePath.includes(id))) : was))
-    requestAnimationFrame(() => {
-      const target = containerRef.current?.querySelector(`[data-line-id="${homeId}"]`)
-      if (!target) return
-      target.scrollIntoView?.({ block: 'center' })
-      target.classList.add('deck-table-flash')
-      setTimeout(() => target.classList.remove('deck-table-flash'), FLASH_MS)
-    })
-  }, [containerRef])
-  return useMemo(() => ({ shut, toggle, jump }), [shut, toggle, jump])
-}
 
 function BookTable({ book, table, page, view, today, withAgent, wide, readOnly, onProblem, onRefused, t }) {
   const containerRef = useRef(null)

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// "Your turn": what waits for the operator, in rows that are shut at first, with the way from the goal one step inside the other; the ▸ opens the
+// "Your turn": what waits for the operator, in the rows of a table that are shut at first, with the places they belong to as tags in their own columns; the ▸ opens the
 // drawer of a row (first what it asks and why in sentences, then its conclusion, recommendation, candidates, days, who asked and why) with the one button
 // that decides by the recommendation; every row of every group has a "Talk ›" that goes to the conversation of its tab, opening the tab first when it sleeps or is gone,
 // writes the question's sentence in its input field and keeps which question the talk is about.
@@ -12,6 +12,9 @@ const api = vi.hoisted(() => ({
   fetchChanges: vi.fn(), postSeenChanges: vi.fn(), patchItem: vi.fn(), postState: vi.fn(), postReorder: vi.fn(), fetchItems: vi.fn(),
 }))
 vi.mock('../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
+// A pane has no width under jsdom: the table is laid in columns (with its line of column names) or as cards as the test says.
+const wide = vi.hoisted(() => ({ value: false }))
+vi.mock('../../../src/_common/useIsWide.js', () => ({ useIsWide: () => wide.value }))
 
 import YourTurn from '../../../src/features/deck/YourTurn.jsx'
 import { DeckApiError } from '../../../src/features/deck/deckApi.js'
@@ -23,7 +26,8 @@ import { WAITING, realYourTurn } from './sampleRealBoard.js'
 import { PROPOSAL_BOARD } from './sampleProposalBoard.js'
 import { getSnapshot as getBoardSnapshot, resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetSeats } from '../../../src/features/deck/seatState.js'
-import { chooseSort, resetSort } from '../../../src/features/deck/sortState.js'
+import { chooseDisplay, resetDisplay } from '../../../src/features/deck/displayState.js'
+import { resetSort } from '../../../src/features/deck/sortState.js'
 import { CHANGES, DECISION, LOOSE, OPEN_TALK, PROPOSAL, QUESTION, RECHECKING, SAMPLE_RESPONSE, TASK_QUESTION, answeredVersionOf } from './sampleYourTurn.js'
 import { expectButtonsZoom, keep, kept, percentOf, zoomOf, useDeviceStorage } from './zoomAssert.js'
 
@@ -43,12 +47,13 @@ beforeEach(() => {
   setActiveId('tab-other')
   act(() => applyDeckFrame({ revisions: { personal: 1 }, your_turn: 2 }))
   // The questions start under the bands of days; what is tried here is about the questions themselves, so the headings are left off.
-  act(() => chooseSort('turn', { group: 'none' }))
+  act(() => chooseDisplay({ turnGroup: [] }))
 })
 
 afterEach(() => {
   cleanup()
-  act(() => { resetDeck(); resetBoard(); resetSeats(); resetSort(); setOverlay('deck', false); setSessions([]) })
+  act(() => { resetDeck(); resetBoard(); resetSeats(); resetSort(); resetDisplay(); setOverlay('deck', false); setSessions([]) })
+  wide.value = false
   vi.resetAllMocks()
   vi.useRealTimers()
 })
@@ -56,6 +61,7 @@ afterEach(() => {
 const rowOf = (title) => screen.getAllByTestId('deck-row').find((row) => row.textContent.includes(title))
 const textOf = (row, testid) => row.querySelector(`[data-testid="${testid}"]`)?.textContent
 const part = (row, testid) => row.querySelector(`[data-testid="${testid}"]`)
+const chipsOf = (row, column) => [...row.querySelectorAll(`[data-column="${column}"] [data-testid="deck-table-chip"]`)].map((chip) => chip.textContent)
 
 async function show() {
   render(<YourTurn />)
@@ -63,12 +69,12 @@ async function show() {
 }
 
 describe('the rows', () => {
-  it('shows each row shut, with its way as steps one inside the other, its state and its due day, and nothing of its drawer', async () => {
+  it('shows each row shut, with the PJ and the task it belongs to as tags, its state and its due day, and nothing of its drawer', async () => {
     await show()
     const row = rowOf('Where do the books live?')
-    const steps = [...row.querySelectorAll('[data-testid="deck-row-way-step"]')]
-    expect(steps.map((step) => [step.dataset.level, step.textContent])).toEqual([['goal', 'Ship Deck'], ['project', 'Deck core'], ['task', 'Tables and rules']])
-    expect(steps[1].closest('.deck-turn-level-goal')).not.toBeNull()
+    expect(chipsOf(row, 'project')).toEqual(['Deck core'])
+    expect(chipsOf(row, 'task')).toEqual(['Tables and rules'])
+    expect(chipsOf(row, 'theme')).toEqual([])
     expect(textOf(row, 'deck-row-title')).toBe('Where do the books live?')
     expect(textOf(row, 'deck-row-state')).toBe('To do')
     expect(textOf(row, 'deck-row-due')).toBe('due 12/13')
@@ -82,17 +88,25 @@ describe('the rows', () => {
     api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, open: [QUESTION, OPEN_TALK] })
     await show()
     for (const title of ['Where do the books live?', 'How should the week look on a phone?']) {
-      const columns = [...rowOf(title).querySelectorAll('[data-col]')].map((cell) => cell.dataset.col)
-      expect(columns).toEqual(['state', 'due', 'deadline', 'tab', 'tier', 'go'])
+      const columns = [...rowOf(title).querySelectorAll('[data-column]')].map((cell) => cell.dataset.column)
+      expect(columns).toEqual(['name', 'project', 'task', 'state', 'due', 'deadline', 'tab', 'assignee', 'go'])
     }
-    expect(rowOf('How should the week look on a phone?').querySelector('[data-col="deadline"]').textContent).toBe('')
-    expect(rowOf('Where do the books live?').querySelector('[data-col="deadline"]').textContent).toBe('⚑ 12/15')
+    expect(rowOf('How should the week look on a phone?').querySelector('[data-column="deadline"]').textContent).toBe('')
+    expect(rowOf('Where do the books live?').querySelector('[data-column="deadline"]').textContent).toBe('⚑ 12/15')
   })
 
-  it('names the columns once over the first group', async () => {
+  it('names the columns once over the first group, and draws the rows as cards with the names in them when the pane is narrow', async () => {
+    wide.value = true
     await show()
-    expect(screen.getByTestId('deck-turn-heads').textContent).toContain('Counterpart tab')
-    expect(document.querySelectorAll('[data-testid="deck-turn-heads"]')).toHaveLength(1)
+    expect(screen.getByTestId('deck-table-head').textContent).toContain('Counterpart tab')
+    expect(document.querySelectorAll('[data-testid="deck-table-head"]')).toHaveLength(1)
+    expect(document.querySelector('.deck-turn-table')?.classList.contains('deck-table-narrow')).toBe(false)
+    cleanup()
+    wide.value = false
+    await show()
+    expect(document.querySelector('[data-testid="deck-table-head"]')).toBeNull()
+    expect(document.querySelector('.deck-turn-table')?.classList.contains('deck-table-narrow')).toBe(true)
+    expect(rowOf('Where do the books live?').querySelector('[data-column="deadline"]').getAttribute('data-label')).toBe('⚑ Deadline')
   })
 
   it('gives the two groups of the questions in the order open, answered, with their counts, and leaves the proposals to their own view', async () => {
@@ -924,15 +938,18 @@ describe('the proposals', () => {
 })
 
 describe('a notebook in the shape of the operator\'s: the questions stand under the standing rows', () => {
-  it('shows the way of each question from its goal: the goal, the project and "waiting for a decision", and shows all of the twenty questions', async () => {
+  it('shows the place of each question: its PJ and "waiting for a decision" as the task, and shows all of the twenty questions', async () => {
     api.fetchYourTurn.mockResolvedValue(realYourTurn())
     await show()
-    await waitFor(() => expect(screen.getAllByTestId('deck-row')[0].querySelectorAll('[data-testid="deck-row-way-step"]')).toHaveLength(3))
+    await waitFor(() => expect(chipsOf(screen.getAllByTestId('deck-row')[0], 'task')).toHaveLength(1))
     const rows = screen.getAllByTestId('deck-row')
     expect(rows).toHaveLength(22)
-    for (const row of rows) expect([...row.querySelectorAll('[data-testid="deck-row-way-step"]')].map((step) => step.textContent).at(-1)).toBe(WAITING)
+    for (const row of rows) {
+      expect(chipsOf(row, 'task')).toEqual([WAITING])
+      expect(chipsOf(row, 'project')).toHaveLength(1)
+    }
     expect(screen.getAllByTestId('deck-answered-row')).toHaveLength(4)
-    for (const row of screen.getAllByTestId('deck-answered-row')) expect(row.querySelectorAll('[data-testid="deck-row-way-step"]')).toHaveLength(3)
+    for (const row of screen.getAllByTestId('deck-answered-row')) expect(chipsOf(row, 'task')).toEqual([WAITING])
   })
 })
 

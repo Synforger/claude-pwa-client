@@ -38,7 +38,7 @@ function handKeyOf(item, parentsOf) {
 }
 
 /** The key the order of the holder column and the headings of holders read: the tier's id, the operator before it, a person's name, `~` for a row held by nobody. */
-function holderKeyOf(item, tier) {
+export function holderKeyOf(item, tier) {
   if (item.assignee === OPERATOR) return ' operator'
   if (item.assignee && !tier) return item.assignee
   return tier ? tier.id : NO_HOLDER

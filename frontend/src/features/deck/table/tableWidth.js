@@ -12,6 +12,10 @@ const COLUMN_WIDTH = {
   state: { least: 124, share: 0 },
   progress: { least: 116, share: 0 },
   estimate: { least: 112, share: 0 },
+  // the columns "your turn" has besides these: the day of a ⚑ deadline, the tab that asks, and the way to its conversation (with what a do or a look is pressed by)
+  deadline: { least: 84, share: 0 },
+  tab: { least: 104, share: 0 },
+  go: { least: 120, share: 0 },
 }
 const MARK_PX = 24
 const GAP_PX = 12

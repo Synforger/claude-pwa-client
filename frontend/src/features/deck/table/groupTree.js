@@ -19,10 +19,13 @@ const LATE_DAY = '9999-12-31'
  * @typedef {Heading | Line | Folded} Node
  */
 
-/** The values a row has under a kind of heading, each `{ key, value, sample }`; one with no value is `NONE_KEY`. */
-function valuesOf(row, group, today) {
+const idKeyOf = (item) => String(item.id)
+const rowLineId = (row) => `row:${row.item.id}`
+
+/** The values a row has under a kind of heading, each `{ key, value, sample }`; one with no value is `NONE_KEY`. `keyOf` names a row of a kind a heading stands for (a screen with rows of several books tells two rows of one number apart). */
+function valuesOf(row, group, today, keyOf) {
   const some = (list) => (list.length > 0 ? list : [{ key: NONE_KEY, value: null }])
-  if (KIND_GROUPS.has(group)) return some(row.places[group].map((item) => ({ key: String(item.id), value: item })))
+  if (KIND_GROUPS.has(group)) return some(row.places[group].map((item) => ({ key: keyOf(item), value: item })))
   if (group === 'assignee') return [{ key: row.holder, value: row.tier, sample: row }]
   if (group === 'state') return [{ key: row.state ?? NONE_KEY, value: row.state }]
   if (group === 'due') {
@@ -52,12 +55,12 @@ function headingOrder(group) {
 /**
  * @param {object[]} rows the rows to put under headings (rows of the table)
  * @param {string[]} groups the kinds of heading, the first one outermost
- * @param {{ arrange: (rows: object[]) => object[], lineOf: (row: object) => Line, today: string | null, labelSplit: boolean, rowKind: string, chainOf: (item: object) => object[] }} context
- *   `arrange` puts rows in the order of the table, `lineOf` makes the line of a row (with its requests), `chainOf` is the way up through the rows of a heading's own kind
+ * @param {{ arrange: (rows: object[]) => object[], lineOf: (row: object) => Line, today: string | null, labelSplit: boolean, rowKind: string, chainOf: (item: object) => object[], keyOf?: (item: object) => string, lineIdOf?: (row: object) => string, root?: string }} context
+ *   `arrange` puts rows in the order of the table, `lineOf` makes the line of a row (with its requests), `chainOf` is the way up through the rows of a heading's own kind, `keyOf` names a row a heading stands for (its number by default), `lineIdOf` is the id of a row's line (what a folded line goes to), `root` is the start of every heading's id (two tables on one screen keep their folds apart)
  * @returns {Node[]}
  */
 export function groupRows(rows, groups, context) {
-  const nodes = build(rows, groups, context, 'h')
+  const nodes = build(rows, groups, { keyOf: idKeyOf, lineIdOf: rowLineId, ...context }, context.root ?? 'h')
   return annotateHomes(nodes)
 }
 
@@ -84,9 +87,9 @@ function build(rows, groups, context, path) {
     return found
   }
   for (const row of rows) {
-    const values = valuesOf(row, group, context.today)
+    const values = valuesOf(row, group, context.today, context.keyOf)
     values.forEach((place, at) => {
-      const chain = NEST_GROUPS.has(group) && place.value ? [...context.chainOf(place.value).map((item) => ({ key: String(item.id), value: item })), place] : [place]
+      const chain = NEST_GROUPS.has(group) && place.value ? [...context.chainOf(place.value).map((item) => ({ key: context.keyOf(item), value: item })), place] : [place]
       const heading = headingFor(chain)
       if (at === 0) heading.rows.push(row)
       else heading.folded.push({ row, others: values.length - 1 })
@@ -102,7 +105,7 @@ function finish(headings, group, rest, context) {
     const cut = group === PROJECT && context.labelSplit && context.rowKind === TASK && rest[0] !== 'label' && heading.rows.some((row) => row.labels.length > 0)
     const inside = build(heading.rows, cut ? ['label', ...rest] : rest, context, heading.id)
     const othersOf = new Map(heading.folded.map(({ row, others }) => [row, others]))
-    const folded = context.arrange(heading.folded.map(({ row }) => row)).map((row) => ({ type: 'folded', id: `${heading.id}~${row.item.id}`, row, others: othersOf.get(row), homeId: `row:${row.item.id}`, homePath: [] }))
+    const folded = context.arrange(heading.folded.map(({ row }) => row)).map((row) => ({ type: 'folded', id: `${heading.id}~${context.lineIdOf(row)}`, row, others: othersOf.get(row), homeId: context.lineIdOf(row), homePath: [] }))
     const nested = finish(heading.below, group, rest, context)
     const nodes = [...inside, ...folded, ...nested]
     return { type: 'heading', id: heading.id, group, value: heading.value, sample: heading.sample, count: countLines(nodes), nodes }

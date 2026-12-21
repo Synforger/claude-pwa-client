@@ -5,8 +5,8 @@ import { useState } from 'react'
 import { applyPreset, saveCurrentAs } from './useViewPage.js'
 import { removePreset, setDefaultPreset, usePresetState } from './presetState.js'
 
-/** @param {{ screen: string, t: Function }} props `screen` is the screen the presets are for */
-export default function PresetPart({ screen, t }) {
+/** @param {{ screen: string, t: Function, apply?: (preset: object) => void, save?: (screen: string, name: string) => Promise<unknown> }} props `screen` is the screen the presets are for; `apply` puts one back and `save` keeps the view in force (the task seat's by default) */
+export default function PresetPart({ screen, t, apply = applyPreset, save: keep = saveCurrentAs }) {
   const state = usePresetState()
   const [name, setName] = useState('')
   const [note, setNote] = useState(null)
@@ -14,7 +14,7 @@ export default function PresetPart({ screen, t }) {
   const run = (work, done) => work().then(() => setNote(done), () => setNote('failed'))
   const save = () => {
     const trimmed = name.trim()
-    if (trimmed) run(() => saveCurrentAs(screen, trimmed), 'saved').then(() => setName(''))
+    if (trimmed) run(() => keep(screen, trimmed), 'saved').then(() => setName(''))
   }
   return (
     <div className="deck-display-part" data-part="presets" data-testid="deck-view-presets-part">
@@ -25,7 +25,7 @@ export default function PresetPart({ screen, t }) {
         const isDefault = state.defaults[screen] === preset.name
         return (
           <div key={preset.name} className="deck-preset" data-testid="deck-view-preset" data-name={preset.name}>
-            <button type="button" className="deck-choice deck-preset-name" onClick={() => applyPreset(preset)} data-testid="deck-view-preset-apply">{preset.name}</button>
+            <button type="button" className="deck-choice deck-preset-name" onClick={() => apply(preset)} data-testid="deck-view-preset-apply">{preset.name}</button>
             <button type="button" className="deck-choice" aria-pressed={isDefault} onClick={() => run(() => setDefaultPreset(screen, isDefault ? null : preset.name), 'default')} data-testid="deck-view-preset-default">
               {t(isDefault ? 'deck.view_preset_default_on' : 'deck.view_preset_default')}
             </button>

@@ -120,10 +120,10 @@ export function shownColumns({ columns, rowKind, groups }) {
 }
 
 /** The filters of a saved view out of the split: a step that lets everything through is left out, the others name the one value chosen. */
-const filtersOf = (split) => Object.fromEntries(Object.entries(FILTER_OF_SPLIT).filter(([step]) => split[step] && split[step] !== ALL_WORD).map(([step, name]) => [name, [split[step]]]))
+export const filtersOf = (split) => Object.fromEntries(Object.entries(FILTER_OF_SPLIT).filter(([step]) => split[step] && split[step] !== ALL_WORD).map(([step, name]) => [name, [split[step]]]))
 
 /** The split a saved view's filters make: a filter that is not there lets everything through. */
-const splitOf = (filters) => Object.fromEntries(Object.entries(FILTER_OF_SPLIT).map(([step, name]) => [step, Array.isArray(filters?.[name]) && typeof filters[name][0] === 'string' ? filters[name][0] : ALL_WORD]))
+export const splitOf = (filters) => Object.fromEntries(Object.entries(FILTER_OF_SPLIT).map(([step, name]) => [step, Array.isArray(filters?.[name]) && typeof filters[name][0] === 'string' ? filters[name][0] : ALL_WORD]))
 
 /** The view a preset keeps, out of the kind the seat shows, the split (the four filters) and the choices of the face. `columns` is null while the columns follow the row kind and the headings. */
 export function presetViewOf({ kind, split, display }) {
