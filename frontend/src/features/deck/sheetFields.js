@@ -46,6 +46,12 @@ function dependencyLines(item, links, byId, t) {
   })
 }
 
+/** How a project or a milestone stands, as Deck derives it (`situation`: on track, at risk or late, and why): the word, then a line for each reason. Nothing is written by hand. */
+function situationLines(item, t) {
+  if (!item.situation) return []
+  return [t(`deck.page_situation_${item.situation.level}`), ...(item.situation.why ?? [])]
+}
+
 /** What the row says of why it is made, as the sheet writes it: `purpose`, `origin` (a link when it is an address) and `for_whom`, each marked when it is the row above's, the operator named for a book of their own. */
 function whyFields(item, t) {
   const why = item.why ?? {}
@@ -63,17 +69,16 @@ function whyFields(item, t) {
 /**
  * Every field of a row, as the sheet writes them.
  * @param {import('./boardData.js').Item} item
- * @param {{ t: Function, today: string | null, byId: Map<number, import('./boardData.js').Item>, links: object[], advice: Record<string, string>, withAgent: boolean }} context
+ * @param {{ t: Function, today: string | null, byId: Map<number, import('./boardData.js').Item>, links: object[], withAgent: boolean }} context
  *   `today` is the day on the backend's machine (the list's way of writing a day), `byId` are the rows of the row's book (for the path and the titles of what it depends on), `links` the lines between them
  * @returns {SheetField[]}
  */
-export function sheetFields(item, { t, today, byId, links, advice, withAgent }) {
+export function sheetFields(item, { t, today, byId, links, withAgent }) {
   const words = { t, withAgent }
-  const health = item.health ? t(`deck.health_${item.health}`) : ''
   const why = whyFields(item, t)
-  const advised = advice[String(item.id)] ? t('deck.health_advice', { health: t(`deck.health_${advice[String(item.id)]}`) }) : ''
   return [
     { key: 'path', lines: lines(pathText(item, byId)) },
+    ...(item.level === 'goal' ? [{ key: 'overview', lines: lines(item.overview) }] : []),
     { key: 'description', lines: lines(item.description) },
     { key: 'purpose', lines: why.purpose },
     { key: 'origin', lines: why.origin },
@@ -100,7 +105,7 @@ export function sheetFields(item, { t, today, byId, links, advice, withAgent }) 
     { key: 'owner', lines: lines(whoText(item.owner, words)) },
     { key: 'assignee', lines: lines(whoText(item.assignee, words)) },
     { key: 'counterpart_tab', lines: lines(item.counterpart_tab) },
-    { key: 'health', lines: [...lines(health), ...lines(advised)] },
+    { key: 'situation', lines: situationLines(item, t) },
     { key: 'cancel_reason', lines: lines(item.cancel_reason) },
     { key: 'request_text', lines: lines(item.request_text) },
     { key: 'work_path', lines: lines(item.work_path) },

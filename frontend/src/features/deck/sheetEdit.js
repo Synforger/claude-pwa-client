@@ -7,11 +7,15 @@ export const TEXT = 'text'
 export const DAY = 'day'
 export const NUMBER = 'number'
 export const LIST = 'list'
-export const HEALTH = 'health'
+export const CHOICE = 'choice'
 
-/** The fields of the form, in the order they are written; `levels` limits a field to rows of those levels. */
+/** How sure a due day is: followed from something sure, or an estimate. */
+export const DUE_KIND_CHOICES = ['sure', 'estimate']
+
+/** The fields of the form, in the order they are written; `levels` limits a field to rows of those levels, `choices` are the values of a `CHOICE`. */
 export const EDIT_FIELDS = [
   { key: 'title', kind: LINE },
+  { key: 'overview', kind: TEXT, levels: ['goal'] },
   { key: 'description', kind: TEXT },
   { key: 'purpose', kind: TEXT },
   { key: 'done_condition', kind: TEXT },
@@ -32,9 +36,10 @@ export const EDIT_FIELDS = [
   { key: 'start_planned', kind: DAY },
   { key: 'start_actual', kind: DAY },
   { key: 'due', kind: DAY },
+  { key: 'due_kind', kind: CHOICE, choices: DUE_KIND_CHOICES },
+  { key: 'next_check', kind: DAY },
   { key: 'owner', kind: LINE, levels: ['project', 'milestone'] },
   { key: 'assignee', kind: LINE },
-  { key: 'health', kind: HEALTH, levels: ['goal', 'project'] },
 ]
 
 const ESTIMATE_KEYS = ['estimate_head_pct', 'estimate_children_pct', 'estimate_hours']
@@ -50,7 +55,6 @@ export const hasEstimateBelow = (item, rows) => rows.some((row) => row.parent_id
 
 /** The states the operator moves a row to (a provisional row is confirmed in "your turn", and a row is not moved back to provisional). */
 export const MOVE_STATES = ['todo', 'doing', 'waiting', 'someday', 'done', 'cancelled']
-export const HEALTH_CHOICES = ['on_track', 'at_risk', 'late']
 
 const text = (value) => (value === null || value === undefined ? '' : String(value))
 

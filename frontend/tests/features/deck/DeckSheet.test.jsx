@@ -65,7 +65,7 @@ describe('the sheet of a row', () => {
     await screen.findByTestId('deck-list-book')
     fireEvent.click(screen.getAllByTestId('deck-sheet-open').find((node) => node.textContent === 'Doors for the tabs'))
     expect(within(sheet()).getByTestId('deck-sheet-title').textContent).toBe('Doors for the tabs')
-    expect(fieldOf('path').textContent).toContain('Ship Deck › Deck core')
+    expect(within(sheet()).getByTestId('deck-sheet-path').textContent).toContain('Ship Deck › Deck core')
     expect(fieldOf('description').textContent).toContain('The doors a tab writes through')
     expect(fieldOf('candidates').textContent).toContain('ship it')
     expect(fieldOf('wait').textContent).toContain('Sato')

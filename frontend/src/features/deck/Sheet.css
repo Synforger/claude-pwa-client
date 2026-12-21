@@ -59,3 +59,26 @@
   .deck-sheet { width: 100%; border-left: none; animation: deck-sheet-rise .18s ease-out; }
 }
 @keyframes deck-sheet-rise { from { transform: translateY(24px); opacity: .4; } to { transform: none; opacity: 1; } }
+
+/* The head of an open sheet: the level, the state and the "✎" on one line, the title under them. */
+.deck-sheet-title { flex-basis: 100%; }
+.deck-sheet-edit-open { align-self: center; padding: 1px 10px; font-size: 12px; }
+.deck-sheet-editing { padding: 1px 10px; font-size: 12px; color: var(--accent); border: 1px solid var(--accent); border-radius: 6px; }
+.deck-sheet-path { font-size: 12px; overflow-wrap: anywhere; }
+.deck-sheet-path-link { color: var(--accent); }
+
+/* The rows under the row of the sheet. */
+.deck-sheet-requests h3 { margin: 0 0 6px; font-size: 11px; font-weight: 400; color: var(--dim, #8a8f98); }
+.deck-sheet-requests ul { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.deck-sheet-requests li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 6px 8px; border: 1px dashed var(--border, #333); border-radius: 6px; }
+.deck-sheet-requests .deck-sheet-open { color: var(--accent); }
+
+/* The foot of an open sheet: "Talk ›" and the field to write in, which stay under what slides. */
+.deck-sheet-talk { display: flex; flex-direction: column; gap: 6px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border, #333); }
+.deck-sheet-talk-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 12px; }
+.deck-sheet-talk-form { display: flex; gap: 8px; }
+.deck-sheet-talk-form input {
+  flex: 1; min-width: 0; padding: 8px 10px; font: inherit; font-size: 14px; color: var(--text); background: var(--bg, #17181b); border: 1px solid var(--border, #333); border-radius: 6px;
+}
+.deck-sheet-talk-form input:focus { border-color: var(--accent); outline: none; }
+.deck-sheet-talk p { margin: 0; font-size: 12px; }

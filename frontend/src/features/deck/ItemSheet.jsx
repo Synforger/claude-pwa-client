@@ -1,16 +1,28 @@
-// The sheet of a row (a goal, a project, a task or a subtask): its level, title and state, every field it has (empty ones as "none"), the way it came to be (its
-// record) and an "Edit" that turns the fields into a form. The row is read from the board each time, so what a write or a tab changes shows in the open sheet. Used by `DeckSheet.jsx`.
+// The sheet of a row (a goal, a project, a task or a subtask), read as it opens: its level, state (a done row says the day and the time it was done), the way to it, every field it has (empty ones as "none"),
+// the rows under it and the way it came to be (its record). A "✎" in its head turns the fields into a form, and only then are they written. At its foot are "Talk ›" and a field to write in and send to the tab that holds the
+// row. The row is read from the board each time, so what a write or a tab changes shows in the open sheet. Used by `DeckSheet.jsx`.
 
 import { useState, useSyncExternalStore } from 'react'
 import { useT } from '../../i18n/t.js'
 import { getSnapshot, subscribe } from './boardState.js'
+import { clockOfTime, dayOfTime } from './doneDay.js'
 import LevelTag from './LevelTag.jsx'
 import SheetEdit from './SheetEdit.jsx'
 import SheetFields from './SheetFields.jsx'
 import SheetFrame from './SheetFrame.jsx'
+import SheetPath from './SheetPath.jsx'
 import SheetRecord from './SheetRecord.jsx'
+import SheetRequests from './SheetRequests.jsx'
+import SheetTalk from './SheetTalk.jsx'
 import { sheetFields } from './sheetFields.js'
+import { openRowSheet } from './sheetState.js'
 import { hasSeveralAgents } from './tierId.js'
+
+/** The words of the state in the head: a done row says when it was done (`✓ Done 12-21 12:01`, in Japan's time). */
+function stateText(item, t) {
+  if (item.state !== 'done' || !item.done_at) return t(`deck.state_${item.state}`)
+  return t('deck.sheet_done_at', { day: dayOfTime(item.done_at), clock: clockOfTime(item.done_at) })
+}
 
 /** @param {{ book: string, id: number }} props the row to open */
 export default function ItemSheet({ book, id }) {
@@ -29,23 +41,29 @@ export default function ItemSheet({ book, id }) {
       </SheetFrame>
     )
   }
-  const context = { t, today, byId, links: shown.links, advice: shown.health_advice, withAgent }
+  const context = { t, today, byId, links: shown.links, withAgent }
   const titleOf = (otherId) => byId.get(otherId)?.title ?? null
+  const onOpenRow = (otherId) => openRowSheet(book, otherId)
+  const below = shown.items.filter((row) => row.parent_id === item.id).sort((a, b) => a.position - b.position || a.id - b.id)
   const head = (
     <>
       <LevelTag level={item.level} />
+      <span className="deck-sheet-state" data-testid="deck-sheet-state" data-state={item.state}>{stateText(item, t)}</span>
+      {isEditing
+        ? <span className="deck-sheet-editing" data-testid="deck-sheet-editing">{t('deck.sheet_editing')}</span>
+        : <button type="button" className="deck-choice deck-sheet-edit-open" onClick={() => setIsEditing(true)} data-testid="deck-sheet-edit-open">✎ {t('deck.sheet_edit')}</button>}
       <strong className="deck-sheet-title" data-testid="deck-sheet-title">{item.title}</strong>
-      <span className="deck-sheet-state" data-testid="deck-sheet-state" data-state={item.state}>{t(`deck.state_${item.state}`)}</span>
     </>
   )
   return (
-    <SheetFrame title={item.title} head={head} t={t}>
+    <SheetFrame title={item.title} head={head} foot={isEditing ? null : <SheetTalk item={item} t={t} />} t={t}>
+      <SheetPath item={item} byId={byId} t={t} />
       {isEditing
         ? <SheetEdit key={`${item.book}:${item.id}`} item={item} rows={shown.items} t={t} onDone={() => setIsEditing(false)} />
         : (
           <>
-            <button type="button" className="deck-choice deck-sheet-edit-open" onClick={() => setIsEditing(true)} data-testid="deck-sheet-edit-open">{t('deck.sheet_edit')}</button>
-            <SheetFields fields={sheetFields(item, context)} t={t} />
+            <SheetFields fields={sheetFields(item, context).filter(({ key }) => key !== 'path')} t={t} titleOf={titleOf} onOpenRow={onOpenRow} />
+            <SheetRequests rows={below} today={today} t={t} />
           </>
         )}
       <SheetRecord item={item} titleOf={titleOf} t={t} />

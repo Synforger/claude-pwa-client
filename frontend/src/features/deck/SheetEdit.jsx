@@ -1,28 +1,27 @@
-// The form of the sheet of a row: the fields the operator may write (`sheetEdit.js`), the deadline with whom it was promised to, and the state. "Save" sends what differs
-// from the row: the fields to the door of changes, then the move of the state to the door of states; a refusal of either stays on the form with its reasons. Used by `ItemSheet.jsx`.
+// The form of the sheet of a row: the fields the operator may write (`sheetEdit.js`, among them the due day, how sure it is and the estimate), the deadline with whom it was promised to, and the
+// state. "Save" sends what differs from the row (`useItemSave.js`); a refusal stays on the form with its reasons. `Control` is also what the head of a page writes its fields with. Used by `ItemSheet.jsx` and `pages/PageHeadEdit.jsx`.
 
 import { useState } from 'react'
-import { patchItem, postState } from './deckApi.js'
 import { labelOr } from './labelOr.js'
-import { readBoard } from './boardReader.js'
-import { failureCodes } from './rowWrite.js'
-import { DAY, HEALTH, HEALTH_CHOICES, LINE, LIST, MOVE_STATES, NUMBER, TEXT, editFieldsOf, editRequest, hasEstimateBelow, typedFrom } from './sheetEdit.js'
+import { useItemSave } from './useItemSave.js'
+import { CHOICE, DAY, LINE, LIST, MOVE_STATES, NUMBER, TEXT, editFieldsOf, hasEstimateBelow, typedFrom } from './sheetEdit.js'
 
 const INPUT_TYPES = { [DAY]: 'date', [NUMBER]: 'number' }
 
-function Field({ name, children }) {
+export function Field({ name, children }) {
   return <label className="deck-sheet-edit-field" data-testid="deck-sheet-edit-field" data-field={name}>{children}</label>
 }
 
-function Control({ field, typed, set, t }) {
+/** One control of a field of the form: a line, a text, a day, a number, a list, or a choice of values. */
+export function Control({ field, typed, set, t }) {
   const { key, kind } = field
   const label = <span>{t(`deck.sheet_f_${key}`)}</span>
   const bind = { value: typed[key], onChange: (event) => set(key, event.target.value), 'data-testid': `deck-sheet-edit-${key}` }
   if (kind === TEXT || kind === LIST) return <Field name={key}>{label}<textarea rows={kind === LIST ? 3 : 2} {...bind} />{kind === LIST && <small>{t('deck.sheet_edit_list_hint')}</small>}</Field>
-  if (kind === HEALTH) {
+  if (kind === CHOICE) {
     return (
       <Field name={key}>{label}
-        <select {...bind}><option value="">{t('deck.proposal_none')}</option>{HEALTH_CHOICES.map((value) => <option key={value} value={value}>{t(`deck.health_${value}`)}</option>)}</select>
+        <select {...bind}><option value="">{t('deck.proposal_none')}</option>{field.choices.map((value) => <option key={value} value={value}>{t(`deck.${key}_${value}`)}</option>)}</select>
       </Field>
     )
   }
@@ -32,35 +31,15 @@ function Control({ field, typed, set, t }) {
 /** @param {{ item: object, rows: object[], t: Function, onDone: () => void }} props `rows` are the rows of the book of `item`; `onDone` leaves the form (after a save, or on "Back") */
 export default function SheetEdit({ item, rows, t, onDone }) {
   const [typed, setTyped] = useState(() => typedFrom(item))
-  const [codes, setCodes] = useState([])
-  const [isWriting, setIsWriting] = useState(false)
+  const { codes, isWriting, save } = useItemSave({ item, rows, onDone })
   const set = (key, value) => setTyped((was) => ({ ...was, [key]: value }))
   const fields = editFieldsOf(item, rows)
   const isSummed = hasEstimateBelow(item, rows)
 
-  async function save(event) {
-    event.preventDefault()
-    const { changes, move, problems } = editRequest(item, typed, rows)
-    if (problems.length > 0) return setCodes(problems)
-    setIsWriting(true)
-    try {
-      if (Object.keys(changes).length > 0) await patchItem({ book: item.book, id: item.id, changes })
-      if (move) await postState({ book: item.book, id: item.id, ...move })
-      setCodes([])
-      readBoard()
-      onDone()
-    } catch (error) {
-      setCodes(failureCodes(error))
-      readBoard()
-    } finally {
-      setIsWriting(false)
-    }
-  }
-
   const needsReason = typed.state === 'cancelled' && typed.state !== item.state
   const needsEvidence = typed.state === 'done' && typed.state !== item.state
   return (
-    <form className="deck-sheet-edit" onSubmit={save} data-testid="deck-sheet-edit">
+    <form className="deck-sheet-edit" onSubmit={(event) => { event.preventDefault(); save(typed) }} data-testid="deck-sheet-edit">
       <Field name="state">
         <span>{t('deck.sheet_f_state')}</span>
         <select value={typed.state} onChange={(event) => set('state', event.target.value)} data-testid="deck-sheet-edit-state">

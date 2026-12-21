@@ -1,6 +1,7 @@
 // The small facts a row of the tree shows at its right: its state (with the day it was done), its due day and its deadline.
 
 import { describeRow } from './boardRow.js'
+import { doneDayOf } from './doneDay.js'
 import { dueFollowShort, dueKindText, isEstimateDue } from './dueKind.js'
 import { dayText } from './listFormat.js'
 import { useListBook } from './ListContext.js'
@@ -8,10 +9,10 @@ import './RowWrite.css'
 
 /** The state in words, with the day a row was done after it. */
 export function StateText({ item }) {
-  const { t, today } = useListBook()
+  const { t } = useListBook()
   const text = item.state === 'provisional' ? t('deck.list_provisional') : t(`deck.state_${item.state}`)
-  const doneDay = item.state === 'done' ? dayText((item.done_at || item.updated_at || '').slice(0, 10), today) : ''
-  return <span className={`deck-row-state deck-row-state-${item.state}`} data-testid="deck-list-state">{doneDay ? `${text} ${doneDay}` : text}</span>
+  const doneDay = doneDayOf(item)
+  return <span className={`deck-row-state deck-row-state-${item.state}`} data-testid="deck-list-state">{text}{doneDay && <span className="deck-row-done-day" data-testid="deck-list-done-day"> {doneDay}</span>}</span>
 }
 
 export function Due({ item }) {
