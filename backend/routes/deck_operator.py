@@ -18,7 +18,7 @@ from backend._common.local_door import LOCAL_ONLY_MESSAGE, from_this_machine_or_
 from backend.deck import calendar_door
 from backend.deck.book_declaration import BookDeclaration
 from backend.deck.doors.agent_names import agent_names, machine_display_name
-from backend.deck.doors import actual_fill, answer_door, book_reader, deck_wake, decision_door, notice_sender, peer_books, peer_carry, proposal_conversation, row_conversation, tab_opener
+from backend.deck.doors import actual_fill, answer_door, book_reader, deck_wake, decision_door, notice_sender, peer_books, peer_carry, proposal_conversation, question_history, row_conversation, tab_opener
 from backend.deck.doors.changes_view import read_changes
 from backend.deck.doors.caller import OPERATOR_WRITER
 from backend.deck.doors.book_picture import book_picture
@@ -26,7 +26,7 @@ from backend.deck.doors.open_books import database_of
 from backend.deck.doors.outlook import read_outlook
 from backend.deck.doors.timeline_view import read_timeline
 from backend.deck.doors.refusal import raise_refused
-from backend.deck.doors import work_door
+from backend.deck.doors import view_door, work_door
 from backend.deck.rules.due_follows import with_operator_follow
 from backend.deck.doors.row_view import event_json, link_json, log_entry_json, note_json
 from backend.deck.doors.your_turn import read_your_turn
@@ -42,7 +42,7 @@ from backend._generated.http_endpoints import (
     PatchDeckOperatorItemsBookItemRequest, PostDeckOperatorAnswerRequest, PostDeckOperatorPeersMachineDecideRequest, PostDeckOperatorChangesSeenRequest, PostDeckOperatorConfirmRequest,
     PostDeckOperatorItemsBookItemStateRequest, PostDeckOperatorLinksRequest, PostDeckOperatorItemsBookReorderRequest, PostDeckOperatorItemsRequest,
     PostDeckOperatorProposalsBookProposalDecideRequest, PostDeckOperatorProposalsBookProposalEntriesEntryConfirmRequest,
-    PostDeckOperatorProposalsBookProposalWithdrawRequest)
+    PostDeckOperatorProposalsBookProposalWithdrawRequest, PutDeckOperatorViewsPageKeyRequest)
 
 router = APIRouter()
 Result = TypeVar("Result")
@@ -87,6 +87,14 @@ def _written_book(name: str) -> tuple[BookDeclaration, DeckDatabase]:
     if len(chosen) != 1:
         raise_error(404, "deck_unknown_book", f"その帳面はありません: {name}", book=name)
     return chosen[0], database_of(chosen[0])
+
+
+def _view_book(page_key: str) -> tuple[BookDeclaration, DeckDatabase]:
+    """The book a page key belongs to, opened. `Refused` for a key that names none; `deck_unknown_book` for a book that is not declared."""
+    try:
+        return _written_book(view_door.book_of_page(page_key))
+    except Refused as error:
+        raise_refused(error)
 
 
 def _row(book: BookDeclaration, database: DeckDatabase, item_id: int) -> dict[str, Any]:
@@ -177,6 +185,16 @@ async def get_record(request: Request, book: str, item: int) -> dict:
             "notes": [note_json(event) for event in await _in_thread(read_service.notes_of, database, item)]}
 
 
+@router.get("/deck/operator/items/{book}/{item}/questions")
+async def get_questions(request: Request, book: str, item: int) -> dict:
+    """Every question put to the operator on a row, the newest first, each with its answer once there is one (for the sheet and the page of a row)."""
+    _from_the_operators_screen(request)
+    _declaration, database = await asyncio.to_thread(_written_book, book)
+    if await _in_thread(read_service.get_item, database, item) is None:
+        raise_error(404, "deck_not_found", "その行はありません", item=item)
+    return {"ok": True, "questions": [question_history.question_json(question) for question in await _in_thread(question_history.read_history, database, item)]}
+
+
 @router.get("/deck/operator/items/{book}/{item}/timeline")
 async def get_timeline(request: Request, book: str, item: int) -> list[dict[str, Any]]:
     """The timeline of the page of a row, newest first: what was done, decided and answered in the row and under it (under a milestone: in the projects tied to it and under them)."""
@@ -233,6 +251,22 @@ async def get_outlook(request: Request, book: str | None = None) -> dict:
     _from_the_operators_screen(request)
     books = await asyncio.to_thread(_read_books, book)
     return await asyncio.to_thread(read_outlook, [(declaration.name, database) for declaration, database in books], date.today())
+
+
+@router.get("/deck/operator/views/{page_key}")
+async def get_view(request: Request, page_key: str) -> dict:
+    """How the screen shows the rows of a page: the view saved for it, else the default."""
+    _from_the_operators_screen(request)
+    _, database = await asyncio.to_thread(_view_book, page_key)
+    return {"ok": True, "view": await _in_thread(view_door.read_page_view, database, page_key)}
+
+
+@router.put("/deck/operator/views/{page_key}")
+async def put_view(request: Request, page_key: str, body: PutDeckOperatorViewsPageKeyRequest) -> dict:
+    """The operator keeps the view of a page in place of the one kept before; a field left out takes its default."""
+    _from_the_operators_screen(request)
+    _, database = await asyncio.to_thread(_view_book, page_key)
+    return {"ok": True, "view": await _in_thread(view_door.save_page_view, database, page_key, body.model_dump(exclude_unset=True))}
 
 
 @router.get("/deck/operator/calendar")

@@ -100,7 +100,7 @@ def _approval_words(codes: list[str]) -> str:
         if all(code == "needs_approval:back_to_provisional" for code in codes if code.startswith("needs_approval")):
             heads.discard("needs_approval")
     if "needs_approval" in heads:
-        words.append("これは操作者の言葉が要る物です (締切・操作者が頼んだ行の題と完了の条件と取りやめ・目標)。 頼まれていれば発話を添えて書いてください (--operator-said で最後の発話、 --operator-quote <原文> で会話に在る発話の一部)。 "
+        words.append("これは操作者の言葉が要る物です (締切・操作者が頼んだ行の題と完了の条件と取りやめ・テーマ)。 頼まれていれば発話を添えて書いてください (--operator-said で最後の発話、 --operator-quote <原文> で会話に在る発話の一部)。 "
                      "自分から変えたい時は、 同じ命令に `--proposal <束の名>` を付けて提案にしてください (取りやめは `cancel <番号> --reason <理由> --proposal <束の名>`)。 操作者があなたの番で決めるまで、 行は書き換わりません")
     if "not_the_requester" in heads:
         words.append("頼まれた行は取りやめにできません。 理由を書いて、頼んだ側に返してください")
@@ -170,9 +170,9 @@ def _move_words(codes: list[str]) -> str:
         words.append("人の答えが要る行です。 操作者がこの会話で答えた時だけ、 `answer <番号> <答え> --operator-quote <操作者が答えた発話の原文>` で書いて閉じられます。 "
                      "答えが無ければ、 操作者があなたの番で答えるのを待ってください")
     if "operator_only:close_goal" in codes:
-        words.append("目標を済や取りやめにできるのは操作者だけで、 操作者の言葉を添えても通りません。 取りやめたい時は "
+        words.append("テーマを済や取りやめにできるのは操作者だけで、 操作者の言葉を添えても通りません。 取りやめたい時は "
                      "`cancel <番号> --reason <理由> --proposal <束の名>` で提案にして、 操作者があなたの番で決めるのを待ってください "
-                     "(仮の目標は、 取り下げか `cancel` で取りやめられます)")
+                     "(仮のテーマは、 取り下げか `cancel` で取りやめられます)")
     for code in codes:
         head, _, level = code.partition(":")
         if head == "not_the_closer":
@@ -225,7 +225,7 @@ def _assignee_words(codes: list[str]) -> str:
 
 # What to do for each refusal of the folder a row writes in (`work_door.py`).
 _WORK_WORDS = {
-    "work_not_for_level": "置き場を持つのはプロジェクトとタスクだけです (依頼は親のタスクの log.md に書き、 目標は持ちません)",
+    "work_not_for_level": "置き場を持つのはプロジェクトとタスクだけです (依頼は親のタスクの log.md に書き、 テーマは持ちません)",
     "work_name_required": "題に日本語があるので短い名前を作れません。 --name <英小文字と数字を - でつないだ名前> で渡してください",
     "work_name_invalid": "--name は英小文字と数字を - でつないだ 40 字までの名前にしてください (例 c1-c2)",
     "work_holder_not_here": "この行を持つ段 (タスクは担当、 プロジェクトは持ち主) がこの機械の段ではありません。 担当か持ち主を、 この機械にある段にしてから打ってください",
@@ -242,7 +242,7 @@ def _work_words(codes: list[str]) -> str:
 
 
 _TASK_PARENT_WORDS = ("タスクは必ずプロジェクトの下に置きます。 本物のプロジェクトを探して --parent に渡すか、 成果物 1 つのプロジェクトを作って "
-                      "(目標の下に) その下に置いてください")
+                      "(テーマの下に) その下に置いてください")
 
 
 # What each field a row is confirmed with is, said to a tab that left it empty (the option of the field is its name with `-`).
@@ -272,9 +272,7 @@ def _required_words(codes: list[str]) -> str:
     words = []
     for code in dict.fromkeys(codes):
         name = code.partition(":")[2] if code.startswith("missing_field:") else ""
-        if name == "deadline_or_due":
-            words.append("--due <期日 (YYYY-MM-DD)> か --deadline <締切 (YYYY-MM-DD)>")
-        elif name in _QUESTION_OPTIONS:
+        if name in _QUESTION_OPTIONS:
             words.append(_QUESTION_OPTIONS[name])
         elif name in _REQUIRED_MEANING:
             words.append(f"--{name.replace('_', '-')} <{_REQUIRED_MEANING[name]}>")

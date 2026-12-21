@@ -129,7 +129,7 @@ describe('the "?" of the bar', () => {
     expect(help.getAttribute('aria-expanded')).toBe('true')
     expect(panel.getAttribute('data-screen')).toBe('calendar')
     expect(within(panel).getAllByTestId('deck-help-row').map((node) => node.getAttribute('data-section'))).toEqual(['levels', 'level_defs', 'states', 'calendar_marks', 'calendar_grid', 'calendar_tasks', 'calendar_bar', 'split'])
-    expect(within(panel).getAllByTestId('deck-list-level').map((node) => node.textContent)).toEqual(['Goal', 'PJ', 'Task', 'Request', 'Goal', 'PJ', 'Task', 'Request'])
+    expect(within(panel).getAllByTestId('deck-list-level').map((node) => node.textContent)).toEqual(['Theme', 'PJ', 'Task', 'Request', 'Theme', 'PJ', 'Task', 'Request'])
     expect(panel.textContent).toContain('Red is only for being late and for a ⚑ deadline')
     fireEvent.click(help)
     expect(screen.queryByTestId('deck-help-panel')).toBeNull()

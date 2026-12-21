@@ -105,7 +105,7 @@ def _write(connection: sqlite3.Connection, now: str, writer: Writer, before: Ite
     problems = item_problems(after, parent)
     if problems:
         raise Refused(list(dict.fromkeys(problems)))
-    item_rows.replace(connection, after)
+    item_rows.replace(connection, after, answered_by=writer.id)
     item_id = before.id or 0
     if before.state is not after.state:
         event_log.append(connection, item_id, now, writer, EventKind.STATE_CHANGED, {"from": before.state.value, "to": after.state.value})

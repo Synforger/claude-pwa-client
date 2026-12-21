@@ -31,9 +31,9 @@ def test_a_tab_cannot_put_a_provisional_project_forward_without_the_purpose_and_
     assert item_service.make_item(database, ALPHA, whole, proposal="map", words=WORDS).item.state is State.PROVISIONAL
 
 
-def test_a_provisional_goal_is_asked_for_a_deadline_or_a_due_and_a_deadline_for_its_due(database) -> None:
+def test_a_provisional_theme_is_asked_for_no_day_but_a_deadline_for_its_due(database) -> None:
     undated = Item(level=Level.GOAL, title="g", done_condition="done", state=State.PROVISIONAL)
-    assert codes_of(lambda: item_service.create_item(database, ALPHA, undated)) == ["missing_field:deadline_or_due"]
+    assert item_service.create_item(database, ALPHA, undated).state is State.PROVISIONAL
     only_deadline = undated.with_changes(deadline="2099-12-31", deadline_with="me")
     assert "deadline_needs_due" in codes_of(lambda: item_service.create_item(database, ALPHA, only_deadline))
 
