@@ -3,6 +3,7 @@
 // kanban and gantt come from the rows view of the table unit (`table/RowsView.jsx`, `{ scope, view }`); until it is in, this plain table is what the page shows. Used by `Page.jsx`.
 
 import { Fragment } from 'react'
+import '../DoneRow.css'
 import LevelTag from '../LevelTag.jsx'
 import { dayText } from '../listFormat.js'
 import { doneDayOf } from '../doneDay.js'
@@ -23,7 +24,7 @@ function holderText(item, { t, withAgent }) {
 
 function stateText(item, t) {
   if (item.state === 'waiting' && item.waiting_on) return t('deck.page_state_waiting_on', { who: item.waiting_on })
-  if (item.state === 'done') return t('deck.page_state_done', { day: doneDayOf(item) })
+  if (item.state === 'done') return `✓ ${t('deck.page_state_done', { day: doneDayOf(item) })}`
   return t(`deck.state_${item.state}`)
 }
 

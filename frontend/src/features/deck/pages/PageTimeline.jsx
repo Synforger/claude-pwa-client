@@ -1,18 +1,19 @@
-// The timeline of a page: what was done, decided and answered below it, a day at a time with the newest day first. A done entry says the row it was (its title opens it over this page), the first line of its proof and
+// The timeline of a page: what was done, decided and answered below it, a day at a time with the newest day first (a project's begins with "Now": what is moving and what waits). A done entry says the row it was (its title opens it over this page), the first line of its proof and
 // what the work made; the first few are shown and the rest stay under "Earlier ›". Used by `Page.jsx`.
 
 import { useState } from 'react'
 import { clockOfTime } from '../doneDay.js'
 import LevelTag from '../LevelTag.jsx'
 import RefLine from '../RefLine.jsx'
-import { TIMELINE_SHOWN, groupByDay } from './pageFeed.js'
+import PageNow from './PageNow.jsx'
+import { TIMELINE_SHOWN, groupByDay, nowFromRows } from './pageFeed.js'
 import { fetchTimeline } from './pageApi.js'
 import { timelineFromRows } from './pageFeed.js'
 import { openRowOnPage } from './pageState.js'
 import { useFeed } from './useFeed.js'
 
-/** @param {{ page: import('./pageState.js').Page, book: { items: object[] }, t: Function }} props */
-export default function PageTimeline({ page, book, t }) {
+/** @param {{ page: import('./pageState.js').Page, book: { items: object[] }, today: string | null, t: Function }} props */
+export default function PageTimeline({ page, book, today, t }) {
   const [isAll, setIsAll] = useState(false)
   const { entries } = useFeed({ page, read: fetchTimeline, fromRows: timelineFromRows })
   const byId = new Map(book.items.map((row) => [row.id, row]))
@@ -23,6 +24,7 @@ export default function PageTimeline({ page, book, t }) {
     <section className="deck-page-timeline" aria-label={t('deck.page_timeline')} data-testid="deck-page-timeline">
       {entries.length === 0 && <p className="dim" data-testid="deck-page-timeline-empty">{t('deck.page_timeline_empty')}</p>}
       <ol className="deck-page-tl">
+        {page.kind === 'project' && <PageNow now={nowFromRows(page, book)} today={today} t={t} />}
         {groupByDay(shown).map((group) => (
           <li key={group.day} className="deck-page-tl-day" data-testid="deck-page-timeline-day">
             <h3>{group.label}</h3>

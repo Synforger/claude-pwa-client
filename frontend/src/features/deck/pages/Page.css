@@ -72,6 +72,8 @@ button.deck-page-chip { cursor: pointer; align-self: start; }
 .deck-page-tl-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
 .deck-page-tl-title { font-weight: 600; }
 .deck-page-tl-head time { margin-left: auto; font-size: 11px; }
+.deck-page-tl-doing { border-left-color: var(--accent, #7c6fff); }
+.deck-page-tl-waiting { border-left-color: var(--deck-level-project); }
 .deck-page-tl-entry p { margin: 3px 0 0; color: #c8c8cf; overflow-wrap: anywhere; }
 .deck-page-question { margin-top: 6px; padding: 8px 12px; background: var(--surface, #202024); border: 1px solid var(--border, #333); border-radius: 8px; }
 .deck-page-question-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }

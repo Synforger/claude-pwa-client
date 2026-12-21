@@ -196,3 +196,20 @@ describe('a page whose row is not there', () => {
     expect(screen.queryByTestId('deck-page-missing')).toBeNull()
   })
 })
+
+describe('the head of a project\'s timeline', () => {
+  it('says what is moving with its next step and what waits with whom, before the days', async () => {
+    await show({ kind: 'project', id: 2 })
+    const now = screen.getByTestId('deck-page-now')
+    expect(within(now).getByTestId('deck-page-now-doing').textContent).toContain('Write to the calendar')
+    expect(within(now).getByTestId('deck-page-now-doing').textContent).toContain('Next step: paste the URL')
+    expect(within(now).getByTestId('deck-page-now-waiting').textContent).toContain('1 waiting')
+    expect(within(now).getByTestId('deck-page-now-waiting').textContent).toContain('Rework proposals waits for AP')
+    expect(now.compareDocumentPosition(screen.getAllByTestId('deck-page-timeline-day')[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('is not on the page of a goal', async () => {
+    await show({ kind: 'goal', id: 1 })
+    expect(screen.queryByTestId('deck-page-now')).toBeNull()
+  })
+})

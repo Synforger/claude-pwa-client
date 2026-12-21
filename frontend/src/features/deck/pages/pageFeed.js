@@ -34,6 +34,15 @@ export function questionsFromRows(page, book) {
     .sort((a, b) => (b.answered_at ?? '').localeCompare(a.answered_at ?? ''))
 }
 
+/**
+ * What is moving and what waits below a page, for the head of its timeline: each task that is doing with its next step, and the tasks that wait, each with whom it waits for and the day to look again.
+ * @returns {{ doing: object[], waiting: object[] }}
+ */
+export function nowFromRows(page, book) {
+  const tasks = rowsBelow(page, book).filter((row) => row.level === 'task')
+  return { doing: tasks.filter((row) => row.state === 'doing'), waiting: tasks.filter((row) => row.state === 'waiting') }
+}
+
 /** Entries in days, newest day first: `[{ day: '2026-12-21', label: '12-21', entries }]`. */
 export function groupByDay(entries) {
   const days = new Map()

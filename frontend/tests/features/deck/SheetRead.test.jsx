@@ -146,3 +146,14 @@ describe('a done row of the list', () => {
     expect(running.className).not.toContain('deck-list-closed')
   })
 })
+
+describe('the fields of the open sheet', () => {
+  it('are those the row holds only, the done condition and the proof of a done row before who holds it and when, and the why after', async () => {
+    await open(5)
+    const keys = [...screen.getByTestId('deck-sheet-fields').querySelectorAll('[data-field]')].map((node) => node.dataset.field)
+    expect(keys).toEqual(expect.arrayContaining(['done_evidence', 'assignee']))
+    expect(keys.indexOf('done_evidence')).toBeLessThan(keys.indexOf('assignee'))
+    expect(keys).not.toContain('deliverable')
+    expect(screen.getByTestId('deck-sheet-fields').querySelector('[data-empty]')).toBeNull()
+  })
+})
