@@ -27,6 +27,18 @@
 .deck-kanban-cells { margin-top: 6px; align-items: start; }
 .deck-kanban-cell { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 28px; border-radius: 8px; }
 
+/* A project's band cut by label (`KanbanLane.jsx`): a section for each label, its name and count over its four cells, the label of the tasks with none last. */
+.deck-kanban-section { margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--border, #333); }
+.deck-kanban-section:first-of-type { margin-top: 4px; }
+.deck-kanban-section-head { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.deck-kanban-section-name { font-weight: 600; color: var(--accent); overflow-wrap: anywhere; }
+.deck-kanban-section-name.dim { color: var(--dim, #8a8f98); font-weight: 400; }
+.deck-kanban-section .deck-kanban-cells { margin-top: 4px; }
+/* A task under several labels is whole under the first and a line under the others. */
+.deck-kanban-folded { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; padding: 4px 8px; font-size: 12px; border: 1px dashed var(--border, #333); border-left: 3px solid var(--deck-level-task); border-radius: 6px; opacity: .8; }
+.deck-kanban-folded-title { min-width: 0; padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: inherit; color: inherit; text-align: left; background: none; border: 0; cursor: pointer; }
+.deck-kanban-folded-note { font-size: 11px; white-space: nowrap; }
+
 .deck-kanban-card {
   display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 8px 10px;
   background: var(--surface, #202024); border: 1px solid var(--border, #333); border-left: 3px solid var(--deck-level-task); border-radius: 8px;
@@ -67,7 +79,7 @@
   .deck-kanban-board { width: max(100%, calc(328% * var(--deck-zoom, 1))); }
   .deck-kanban-heads { position: static; }
   .deck-kanban-column-head { scroll-snap-align: start; }
-  .deck-kanban-goal .deck-goal-head, .deck-kanban-lane .deck-project-head { position: sticky; left: 0; z-index: 1; box-sizing: border-box; width: calc(100cqw / var(--deck-zoom, 1) - var(--deck-kanban-band-inset)); }
+  .deck-kanban-goal .deck-goal-head, .deck-kanban-lane .deck-project-head, .deck-kanban-section-head { position: sticky; left: 0; z-index: 1; box-sizing: border-box; width: calc(100cqw / var(--deck-zoom, 1) - var(--deck-kanban-band-inset)); }
 }
 
 /* The zoom (`useZoom.js` writes `--deck-zoom` and `data-zoom-detail` on the view): the board is drawn with CSS `zoom`, so what is seen is the board of zoom 1 as large as the number says, and its words run on over the width that
@@ -84,7 +96,8 @@
 .deck-kanban[data-zoom-detail="dots"] .deck-kanban-subs,
 .deck-kanban[data-zoom-detail="dots"] .deck-kanban-facts,
 .deck-kanban[data-zoom-detail="dots"] .deck-kanban-head > *,
-.deck-kanban[data-zoom-detail="dots"] .deck-kanban-column-note { display: none; }
+.deck-kanban[data-zoom-detail="dots"] .deck-kanban-column-note,
+.deck-kanban[data-zoom-detail="dots"] .deck-kanban-folded-note { display: none; }
 .deck-kanban[data-zoom-detail="compact"] .deck-kanban-title,
 .deck-kanban[data-zoom-detail="dots"] .deck-kanban-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .deck-kanban[data-zoom-detail="dots"] .deck-kanban-card { min-height: 10px; padding-top: 4px; padding-bottom: 4px; }

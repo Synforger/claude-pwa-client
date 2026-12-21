@@ -8,6 +8,7 @@ uses `routes/deck_operator.py`, which the guard closes to the tabs.
 from __future__ import annotations
 
 import asyncio
+from dataclasses import asdict
 from datetime import date
 from typing import Any, Callable, TypeVar
 
@@ -51,7 +52,7 @@ from backend._generated.http_endpoints import (
     PostDeckProposalsBookRowsRequest, PostDeckItemsBookItemActualRequest,
     PostDeckItemsBookItemAnswerRequest, PostDeckItemsBookItemAskRequest, PostDeckItemsBookItemLabelsRequest, PostDeckItemsBookItemStartRequest,
     PostDeckItemsBookItemLogRequest, PostDeckItemsBookItemStateRequest, PostDeckItemsBookItemWorkRequest, PostDeckItemsBookReorderRequest,
-    PostDeckItemsRequest, PostDeckLinksRequest)
+    PostDeckItemsRequest, PostDeckLabelsBookRequest, PostDeckLinksRequest)
 
 router = APIRouter()
 Result = TypeVar("Result")
@@ -519,6 +520,25 @@ async def delete_label(request: Request, book: str, item: int, name: str, tab: s
     declaration, database = await _book(caller, book)
     changed = await _write(declaration, "", lambda: label_service.remove_label(database, caller.writer, item, name, at=at))
     return {"ok": True, "changed": changed}
+
+
+@router.get("/deck/labels")
+async def get_labels(request: Request, tab: str, book: str | None = None) -> dict:
+    """The labels the book lists, with what each gathers."""
+    caller = await _serve(request, tab)
+    declaration, database = await _book(caller, book or default_book_name(caller))
+    labels = await asyncio.to_thread(label_service.list_labels, database)
+    return {"ok": True, "book": declaration.name, "labels": [asdict(label) for label in labels]}
+
+
+@router.post("/deck/labels/{book}")
+async def post_label_listed(request: Request, book: str, body: PostDeckLabelsBookRequest) -> dict:
+    """Put a label on the book's list."""
+    caller = await _serve(request, body.tab)
+    declaration, database = await _book(caller, book)
+    added = await _write(declaration, judged_text({}, f"{body.name} {body.note}"), lambda: label_service.add_to_list(
+        database, caller.writer, body.name, body.note, on=body.on_row, at=body.at))
+    return {"ok": True, "added": added}
 
 
 @router.post("/deck/calendar")

@@ -11,11 +11,12 @@ from dataclasses import dataclass
 from backend.deck.item import Item
 from backend.deck.proposal import EntryKind, Proposal
 from backend.deck.rules.confirm_rules import confirm_problems
+from backend.deck.rules.labels_wanted import labels_wanted
 from backend.deck.rules.proposal_rules import entry_is_live
 from backend.deck.rules.question_rules import form_problems, holds_asked_question
 from backend.deck.rules.why_end_rules import standing_problems
 from backend.deck.service import proposal_service
-from backend.deck.store import item_rows, proposal_rows
+from backend.deck.store import item_rows, label_rows, proposal_rows
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import CLOSED_STATES, OPERATOR, Level, State
 
@@ -63,6 +64,7 @@ def rows_off_the_rules(database: DeckDatabase) -> list[OffRule]:
         bundles: dict[int, Proposal] = {bundle.id: bundle for bundle in proposal_rows.list_proposals(connection)}
         entries = proposal_rows.all_entries(connection)
         backed = proposal_rows.live_back_marks(connection)
+        every_item, labelled = list(items.values()), label_rows.names_by_item(connection).keys()
         said_by = {entry.item_id: bundles[entry.proposal_id] for entry in entries if entry.kind is EntryKind.ADD and entry.settled_at is None and entry.proposal_id in bundles}
         for item in items.values():
             if item.state in CLOSED_STATES or item.id in backed:
@@ -73,7 +75,7 @@ def rows_off_the_rules(database: DeckDatabase) -> list[OffRule]:
                 continue
             if holds_asked_question(item) and (asked := _question_form_codes(item)):
                 found.append(OffRule(item, tuple(asked), item.counterpart_tab or holder_of(item), holder_of(item), QUESTION_WHERE))
-            codes = list(dict.fromkeys([*confirm_problems(item, items.get(item.parent_id)), *standing_problems(item, company_book=database.is_company)]))
+            codes = list(dict.fromkeys([*confirm_problems(item, items.get(item.parent_id)), *standing_problems(item, company_book=database.is_company), *labels_wanted(item, every_item, labelled)]))
             if not codes:
                 continue
             bundle = said_by.get(item.id) if item.state is State.PROVISIONAL else None

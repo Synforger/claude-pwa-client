@@ -279,6 +279,7 @@ def test_every_write_that_adds_a_line_takes_a_time_for_it(database: DeckDatabase
     item_service.answer_item(database, HUMAN, held, "a", at=next(when))
     item_service.move_state(database, ALPHA, ids["task"], State.DONE, evidence="x https://example.test/proof", at=next(when))
     link_service.add_link(database, BETA, other, LinkKind.DEPENDS, external_db="shared", at=next(when))
+    label_service.add_to_list(database, BETA, "x", "a label", at=next(when))
     label_service.add_label(database, BETA, other, "x", at=next(when))
     label_service.remove_label(database, BETA, other, "x", at=next(when))
     times = [event.at for event in read_service.events_of(database) if event.at.startswith("2026-10-")]

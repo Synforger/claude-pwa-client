@@ -231,6 +231,7 @@ def test_a_pair_the_new_tier_made_first_takes_the_children_of_the_old_pair_and_t
         item_service.create_item(database, owner, operator_subtask(parent_id=new.waiting_task_id, title="ask new"))
         link_service.add_link(database, owner, second, LinkKind.DEPENDS, first)
         link_service.add_link(database, owner, first, LinkKind.DEPENDS, old.waiting_task_id)
+        label_service.add_to_list(database, owner, "kept", "rows that stay")
         label_service.add_label(database, owner, old.project_id, "kept")
     sample.map.write_text(RENAMING_MAP, encoding="utf-8")
     other_files = sample.written_files()
@@ -248,7 +249,7 @@ def test_a_pair_the_new_tier_made_first_takes_the_children_of_the_old_pair_and_t
     assert [row["permanent_key"] for row in rows.values() if (row["permanent_key"] or "").startswith("project:daily:")] == [
         f"project:daily:{standing_name(tier_id(RENAMED_SUB))}"]
     assert [(row[2], row[3]) for row in table_of(book, "links")] == [(second, first), (first, new.waiting_task_id)]
-    assert table_of(book, "item_labels") == [(new.project_id, 1)]
+    assert table_of(book, "item_labels") == [(new.project_id, "kept")]
     with DeckDatabase.open(book) as database:
         count = len(rows)
         assert standing(database, RENAMED_SUB) == new

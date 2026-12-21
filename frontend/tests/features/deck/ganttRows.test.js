@@ -180,3 +180,48 @@ describe('the boxes of the rows', () => {
     expect(rowsOf([])).toEqual([])
   })
 })
+
+describe('the bands of a project\'s labels', () => {
+  const dated = (id, parent, title, extra) => row(id, 'task', parent, id, title, { start_planned: '2026-12-10', due: '2026-12-12', ...extra })
+  const LABELLED = [
+    row(1, 'goal', null, 1, 'G'), row(2, 'project', 1, 1, 'P'),
+    dated(3, 2, 'Plain', { start_planned: '2026-12-20', due: '2026-12-24' }), dated(4, 2, 'Backend', { labels: ['backend'] }),
+    dated(5, 2, 'Both', { labels: ['screens', 'backend'], due: '2026-12-15' }),
+  ]
+
+  it('cut the tasks under a project\'s row into a band for each label by name and last a band for the tasks with none, a task under two labels folded under the second', () => {
+    expect(kinds(rowsOf(LABELLED))).toEqual(['goal:G', 'project:P', 'label:backend', 'task:Backend', 'task:Both', 'label:screens', 'folded:Both', 'label:', 'task:Plain'])
+  })
+
+  it('draw a band with a summary bar over the days of its tasks, and a folded line with none', () => {
+    const rows = rowsOf(LABELLED)
+    const band = rows.find((entry) => entry.kind === 'label' && entry.labelName === 'backend')
+    expect(band.isSummary).toBe(true)
+    expect(band.span).toMatchObject({ start: '2026-12-10', end: '2026-12-15' })
+    expect(band.bar).not.toBeNull()
+    expect(rows.find((entry) => entry.kind === 'label' && entry.labelName === null).span).toMatchObject({ start: '2026-12-20', end: '2026-12-24' })
+    const folded = rows.find((entry) => entry.kind === 'folded')
+    expect(folded).toMatchObject({ bar: null, span: null, alsoIn: 1 })
+  })
+
+  it('have the lines of the project at the left, one for the label and one for the task', () => {
+    const rows = rowsOf(LABELLED)
+    expect(rows.map((entry) => entry.guides)).toEqual([
+      ['goal'], ['goal', 'project'], ['goal', 'project', 'label'], ['goal', 'project', 'label', 'task'], ['goal', 'project', 'label', 'task'],
+      ['goal', 'project', 'label'], ['goal', 'project', 'label', 'task'], ['goal', 'project', 'label'], ['goal', 'project', 'label', 'task'],
+    ])
+    expect(new Set(rows.map((entry) => entry.key)).size).toBe(rows.length)
+  })
+
+  it('keep the subtasks of a task in a band under its own line, and the bands in the box of their project', () => {
+    const withSub = [...LABELLED, row(6, 'subtask', 4, 1, 'Sub', { assignee: 'operator' })]
+    expect(kinds(rowsOf(withSub)).slice(0, 5)).toEqual(['goal:G', 'project:P', 'label:backend', 'task:Backend', 'subs:Backend'])
+    expect(new Set(rowsOf(LABELLED).map((entry) => entry.group))).toEqual(new Set([0]))
+  })
+
+  it('are not made for a project whose tasks have no label, when the split is off, or when the project is folded', () => {
+    expect(kinds(rowsOf(LABELLED.map((item) => ({ ...item, labels: [] }))))).toEqual(['goal:G', 'project:P', 'task:Plain', 'task:Backend', 'task:Both'])
+    expect(kinds(rowsOf(LABELLED, { labelSplit: false }))).toEqual(['goal:G', 'project:P', 'task:Plain', 'task:Backend', 'task:Both'])
+    expect(kinds(rowsOf(LABELLED, { pressed: new Map([[foldKey(LABELLED[1]), false]]) }))).toEqual(['goal:G', 'project:P'])
+  })
+})

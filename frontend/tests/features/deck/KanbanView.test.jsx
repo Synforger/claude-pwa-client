@@ -19,7 +19,7 @@ import { chooseDisplay } from '../../../src/features/deck/displayState.js'
 import { resetSeats } from '../../../src/features/deck/seatState.js'
 import { chooseSplit } from '../../../src/features/deck/splitState.js'
 import { setSessions } from '../../../src/state/sessions.js'
-import { ITEMS_RESPONSE, OUTLOOK_RESPONSE, TODAY, row } from './sampleBoard.js'
+import { ITEMS_RESPONSE, OUTLOOK_RESPONSE, TIER_DECK, TODAY, row } from './sampleBoard.js'
 import { PROVISIONAL_GOAL, REAL_ITEMS_RESPONSE, REAL_GOAL, STANDING_GOAL } from './sampleRealBoard.js'
 
 const withRows = (...rows) => ({ ...ITEMS_RESPONSE, books: [{ ...ITEMS_RESPONSE.books[0], items: [...ITEMS_RESPONSE.books[0].items, ...rows] }] })
@@ -47,7 +47,12 @@ afterEach(() => {
 // The bar of the task seat narrows the cards to `tier` of the agent `agent_a` and the tiers below it.
 const narrowTo = (tier) => act(() => chooseSplit({ tier: `below:agent_a:${tier}` }))
 const headOf = (state) => screen.getAllByTestId('deck-kanban-column').find((node) => node.getAttribute('data-state') === state)
-const cellOf = (band, state) => document.querySelector(`[data-testid="deck-kanban-lane"][data-band="${band}"] [data-testid="deck-kanban-cell"][data-state="${state}"]`)
+const cellsOf = (band, state) => [...document.querySelectorAll(`[data-testid="deck-kanban-lane"][data-band="${band}"] [data-testid="deck-kanban-cell"][data-state="${state}"]`)]
+// The cell of a state in a band; in a band cut by label the one of the section of `label` ('' for the tasks with no label).
+const cellOf = (band, state, label = '') => {
+  const cells = cellsOf(band, state)
+  return cells.find((cell) => cell.closest('[data-testid="deck-kanban-section"]')?.getAttribute('data-label') === label) ?? cells[0] ?? null
+}
 const laneOf = (title) => screen.getAllByTestId('deck-kanban-lane').find((node) => within(node).getByTestId('deck-kanban-lane-title').textContent === title)
 const cardTitlesIn = (node) => within(node).queryAllByTestId('deck-kanban-title').map((title) => title.textContent)
 const cardTitles = (state) => screen.getAllByTestId('deck-kanban-cell').filter((node) => node.getAttribute('data-state') === state).flatMap(cardTitlesIn)
@@ -75,8 +80,8 @@ describe('the board', () => {
     expect(screen.getAllByTestId('deck-kanban-lane-count').map((node) => node.textContent)).toEqual(['5', '3'])
     expect(screen.getAllByTestId('deck-kanban-owner').map((node) => node.textContent)).toEqual(['AP / Deck', 'AP / Client'])
     expect(screen.getAllByTestId('deck-kanban-owner').map((node) => node.getAttribute('title'))).toEqual(['AP / Deck', 'AP / Client'])
-    expect(cardTitlesIn(cellOf('personal:2', 'todo'))).toEqual(['Tables and rules', 'Doors for the tabs', 'Maybe a map screen', 'Check the sample'])
-    expect(cardTitlesIn(cellOf('personal:2', 'done'))).toEqual(['Write the plan'])
+    expect(cellsOf('personal:2', 'todo').flatMap(cardTitlesIn)).toEqual(['Tables and rules', 'Doors for the tabs', 'Maybe a map screen', 'Check the sample'])
+    expect(cellsOf('personal:2', 'done').flatMap(cardTitlesIn)).toEqual(['Write the plan'])
     expect(cardTitlesIn(cellOf('personal:3', 'waiting'))).toEqual(['Phone signing'])
     expect(cardTitles('doing')).toEqual([])
   })
@@ -286,5 +291,59 @@ describe('the standing goal of a notebook in the shape of the operator\'s', () =
     const standing = screen.getAllByTestId('deck-kanban-goal')[2]
     expect(within(standing).queryAllByTestId('deck-kanban-lane')).toHaveLength(0)
     expect(within(standing).getByTestId('deck-kanban-goal-count').textContent).toBe('9 cards')
+  })
+})
+
+
+describe('the labels of a project', () => {
+  const sectionsOf = (band) => [...document.querySelectorAll(`[data-testid="deck-kanban-lane"][data-band="${band}"] [data-testid="deck-kanban-section"]`)]
+  const nameOf = (section) => within(section).getByTestId('deck-kanban-section-name').textContent
+  const titlesOfSection = (section) => cardTitlesIn(section)
+
+  it('cuts the band of a project whose tasks have a label into a section for each label, and last the tasks with none', async () => {
+    await show()
+    const sections = sectionsOf('personal:2')
+    expect(sections.map(nameOf)).toEqual(['#backend', 'No label'])
+    expect(sections.map((section) => section.getAttribute('data-label'))).toEqual(['backend', ''])
+    expect(sections.map((section) => within(section).getByTestId('deck-kanban-section-count').textContent)).toEqual(['2', '3'])
+    expect(titlesOfSection(sections[0])).toEqual(['Tables and rules', 'Doors for the tabs'])
+    expect(titlesOfSection(sections[1])).toEqual(['Maybe a map screen', 'Check the sample', 'Write the plan'])
+    for (const section of sections) expect(within(section).getAllByTestId('deck-kanban-cell').map((cell) => cell.getAttribute('data-state'))).toEqual(['todo', 'doing', 'waiting', 'done'])
+    expect(within(laneOf('Deck core')).getByTestId('deck-kanban-lane-count').textContent).toBe('5')
+  })
+
+  it('leaves the band of a project with no label in one set of cells', async () => {
+    await show()
+    expect(sectionsOf('personal:3')).toHaveLength(0)
+    expect(cellsOf('personal:3', 'todo')).toHaveLength(1)
+  })
+
+  it('leaves out the section of the tasks with none when every task has a label', async () => {
+    api.fetchItems.mockResolvedValue({ ...ITEMS_RESPONSE, books: [{ ...ITEMS_RESPONSE.books[0], items: ITEMS_RESPONSE.books[0].items.map((item) => (item.level === 'task' && item.parent_id === 2 ? { ...item, labels: ['backend'] } : item)) }] })
+    await show()
+    expect(sectionsOf('personal:2').map(nameOf)).toEqual(['#backend'])
+  })
+
+  it('stands a task under two labels whole under the first and folded under the second, and counts it once', async () => {
+    api.fetchItems.mockResolvedValue(withRows(row(30, 'task', 2, 7, 'Across', { assignee: TIER_DECK, labels: ['screens', 'backend'] })))
+    await show()
+    const [backend, screens, none] = sectionsOf('personal:2')
+    expect([backend, screens, none].map(nameOf)).toEqual(['#backend', '#screens', 'No label'])
+    expect(titlesOfSection(backend)).toEqual(['Tables and rules', 'Doors for the tabs', 'Across'])
+    expect(within(screens).queryAllByTestId('deck-kanban-card')).toHaveLength(0)
+    const folded = within(screens).getByTestId('deck-kanban-folded')
+    expect(within(folded).getByTestId('deck-kanban-folded-open').textContent).toBe('Across')
+    expect(within(folded).getByTestId('deck-kanban-folded-note').textContent).toBe('Also under 1 more')
+    expect(within(backend).getByTestId('deck-kanban-section-count').textContent).toBe('3')
+    expect(within(screens).getByTestId('deck-kanban-section-count').textContent).toBe('0')
+    expect(within(laneOf('Deck core')).getByTestId('deck-kanban-lane-count').textContent).toBe('6')
+    fireEvent.click(within(folded).getByTestId('deck-kanban-folded-open'))
+    expect(press.pressRow).toHaveBeenCalledWith(expect.objectContaining({ id: 30 }))
+  })
+
+  it('shuts the sections with the cells of the project under its fold', async () => {
+    await show()
+    fireEvent.click(within(laneOf('Deck core')).getByTestId('deck-kanban-fold'))
+    expect(sectionsOf('personal:2')).toHaveLength(0)
   })
 })

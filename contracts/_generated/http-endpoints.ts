@@ -3965,6 +3965,38 @@ export interface DeleteDeckItemsBookItemLabelsNameResponse {
   changed: boolean
 }
 
+/** GET /deck/labels response */
+export interface GetDeckLabelsResponse {
+  ok: boolean
+  book: string
+  labels: ({
+      name: string
+      /** what the label gathers */
+      note?: string | null
+      /** who put it on the list */
+      added_by?: string | null
+      added_at?: string | null
+    })[]
+}
+
+/** POST /deck/labels/{book} request body */
+export interface PostDeckLabelsBookRequest {
+  tab: string
+  name: string
+  /** what the label gathers */
+  note: string
+  /** the row the change is told on in the operator's changes (a line of the record is a row's): the project the label is for */
+  on_row: number
+  at?: string | null
+}
+
+/** POST /deck/labels/{book} response */
+export interface PostDeckLabelsBookResponse {
+  ok: boolean
+  /** false when the name was on the list already; nothing is changed then */
+  added: boolean
+}
+
 /** GET /deck/outlook response */
 export interface GetDeckOutlookResponse {
   ok: boolean
@@ -5882,6 +5914,17 @@ export interface GetDeckOperatorOutlookResponse {
     })[]
   /** the day on this machine, YYYY-MM-DD */
   today: string
+}
+
+/** GET /deck/operator/labels response */
+export interface GetDeckOperatorLabelsResponse {
+  ok: boolean
+  /** by name, once each, in the order the names sort */
+  labels: ({
+      name: string
+      /** what the label gathers */
+      note?: string | null
+    })[]
 }
 
 /** GET /deck/operator/views/{page_key} response */
