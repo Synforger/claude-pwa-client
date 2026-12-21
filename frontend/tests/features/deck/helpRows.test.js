@@ -5,11 +5,11 @@ import en from '../../../src/i18n/en.json'
 import ja from '../../../src/i18n/ja.json'
 import { HELP_ROWS, helpRows } from '../../../src/features/deck/helpRows.js'
 
-const SCREENS = ['turn', 'list', 'kanban', 'gantt', 'calendar']
+const SCREENS = ['turn', 'table', 'list', 'kanban', 'gantt', 'calendar']
 const words = (dictionary) => (key) => dictionary[key] ?? `MISSING ${key}`
 
 describe('the rows of the help', () => {
-  it('are listed for the seven screens of Deck: your turn, the list, the kanban, the gantt and the calendar seat (today, week, month)', () => {
+  it('are listed for the screens of Deck: your turn, the table, the tree (`list`), the kanban, the gantt and the calendar seat (today, week, month)', () => {
     expect(Object.keys(HELP_ROWS)).toEqual(SCREENS)
   })
 
@@ -28,7 +28,7 @@ describe('the rows of the help', () => {
   })
 
   it('teach the name tags and the colour of the levels on every screen that draws a tag, from one pair of words', () => {
-    for (const screen of ['turn', 'list', 'kanban', 'gantt', 'calendar']) {
+    for (const screen of SCREENS) {
       const levels = helpRows(words(en), screen).find((row) => row.id === 'levels')
       expect(levels.tags).toBe(true)
       expect(levels.body).toContain('theme yellow, project blue, task green, request grey-violet')
@@ -47,7 +47,8 @@ describe('the rows of the help', () => {
     }
   })
 
-  it('tell the list what its columns, marks and folds are, and the gantt what its bars, red and two kinds of dependence are', () => {
+  it('tell the table what its columns, headings, order and done rows are, the tree what its columns, marks and folds are, and the gantt what its bars, red and two kinds of dependence are', () => {
+    expect(helpRows(words(ja), 'table').map((row) => row.id)).toEqual(expect.arrayContaining(['table_columns', 'table_sort', 'table_group', 'table_closed']))
     expect(helpRows(words(ja), 'list').map((row) => row.id)).toEqual(expect.arrayContaining(['list_columns', 'list_marks', 'list_fold']))
     const gantt = Object.fromEntries(helpRows(words(ja), 'gantt').map((row) => [row.id, row.body]))
     expect(gantt.gantt_red).toContain('赤は遅れと ⚑ 締切だけ')
@@ -60,10 +61,22 @@ describe('the rows of the help', () => {
     const turn = Object.fromEntries(helpRows(words(ja), 'turn').map((row) => [row.id, row.body]))
     expect(turn.turn_proposals).toContain('この提案を通す')
     expect(turn.turn_changed).toContain('戻す')
-    for (const screen of ['list', 'kanban', 'gantt']) {
-      expect(helpRows(words(ja), screen).find((row) => row.id === 'task_bar').body).toContain('仮も出す')
-      expect(helpRows(words(en), screen).find((row) => row.id === 'task_bar').body).toContain('Show provisional too')
+    for (const screen of ['table', 'list', 'kanban', 'gantt']) {
+      expect(helpRows(words(ja), screen).find((row) => row.id === 'task_bar').body).toContain('仮の行も出す')
+      expect(helpRows(words(en), screen).find((row) => row.id === 'task_bar').body).toContain('Show provisional rows')
     }
     expect(helpRows(words(ja), 'calendar').find((row) => row.id === 'calendar_bar').body).toContain('仮も出す')
+  })
+
+  it('teach the pages and the sheet on the four views of the tasks, and no words of what the views no longer have (a flat list, the standing theme, the kanban handle)', () => {
+    for (const screen of ['table', 'list', 'kanban', 'gantt']) {
+      expect(helpRows(words(ja), screen).map((row) => row.id)).toContain('pages')
+      expect(helpRows(words(ja), screen).find((row) => row.id === 'pages').body).toContain('会話へ ›')
+    }
+    for (const lang of [ja, en]) {
+      const everything = Object.entries(lang).filter(([key]) => key.startsWith('deck.help_')).map(([, value]) => value).join('\n')
+      expect(everything).not.toMatch(/平ら|常設のテーマ|目標|[Ff]lat list|standing theme/)
+    }
+    expect(Object.keys(ja).filter((key) => /^deck\.help_kanban_(handle|refused)/.test(key))).toEqual([])
   })
 })

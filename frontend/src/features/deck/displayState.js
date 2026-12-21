@@ -42,8 +42,8 @@ export function resetDisplay() {
   store.setState(INITIAL)
 }
 
-/** → the choices of the face, `choose` and `chooseOpen`. `showClosed` is true when any closed row shows (a done row or a cancelled one), for the views that draw both alike. */
+/** → the choices of the face, `choose` and `chooseOpen`. `showDone` is true when done rows show at all (`closedMode` is not `hide`); cancelled rows follow `showCancelled` alone, so each is asked for on its own. */
 export function useDisplay() {
   const display = useSyncExternalStore(subscribe, getSnapshot)
-  return { ...display, showClosed: display.closedMode !== 'hide' || display.showCancelled, choose: chooseDisplay, chooseOpen }
+  return { ...display, showDone: display.closedMode !== 'hide', choose: chooseDisplay, chooseOpen }
 }

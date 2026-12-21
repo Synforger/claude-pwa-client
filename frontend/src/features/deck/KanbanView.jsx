@@ -33,7 +33,7 @@ export default function KanbanView({ scope: page = EVERY_BOOK }) {
   const t = useT()
   const { loaded, today, books: allBooks, machines, peers, readFailure, reload } = useBoard()
   // `books` are this machine's and the other machines' rows the split lets through, in one list (a row of another machine is read here, opened there and never moved here)
-  const { shown, scope, showClosed, showProvisional, showSubtasks, openLevels } = useTaskRows(allBooks, machines, peers, today)
+  const { shown, scope, showDone, showCancelled, showProvisional, showSubtasks, openLevels } = useTaskRows(allBooks, machines, peers, today)
   const books = useMemo(() => booksInScope(shown, page), [shown, page])
   const withAgent = useMemo(() => hasSeveralAgents(flatBooks({ books: allBooks, machines })), [allBooks, machines])
   const headings = useMachineHeadings(machineNames(peers))
@@ -42,8 +42,8 @@ export default function KanbanView({ scope: page = EVERY_BOOK }) {
   const scrollRef = useRef(null)
   const zoom = useZoom('kanban', paneRef, { scrollerRef: scrollRef })
   const board = useMemo(
-    () => (today ? kanbanBoard(books, taskEntries(books, scope, { withSubtasks: showSubtasks }), today, { showClosed, showProvisional }) : null),
-    [books, scope, showClosed, showProvisional, showSubtasks, today],
+    () => (today ? kanbanBoard(books, taskEntries(books, scope, { withSubtasks: showSubtasks }), today, { showDone, showCancelled, showProvisional }) : null),
+    [books, scope, showDone, showCancelled, showProvisional, showSubtasks, today],
   )
 
   const hasRows = allBooks.some((book) => book.items.length > 0) || machines.some(({ books: theirs }) => theirs.some((book) => book.items.length > 0))
@@ -71,7 +71,7 @@ export default function KanbanView({ scope: page = EVERY_BOOK }) {
       {hasCards && (
         <div className="deck-kanban-scroll" ref={scrollRef}>
           <div className="deck-kanban-board" data-testid="deck-kanban-board">
-            <KanbanHeads columns={board.columns} showClosed={showClosed} t={t} />
+            <KanbanHeads columns={board.columns} showDone={showDone} t={t} />
             {books.map((book, at) => {
               const bands = board.bands.filter((band) => band.book === book.name)
               if (bands.length === 0) return null

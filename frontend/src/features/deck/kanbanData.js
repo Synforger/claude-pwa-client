@@ -1,7 +1,7 @@
 // The board of the kanban: a task (and, when the bar asks for them, a subtask) is a card in the column of its state (not started, in progress, waiting, done in the last seven days), and
 // the cards stand in bands, one band for each project under the band of its goal. A provisional task stands in "not started" as a dashed
 // card, a done task stays only seven days after the day the record moved it into done, and a task put away or cancelled has no card. When
-// done and cancelled rows are asked for, a done task stays at any age and a cancelled one stands in the done column. The done column runs from the task done last to the one done first. No screen, no request.
+// done rows are asked for, a done task stays at any age, and when cancelled rows are asked for, a cancelled one stands in the done column; each is asked for on its own. The done column runs from the task done last to the one done first. No screen, no request.
 
 import { isHiddenProvisional } from './boardData.js'
 import { doneDayOf } from './doneDay.js'
@@ -17,11 +17,11 @@ export const DONE_KEEP_DAYS = 7
 const OPEN_COLUMNS = new Set(['todo', 'doing', 'waiting'])
 
 /** The column a task stands in, null when it has none (put away, cancelled, done more than the days kept ago, or provisional while those are not asked for). */
-export function columnOf(item, today, { showClosed = false, showProvisional = false } = {}) {
+export function columnOf(item, today, { showDone = false, showCancelled = false, showProvisional = false } = {}) {
   if (item.state === 'provisional') return showProvisional ? 'todo' : null
   if (OPEN_COLUMNS.has(item.state)) return item.state
-  if (item.state === 'done') return showClosed || doneDayOf(item) >= addDays(today, -DONE_KEEP_DAYS) ? 'done' : null
-  return showClosed && item.state === 'cancelled' ? 'done' : null
+  if (item.state === 'done') return showDone || doneDayOf(item) >= addDays(today, -DONE_KEEP_DAYS) ? 'done' : null
+  return showCancelled && item.state === 'cancelled' ? 'done' : null
 }
 
 /** The day a card of the done column was done (a cancelled task has its last change), '' for a card of any other column. */
@@ -46,16 +46,16 @@ function goalAbove(item, byId) {
  * @param {import('./boardData.js').Book[]} books the rows the entries were taken from
  * @param {import('./taskEntries.js').TaskEntry[]} entries the tasks, in the order the list draws them
  * @param {string} today YYYY-MM-DD
- * @param {{ showClosed?: boolean, showProvisional?: boolean }} [options] `showClosed` shows every done task and the cancelled ones, `showProvisional` the provisional ones
+ * @param {{ showDone?: boolean, showCancelled?: boolean, showProvisional?: boolean }} [options] `showDone` shows every done task whatever its age, `showCancelled` the cancelled ones, `showProvisional` the provisional ones
  * @returns {{ columns: { state: string, count: number }[], bands: KanbanBand[] }} how many cards each column holds, and the goals' bands in the order of the list, each with its projects' lanes of four cells; a goal or a project with no card is left out
  */
-export function kanbanBoard(books, entries, today, { showClosed = false, showProvisional = false } = {}) {
+export function kanbanBoard(books, entries, today, { showDone = false, showCancelled = false, showProvisional = false } = {}) {
   const rowsById = new Map(books.map((book) => [book.name, new Map(book.items.map((item) => [item.id, item]))]))
   const counts = new Map(COLUMNS.map((state) => [state, 0]))
   const bands = new Map()
   const lanes = new Map()
   for (const entry of entries) {
-    const column = columnOf(entry.item, today, { showClosed, showProvisional })
+    const column = columnOf(entry.item, today, { showDone, showCancelled, showProvisional })
     if (!column) continue
     const goal = goalAbove(entry.item, rowsById.get(entry.book))
     const bandKey = `${entry.book}:${goal ? goal.id : 'none'}`

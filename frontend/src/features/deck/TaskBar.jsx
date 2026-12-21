@@ -27,8 +27,8 @@ export default function TaskBar({ t, pageKey: pageOf }) {
   const { taskView, choose } = useSeats()
   const seatKey = useSeatPageKey()
   const pageKey = pageOf ?? seatKey
-  // the table has no help of its own yet: it reads the tree's, which names the same columns and marks
-  const helpScreen = taskView === TABLE ? LIST : taskView
+  // each view reads the help of its own (the tree's is `list`)
+  const helpScreen = taskView
 
   return (
     <div className={`deck-task-bar${oneLine ? '' : ' deck-task-bar-two'}`} ref={barRef} data-testid="deck-task-bar">

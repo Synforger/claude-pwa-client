@@ -71,13 +71,22 @@ describe('the lines and rows of the milestones', () => {
   })
 
   it('shows the open milestones with their projects, a done one only when done rows are asked for', () => {
-    expect(milestoneRows(BOOK, { scope: null, showClosed: false }).map(({ item, projects }) => [item.title, projects.map((project) => project.title)])).toEqual([['Release day', ['Core', 'Deploy']]])
-    expect(milestoneRows(BOOK, { scope: null, showClosed: true }).map(({ item }) => item.title)).toEqual(['Old event', 'Release day'])
+    expect(milestoneRows(BOOK, { scope: null, showDone: false, showCancelled: false }).map(({ item, projects }) => [item.title, projects.map((project) => project.title)])).toEqual([['Release day', ['Core', 'Deploy']]])
+    expect(milestoneRows(BOOK, { scope: null, showDone: true, showCancelled: false }).map(({ item }) => item.title)).toEqual(['Old event', 'Release day'])
+  })
+
+  it('shows a cancelled milestone only when cancelled rows are asked for, and a done one only when done rows are, each without the other', () => {
+    const book = { ...BOOK, items: [...ITEMS, row(32, 'milestone', null, 7, 'Called off', { owner: TIER_DECK, due: '2026-12-02', state: 'cancelled', done_condition: 'held' })] }
+    const titles = (view) => milestoneRows(book, { scope: null, ...view }).map(({ item }) => item.title)
+    expect(titles({ showDone: false, showCancelled: false })).toEqual(['Release day'])
+    expect(titles({ showDone: true, showCancelled: false })).toEqual(['Old event', 'Release day'])
+    expect(titles({ showDone: false, showCancelled: true })).toEqual(['Called off', 'Release day'])
+    expect(titles({ showDone: true, showCancelled: true })).toEqual(['Old event', 'Called off', 'Release day'])
   })
 
   it('narrows to a tier: the milestone it holds and the milestone a project of it works toward, each with that tier\'s projects', () => {
     const scope = { id: TIER_CLIENT, agent: 'agent_a', names: ['AP', 'Client'], only: false }
-    const rows = milestoneRows(BOOK, { scope, showClosed: false })
+    const rows = milestoneRows(BOOK, { scope, showDone: false, showCancelled: false })
     expect(rows.map(({ item, projects, isWay }) => [item.title, projects.map((project) => project.title), isWay])).toEqual([['Release day', ['Deploy'], true]])
   })
 
@@ -190,6 +199,18 @@ describe('the gantt', () => {
     const rows = await screen.findAllByTestId('deck-gantt-row')
     expect(rows.filter((node) => node.dataset.kind === 'milestone').map(titleOf)).toEqual(['Old event', 'Release day'])
     expect([...rows.find((node) => node.dataset.kind === 'project' && titleOf(node) === 'Deploy').querySelectorAll('[data-testid="deck-gantt-milestone-tag"]')].map((node) => node.textContent)).toEqual(['→ ◆ 12/24'])
+  })
+
+  it('shows a done milestone without a cancelled one when only done rows are asked for, and the other way round', async () => {
+    respondWith([...ITEMS, row(32, 'milestone', null, 7, 'Called off', { owner: TIER_DECK, due: '2026-12-02', state: 'cancelled', done_condition: 'held' })])
+    const milestonesShown = async () => (await screen.findAllByTestId('deck-gantt-row')).filter((node) => node.dataset.kind === 'milestone').map(titleOf)
+    act(() => chooseDisplay({ closedMode: 'flow', showCancelled: false }))
+    render(<GanttView />)
+    expect(await milestonesShown()).toEqual(['Old event', 'Release day'])
+    cleanup()
+    act(() => chooseDisplay({ closedMode: 'hide', showCancelled: true }))
+    render(<GanttView />)
+    expect(await milestonesShown()).toEqual(['Called off', 'Release day'])
   })
 
   it('goes to the milestone from its title, and writes nothing over the chart about it: what it holds stands in its own row', async () => {

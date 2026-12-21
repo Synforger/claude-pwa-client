@@ -87,7 +87,7 @@ function walk(nodes, book, above, range, options, milestonesOf, out) {
 
 /**
  * @param {import('./boardData.js').Book[]} books
- * @param {{ scope: import('./tierId.js').Tier | null, showClosed: boolean, showProvisional?: boolean, pressed: Map<string, boolean> }} view as the list takes them
+ * @param {{ scope: import('./tierId.js').Tier | null, showDone: boolean, showCancelled: boolean, showProvisional?: boolean, pressed: Map<string, boolean> }} view as the list takes them (`showDone` is its `showClosed`)
  * @param {ReturnType<typeof import('./ganttRange.js').rangeOf>} range
  * @returns {GanttRow[]} the rows from the top, the books one after the other (the milestones of a book first, in the order of their days); a standing row (one with a `permanent_key`) holds no day and has
  *   no bar, and the rows under it are drawn as under any other; each carries its `group`
@@ -95,9 +95,9 @@ function walk(nodes, book, above, range, options, milestonesOf, out) {
 export function ganttRows(books, view, range) {
   const rows = []
   for (const book of books) {
-    const options = { showClosed: view.showClosed }
+    const options = { showCancelled: view.showCancelled }
     for (const entry of milestoneRows(book, view)) rows.push(milestoneRow(entry, book.name, range, options))
-    walk(listTree(book.items, view), book.name, [], range, options, milestoneLines(book).milestonesOf, rows)
+    walk(listTree(book.items, { ...view, showClosed: view.showDone, showCancelled: view.showCancelled === true }), book.name, [], range, options, milestoneLines(book).milestonesOf, rows)
   }
   let group = -1
   return rows.map((row, at) => {

@@ -4,10 +4,10 @@
 import { OPEN_BAR_MIN_PX, daysBetween } from './ganttRange.js'
 
 const NO_BAR_STATES = new Set(['someday', 'cancelled'])
-// A cancelled row has a bar, drawn pale, when done and cancelled rows are asked for.
-const NO_BAR_STATES_SHOWING_CLOSED = new Set(['someday'])
+// A cancelled row has a bar, drawn pale, when cancelled rows are asked for.
+const NO_BAR_STATES_SHOWING_CANCELLED = new Set(['someday'])
 
-const hiddenStates = (showClosed) => (showClosed ? NO_BAR_STATES_SHOWING_CLOSED : NO_BAR_STATES)
+const hiddenStates = (showCancelled) => (showCancelled ? NO_BAR_STATES_SHOWING_CANCELLED : NO_BAR_STATES)
 
 /** The first and the last day a row has of its own: the day it started, else the day it is planned to start; its due day, else its deadline. Either may be empty. */
 const daysOf = (item) => ({ first: item.start_actual || item.start_planned || '', last: item.due || item.deadline || '' })
@@ -16,15 +16,15 @@ const daysOf = (item) => ({ first: item.start_actual || item.start_planned || ''
  * The days a row's bar runs over, and the shape they make: `bar` for a row with both a start and an end, a `diamond` for a row with an end only (its due day,
  * else its deadline), `open` for a row with a start only (a bar that fades away to the right, as its end is not decided; it is drawn from the start up to today,
  * or on the start day alone when that is after today). A row with neither has no bar (see `isUndated`), nor has a row put away (someday) or a cancelled one
- * unless `showClosed`. The day a row was made is not a day of its own and is never drawn. For `bar` the earlier of the two is the start.
+ * unless `showCancelled`. The day a row was made is not a day of its own and is never drawn. For `bar` the earlier of the two is the start.
  * `start` and `end` are the days the row names: for a diamond and an open bar both are the one day it names.
  * `hasStartDay` and `hasEndDay` say the row has a start and an end of its own: a line of dependence may call a row too early only by days that are not a guess.
  * `endIsDue` says the end is the due day and not the deadline, which the diamond's tag names.
- * @param {{ showClosed?: boolean }} [options]
+ * @param {{ showCancelled?: boolean }} [options]
  * @returns {{ shape: 'bar' | 'diamond' | 'open', start: string, end: string, isPoint: boolean, hasStartDay: boolean, hasEndDay: boolean, endIsDue: boolean, deadline: string | null } | null} null for a row with no bar
  */
-export function spanOf(item, { showClosed = false } = {}) {
-  if (hiddenStates(showClosed).has(item.state)) return null
+export function spanOf(item, { showCancelled = false } = {}) {
+  if (hiddenStates(showCancelled).has(item.state)) return null
   const { first, last } = daysOf(item)
   if (!first && !last) return null
   const base = { hasStartDay: !!first, hasEndDay: !!last, endIsDue: !!item.due, deadline: item.deadline || null }
@@ -35,9 +35,9 @@ export function spanOf(item, { showClosed = false } = {}) {
 }
 
 /** Whether a row that would have a bar has no day at all, so it is drawn with no bar and a tag that says so. */
-export function isUndated(item, { showClosed = false } = {}) {
+export function isUndated(item, { showCancelled = false } = {}) {
   const { first, last } = daysOf(item)
-  return !hiddenStates(showClosed).has(item.state) && !first && !last
+  return !hiddenStates(showCancelled).has(item.state) && !first && !last
 }
 
 /** The span that covers every span of `spans` (the least start to the greatest end), null when there is none. */

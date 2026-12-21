@@ -244,6 +244,23 @@ describe('the tiers', () => {
     expect(within(cardOf('Own calendar widget')).getByTestId('deck-kanban-cancelled').textContent).toBe('Cancelled')
   })
 
+  it('show the cancelled ones only, and keep the seven days for the done ones, when only cancelled rows are asked for', async () => {
+    api.fetchItems.mockResolvedValue(withRows(row(30, 'task', 2, 7, 'Done long ago', { state: 'done', done_at: '2026-12-01T09:00:00+09:00' })))
+    act(() => chooseDisplay({ closedMode: 'hide', showCancelled: true }))
+    await show()
+    expect(cardTitles('done')).toEqual(['Write the plan', 'Own calendar widget'])
+    expect(within(cardOf('Own calendar widget')).getByTestId('deck-kanban-cancelled').textContent).toBe('Cancelled')
+    expect(within(headOf('done')).getByText('Done in the last 7 days')).toBeTruthy()
+  })
+
+  it('show the done ones of any age only, with no note of the seven days, when only done rows are asked for', async () => {
+    api.fetchItems.mockResolvedValue(withRows(row(30, 'task', 2, 7, 'Done long ago', { state: 'done', done_at: '2026-12-01T09:00:00+09:00' })))
+    act(() => chooseDisplay({ closedMode: 'flow', showCancelled: false }))
+    await show()
+    expect(cardTitles('done')).toEqual(['Write the plan', 'Done long ago'])
+    expect(within(headOf('done')).queryByText('Done in the last 7 days')).toBeNull()
+  })
+
   it('say so when the cut leaves no card', async () => {
     api.fetchItems.mockResolvedValue({ ok: true, today: TODAY, books: [{ name: 'personal', items: [row(1, 'task', null, 1, 'only', { state: 'someday' })], links: [], health_advice: {} }] })
     render(<KanbanView />)
