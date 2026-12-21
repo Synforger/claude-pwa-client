@@ -126,6 +126,17 @@ describe('the list', () => {
     expect(tags('Core')[0].title).toBe('Works toward the milestone Release day')
   })
 
+  it('goes to the page of the milestone from the title of its line and from the tag of a project that works toward it', async () => {
+    render(<ListView />)
+    const band = await screen.findByTestId('deck-milestones')
+    fireEvent.click(within(band).getByTestId('deck-sheet-open'))
+    expect(getPage().page).toEqual({ kind: 'milestone', book: 'personal', id: 30 })
+    act(() => closePage())
+    const core = screen.getAllByTestId('deck-list-row').find((node) => node.dataset.level === 'project' && node.querySelector('[data-testid="deck-list-title"]').textContent === 'Core')
+    fireEvent.click(within(core).getByTestId('deck-list-milestone-tag'))
+    expect(getPage().page).toEqual({ kind: 'milestone', book: 'personal', id: 30 })
+  })
+
   it('draws no row of the goals for a milestone, and nothing when the book has none', async () => {
     respondWith(ITEMS.filter((item) => item.level !== 'milestone'), [])
     render(<ListView />)
@@ -164,6 +175,13 @@ describe('the gantt', () => {
     const project = (title) => rows.find((node) => node.dataset.kind === 'project' && titleOf(node) === title)
     expect([...project('Core').querySelectorAll('[data-testid="deck-gantt-milestone-tag"]')].map((node) => node.textContent)).toEqual(['→ ◆ 12/24'])
     expect(project('Deploy').querySelectorAll('[data-testid="deck-gantt-milestone-tag"]')).toHaveLength(1)
+  })
+
+  it('goes to the page of the milestone from the tag of a project that works toward it', async () => {
+    render(<GanttView />)
+    const rows = await screen.findAllByTestId('deck-gantt-row')
+    fireEvent.click(within(rows.find((node) => node.dataset.kind === 'project' && titleOf(node) === 'Core')).getByTestId('deck-gantt-milestone-tag'))
+    expect(getPage().page).toEqual({ kind: 'milestone', book: 'personal', id: 30 })
   })
 
   it('shows a done milestone when done rows are asked for, in the order of the days, and no tag toward it on the project', async () => {

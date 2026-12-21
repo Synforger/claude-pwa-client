@@ -194,6 +194,8 @@
 .deck-milestone-mark { color: var(--deck-level-milestone); font-size: 15px; line-height: 1; }
 .deck-milestone .deck-list-title { color: var(--link, #8ab4ff); text-decoration: underline; text-underline-offset: 2px; text-decoration-color: #4a6aa8; }
 .deck-tag-milestone { color: var(--deck-level-milestone); border: 1px solid var(--deck-level-milestone); background: transparent; }
+button.deck-tag-milestone { font-family: inherit; line-height: inherit; cursor: pointer; }
+button.deck-tag-milestone:hover, button.deck-tag-milestone:focus-visible { text-decoration: underline; text-underline-offset: 2px; }
 
 /* The heading over a group of rows of "your turn" and the proposals (SortHeading.jsx). */
 .deck-sort-heading { margin-top: 10px; }
