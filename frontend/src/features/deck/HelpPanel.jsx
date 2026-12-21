@@ -4,7 +4,8 @@
 import LevelTag from './LevelTag.jsx'
 import './Help.css'
 
-const LEVELS = ['goal', 'project', 'task', 'subtask']
+/** The levels that have a name tag, in the order the table of definitions lists them (its sixth line, the label, has none). */
+const LEVELS = ['goal', 'milestone', 'project', 'task', 'subtask']
 
 /** @param {{ t: Function, screen: string, rows: import('./helpRows.js').HelpRow[] }} props `screen` names the screen the rows are for */
 export default function HelpPanel({ t, screen, rows }) {
@@ -17,12 +18,20 @@ export default function HelpPanel({ t, screen, rows }) {
             <dt>{row.title}</dt>
             <dd>
               {row.tags && LEVELS.map((level) => <LevelTag key={level} level={level} />)}
-              {row.lines ? row.lines.map((line, place) => (
-                <p key={line} className="deck-help-line" data-testid="deck-help-line">
-                  {LEVELS[place] && <LevelTag level={LEVELS[place]} />}
-                  {line}
-                </p>
-              )) : row.body}
+              {row.table ? (
+                <table className="deck-help-table" data-testid="deck-help-table">
+                  <thead><tr>{row.table.head.map((head) => <th key={head} scope="col">{head}</th>)}</tr></thead>
+                  <tbody>
+                    {row.table.lines.map(([name, definition, closer], place) => (
+                      <tr key={name} data-testid="deck-help-line">
+                        <th scope="row">{LEVELS[place] ? <LevelTag level={LEVELS[place]} /> : <span className="deck-tag">{name}</span>}</th>
+                        <td>{definition}</td>
+                        <td>{closer}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : row.body}
             </dd>
           </div>
         ))}

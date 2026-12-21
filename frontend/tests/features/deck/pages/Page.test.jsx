@@ -1,19 +1,21 @@
 // @vitest-environment jsdom
 //
 // The pages of a goal, a project and a milestone: the way to the page, the head (and its ✎ that writes it), how far it has come counted from below, the rows under it (the view's table, done ones left out until asked,
-// and counted; the view the page saved under its own key), the questions and the timeline, and what a press on a title goes to.
+// and counted; the preset the pages of rows open with), the questions and the timeline, and what a press on a title goes to.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, fireEvent, screen, act, waitFor, within } from '@testing-library/react'
 
-const api = vi.hoisted(() => ({ fetchItems: vi.fn(), fetchOutlook: vi.fn(), patchItem: vi.fn(), postState: vi.fn(), fetchTimeline: vi.fn(), fetchQuestionsOf: vi.fn(), fetchView: vi.fn(), putView: vi.fn() }))
+const api = vi.hoisted(() => ({ fetchItems: vi.fn(), fetchOutlook: vi.fn(), patchItem: vi.fn(), postState: vi.fn(), fetchTimeline: vi.fn(), fetchQuestionsOf: vi.fn(), fetchViewPresets: vi.fn(), putViewPresets: vi.fn() }))
 vi.mock('../../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
 vi.mock('../../../../src/features/deck/pages/pageApi.js', () => ({ fetchTimeline: api.fetchTimeline, fetchQuestionsOf: api.fetchQuestionsOf }))
 vi.mock('../../../../src/_common/useIsWide.js', () => ({ useIsWide: () => true }))
 
 import { applyBoardRead, resetBoard } from '../../../../src/features/deck/boardState.js'
 import { resetDeck } from '../../../../src/features/deck/deckState.js'
-import { chooseDisplay } from '../../../../src/features/deck/displayState.js'
-import { resetSeats } from '../../../../src/features/deck/seatState.js'
+import { chooseDisplay, getSnapshot as getDisplay, resetDisplay } from '../../../../src/features/deck/displayState.js'
+import { resetPresets } from '../../../../src/features/deck/table/presetState.js'
+import { resetOpenedPresets } from '../../../../src/features/deck/table/useViewPage.js'
+import { getSnapshot as getSeats, resetSeats } from '../../../../src/features/deck/seatState.js'
 import { resetSort } from '../../../../src/features/deck/sortState.js'
 import PageHost from '../../../../src/features/deck/pages/PageHost.jsx'
 import { closePage, getSnapshot as getPage, openPage } from '../../../../src/features/deck/pages/pageState.js'
@@ -24,7 +26,7 @@ import { expectButtonsZoom, frameOf, keep, kept, percentOf, zoomOf, useDeviceSto
 const evidence = (n) => `Made ${n}. PR #${n}`
 const done = (id, parent, title, at) => row(id, 'task', parent, id, title, { state: 'done', done_at: at, done_evidence: evidence(id), assignee: TIER_DECK })
 const ROWS = [
-  row(1, 'goal', null, 1, 'One place for rows', { done_condition: 'Every tab reads Deck', due: '2027-01-31', due_kind: 'estimate', overview: null,
+  row(1, 'goal', null, 1, 'One place for rows', { theme_counts: { open: 5, late: 1 }, done_condition: 'Every tab reads Deck', due: '2027-01-31', due_kind: 'estimate', overview: null,
     derived_state: 'doing', progress: { done: 0, total: 2, doing: 1, waiting: 0, todo: 1, estimate_pct: null, actual_pct: null } }),
   row(2, 'project', 1, 1, 'Make Deck', { owner: TIER_DECK, purpose: 'Replace the tickets', deliverable: 'The screens', done_condition: 'plan at tiers/AP/plan.md is done', estimate_head_pct: 4, estimate_children_pct: 18, actual_head_pct: 1, actual_children_pct: 4.7,
     derived_state: 'doing', progress: { done: 2, total: 6, doing: 1, waiting: 1, todo: 2, estimate_pct: 22, actual_pct: 5.7 },
@@ -67,12 +69,12 @@ beforeEach(() => {
   api.fetchQuestionsOf.mockResolvedValue([])
   api.fetchItems.mockResolvedValue(BOARD)
   api.fetchOutlook.mockResolvedValue(OUTLOOK_RESPONSE)
-  api.fetchView.mockResolvedValue({ ok: true, view: null })
-  api.putView.mockResolvedValue({ ok: true })
+  api.fetchViewPresets.mockResolvedValue({ ok: true, available: true, presets: [], defaults: {} })
+  api.putViewPresets.mockResolvedValue({ ok: true, available: true, presets: [], defaults: {} })
 })
 afterEach(() => {
   cleanup()
-  act(() => { closePage(); closeSheet(); resetBoard(); resetDeck(); resetSeats(); resetSort() })
+  act(() => { closePage(); closeSheet(); resetBoard(); resetDeck(); resetSeats(); resetSort(); resetDisplay(); resetPresets(); resetOpenedPresets() })
   vi.resetAllMocks()
   vi.unstubAllGlobals()
 })
@@ -117,12 +119,41 @@ describe('the page of a project', () => {
     expect(rowOf('Answer the why').textContent).toContain('12/21')
   })
 
-  it('keeps the view the page saved under its own key and saves the one in force there', async () => {
+  it('opens with the preset the pages of rows chose as their default, and keeps the presets of the screen "page" apart from the task seat\'s', async () => {
+    api.fetchViewPresets.mockResolvedValue({ ok: true, available: true, presets: [{ name: 'By state', screen: 'page', view: { kind: 'table', row_kind: 'task', group: ['state'] } }], defaults: { page: 'By state' } })
     await show({ kind: 'project', id: 2 })
-    expect(api.fetchView).toHaveBeenCalledWith('item:personal:2', expect.anything())
+    await waitFor(() => expect(getDisplay().tableGroup).toEqual(['state']))
     fireEvent.click(screen.getByTestId('deck-task-display'))
-    await act(async () => fireEvent.click(screen.getByTestId('deck-view-save')))
-    expect(api.putView.mock.calls[0][0]).toBe('item:personal:2')
+    expect((await screen.findByTestId('deck-view-presets-part')).textContent).toContain('By state')
+    expect(screen.getByTestId('deck-view-tag-presets').textContent).toContain('By state')
+  })
+
+  it('keeps what is chosen under a page in the page: the seat shows what it had once the page is left, and nothing of it is kept on the device', async () => {
+    act(() => chooseDisplay({ rowKind: 'project', tableGroup: ['theme'] }))
+    const seat = getDisplay()
+    const onDevice = localStorage.getItem('cpc_deck_display')
+    await show({ kind: 'project', id: 2 })
+    expect(getDisplay().rowKind).toBe('project')
+    act(() => chooseDisplay({ rowKind: 'task', tableGroup: ['state'] }))
+    fireEvent.click(screen.getByTestId('deck-task-view-kanban'))
+    expect(getDisplay().tableGroup).toEqual(['state'])
+    expect(getSeats().taskView).toBe('kanban')
+    expect(localStorage.getItem('cpc_deck_display')).toBe(onDevice)
+    act(() => closePage())
+    expect(getDisplay()).toEqual(seat)
+    expect(getSeats().taskView).toBe('table')
+  })
+
+  it('puts the default preset of the pages in the page alone, and again in the page of another row', async () => {
+    api.fetchViewPresets.mockResolvedValue({ ok: true, available: true, presets: [{ name: 'By state', screen: 'page', view: { kind: 'kanban', row_kind: 'task', group: ['state'] } }], defaults: { page: 'By state' } })
+    await show({ kind: 'project', id: 2 })
+    await waitFor(() => expect(getSeats().taskView).toBe('kanban'))
+    act(() => chooseDisplay({ tableGroup: ['label'] }))
+    act(() => openPage({ kind: 'project', book: 'personal', id: 3 }))
+    await waitFor(() => expect(getDisplay().tableGroup).toEqual(['state']))
+    act(() => closePage())
+    expect(getSeats().taskView).toBe('table')
+    expect(getDisplay().tableGroup).toEqual([])
   })
 
   it('opens a task as a sheet over this page, and goes to the page of the goal from its way', async () => {
@@ -184,6 +215,13 @@ describe('the page of a project', () => {
 })
 
 describe('the page of a goal', () => {
+  it('says how many rows under it are open and late in the head, and has no state and no situation (a theme has neither)', async () => {
+    await show({ kind: 'goal', id: 1 })
+    expect(text('deck-page-theme-counts')).toBe('5 open · 1 late')
+    expect(screen.queryByTestId('deck-page-state')).toBeNull()
+    expect(screen.queryByTestId('deck-page-situation')).toBeNull()
+  })
+
   it('says its overview as a dashed blank to write in while it has none, the shape it aims at, how sure its day is and the milestones its projects go to', async () => {
     await show({ kind: 'goal', id: 1 })
     const facts = Object.fromEntries(screen.getAllByTestId('deck-page-fact').map((node) => [node.dataset.fact, node.textContent]))
@@ -202,7 +240,7 @@ describe('the page of a goal', () => {
     expect(flagged.dataset.level).toBe('late')
     expect(flagged.textContent).toContain('Make Deck')
     expect(flagged.textContent).toContain('2 open rows are past their day')
-    fireEvent.click(titleOf('Make Deck'))
+    fireEvent.click(within(flagged).getAllByRole('button')[0])
     expect(getPage().page).toEqual({ kind: 'project', book: 'personal', id: 2 })
   })
 })

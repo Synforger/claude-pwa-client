@@ -1,16 +1,17 @@
-// What the operator chose for the order and the headings of the screens that have them: the tree of the task seat (its order only: the kanban and the gantt draw their brothers by it too),
-// "your turn" (its questions) and the proposals. A screen has its own choice, kept on this device (`lsGet`, as the split of splitState.js is), so a reload starts from what was chosen.
+// What the operator chose for the order and the headings of the screens that have them: the tree of the task seat (its order only: the kanban and the gantt draw their brothers by it too)
+// and the proposals ("your turn" and the task table have their own choices, displayState.js). A screen has its own choice, kept on this device (`lsGet`, as the split of splitState.js is), so a reload starts from what was chosen.
 // A value that is not one the screen offers (an older value, another screen's) is read as the screen's own start (sortData.js). Read by the screens through `useSort` and written by SortMenu.jsx.
 
 import { useSyncExternalStore } from 'react'
 import { LS_DECK_SORT } from '../../_common/constants.js'
 import { lsGet, lsRemove, lsSet } from '../../_common/storage.js'
 import { createStore } from '../../state/_store.js'
-import { DEFAULT_CHOICE, LIST, PROPOSALS, TURN, validChoice } from './sortData.js'
+import { layered } from './viewLayer.js'
+import { DEFAULT_CHOICE, LIST, PROPOSALS, validChoice } from './sortData.js'
 
 /** The surface a screen's choice is kept under. */
-const SURFACE_OF = { [LIST]: 'list_tree', [TURN]: TURN, [PROPOSALS]: PROPOSALS }
-const SCREEN_OF = { list_tree: LIST, turn: TURN, proposals: PROPOSALS }
+const SURFACE_OF = { [LIST]: 'list_tree', [PROPOSALS]: PROPOSALS }
+const SCREEN_OF = { list_tree: LIST, proposals: PROPOSALS }
 
 const isRecord = (value) => !!value && typeof value === 'object' && !Array.isArray(value)
 
@@ -21,14 +22,15 @@ function remembered() {
   return Object.fromEntries(Object.keys(SCREEN_OF).map((surface) => [surface, validChoice(SCREEN_OF[surface], surface, isRecord(given[surface]) ? given[surface] : null)]))
 }
 
-const store = createStore(remembered(), { name: 'deck-sort' })
+// the order of the brothers is the choice a page of a row has its own of (viewLayer.js); the proposals' stays as it is
+const store = layered(createStore(remembered(), { name: 'deck-sort' }), ['list_tree'])
 
 export const getSnapshot = () => store.getSnapshot()
 export const subscribe = (listener) => store.subscribe(listener)
 
 const keep = (next) => {
   store.setState(next)
-  lsSet(LS_DECK_SORT, next)
+  if (!store.isLayered()) lsSet(LS_DECK_SORT, next)
 }
 
 /** The choice a screen is read by now: `{ order, group }`. */

@@ -1,7 +1,7 @@
 """Step 22 of the tables: the table `views`, one row for each page of the screen that keeps how its rows are shown (the kind of view, the filters, the sort, the
 grouping, the columns left out, how a done row is shown and which kinds of row are shown). `page_key` is `book:<book>` for the page of a book and
-`item:<book>:<row id>` for the page of a theme, a project or a milestone; `filters`, `sort` and `hidden_columns` are JSON text. A page with no row shows the default
-(`rules/view_rules.py`). Listed in `store/migration_list.py`.
+`item:<book>:<row id>` for the page of a theme, a project or a milestone; `filters`, `sort` and `hidden_columns` are JSON text. Nothing reads or writes it any more (the named views of a machine are `store/view_presets.py`); the table stays
+because a step cannot be taken back. Listed in `store/migration_list.py`.
 """
 from __future__ import annotations
 

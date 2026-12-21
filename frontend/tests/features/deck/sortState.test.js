@@ -1,4 +1,4 @@
-// What the operator chose for the order and the headings of the tree, your turn and the proposals: each screen has its own choice, kept on the device, and a value the screen does not offer starts from the screen's own.
+// What the operator chose for the order and the headings of the tree and the proposals: each screen has its own choice, kept on the device, and a value the screen does not offer starts from the screen's own.
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { LS_DECK_SORT } from '../../../src/_common/constants.js'
 
@@ -19,7 +19,6 @@ describe('the first choices', () => {
   it('start each screen where the plan says, the tree by what to do first', async () => {
     const sort = await loaded()
     expect(sort.choiceOf('list')).toEqual({ order: 'rank', group: 'none' })
-    expect(sort.choiceOf('turn')).toEqual({ order: 'due', group: 'band' })
     expect(sort.choiceOf('proposals')).toEqual({ order: 'waiting', group: 'none' })
   })
 })
@@ -27,9 +26,8 @@ describe('the first choices', () => {
 describe('what is chosen', () => {
   it('is kept for each screen and does not reach the others', async () => {
     const sort = await loaded()
-    sort.chooseSort('turn', { order: 'waiting', group: 'tier' })
-    expect(sort.choiceOf('turn')).toEqual({ order: 'waiting', group: 'tier' })
-    expect(sort.choiceOf('proposals')).toEqual({ order: 'waiting', group: 'none' })
+    sort.chooseSort('proposals', { order: 'created_new', group: 'tier' })
+    expect(sort.choiceOf('proposals')).toEqual({ order: 'created_new', group: 'tier' })
     expect(sort.choiceOf('list').order).toBe('rank')
   })
 
@@ -54,15 +52,15 @@ describe('what is chosen', () => {
     const sort = await loaded()
     sort.chooseSort('proposals', { order: 'heavy', group: 'band' })
     expect(sort.choiceOf('proposals')).toEqual({ order: 'waiting', group: 'none' })
-    sort.chooseSort('turn', { order: 'hand' })
-    expect(sort.choiceOf('turn').order).toBe('due')
+    sort.chooseSort('proposals', { order: 'hand' })
+    expect(sort.choiceOf('proposals').order).toBe('waiting')
   })
 
   it('goes back to the first choices, on the device too', async () => {
     const sort = await loaded()
-    sort.chooseSort('turn', { group: 'tier' })
+    sort.chooseSort('proposals', { group: 'tier' })
     sort.resetSort()
-    expect(sort.choiceOf('turn')).toEqual({ order: 'due', group: 'band' })
+    expect(sort.choiceOf('proposals')).toEqual({ order: 'waiting', group: 'none' })
     expect(localStorage.getItem(LS_DECK_SORT)).toBeNull()
   })
 })
@@ -70,16 +68,15 @@ describe('what is chosen', () => {
 describe('what the device holds when it is broken', () => {
   it('starts from the first choices when it is not a record or not json', async () => {
     localStorage.setItem(LS_DECK_SORT, '{broken')
-    expect((await loaded()).choiceOf('turn')).toEqual({ order: 'due', group: 'band' })
+    expect((await loaded()).choiceOf('proposals')).toEqual({ order: 'waiting', group: 'none' })
     localStorage.setItem(LS_DECK_SORT, JSON.stringify([1, 2]))
     expect((await loaded()).choiceOf('proposals')).toEqual({ order: 'waiting', group: 'none' })
   })
 
   it('takes each part that has the right shape and starts the others from the first: an order of another screen is not read', async () => {
-    localStorage.setItem(LS_DECK_SORT, JSON.stringify({ turn: { order: 'heavy', group: 'tier' }, proposals: { order: 'count', group: 'none' }, list_tree: 'nonsense' }))
+    localStorage.setItem(LS_DECK_SORT, JSON.stringify({ turn: { order: 'due', group: 'band' }, proposals: { order: 'heavy', group: 'tier' }, list_tree: 'nonsense' }))
     const sort = await loaded()
-    expect(sort.choiceOf('turn')).toEqual({ order: 'due', group: 'tier' })
-    expect(sort.choiceOf('proposals')).toEqual({ order: 'count', group: 'none' })
+    expect(sort.choiceOf('proposals')).toEqual({ order: 'waiting', group: 'tier' })
     expect(sort.choiceOf('list')).toEqual({ order: 'rank', group: 'none' })
   })
 })

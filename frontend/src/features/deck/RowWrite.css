@@ -3,7 +3,7 @@
 .deck-goal-close {
   min-width: 32px; min-height: 28px; padding: 0 8px; font: inherit; font-size: 16px; line-height: 1; color: #cdbb85; background: none; border: 1px solid #4a3f1c; border-radius: 6px; cursor: pointer;
 }
-.deck-goal-term-edit, .deck-row-deadline-edit {
+.deck-row-deadline-edit {
   min-height: 24px; padding: 0; font: inherit; color: inherit; background: none; border: none; border-bottom: 1px dotted currentColor; cursor: pointer;
 }
 /* The state a goal has to reach to be done: one line under the band's head, as the obstacle is. */

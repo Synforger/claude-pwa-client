@@ -9,7 +9,7 @@ import ProposalEntry from './ProposalEntry.jsx'
 import { RowDrawer } from './RowDrawer.jsx'
 import { rowOf } from './yourTurnRow.js'
 
-function blockerText(blocker, { t, withAgent }) {
+export function blockerText(blocker, { t, withAgent }) {
   if (blocker.kind === 'book') return t('deck.list_blocked_by_book', { book: blocker.book })
   if (blocker.kind === 'wait') return t('deck.list_waiting', { text: blocker.text })
   if (!blocker.holder) return t('deck.list_blocked_by', { title: blocker.title })
@@ -37,14 +37,6 @@ export function SubtaskProgress({ item }) {
   const subtasks = progressOf(item, facts, 'subtask')
   if (subtasks.total === 0) return null
   return <div className="deck-task-note" data-testid="deck-list-subtask-progress">{t('deck.list_subtask_progress', subtasks)}</div>
-}
-
-/** How many child tabs that took the subtask up are working on it now (a child tab is never written as the holder). */
-export function WorkingChildren({ item }) {
-  const { t, workingChildren } = useListBook()
-  const count = workingChildren[String(item.id)] || 0
-  if (count === 0) return null
-  return <div className="deck-task-note" data-testid="deck-list-working-children">{t('deck.list_working_children', { count })}</div>
 }
 
 /** Why a row was cancelled, under the cancelled row. */

@@ -35,7 +35,7 @@ export default function Inbox({ bundles, sort, today, tabOf, loaded, headings = 
   // the bundles in the order chosen (who has waited longest, the newest, the most entries ...), under the headings chosen
   const ordered = sortRecords(bundles.map((bundle) => bundleRecord(bundle, parseTierId(bundle.tier))), sort.order, today)
   const recordOf = new Map(ordered.map((record) => [record.ref, record]))
-  const drawn = (list) => groupRecords(list.map((bundle) => recordOf.get(bundle)), sort.group, today).flatMap((group) => [
+  const drawn = (list) => groupRecords(list.map((bundle) => recordOf.get(bundle)), sort.group).flatMap((group) => [
     <SortHeading key={group.id} group={group} t={t} withAgent={withAgent} />,
     ...group.records.map(({ ref: bundle }) => <ProposalCard key={bundleKey(bundle)} bundle={bundle} tab={tabOf(bundle.tab)} withAgent={withAgent} bookRows={bookRowsOf(bundle, books, machines)} t={t} />),
   ])

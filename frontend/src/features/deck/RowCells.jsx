@@ -1,9 +1,12 @@
-// The cells at the right of the head of a row of "your turn", in fixed columns (state, due, deadline, counterpart tab, tier, then the way to
-// the conversation), an empty cell where there is no value, so a value keeps its place from row to row. The grid is the row's own.
+// The cells after the title of a row of "your turn", one for each column the table shows (where the row belongs: the themes, milestones, PJ and task; its state, due day, ⚑ deadline, the tab that asks and who holds it; then the
+// way to the conversation), an empty cell where there is no value, so a value keeps its place from row to row. The cells of the places are the task table's (table/KindCells.jsx).
 
+import { Fragment } from 'react'
 import { machineLabel } from './agentNames.js'
+import { PlacesCell } from './table/KindCells.jsx'
 import { tierLabel } from './tierId.js'
 
+const PLACE_COLUMNS = new Set(['theme', 'milestone', 'project', 'task'])
 const FORK_MARK = '⑂'
 
 function TabCell({ counterpart, t }) {
@@ -32,34 +35,42 @@ function TierCell({ row, t }) {
 
 /** "Talk ›" of a row of another machine: the page that takes the operator to the row's conversation in that machine's client (its backend chooses the tab, as it does for its own
  *  "Talk ›"), in a new window. A row without that page falls back to the row's own page there. */
-function TalkThere({ row, t }) {
+export function TalkThere({ row, t }) {
   const url = row.talkUrl || row.openUrl
   if (!url) return null
   return <a className="deck-turn-link" href={url} target="_blank" rel="noopener noreferrer" data-testid="deck-row-talk-there">{t('deck.turn_go')}</a>
 }
 
-/** @param {{ row: object, counterpart: object | null, t: Function, onGo: (() => void) | null, busy?: boolean, stateKey?: string, whenText?: string, extra?: import('react').ReactNode }} props
- *  `onGo` goes to the conversation (null for a row with no tab); `stateKey` names the state's words when they are not the row's state's;
+/** @param {{ row: object, columns: string[], places: { theme: object[], milestone: object[], project: object[], task: object[] }, counterpart: object | null, t: Function, onGo: (() => void) | null, busy?: boolean, stateKey?: string, whenText?: string, extra?: import('react').ReactNode }} props
+ *  `columns` are the columns after the title; `onGo` goes to the conversation (null for a row with no tab); `stateKey` names the state's words when they are not the row's state's;
  *  `whenText` stands in the due column when it is not the due day; `extra` stands under the "Talk ›" in the last column. */
-export default function RowCells({ row, counterpart, t, onGo, busy = false, stateKey, whenText, extra }) {
+export default function RowCells({ row, columns, places, counterpart, t, onGo, busy = false, stateKey, whenText, extra }) {
   const dueText = whenText ?? (row.due ? t('deck.list_due', { date: row.due }) : '')
-  return (
-    <>
-      <span className="deck-turn-cell deck-turn-state" data-col="state">
+  const label = (column) => t(`deck.table_column_${column}`)
+  const cells = {
+    state: (
+      <div className="deck-table-cell" data-column="state" data-label={label('state')}>
         <span className={`deck-row-state deck-row-state-${row.state}`} data-testid="deck-row-state">{t(stateKey ?? `deck.state_${row.state}`)}</span>
-      </span>
-      <span className="deck-turn-cell deck-turn-due" data-col="due">
+      </div>
+    ),
+    due: (
+      <div className="deck-table-cell" data-column="due" data-label={label('due')}>
         {dueText && <span className={`deck-row-due${row.dueMark && !whenText ? ` deck-row-due-${row.dueMark}` : ''}`} data-testid="deck-row-due">{dueText}</span>}
-      </span>
-      <span className="deck-turn-cell deck-turn-deadline" data-col="deadline">
+      </div>
+    ),
+    deadline: (
+      <div className="deck-table-cell" data-column="deadline" data-label={label('deadline')}>
         {row.deadline && <span className="deck-row-deadline" data-testid="deck-row-deadline">{t('deck.list_deadline', { date: row.deadline })}</span>}
-      </span>
-      <span className="deck-turn-cell deck-turn-tab" data-col="tab"><TabCell counterpart={counterpart} t={t} /></span>
-      <span className="deck-turn-cell deck-turn-tier" data-col="tier"><TierCell row={row} t={t} /></span>
-      <span className="deck-turn-cell deck-turn-go" data-col="go">
+      </div>
+    ),
+    tab: <div className="deck-table-cell" data-column="tab" data-label={label('tab')}><TabCell counterpart={counterpart} t={t} /></div>,
+    assignee: <div className="deck-table-cell" data-column="assignee" data-label={label('assignee')}><TierCell row={row} t={t} /></div>,
+    go: (
+      <div className="deck-table-cell deck-turn-go" data-column="go">
         {row.machine ? <TalkThere row={row} t={t} /> : onGo && <button type="button" className="deck-turn-link" disabled={busy} onClick={onGo} data-testid="deck-row-go">{t('deck.turn_go')}</button>}
         {extra}
-      </span>
-    </>
-  )
+      </div>
+    ),
+  }
+  return columns.map((column) => (PLACE_COLUMNS.has(column) ? <PlacesCell key={column} row={{ places }} kind={column} /> : <Fragment key={column}>{cells[column]}</Fragment>))
 }

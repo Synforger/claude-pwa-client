@@ -1,93 +1,199 @@
 import { describe, it, expect } from 'vitest'
 import { buildTable } from '../../../../src/features/deck/table/tableRows.js'
 import { parseTierId } from '../../../../src/features/deck/tierId.js'
-import { PERSONAL_ITEMS, TIER_CLIENT, TIER_DECK, row } from '../sampleBoard.js'
+import { TIER_DECK, row as itemRow } from '../sampleBoard.js'
+import { BETA, DECK_TABLE, ENRICH, KINDS_BOOK, KINDS_ITEMS, LONELY, PLATFORM, RELEASE, TODAY, UPKEEP, WRITE_TABLE } from './kindsBoard.js'
 
 const FLAGS = { closedMode: 'hide', showCancelled: false, showProvisional: false, showRequests: true }
-const BY_HAND = [{ column: 'name', direction: 'asc' }]
-const build = (extra = {}, items = PERSONAL_ITEMS) => buildTable({ items, rootId: null, group: 'none', sort: [], scope: null, flags: FLAGS, hidden: [], ...extra })
-const titles = (table) => table.groups.flatMap((group) => group.lines.map((line) => line.row.item.title))
+const BY_NAME = [{ column: 'name', direction: 'asc' }]
+const build = (extra = {}) => buildTable({ book: KINDS_BOOK, rootId: null, rowKind: 'task', groups: [], sort: BY_NAME, columns: null, scope: null, flags: FLAGS, labelSplit: true, today: TODAY, ...extra })
 
-describe('the rows a page lists', () => {
-  it('are the goals of a book, each with the projects it shows as chips', () => {
+/** The tree as one line of words for each node, indented by depth: `# title (count)` for a heading, the title for a line, `> title (also N)` for a folded line. */
+function outline(nodes, depth = 0) {
+  return nodes.flatMap((node) => {
+    const pad = '  '.repeat(depth)
+    if (node.type === 'line') return [`${pad}${node.row.item.title}`, ...node.requests.map((request) => `${pad}  - ${request.item.title}`)]
+    if (node.type === 'folded') return [`${pad}> ${node.row.item.title} (also ${node.others})`]
+    const word = node.value?.title ?? node.value ?? 'none'
+    return [`${pad}# ${word} (${node.count})`, ...outline(node.nodes, depth + 1)]
+  })
+}
+
+describe('the rows a table lists', () => {
+  it('are the tasks of a book at first, the done ones left out, and the requests stand under their task', () => {
     const table = build()
-    expect(table.level).toBe('goal')
-    expect(titles(table)).toEqual(['Ship Deck', 'Standing: deck tab'])
-    expect(table.groups[0].lines[0].row.projects.map((project) => project.title)).toEqual(['Deck core', 'Deploy'])
-    expect(table.columns).toEqual(['name', 'pj', 'assignee', 'due', 'state', 'progress'])
+    expect(table.rowKind).toBe('task')
+    expect(outline(table.nodes)).toEqual(['Doors for the presets', 'Keep the servers', 'Plain task', 'Write the table', '  - Write the migration'])
+    expect(table.count).toBe(4)
+    expect(table.hiddenCount).toEqual({ done: 1, cancelled: 0 })
   })
 
-  it('are the projects of a goal, the tasks of a project and the requests of a task', () => {
-    expect(titles(build({ rootId: 1 }))).toEqual(['Deck core', 'Deploy'])
-    expect(build({ rootId: 1 }).columns).toEqual(['name', 'assignee', 'progress', 'estimate', 'state'])
-    expect(titles(build({ rootId: 3 }))).toEqual(['Phone signing', 'Widget on the lock screen', 'Release notes', 'Mirror of an outside row'])
-    expect(titles(build({ rootId: 5 }))).toEqual(['Write the migration', 'Where do the books live?'])
+  it('are the themes, the milestones or the PJs of a book when the face says so', () => {
+    expect(outline(build({ rowKind: 'theme' }).nodes)).toEqual(['Enrich life', 'Platform', 'Upkeep'])
+    expect(outline(build({ rowKind: 'milestone' }).nodes)).toEqual(['Beta', 'Release 1.0'])
+    expect(outline(build({ rowKind: 'project' }).nodes)).toEqual(['Client app', 'Deck table', 'Lonely'])
   })
 
-  it('are the tasks of every project under the headings of goals or projects, each with where it stands', () => {
-    const table = build({ group: 'project' })
-    expect(table.across).toBe(true)
-    expect(table.columns[1]).toBe('pj')
-    expect(table.groups.map((group) => group.value?.title)).toEqual(['Deck core', 'Deploy'])
-    const first = table.groups[0].lines[0].row
-    expect([first.pj.title, first.goal.title]).toEqual(['Deck core', 'Ship Deck'])
+  it('are the rows under the row a page stands in, whatever their kind of parent', () => {
+    expect(outline(build({ rootId: UPKEEP }).nodes)).toEqual(['Doors for the presets', 'Keep the servers', 'Plain task', 'Write the table', '  - Write the migration'])
+    expect(outline(build({ rootId: ENRICH, rowKind: 'project' }).nodes)).toEqual(['Client app', 'Deck table'])
+    expect(outline(build({ rootId: RELEASE, rowKind: 'project' }).nodes)).toEqual(['Deck table'])
+    expect(outline(build({ rootId: LONELY }).nodes)).toEqual([])
   })
 
-  it('leave out the hidden columns but never the title', () => {
-    expect(build({ hidden: ['pj', 'due', 'name'] }).columns).toEqual(['name', 'assignee', 'state', 'progress'])
+  it('show the done rows when the face says so, and count what it leaves out', () => {
+    expect(outline(build({ flags: { ...FLAGS, closedMode: 'flow' } }).nodes)).toContain('Sign the app')
   })
 })
 
-describe('the requests of a task', () => {
-  it('stand under their task, one step in, and the order does not part them', () => {
-    const table = build({ rootId: 2, sort: [{ column: 'due', direction: 'desc' }] })
-    const lines = table.groups[0].lines.map((line) => `${line.request ? '  ' : ''}${line.row.item.title}`)
-    const at = lines.indexOf('Tables and rules')
-    expect(lines.slice(at + 1, at + 3).sort()).toEqual(['  Where do the books live?', '  Write the migration'])
+describe('the columns of a table', () => {
+  it('are the four kinds without the one a row is, and the facts, at first', () => {
+    expect(build().columns).toEqual(['theme', 'milestone', 'project', 'assignee', 'due', 'state', 'progress', 'marks'])
+    expect(build({ rowKind: 'theme' }).columns).toEqual(['milestone', 'project', 'task', 'assignee', 'due', 'state', 'progress', 'marks'])
+    expect(build({ rowKind: 'project' }).columns).toEqual(['theme', 'milestone', 'task', 'assignee', 'due', 'state', 'progress', 'marks'])
   })
 
-  it('are not rows when the face says so', () => {
-    expect(titles(build({ rootId: 2, flags: { ...FLAGS, showRequests: false } }))).not.toContain('Write the migration')
-  })
-})
-
-describe('done, cancelled and provisional rows', () => {
-  it('are left out by default and counted as hidden', () => {
-    const table = build({ rootId: 2 })
-    expect(titles(table)).not.toEqual(expect.arrayContaining(['Write the plan', 'Own calendar widget', 'Maybe a map screen']))
-    expect(table.hiddenCount).toEqual({ done: 1, cancelled: 1 })
-  })
-
-  it('show where the face says: done together at the foot of their parent, or in the flow of the order', () => {
-    const bottom = titles(build({ rootId: 2, sort: BY_HAND, flags: { ...FLAGS, closedMode: 'bottom', showCancelled: true } }))
-    expect(bottom.slice(-2).sort()).toEqual(['Own calendar widget', 'Write the plan'])
-    const flow = titles(build({ rootId: 2, sort: BY_HAND, flags: { ...FLAGS, closedMode: 'flow' } }))
-    expect(flow).toContain('Write the plan')
-    expect(flow).not.toContain('Own calendar widget')
-    expect(titles(build({ rootId: 2, flags: { ...FLAGS, showProvisional: true } }))).toContain('Maybe a map screen')
+  it('leave out the kind and the holder or state the headings use, and keep what the face chose', () => {
+    expect(build({ groups: ['milestone', 'state'] }).columns).toEqual(['theme', 'project', 'assignee', 'due', 'progress', 'marks'])
+    expect(build({ columns: ['project', 'estimate', 'task'] }).columns).toEqual(['project', 'estimate'])
   })
 })
 
-describe('the split of a tier', () => {
-  it('keeps the rows the tier holds and the goals and projects above them', () => {
-    const scope = { ...parseTierId(TIER_CLIENT), only: false }
-    expect(titles(build({ scope }))).toEqual(['Ship Deck'])
-    expect(titles(build({ scope, rootId: 1 }))).toEqual(['Deck core', 'Deploy'])
-    expect(titles(build({ scope, rootId: 2 }))).toEqual(['Doors for the tabs'])
-    expect(titles(build({ scope: { ...parseTierId(TIER_DECK), only: true }, rootId: 3 }))).toEqual([])
+describe('each row', () => {
+  const only = (rowKind, id, extra = {}) => build({ rowKind, ...extra }).nodes.map((node) => node.row).find((row) => row.item.id === id)
+
+  it('knows the rows it stands in, and a theme has no state', () => {
+    const task = only('task', WRITE_TABLE)
+    expect(task.places.theme.map((item) => item.title)).toEqual(['Platform', 'Upkeep'])
+    expect(task.places.milestone.map((item) => item.title)).toEqual(['Beta'])
+    expect(only('theme', UPKEEP).state).toBeNull()
+  })
+
+  it('counts the rows of a kind under it, with the done ones, for the kinds the table shows below the row', () => {
+    const project = only('project', DECK_TABLE)
+    expect(project.below.task.map((item) => item.title)).toEqual(['Write the table', 'Doors for the presets', 'Plain task'])
+    expect(only('theme', PLATFORM).below.project.map((item) => item.title)).toEqual(['Deck table', 'Client app'])
+    expect(only('project', DECK_TABLE, { columns: ['theme'] }).below).toEqual({})
+  })
+
+  it('says how many PJs a milestone has done, a cancelled one apart', () => {
+    expect(only('milestone', BETA).progress).toMatchObject({ done: 0, total: 1 })
+  })
+
+  it('has the progress Deck derived for a PJ and the count of its requests for a task', () => {
+    expect(only('project', DECK_TABLE).progress.total).toBe(3)
+    expect(only('task', WRITE_TABLE).progress).toMatchObject({ done: 0, total: 1, doing: 1 })
   })
 })
 
-describe('the headings', () => {
-  const items = [row(1, 'goal', null, 1, 'G'), row(2, 'project', 1, 1, 'P'), row(3, 'task', 2, 1, 'A', { state: 'doing', assignee: TIER_DECK }), row(4, 'task', 2, 2, 'B', { state: 'todo', assignee: 'operator' }), row(5, 'task', 2, 3, 'C', { state: 'doing', assignee: TIER_CLIENT })]
-
-  it('by state stand in the order of what needs the eye first', () => {
-    const table = build({ rootId: 2, group: 'state' }, items)
-    expect(table.groups.map((group) => [group.value, group.lines.length])).toEqual([['doing', 2], ['todo', 1]])
+describe('the headings of a table', () => {
+  it('nest a theme under the theme it is in, put a row that stands in two parents under the first and fold it under the second', () => {
+    expect(outline(build({ rowKind: 'project', groups: ['theme'] }).nodes)).toEqual([
+      '# Enrich life (2)',
+      '  # Platform (2)',
+      '    Client app',
+      '    Deck table',
+      '# Upkeep (1)',
+      '  > Deck table (also 1)',
+      '# none (1)',
+      '  Lonely',
+    ])
   })
 
-  it('by tier stand in the tree\'s order, a row of the operator after them', () => {
-    const table = build({ rootId: 2, group: 'tier' }, items)
-    expect(table.groups.map((group) => group.sample.item.title)).toEqual(['C', 'A', 'B'])
+  it('nest a milestone in its upper milestone and put the rows tied to none under a last heading', () => {
+    const lines = outline(build({ rowKind: 'project', groups: ['milestone'] }).nodes)
+    expect(lines).toEqual(['# Release 1.0 (1)', '  # Beta (1)', '    Deck table', '# none (2)', '  Client app', '  Lonely'])
+  })
+
+  it('stack: the second kind of heading goes inside each heading of the first', () => {
+    const lines = outline(build({ groups: ['milestone', 'state'] }).nodes)
+    expect(lines).toEqual([
+      '# Release 1.0 (3)', '  # Beta (3)', '    # doing (1)', '      Doors for the presets', '    # todo (2)', '      Plain task', '      Write the table', '        - Write the migration',
+      '# none (1)', '  # todo (1)', '    Keep the servers',
+    ])
+  })
+
+  it('head by the holder, the tiers first and the operator after them, and by the band of the due day', () => {
+    const byHolder = build({ groups: ['assignee'] }).nodes
+    expect(byHolder.map((node) => node.sample.holder)).toEqual(['agent_a:tiers/AP/tiers/Deck', ' operator'])
+    expect(outline(build({ groups: ['due'] }).nodes)).toEqual(['# late (1)', '  Doors for the presets', '# week (1)', '  Write the table', '    - Write the migration', '# later (1)', '  Keep the servers', '# none (1)', '  Plain task'])
+  })
+
+  it('cut the tasks of a PJ by label, the ones with none last, and fold the task with two labels under its second', () => {
+    expect(outline(build({ groups: ['project'] }).nodes)).toEqual([
+      '# Deck table (4)',
+      '  # backend (1)',
+      '    Doors for the presets',
+      '  # frontend (2)',
+      '    Write the table',
+      '      - Write the migration',
+      '    > Doors for the presets (also 1)',
+      '  # none (1)',
+      '    Plain task',
+      '# none (1)',
+      '  Keep the servers',
+    ])
+  })
+
+  it('do not cut by label when the face takes the cut off, and cut once when a label heading is already asked for', () => {
+    expect(outline(build({ groups: ['project'], labelSplit: false }).nodes)).toEqual(['# Deck table (3)', '  Doors for the presets', '  Plain task', '  Write the table', '    - Write the migration', '# none (1)', '  Keep the servers'])
+    expect(outline(build({ groups: ['project', 'label'] }).nodes).filter((line) => line.includes('# backend'))).toHaveLength(1)
+    expect(outline(build({ groups: ['label', 'project'] }).nodes).filter((line) => line.includes('# backend'))).toHaveLength(1)
+    expect(outline(build({ groups: ['project', 'state', 'label'] }).nodes).filter((line) => line.includes('# backend'))).toHaveLength(1)
+  })
+
+  it('give each folded line the headings above its row\'s own place', () => {
+    const folded = build({ rowKind: 'project', groups: ['theme'] }).nodes.find((node) => node.value?.id === UPKEEP).nodes[0]
+    expect(folded.type).toBe('folded')
+    expect(folded.homePath).toEqual(['h>theme:11', 'h>theme:11>theme:12'])
+    expect(folded.homeId).toBe(`row:${DECK_TABLE}`)
+  })
+
+  it('leave out a heading that does not fit the kind of row (a task is never one, a PJ is not headed by a PJ)', () => {
+    expect(outline(build({ rowKind: 'project', groups: ['project', 'task'] }).nodes)).toEqual(['Client app', 'Deck table', 'Lonely'])
+  })
+})
+
+describe('a theme that holds only proposals', () => {
+  // the theme holds one PJ that is still a proposal, and a confirmed task under that PJ (which the proposal holds)
+  const kinds = { theme_ids: [], milestone_ids: [] }
+  const items = [...KINDS_ITEMS, itemRow(61, 'goal', null, 9, 'Only proposals', kinds), itemRow(62, 'project', 61, 1, 'Proposed PJ', { ...kinds, state: 'provisional', theme_ids: [61] }), itemRow(63, 'task', 62, 1, 'Under the proposal', kinds)]
+  const countsOf = (extra = {}) => Object.fromEntries(build({ book: { ...KINDS_BOOK, items }, rowKind: 'theme', ...extra }).nodes.map((node) => [node.row.item.title, node.row.proposalCount]))
+
+  it('counts the provisional rows under it when it shows nothing else, and none for a theme that shows a confirmed row', () => {
+    expect(countsOf()).toMatchObject({ 'Only proposals': 1, 'Enrich life': 0, Platform: 0, Upkeep: 0 })
+  })
+
+  it('counts none when the table shows the provisional rows, or when a done row it leaves out is all that is under it', () => {
+    expect(countsOf({ flags: { ...FLAGS, showProvisional: true } })['Only proposals']).toBe(0)
+    const done = items.map((item) => (item.id === 62 ? { ...item, state: 'done' } : item))
+    expect(Object.fromEntries(build({ book: { ...KINDS_BOOK, items: done }, rowKind: 'theme' }).nodes.map((node) => [node.row.item.title, node.row.proposalCount]))['Only proposals']).toBe(0)
+  })
+
+  it('has none for a row that is not a theme', () => {
+    expect(build({ book: { ...KINDS_BOOK, items }, rowKind: 'project' }).nodes.every((node) => node.row.proposalCount === 0)).toBe(true)
+  })
+})
+
+describe('the order of a table', () => {
+  it('stacks any number of columns, the hand\'s order among them, and a row with no value comes last', () => {
+    const titlesOf = (sort) => outline(build({ rowKind: 'task', sort, flags: { ...FLAGS, closedMode: 'flow' } }).nodes).filter((line) => !line.startsWith(' '))
+    expect(titlesOf([{ column: 'assignee', direction: 'asc' }, { column: 'due', direction: 'desc' }, { column: 'name', direction: 'asc' }])).toEqual(['Plain task', 'Sign the app', 'Keep the servers', 'Write the table', 'Doors for the presets'])
+    expect(titlesOf([{ column: 'hand', direction: 'asc' }])).toEqual(['Write the table', 'Doors for the presets', 'Plain task', 'Sign the app', 'Keep the servers'])
+    expect(titlesOf([{ column: 'project', direction: 'desc' }, { column: 'name', direction: 'asc' }])).toEqual(['Doors for the presets', 'Plain task', 'Write the table', 'Sign the app', 'Keep the servers'])
+  })
+
+  it('leaves out a column the table does not draw, so the rows stand in the hand\'s order, the places of the rows above first', () => {
+    const titles = (columns) => outline(build({ sort: [{ column: 'due', direction: 'asc' }], columns, flags: { ...FLAGS, closedMode: 'flow' } }).nodes).filter((line) => !line.startsWith(' '))
+    expect(titles(['theme'])).toEqual(['Write the table', 'Doors for the presets', 'Plain task', 'Sign the app', 'Keep the servers'])
+    expect(titles(['due'])[0]).toBe('Doors for the presets')
+  })
+})
+
+describe('what the split lets through', () => {
+  it('keeps the rows a tier holds and every row above them: a PJ with a task of the tier stays, a PJ of nobody that holds none goes', () => {
+    const scope = { ...parseTierId(TIER_DECK), only: false }
+    expect(outline(build({ rowKind: 'project', scope }).nodes)).toEqual(['Deck table'])
+    expect(outline(build({ rowKind: 'theme', scope }).nodes)).toEqual(['Enrich life', 'Platform', 'Upkeep'])
   })
 })

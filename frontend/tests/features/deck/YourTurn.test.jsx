@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// "Your turn": what waits for the operator, in rows that are shut at first, with the way from the goal one step inside the other; the ▸ opens the
+// "Your turn": what waits for the operator, in the rows of a table that are shut at first, with the places they belong to as tags in their own columns; the ▸ opens the
 // drawer of a row (first what it asks and why in sentences, then its conclusion, recommendation, candidates, days, who asked and why) with the one button
 // that decides by the recommendation; every row of every group has a "Talk ›" that goes to the conversation of its tab, opening the tab first when it sleeps or is gone,
 // writes the question's sentence in its input field and keeps which question the talk is about.
@@ -9,13 +9,18 @@ import { render, cleanup, fireEvent, screen, act, waitFor } from '@testing-libra
 
 const api = vi.hoisted(() => ({
   fetchYourTurn: vi.fn(), postAnswer: vi.fn(), postConfirm: vi.fn(), postOpenTab: vi.fn(), postOpenRowConversation: vi.fn(), postDecideProposal: vi.fn(), postConfirmEntry: vi.fn(), postOpenProposalConversation: vi.fn(), postWithdrawProposal: vi.fn(),
-  fetchChanges: vi.fn(), postSeenChanges: vi.fn(), patchItem: vi.fn(), postState: vi.fn(), postReorder: vi.fn(), fetchItems: vi.fn(),
+  fetchChanges: vi.fn(), postSeenChanges: vi.fn(), patchItem: vi.fn(), postState: vi.fn(), postReorder: vi.fn(), fetchItems: vi.fn(), postRowMessage: vi.fn(),
 }))
 vi.mock('../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
+vi.mock('../../../src/features/deck/sheetSend.js', () => ({ postRowMessage: api.postRowMessage }))
+// A pane has no width under jsdom: the table is laid in columns (with its line of column names) or as cards as the test says.
+const wide = vi.hoisted(() => ({ value: false }))
+const widthAsks = vi.hoisted(() => ({ widths: [] }))
+vi.mock('../../../src/_common/useIsWide.js', () => ({ useIsWide: (_ref, minWidth) => { widthAsks.widths.push(minWidth); return wide.value } }))
 
 import YourTurn from '../../../src/features/deck/YourTurn.jsx'
 import { DeckApiError } from '../../../src/features/deck/deckApi.js'
-import { applyDeckFrame, getSnapshot as getDeckSnapshot, resetDeck } from '../../../src/features/deck/deckState.js'
+import { applyDeckFrame, resetDeck } from '../../../src/features/deck/deckState.js'
 import { getSnapshot as getPrefills } from '../../../src/state/inputPrefill.js'
 import { getSnapshot as getSessionsSnapshot, setActiveId, setSessions } from '../../../src/state/sessions.js'
 import { getSnapshot as getUiSnapshot, setOverlay } from '../../../src/state/ui.js'
@@ -23,8 +28,10 @@ import { WAITING, realYourTurn } from './sampleRealBoard.js'
 import { PROPOSAL_BOARD } from './sampleProposalBoard.js'
 import { getSnapshot as getBoardSnapshot, resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetSeats } from '../../../src/features/deck/seatState.js'
-import { chooseSort, resetSort } from '../../../src/features/deck/sortState.js'
-import { CHANGES, DECISION, LOOSE, OPEN_TALK, PROPOSAL, QUESTION, RECHECKING, SAMPLE_RESPONSE, TASK_QUESTION, answeredVersionOf } from './sampleYourTurn.js'
+import { chooseDisplay, resetDisplay } from '../../../src/features/deck/displayState.js'
+import { COLUMNS_FROM_PX } from '../../../src/features/deck/table/tableWidth.js'
+import { resetSort } from '../../../src/features/deck/sortState.js'
+import { CHANGES, DECISION, LOOSE, OPEN_TALK, PROPOSAL, QUESTION, RECHECKING, SAMPLE_RESPONSE, TASK_QUESTION } from './sampleYourTurn.js'
 import { expectButtonsZoom, keep, kept, percentOf, zoomOf, useDeviceStorage } from './zoomAssert.js'
 
 beforeEach(() => {
@@ -42,13 +49,14 @@ beforeEach(() => {
   setSessions([{ id: 'tab-deck', title: 'Deck tab', created_at: 1 }, { id: 'tab-other', title: 'Other', created_at: 2 }])
   setActiveId('tab-other')
   act(() => applyDeckFrame({ revisions: { personal: 1 }, your_turn: 2 }))
-  // The questions start under the bands of days; what is tried here is about the questions themselves, so the headings are left off.
-  act(() => chooseSort('turn', { group: 'none' }))
+  // The questions start under the bands of days and without the task column; what is tried here is about the questions themselves, so the headings are left off and the task is a column.
+  act(() => chooseDisplay({ turnGroup: [], turnColumns: ['project', 'task', 'state', 'due', 'deadline', 'tab', 'assignee'] }))
 })
 
 afterEach(() => {
   cleanup()
-  act(() => { resetDeck(); resetBoard(); resetSeats(); resetSort(); setOverlay('deck', false); setSessions([]) })
+  act(() => { resetDeck(); resetBoard(); resetSeats(); resetSort(); resetDisplay(); setOverlay('deck', false); setSessions([]) })
+  wide.value = false
   vi.resetAllMocks()
   vi.useRealTimers()
 })
@@ -56,6 +64,7 @@ afterEach(() => {
 const rowOf = (title) => screen.getAllByTestId('deck-row').find((row) => row.textContent.includes(title))
 const textOf = (row, testid) => row.querySelector(`[data-testid="${testid}"]`)?.textContent
 const part = (row, testid) => row.querySelector(`[data-testid="${testid}"]`)
+const chipsOf = (row, column) => [...row.querySelectorAll(`[data-column="${column}"] [data-testid="deck-table-chip"]`)].map((chip) => chip.textContent)
 
 async function show() {
   render(<YourTurn />)
@@ -63,36 +72,48 @@ async function show() {
 }
 
 describe('the rows', () => {
-  it('shows each row shut, with its way as steps one inside the other, its state and its due day, and nothing of its drawer', async () => {
+  it('shows each row shut, with the PJ and the task it belongs to as tags, its state and its due day, and nothing of its drawer', async () => {
     await show()
     const row = rowOf('Where do the books live?')
-    const steps = [...row.querySelectorAll('[data-testid="deck-row-way-step"]')]
-    expect(steps.map((step) => [step.dataset.level, step.textContent])).toEqual([['goal', 'Ship Deck'], ['project', 'Deck core'], ['task', 'Tables and rules']])
-    expect(steps[1].closest('.deck-turn-level-goal')).not.toBeNull()
+    expect(chipsOf(row, 'project')).toEqual(['Deck core'])
+    expect(chipsOf(row, 'task')).toEqual(['Tables and rules'])
+    expect(chipsOf(row, 'theme')).toEqual([])
     expect(textOf(row, 'deck-row-title')).toBe('Where do the books live?')
     expect(textOf(row, 'deck-row-state')).toBe('To do')
     expect(textOf(row, 'deck-row-due')).toBe('due 12/13')
     expect(part(row, 'deck-row-toggle').getAttribute('aria-expanded')).toBe('false')
     expect(part(row, 'deck-row-drawer')).toBeNull()
     expect(part(row, 'deck-row-conclusion')).toBeNull()
-    expect(part(row, 'deck-decide')).toBeNull()
+    // what is pressed needs no drawer: the recommendation, the button that decides by it and the line that writes the tab stand on the row
+    expect(textOf(row, 'deck-row-recommend')).toBe('Recommended: Under the boundary')
+    expect(part(row, 'deck-decide')).not.toBeNull()
+    expect(part(row, 'deck-row-send-input')).not.toBeNull()
   })
 
   it('puts every value in a cell of its own column, empty where the row has none, in the same order in every row', async () => {
     api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, open: [QUESTION, OPEN_TALK] })
     await show()
     for (const title of ['Where do the books live?', 'How should the week look on a phone?']) {
-      const columns = [...rowOf(title).querySelectorAll('[data-col]')].map((cell) => cell.dataset.col)
-      expect(columns).toEqual(['state', 'due', 'deadline', 'tab', 'tier', 'go'])
+      const columns = [...rowOf(title).querySelectorAll('[data-column]')].map((cell) => cell.dataset.column)
+      // the way to the conversation of a question is in its line of actions, not in a column
+      expect(columns).toEqual(['name', 'project', 'task', 'state', 'due', 'deadline', 'tab', 'assignee'])
     }
-    expect(rowOf('How should the week look on a phone?').querySelector('[data-col="deadline"]').textContent).toBe('')
-    expect(rowOf('Where do the books live?').querySelector('[data-col="deadline"]').textContent).toBe('⚑ 12/15')
+    expect(rowOf('How should the week look on a phone?').querySelector('[data-column="deadline"]').textContent).toBe('')
+    expect(rowOf('Where do the books live?').querySelector('[data-column="deadline"]').textContent).toBe('⚑ 12/15')
   })
 
-  it('names the columns once over the first group', async () => {
+  it('names the columns once over the first group, and draws the rows as cards with the names in them when the pane is narrow', async () => {
+    wide.value = true
     await show()
-    expect(screen.getByTestId('deck-turn-heads').textContent).toContain('Counterpart tab')
-    expect(document.querySelectorAll('[data-testid="deck-turn-heads"]')).toHaveLength(1)
+    expect(screen.getByTestId('deck-table-head').textContent).toContain('Counterpart tab')
+    expect(document.querySelectorAll('[data-testid="deck-table-head"]')).toHaveLength(1)
+    expect(document.querySelector('.deck-turn-table')?.classList.contains('deck-table-narrow')).toBe(false)
+    cleanup()
+    wide.value = false
+    await show()
+    expect(document.querySelector('[data-testid="deck-table-head"]')).toBeNull()
+    expect(document.querySelector('.deck-turn-table')?.classList.contains('deck-table-narrow')).toBe(true)
+    expect(rowOf('Where do the books live?').querySelector('[data-column="deadline"]').getAttribute('data-label')).toBe('⚑ Deadline')
   })
 
   it('gives the two groups of the questions in the order open, answered, with their counts, and leaves the proposals to their own view', async () => {
@@ -122,154 +143,6 @@ describe('the rows', () => {
     render(<YourTurn />)
     fireEvent.click(await screen.findByTestId('deck-retry'))
     await screen.findByTestId('deck-group-open')
-  })
-})
-
-describe('the drawer', () => {
-  const open = (title) => fireEvent.click(part(rowOf(title), 'deck-row-toggle'))
-
-  it('opens with the ▸ and shows the conclusion, the recommendation, the candidates with the recommended one marked, the days, who asked and why', async () => {
-    await show()
-    open('Where do the books live?')
-    const row = rowOf('Where do the books live?')
-    expect(part(row, 'deck-row-toggle').getAttribute('aria-expanded')).toBe('true')
-    expect(textOf(row, 'deck-drawer-conclusion')).toContain('One file for each boundary')
-    expect(textOf(row, 'deck-drawer-recommendation')).toContain('Under the boundary')
-    const candidates = [...row.querySelectorAll('[data-testid="deck-drawer-candidates"] .deck-turn-candidate')]
-    expect(candidates.map((candidate) => candidate.textContent)).toEqual(['Under the boundary', 'In the state folder'])
-    expect(candidates[0].className).toContain('deck-turn-candidate-recommended')
-    expect(part(row, 'deck-drawer-days').querySelector('dd').textContent).toBe('due 12/13 · ⚑ 12/15 (the operator)')
-    expect(textOf(row, 'deck-drawer-asked')).toContain('Deck tab')
-    expect(textOf(row, 'deck-drawer-why')).toContain('guard can read')
-    open('Where do the books live?')
-    expect(part(rowOf('Where do the books live?'), 'deck-row-drawer')).toBeNull()
-  })
-
-  it('opens with what the row asks and why in sentences above the fields, made from what the row holds', async () => {
-    const asked = { ...QUESTION, item: { ...QUESTION.item, owner: 'agent_a:tiers/AP/tiers/Deck', request_text: 'Decide where the books live' } }
-    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, open: [asked] })
-    await show()
-    open('Where do the books live?')
-    const row = rowOf('Where do the books live?')
-    const drawer = part(row, 'deck-row-drawer')
-    expect(drawer.firstElementChild.dataset.testid).toBe('deck-drawer-summary')
-    expect(textOf(row, 'deck-drawer-summary-ask')).toBe("AP / Deck asks 'Where do the books live?' within Ship Deck › Deck core › Tables and rules.")
-    expect(textOf(row, 'deck-drawer-summary-conclusion')).toBe('Conclusion so far: One file for each boundary')
-    expect(textOf(row, 'deck-drawer-summary-offer')).toBe("Recommended: 'Under the boundary'. Candidates: Under the boundary / In the state folder. Due: 12/13 ⚑ 12/15.")
-    expect(textOf(row, 'deck-drawer-summary-why')).toBe('Why it is asked: The books must live where the guard can read them')
-    expect(textOf(row, 'deck-drawer-summary-request')).toBe('Asked in these words: Decide where the books live')
-  })
-
-  it('leaves out the sentence of a part the row has no value for, and keeps the one that says what it asks', async () => {
-    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, open: [OPEN_TALK] })
-    await show()
-    open('How should the week look on a phone?')
-    const row = rowOf('How should the week look on a phone?')
-    expect(textOf(row, 'deck-drawer-summary-ask')).toContain("'How should the week look on a phone?'")
-    for (const name of ['conclusion', 'why', 'request']) expect(part(row, `deck-drawer-summary-${name}`)).toBeNull()
-    expect(textOf(row, 'deck-drawer-summary-offer')).toBe('Due: 12/9.')
-  })
-
-  it('leaves out a field the row does not have, and has no button for a row with no recommendation', async () => {
-    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, open: [OPEN_TALK] })
-    await show()
-    open('How should the week look on a phone?')
-    const row = rowOf('How should the week look on a phone?')
-    expect(part(row, 'deck-drawer-recommendation')).toBeNull()
-    expect(part(row, 'deck-drawer-candidates')).toBeNull()
-    expect(part(row, 'deck-decide')).toBeNull()
-  })
-
-  it('decides by the recommendation with one button, and the row moves to "answered" with its answer, the open count going down', async () => {
-    api.postAnswer.mockResolvedValue({ ok: true, item: answeredVersionOf(DECISION, 'Yes'), told: [] })
-    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, open: [DECISION, QUESTION] })
-    await show()
-    open('Spend on the extra seat?')
-    fireEvent.click(part(rowOf('Spend on the extra seat?'), 'deck-decide'))
-    await waitFor(() => expect(screen.getAllByTestId('deck-answered-row')).toHaveLength(2))
-    expect(api.postAnswer).toHaveBeenCalledWith({ book: 'personal', id: 19, recommend: true })
-    expect(screen.getAllByTestId('deck-row')).toHaveLength(1)
-    expect(getDeckSnapshot().count).toBe(1)
-  })
-
-  it('has the button on a row only a human can finish too, with the note that a different answer is said in the conversation, and no field', async () => {
-    api.postAnswer.mockResolvedValue({ ok: true, item: answeredVersionOf(QUESTION, 'Under the boundary'), told: [] })
-    await show()
-    const row = rowOf('Where do the books live?')
-    expect(part(row, 'deck-row-lock')).not.toBeNull()
-    open('Where do the books live?')
-    expect(textOf(row, 'deck-row-human')).toContain('different answer in the conversation')
-    expect(row.querySelector('input')).toBeNull()
-    fireEvent.click(part(row, 'deck-decide'))
-    await waitFor(() => expect(api.postAnswer).toHaveBeenCalledWith({ book: 'personal', id: 13, recommend: true }))
-  })
-
-  it('lists a task that asks beside a request made for the operator: the task\'s title with the question under it, the question\'s own day, and the one 🔒 mark', async () => {
-    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, open: [TASK_QUESTION, OPEN_TALK] })
-    await show()
-    expect(screen.getAllByTestId('deck-row')).toHaveLength(2)
-    const row = rowOf('Build the seat')
-    expect(textOf(row, 'deck-row-title')).toBe('Build the seat')
-    expect(textOf(row, 'deck-row-question')).toBe('Asks: Which seat to buy?')
-    expect(textOf(row, 'deck-row-state')).toBe('Waiting')
-    expect(textOf(row, 'deck-row-due')).toBe('due 12/14')
-    expect(part(row, 'deck-row-lock').getAttribute('aria-label')).toBe('Needs you at the PC')
-    expect(part(rowOf('How should the week look on a phone?'), 'deck-row-lock')).toBeNull()
-    expect(part(rowOf('How should the week look on a phone?'), 'deck-row-question')).toBeNull()
-  })
-
-  it('says "the maker is checking" on a request the maker was asked about and keeps it in the list, and says nothing on the others', async () => {
-    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, open: [RECHECKING, OPEN_TALK] })
-    await show()
-    expect(screen.getAllByTestId('deck-row')).toHaveLength(2)
-    expect(textOf(rowOf('Stop the Windows VM'), 'deck-row-recheck')).toBe('The maker is checking whether it is still needed')
-    expect(part(rowOf('How should the week look on a phone?'), 'deck-row-recheck')).toBeNull()
-  })
-
-  it('opens the drawer of a task that asks with the sentence of its question and the fields it was asked with, and the 🔒 note names the PC', async () => {
-    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, open: [TASK_QUESTION] })
-    await show()
-    open('Build the seat')
-    const row = rowOf('Build the seat')
-    expect(textOf(row, 'deck-drawer-summary-ask')).toBe("AP / Deck asks 'Which seat to buy?' on the task 'Build the seat' within Ship Deck › Deck core.")
-    expect(textOf(row, 'deck-drawer-conclusion')).toContain('Two seats fit')
-    expect(textOf(row, 'deck-drawer-recommendation')).toContain('The small one')
-    expect(part(row, 'deck-drawer-days').querySelector('dd').textContent).toBe('due 12/14')
-    expect(textOf(row, 'deck-row-human')).toContain('needs you at the PC')
-  })
-
-  it('decides a task that asks by the recommendation and it moves to "answered" with its answer', async () => {
-    api.postAnswer.mockResolvedValue({ ok: true, item: { ...TASK_QUESTION.item, state: 'doing', answer: 'The small one', waiting_on: null, wait_condition: null, question_due: null, needs_human: false }, told: [] })
-    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, open: [TASK_QUESTION] })
-    await show()
-    open('Build the seat')
-    fireEvent.click(part(rowOf('Build the seat'), 'deck-decide'))
-    const answered = () => screen.queryAllByTestId('deck-answered-row').find((row) => row.textContent.includes('Build the seat'))
-    await waitFor(() => expect(answered()).toBeTruthy())
-    expect(api.postAnswer).toHaveBeenCalledWith({ book: 'personal', id: 31, recommend: true })
-    expect(textOf(answered(), 'deck-row-answer')).toBe('Answer: The small one')
-    expect(screen.queryAllByTestId('deck-row')).toHaveLength(0)
-  })
-
-  it('keeps the row and shows the reason when the backend refuses', async () => {
-    api.postAnswer.mockRejectedValue(new DeckApiError('deck_refused', 'その行は操作者の物ではありません', 409))
-    await show()
-    open('Where do the books live?')
-    fireEvent.click(part(rowOf('Where do the books live?'), 'deck-decide'))
-    expect((await screen.findByTestId('deck-row-error')).textContent).toBe('その行は操作者の物ではありません')
-    expect(screen.getAllByTestId('deck-row')).toHaveLength(2)
-    expect(part(rowOf('Where do the books live?'), 'deck-decide').disabled).toBe(false)
-  })
-
-  it('shows the answer and the proof of the operator\'s words on an answered row, with no button', async () => {
-    const said = { ...SAMPLE_RESPONSE.answered[0], item: { ...SAMPLE_RESPONSE.answered[0].item, done_evidence: 'operator said: take rows' } }
-    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, answered: [said] })
-    await show()
-    fireEvent.click(part(screen.getByTestId('deck-answered-row'), 'deck-row-toggle'))
-    const row = screen.getByTestId('deck-answered-row')
-    expect(textOf(row, 'deck-drawer-answer')).toContain('items')
-    expect(textOf(row, 'deck-drawer-evidence')).toContain('operator said: take rows')
-    expect(part(row, 'deck-decide')).toBeNull()
   })
 })
 
@@ -589,7 +462,9 @@ describe('the proposals', () => {
     await waitFor(() => expect(getBoardSnapshot().loaded).toBe(true))
     expect(textOf(card(), 'deck-proposal-title')).toBe('Put a map screen under Deck core and tidy three of its tasks')
     expect(textOf(card(), 'deck-proposal-counts')).toBe('add 1 · move 1 · cancel 1 · change 1')
-    expect(textOf(card(), 'deck-proposal-route')).toBe('Goes to: Ship Deck › Deck core・Deck views')
+    // the places it goes to are tags of the theme and the PJ, the same tags as the table's cells
+    expect(textOf(card(), 'deck-proposal-route')).toContain('Goes to:')
+    expect([...part(card(), 'deck-proposal-route').querySelectorAll('[data-testid="deck-table-chip"]')].map((chip) => [chip.className.match(/deck-table-chip-(\w+)/)[1], chip.textContent])).toEqual([['goal', 'Ship Deck'], ['project', 'Deck core'], ['project', 'Deck views']])
     expect(textOf(card(), 'deck-proposal-by')).toBe('AP / Deck · Deck tab')
     expect(textOf(card(), 'deck-proposal-reason')).toBe('Why: The week needs a map of the screens')
     expect(textOf(card(), 'deck-proposal-context')).toBe('From the conversation: operator: "the week has no map of the screens"\nthe tab saw three tasks that no longer fit')
@@ -741,6 +616,14 @@ describe('the proposals', () => {
     expect(textOf(rowOfTitle('Maybe a map screen'), 'deck-list-condition')).toBe('Done when: A map of the screens is in the plan')
   })
 
+  it('draws a theme with how many rows under it are open and late, and without a state and a progress (it has neither)', async () => {
+    await openCard()
+    const theme = screen.getByTestId('deck-proposal-tree').querySelector('[data-level="goal"] .deck-goal-head')
+    expect(textOf(theme, 'deck-list-theme-counts')).toBe('3 open · 1 late')
+    expect(part(theme, 'deck-list-goal-progress')).toBeNull()
+    expect(part(theme, 'deck-list-derived-state')).toBeNull()
+  })
+
   it('puts a + before the row to add, a → before the row that moves, a ✕ and the reason before the row to cancel, and old → new for a change', async () => {
     await openCard()
     expect(textOf(rowOfTitle('Maybe a map screen'), 'deck-proposal-sign')).toBe('+')
@@ -814,10 +697,10 @@ describe('the proposals', () => {
   })
 
   it('says in the head of the card and on the entry that cannot be passed why, before any button is pressed, and offers no button for that entry', async () => {
-    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, proposals: [withBlocked(['parent_must_be:project', 'missing_field:purpose'])] })
+    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, proposals: [withBlocked(['parent_must_be:project_or_goal', 'missing_field:purpose'])] })
     await openCard()
     expect(textOf(card(), 'deck-proposal-blocked')).toBe('1 entries cannot be passed. The bundle is not in the count until the tab that put it forward mends them')
-    expect(textOf(entryOf('Week on a phone'), 'deck-proposal-entry-blocked')).toMatch(/^This entry cannot be passed: .*Purpose.*the parent it goes under is not a project$/)
+    expect(textOf(entryOf('Week on a phone'), 'deck-proposal-entry-blocked')).toMatch(/^This entry cannot be passed: .*Purpose.*the parent it goes under is neither a PJ nor a theme$/)
     expect(part(entryOf('Week on a phone'), 'deck-proposal-confirm')).toBeNull()
     expect(part(entryOf('Tables and rules'), 'deck-proposal-confirm')).not.toBeNull()
     expect(part(entryOf('Tables and rules'), 'deck-proposal-entry-blocked')).toBeNull()
@@ -924,20 +807,31 @@ describe('the proposals', () => {
 })
 
 describe('a notebook in the shape of the operator\'s: the questions stand under the standing rows', () => {
-  it('shows the way of each question from its goal: the goal, the project and "waiting for a decision", and shows all of the twenty questions', async () => {
+  it('shows the place of each question: its PJ and "waiting for a decision" as the task, and shows all of the twenty questions', async () => {
     api.fetchYourTurn.mockResolvedValue(realYourTurn())
     await show()
-    await waitFor(() => expect(screen.getAllByTestId('deck-row')[0].querySelectorAll('[data-testid="deck-row-way-step"]')).toHaveLength(3))
+    await waitFor(() => expect(chipsOf(screen.getAllByTestId('deck-row')[0], 'task')).toHaveLength(1))
     const rows = screen.getAllByTestId('deck-row')
     expect(rows).toHaveLength(22)
-    for (const row of rows) expect([...row.querySelectorAll('[data-testid="deck-row-way-step"]')].map((step) => step.textContent).at(-1)).toBe(WAITING)
+    for (const row of rows) {
+      expect(chipsOf(row, 'task')).toEqual([WAITING])
+      expect(chipsOf(row, 'project')).toHaveLength(1)
+    }
     expect(screen.getAllByTestId('deck-answered-row')).toHaveLength(4)
-    for (const row of screen.getAllByTestId('deck-answered-row')) expect(row.querySelectorAll('[data-testid="deck-row-way-step"]')).toHaveLength(3)
+    for (const row of screen.getAllByTestId('deck-answered-row')) expect(chipsOf(row, 'task')).toEqual([WAITING])
   })
 })
 
 describe('the zoom', () => {
   useDeviceStorage()
+
+  it('asks for the width a row has after the zoom (640 px): drawn smaller, the same pane holds a wider row, so the cards turn into a table', async () => {
+    widthAsks.widths.length = 0
+    keep({ turn: 0.5 })
+    await show()
+    expect(widthAsks.widths).toContain(COLUMNS_FROM_PX * 0.5)
+    expect(widthAsks.widths).not.toContain(COLUMNS_FROM_PX)
+  })
 
   it('has its buttons at the right of the heading, a zoom of its own for the questions and another for the proposals, each kept for its own screen', async () => {
     keep({ gantt: 0.5, proposals: 0.5 })

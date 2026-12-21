@@ -19,18 +19,20 @@ describe('actionOf and countsOf', () => {
 })
 
 describe('routeOf', () => {
-  it('names the goal once and the projects under it joined with "・", a place no goal is known above standing alone', () => {
-    expect(routeOf(PROPOSAL.entries)).toEqual(['Ship Deck › Deck core', 'Deck views'])
+  const routeTitles = (route) => route.map(({ goal, projects }) => [goal?.title ?? null, projects.map((project) => project.title)])
+
+  it('names the goal once and the projects under it, a place no goal is known above standing under none', () => {
+    expect(routeTitles(routeOf(PROPOSAL.entries))).toEqual([['Ship Deck', ['Deck core']], [null, ['Deck views']]])
   })
 
   it('finds the goal above the place a row moves to in the rows of the book, so that the places of one goal are one line', () => {
-    expect(routeOf(PROPOSAL.entries, BOOK_ROWS)).toEqual(['Ship Deck › Deck core・Deck views'])
+    expect(routeTitles(routeOf(PROPOSAL.entries, BOOK_ROWS))).toEqual([['Ship Deck', ['Deck core', 'Deck views']]])
   })
 
   it('does not name a project twice when many entries land in it, and keeps a line for each goal', () => {
     const again = PROPOSAL.entries.map((entry) => ({ ...entry, id: entry.id + 100 }))
     const other = { ...PROPOSAL.entries[0], path: [{ id: 50, level: 'goal', title: 'Other goal' }, { id: 51, level: 'project', title: 'Other project' }] }
-    expect(routeOf([...PROPOSAL.entries, ...again, other], BOOK_ROWS)).toEqual(['Ship Deck › Deck core・Deck views', 'Other goal › Other project'])
+    expect(routeTitles(routeOf([...PROPOSAL.entries, ...again, other], BOOK_ROWS))).toEqual([['Ship Deck', ['Deck core', 'Deck views']], ['Other goal', ['Other project']]])
   })
 })
 

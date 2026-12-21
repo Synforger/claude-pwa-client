@@ -14,10 +14,11 @@ import { useGoToConversation } from './useGoToConversation.js'
 import { errorText } from './YourTurnRow.jsx'
 import { counterpartOf, rowOf, stampText } from './yourTurnRow.js'
 
-/** @param {{ line: { item: object, event_id: number, at: string, writer_id: string }, tab: object | null, today: string, t: Function }} props `tab` is the tab that closed the row */
-export default function NewsRow({ line, tab, today, t }) {
-  const row = rowOf({ item: line.item, path: line.path || [] }, today)
-  const counterpart = counterpartOf(line.writer_id, tab)
+/** @param {{ turn: object, columns: string[], today: string | null, t: Function }} props `turn` is the row of the table (`turnRowOf`): `payload` is the line of the look (`{ item, event_id, at, writer_id }`), `tab` the tab that closed the row */
+export default function NewsRow({ turn, columns, today, t }) {
+  const line = turn.payload
+  const row = rowOf(turn.entry, today)
+  const counterpart = counterpartOf(line.writer_id, turn.tab)
   const here = !row.machine
   const { go, opening, error: openError } = useGoToConversation(here ? counterpart : null, here ? { book: row.book, id: row.id } : null, null, newsPrefill(row, t))
   const [open, setOpen] = useState(false)
@@ -40,12 +41,12 @@ export default function NewsRow({ line, tab, today, t }) {
 
   const shown = error || openError
   return (
-    <article className="deck-turn-row deck-news-row" data-testid="deck-news-row" data-book={row.book} data-item={row.id} data-machine={row.machine || undefined}>
+    <div className="deck-table-row deck-turn-row deck-news-row" data-testid="deck-news-row" data-line-id={`turn:${turn.key}`} data-book={row.book} data-item={row.id} data-machine={row.machine || undefined}>
       <DrawerToggle open={open} onToggle={() => setOpen(!open)} title={row.title} t={t} />
       <RowHead row={row} onGo={here ? go : null}>
         {row.requestText && <span className="deck-turn-line" data-testid="deck-news-request">{t('deck.turn_sum_request', { text: row.requestText })}</span>}
       </RowHead>
-      <RowCells row={row} counterpart={counterpart} t={t} onGo={null} stateKey="deck.state_done" whenText={stampText(line.at)} />
+      <RowCells row={row} columns={columns} places={turn.places} counterpart={counterpart} t={t} onGo={null} stateKey="deck.state_done" whenText={stampText(line.at)} />
       <div className="deck-do-actions" data-testid="deck-news-actions">
         {here && (
           <>
@@ -64,6 +65,6 @@ export default function NewsRow({ line, tab, today, t }) {
         </div>
       )}
       {shown && <p className="deck-turn-error" role="alert" data-testid="deck-row-error">{errorText(shown, t)}</p>}
-    </article>
+    </div>
   )
 }

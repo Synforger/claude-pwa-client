@@ -17,7 +17,8 @@ import SheetFields from '../../../src/features/deck/SheetFields.jsx'
 import { applyDeckFrame, resetDeck } from '../../../src/features/deck/deckState.js'
 import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetSeats } from '../../../src/features/deck/seatState.js'
-import { chooseSort, resetSort } from '../../../src/features/deck/sortState.js'
+import { resetSort } from '../../../src/features/deck/sortState.js'
+import { chooseDisplay, resetDisplay } from '../../../src/features/deck/displayState.js'
 import { setOverlay } from '../../../src/state/ui.js'
 import { setSessions } from '../../../src/state/sessions.js'
 import { FORM_QUESTION, SAMPLE_RESPONSE } from './sampleYourTurn.js'
@@ -36,12 +37,12 @@ beforeEach(() => {
   api.fetchItems.mockResolvedValue({ ok: true, today: '2026-12-21', books: [], machines: [], peer_machines: [], peer_unreachable: [], peer_down: {} })
   setSessions([{ id: 'tab-deck', title: 'Deck tab', created_at: 1 }])
   act(() => applyDeckFrame({ revisions: { personal: 1 }, your_turn: 2 }))
-  act(() => chooseSort('turn', { group: 'none' }))
+  act(() => chooseDisplay({ turnGroup: [] }))
 })
 
 afterEach(() => {
   cleanup()
-  act(() => { resetDeck(); resetBoard(); resetSeats(); resetSort(); setOverlay('deck', false); setSessions([]) })
+  act(() => { resetDeck(); resetBoard(); resetSeats(); resetSort(); resetDisplay(); setOverlay('deck', false); setSessions([]) })
   vi.resetAllMocks()
   vi.useRealTimers()
 })

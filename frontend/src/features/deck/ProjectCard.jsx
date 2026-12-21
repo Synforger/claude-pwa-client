@@ -3,7 +3,7 @@
 
 import { useListBook } from './ListContext.js'
 import LevelTag from './LevelTag.jsx'
-import { DragHandle, FoldButton } from './RowControls.jsx'
+import { FoldButton } from './RowControls.jsx'
 import { Days } from './RowFacts.jsx'
 import { ProposalNotes } from './RowNotes.jsx'
 import RowTitle from './RowTitle.jsx'
@@ -23,9 +23,8 @@ export default function ProjectCard({ node, children }) {
   // what Deck counted under the project; a row that carries none is counted here
   const tasks = item.progress ?? progressOf(item, facts, 'task')
   return (
-    <section className={rowClasses('deck-project', node, book)} {...rowAttributes(node)}>
+    <section className={rowClasses('deck-project', node)} {...rowAttributes(node)}>
       <div className="deck-project-head">
-        <DragHandle item={item} />
         <FoldButton node={node} />
         <LevelTag level="project" />
         <RowTitle item={item} />

@@ -1,5 +1,5 @@
 // Golden path: the choice of the tiers on the task seat's bar and what "all" shows. The choice is "全部" and a tier's name with "以下" after it (never "とその下",
-// never the operator's own rows); "全部" shows the rows of every notebook (the sample's and a company's) in the list; a goal that holds only proposals says how many
+// never the operator's own rows); "全部" shows the rows of every notebook (the sample's and a company's) in the table; a theme that holds only proposals says how many
 // wait and goes to them. The notebooks are the sample's (backend/deck/sample/sample_deck.py) and helpers/load_tier_scope_deck_sample.py.
 
 import { test, expect } from '@playwright/test'
@@ -15,7 +15,7 @@ const BOOKS = ['e2e', 'e2e-scope']
 const EMPTY_LOOKING = 'Company goal that holds only proposals'
 
 const byId = (page, testid) => page.locator(`[data-testid=${testid}]`)
-const rowWithTitle = (page, title) => page.locator('[data-testid=deck-list-row]').filter({ has: page.locator('[data-testid=deck-list-title]', { hasText: new RegExp(`^${title}$`) }) }).last()
+const rowWithTitle = (page, title) => page.locator('[data-testid=deck-table-row]').filter({ has: page.locator('[data-testid=deck-table-open]', { hasText: new RegExp(`^${title}$`) }) }).last()
 
 /** The screen as a picture, and nothing sticking out of its frame. */
 async function look(page, testInfo, name, width) {
@@ -23,7 +23,7 @@ async function look(page, testInfo, name, width) {
   expect(await findOverflows(page), `what sticks out of its frame in ${name} at ${width} px`).toEqual([])
 }
 
-test.describe('golden: the tiers of the bar and the goal that holds only proposals', () => {
+test.describe('golden: the tiers of the bar and the theme that holds only proposals', () => {
   test.use({ locale: 'ja-JP' })
   test.beforeAll(() => {
     loadDeckSample()
@@ -32,16 +32,16 @@ test.describe('golden: the tiers of the bar and the goal that holds only proposa
   test.afterAll(() => dropTierScopeDeckBook())
 
   for (const width of WIDTHS) {
-    test(`the choice is all and each tier with 以下, all shows every notebook, and the goal of proposals goes to them, at ${width} px`, async ({ page, request }, testInfo) => {
+    test(`the choice is all and each tier with 以下, all shows every notebook, and the theme of proposals goes to them, at ${width} px`, async ({ page, request }, testInfo) => {
       await seedSession(request, 'e2e-chat-golden')
       await page.setViewportSize({ width, height: HEIGHT })
       await openClient(page, { sid: SID })
       await openDeck(page)
       await byId(page, 'deck-nav-tasks').click()
-      // the seat opens on the table; the tree is what this scenario reads, and the filters stand in the face of the Display button
-      await byId(page, 'deck-task-view-list').click()
+      // the seat opens on the table of tasks; the themes are what this scenario reads, and the filters and the kind of row stand in the face of the Display button
       await byId(page, 'deck-task-display').click()
-      await byId(page, 'deck-list-book').first().waitFor({ state: 'visible' })
+      await byId(page, 'deck-view-row-kind-theme').check()
+      await byId(page, 'deck-table-book').first().waitFor({ state: 'visible' })
 
       // the choices: all, then a tier's name with 以下 (and のみ for a tier with tiers below it), and nothing else
       const scope = byId(page, 'deck-task-split-tier')
@@ -56,28 +56,30 @@ test.describe('golden: the tiers of the bar and the goal that holds only proposa
       await look(page, testInfo, 'choices-open', width)
       await scope.evaluate((select) => { select.size = 0 })
 
-      // "all": the rows of both notebooks, each as its own tree
-      await expect(byId(page, 'deck-list-book')).toHaveCount(BOOKS.length)
-      expect(await byId(page, 'deck-list-book').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-book')))).toEqual(expect.arrayContaining(BOOKS))
+      // "all": the themes of both notebooks, each as its own table
+      await expect(byId(page, 'deck-table-book')).toHaveCount(BOOKS.length)
+      expect(await byId(page, 'deck-table-book').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-book')))).toEqual(expect.arrayContaining(BOOKS))
       await expect(rowWithTitle(page, 'Ship Deck')).toHaveCount(1)
       await expect(rowWithTitle(page, 'Company goal with its rows')).toHaveCount(1)
-      await expect(rowWithTitle(page, 'Guard project')).toHaveCount(1)
       await look(page, testInfo, 'all-two-notebooks', width)
 
-      // the goal that holds only proposals: a line under its band with the count, none under a goal that holds rows
-      const line = rowWithTitle(page, EMPTY_LOOKING).locator('[data-testid=deck-list-goal-proposals]')
+      // the theme that holds only proposals: a line in its row with the count, none under a theme that holds rows
+      const line = rowWithTitle(page, EMPTY_LOOKING).locator('[data-testid=deck-table-theme-proposals]')
       await expect(line).toHaveText('提案 2 件 ›')
-      await expect(byId(page, 'deck-list-goal-proposals')).toHaveCount(1)
+      await expect(byId(page, 'deck-table-theme-proposals')).toHaveCount(1)
       await line.scrollIntoViewIfNeeded()
       await look(page, testInfo, 'goal-with-proposals', width)
 
-      // a tier narrows the list to its rows and the rows above them; the other notebook has none of them
+      // a tier narrows the table to its rows and the rows above them; the other notebook has none of them
       await scope.selectOption({ label: options.find((text) => text.includes('Guard')) })
-      await expect(byId(page, 'deck-list-book')).toHaveCount(1)
+      await expect(byId(page, 'deck-table-book')).toHaveCount(1)
       await expect(rowWithTitle(page, 'Ship Deck')).toHaveCount(0)
+      await expect(rowWithTitle(page, 'Company goal with its rows')).toHaveCount(1)
+      await byId(page, 'deck-view-row-kind-project').check()
       await expect(rowWithTitle(page, 'Guard project')).toHaveCount(1)
+      await byId(page, 'deck-view-row-kind-theme').check()
       await scope.selectOption('all')
-      await expect(byId(page, 'deck-list-book')).toHaveCount(BOOKS.length)
+      await expect(byId(page, 'deck-table-book')).toHaveCount(BOOKS.length)
 
       // pressing the line goes to the proposals of "your turn"
       await line.click()

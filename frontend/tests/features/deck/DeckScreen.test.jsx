@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 //
 // The Deck screen: the seats in a column beside the view on a wide screen, as a band at the foot on a narrow one; each seat opens its
-// own view (your turn, the tasks, the calendar; the list, the kanban and the gantt are views of the task seat, the week and the month of the calendar seat). It stands where an extension's page stands, and gives way to an extension when one opens.
+// own view (your turn, the tasks, the calendar; the table, the kanban and the gantt are views of the task seat, the week and the month of the calendar seat). It stands where an extension's page stands, and gives way to an extension when one opens.
 // The page of a goal, a project or a milestone stands where the seat's view stands while it is open; a seat or the way at the head of the page goes back to a seat.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, renderHook, cleanup, screen, act, fireEvent } from '@testing-library/react'
@@ -80,7 +80,7 @@ describe('the layout', () => {
   it('opens the three views of the task seat and the two of the calendar seat', () => {
     render(<DeckScreen />)
     fireEvent.click(screen.getByTestId('deck-nav-tasks'))
-    for (const [button, view] of [['kanban', 'deck-kanban'], ['gantt', 'deck-gantt'], ['list', 'deck-list']]) {
+    for (const [button, view] of [['kanban', 'deck-kanban'], ['gantt', 'deck-gantt'], ['table', 'deck-table-pane']]) {
       fireEvent.click(screen.getByTestId(`deck-task-view-${button}`))
       expect(screen.getByTestId(view)).toBeTruthy()
     }

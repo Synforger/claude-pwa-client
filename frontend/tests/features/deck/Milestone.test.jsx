@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 //
-// The milestone: a day by which something is to be done, on an axis of its own beside the goals. The list draws it over the goals of its book with the projects tied to it and
-// gives each project a tag "→ <milestone>"; the gantt draws it as the first row of its book (a diamond on its day, in its own colour) and names the projects; the tree of goals
+// The milestone: a day by which something is to be done. The table lists it as a row or a heading (table/); the gantt draws it as the first row of its book (a diamond on its day, in its own colour) and names the projects; the tree of goals
 // has no root for it; the bar of tiers, done rows and provisional rows cut it as they cut the rest.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, fireEvent, screen, act, within } from '@testing-library/react'
@@ -10,7 +9,6 @@ const api = vi.hoisted(() => ({ fetchItems: vi.fn(), fetchOutlook: vi.fn() }))
 vi.mock('../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
 
 import GanttView from '../../../src/features/deck/GanttView.jsx'
-import ListView from '../../../src/features/deck/ListView.jsx'
 import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetDeck } from '../../../src/features/deck/deckState.js'
 import { resetFolds } from '../../../src/features/deck/foldState.js'
@@ -111,55 +109,6 @@ describe('the words of a milestone', () => {
     expect(milestoneTagText({ due: '2026-12-24', title: 'Release day' }, t, '2026-12-21')).toBe('→ ◆ 12/24')
     expect(milestoneTagText({ due: '2027-01-05', title: 'Release day' }, t, '2026-12-21')).toBe('→ ◆ 2027/1/5')
     expect(milestoneTagText({ due: null, title: 'Release day' }, t, '2026-12-21')).toBe('→ Release day')
-  })
-})
-
-describe('the list', () => {
-  it('draws the milestone over the goals with its day, its tier and its projects, and tags each project with the milestone it works toward', async () => {
-    render(<ListView />)
-    const band = await screen.findByTestId('deck-milestones')
-    const milestones = within(band).getAllByTestId('deck-milestone')
-    expect(milestones).toHaveLength(1)
-    expect(within(milestones[0]).getByTestId('deck-list-title').textContent).toBe('Release day')
-    expect(within(milestones[0]).getByTestId('deck-milestone-name').textContent).toBe('Milestone')
-    expect(within(milestones[0]).getByTestId('deck-milestone-due').textContent).toBe('12/24')
-    expect(within(milestones[0]).getByTestId('deck-milestone-left').textContent).toBe('12 days left')
-    expect(within(milestones[0]).getByTestId('deck-milestone-projects').textContent).toBe('PJs toward it: 2')
-    expect(within(milestones[0]).getByTestId('deck-milestone-projects').title).toBe('Projects: Core, Deploy')
-    // the band stands before the goals of the book
-    expect(band.compareDocumentPosition(screen.getAllByTestId('deck-list-row').find((node) => node.dataset.level === 'goal')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    const tags = (title) => screen.getAllByTestId('deck-list-row').find((node) => node.dataset.level === 'project' && node.querySelector('[data-testid="deck-list-title"]').textContent === title)
-      .querySelectorAll('[data-testid="deck-list-milestone-tag"]')
-    expect([...tags('Core')].map((node) => node.textContent)).toEqual(['→ ◆ 12/24'])
-    expect([...tags('Deploy')].map((node) => node.textContent)).toEqual(['→ ◆ 12/24'])
-    expect(tags('Core')[0].title).toBe('Works toward the milestone Release day')
-  })
-
-  it('goes to the page of the milestone from the title of its line and from the tag of a project that works toward it', async () => {
-    render(<ListView />)
-    const band = await screen.findByTestId('deck-milestones')
-    fireEvent.click(within(band).getByTestId('deck-sheet-open'))
-    expect(getPage().page).toEqual({ kind: 'milestone', book: 'personal', id: 30 })
-    act(() => closePage())
-    const core = screen.getAllByTestId('deck-list-row').find((node) => node.dataset.level === 'project' && node.querySelector('[data-testid="deck-list-title"]').textContent === 'Core')
-    fireEvent.click(within(core).getByTestId('deck-list-milestone-tag'))
-    expect(getPage().page).toEqual({ kind: 'milestone', book: 'personal', id: 30 })
-  })
-
-  it('draws no row of the goals for a milestone, and nothing when the book has none', async () => {
-    respondWith(ITEMS.filter((item) => item.level !== 'milestone'), [])
-    render(<ListView />)
-    await screen.findAllByTestId('deck-list-row')
-    expect(screen.queryByTestId('deck-milestones')).toBeNull()
-    expect(screen.queryAllByTestId('deck-list-milestone-tag')).toHaveLength(0)
-  })
-
-  it('draws a book that holds only a milestone', async () => {
-    respondWith([ITEMS[4]], [])
-    render(<ListView />)
-    expect(await screen.findAllByTestId('deck-milestone')).toHaveLength(1)
-    expect(screen.getByTestId('deck-milestone-none').textContent).toBe('No project is tied to it')
-    expect(screen.queryByTestId('deck-list-none-shown')).toBeNull()
   })
 })
 
