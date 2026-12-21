@@ -568,6 +568,15 @@ def test_a_write_that_asked_the_operator_says_nothing_of_a_fork() -> None:
     assert "フォーク" not in wrote_text({"ok": True, "forked_to": "ses_fork1"}, "操作者に訊きました")
 
 
+def test_a_log_on_a_row_with_no_folder_names_the_row_and_not_an_empty_path() -> None:
+    from backend.cli.deck_text import wrote_text  # noqa: PLC0415
+    row = {"book": "personal", "id": 408, "level": "task", "state": "doing", "assignee": "me", "title": "Rebuild"}
+    line = wrote_text({"ok": True, "work_path": None, "item": row}, "経緯に 1 件足しました")
+    assert "None" not in line
+    assert line.startswith("経緯に 1 件足しました: personal#408")
+    assert wrote_text({"ok": True, "work_path": "work/408-rebuild", "item": row}, "置き場を用意しました").startswith("置き場を用意しました: work/408-rebuild")
+
+
 def test_a_bundle_is_named_as_proposals_prints_it_or_by_its_number_alone() -> None:
     def plan(*words: str):
         made = plan_of(words[0], list(words[1:]), "ses_a", "conv-1")

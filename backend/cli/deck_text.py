@@ -262,7 +262,7 @@ def wrote_text(body: dict[str, Any], verb: str) -> str:
         return f"{verb}  (取り下げた項目: {body['taken']})"
     if body.get("moved_from"):
         return f"置き場の名前を直しました: {body['moved_from']} → {body['work_path']}  ({row_line(body['item'])})"
-    if "work_path" in body:
+    if body.get("work_path"):
         return f"{verb}: {body['work_path']}  ({row_line(body['item'])})"
     if "item" in body:
         logged = f"  (置き場の log.md に「{'問いと答え' if verb == ANSWER_VERB else '済'}」の 1 件を足しました)" if body.get("log_written") else ""
