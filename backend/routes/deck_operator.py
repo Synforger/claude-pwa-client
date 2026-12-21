@@ -18,7 +18,7 @@ from backend._common.local_door import LOCAL_ONLY_MESSAGE, from_this_machine_or_
 from backend.deck import calendar_door
 from backend.deck.book_declaration import BookDeclaration
 from backend.deck.doors.agent_names import agent_names, machine_display_name
-from backend.deck.doors import actual_fill, answer_door, book_reader, deck_wake, decision_door, notice_sender, peer_books, peer_carry, proposal_conversation, row_conversation, tab_opener
+from backend.deck.doors import actual_fill, answer_door, book_reader, deck_wake, decision_door, notice_sender, peer_books, peer_carry, proposal_conversation, question_history, row_conversation, tab_opener
 from backend.deck.doors.changes_view import read_changes
 from backend.deck.doors.caller import OPERATOR_WRITER
 from backend.deck.doors.book_picture import book_picture
@@ -174,6 +174,16 @@ async def get_record(request: Request, book: str, item: int) -> dict:
     return {"ok": True, "events": [event_json(event) for event in await _in_thread(read_service.events_of, database, item)],
             "work_log": [log_entry_json(entry) for entry in await asyncio.to_thread(work_door.read_log, declaration, row)],
             "notes": [note_json(event) for event in await _in_thread(read_service.notes_of, database, item)]}
+
+
+@router.get("/deck/operator/items/{book}/{item}/questions")
+async def get_questions(request: Request, book: str, item: int) -> dict:
+    """Every question put to the operator on a row, the newest first, each with its answer once there is one (for the sheet and the page of a row)."""
+    _from_the_operators_screen(request)
+    _declaration, database = await asyncio.to_thread(_written_book, book)
+    if await _in_thread(read_service.get_item, database, item) is None:
+        raise_error(404, "deck_not_found", "その行はありません", item=item)
+    return {"ok": True, "questions": [question_history.question_json(question) for question in await _in_thread(question_history.read_history, database, item)]}
 
 
 @router.post("/deck/operator/tabs/{tab}/open")

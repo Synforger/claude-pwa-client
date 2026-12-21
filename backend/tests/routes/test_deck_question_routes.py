@@ -228,3 +228,17 @@ def test_a_request_for_the_operator_made_by_a_tab_with_a_recommendation_or_candi
     monkeypatch.setattr("backend.routes.deck.operator_words_of", lambda tab: "I did it")
     closed = deck_env.client.post(state, json={"tab": "ses_deck", "to": "done", "operator_said": True})
     assert closed.status_code == 200 and closed.json()["item"]["state"] == "done"
+
+
+def test_the_screen_reads_the_history_of_the_questions_of_a_row_the_newest_first(deck_env):
+    ids = make_tree(deck_env)
+    _ask(deck_env, ids["task"])
+    deck_env.screen.post("/deck/operator/answer", json={"book": "personal", "item_id": ids["task"], "recommend": True})
+    _ask(deck_env, ids["task"], question="Which size?")
+    read = deck_env.screen.get(f"/deck/operator/items/personal/{ids['task']}/questions")
+    assert read.status_code == 200
+    asked = read.json()["questions"]
+    assert [(question["title"], question["answer"]) for question in asked] == [("Which size?", None), ("Which one?", "A")]
+    assert (asked[1]["candidates"], asked[1]["answered_by"], asked[1]["asked_by"]) == (["A", "B"], "operator", "ses_deck")
+    assert deck_env.screen.get("/deck/operator/items/personal/999999/questions").status_code == 404
+    assert deck_env.screen.get(f"/deck/operator/items/nowhere/{ids['task']}/questions").status_code == 404

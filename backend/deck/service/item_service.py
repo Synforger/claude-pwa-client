@@ -343,7 +343,7 @@ def _update(connection: sqlite3.Connection, now: str, writer: Writer, item_id: i
     if after.state is State.PROVISIONAL and not writer.is_human and not from_outside_list and _back_mark_of(connection, before) is None:
         _refuse(confirm_problems(after, parent))
     after = after.with_changes(updated_at=now)
-    item_rows.replace(connection, after)
+    item_rows.replace(connection, after, answered_by=writer.id)
     for kind, details in change_events.field_events(before, after, frozenset(values)):
         details = {**details, "auto": auto} if auto else details
         details = {**details, **writer_words(writer)} if kind is EventKind.ASSIGNEE_CHANGED else details

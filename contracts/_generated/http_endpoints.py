@@ -1636,6 +1636,13 @@ class GetDeckOperatorItemsBookItemRecordResponse(BaseModel):
     notes: list[dict[str, Any]]  # the entries of the work done on the row (`tabs deck log`), newest first: a line of the record each, written whether the row has a folder or not (a row with a folder also has them in its `log.md`)
 
 
+class GetDeckOperatorItemsBookItemQuestionsResponse(BaseModel):
+    """GET /deck/operator/items/{book}/{item}/questions response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    questions: list[dict[str, Any]]  # the newest first; none for a row that was never asked
+
+
 class GetDeckOperatorOutlookResponse(BaseModel):
     """GET /deck/operator/outlook response"""
     model_config = ConfigDict(extra="forbid")
@@ -2331,6 +2338,7 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "POST", "/deck/operator/changes/seen"): "operator",
     ("main", "GET", "/deck/operator/items"): "operator",
     ("main", "GET", "/deck/operator/items/{book}/{item}/record"): "operator",
+    ("main", "GET", "/deck/operator/items/{book}/{item}/questions"): "operator",
     ("main", "GET", "/deck/operator/outlook"): "operator",
     ("main", "GET", "/deck/operator/calendar"): "operator",
     ("main", "POST", "/deck/operator/answer"): "operator",

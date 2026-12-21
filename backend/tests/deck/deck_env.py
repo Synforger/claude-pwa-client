@@ -162,9 +162,12 @@ def holding_project(env, tab: str = "ses_deck", book: str = "personal") -> int:
 
 def made_in_the_old_form(env, item_id: int, recommendation: str | None, candidates: list[str] | None, *, book: str = "personal") -> None:
     """Give the request `item_id` the recommendation and candidates a question had before a thing the operator does was made without them: the doors refuse
-    a new request that carries them, so a test of the old form puts them into the row as they stood in a book that was written then."""
+    a new request that carries them, so a test of the old form puts them into the question of the row, in the table `questions`, as a book that was written then
+    holds them after the move."""
     with sqlite3.connect(env.root / ("firm" if book == "company" else "state") / f"{book}.sqlite") as connection:
-        connection.execute("UPDATE items SET recommendation = ?, candidates = ? WHERE id = ?", (recommendation, json.dumps(candidates or []), item_id))
+        connection.execute("DELETE FROM questions WHERE item_id = ?", (item_id,))
+        connection.execute("INSERT INTO questions (item_id, title, recommendation, candidates, asked_at) SELECT id, title, ?, ?, updated_at FROM items WHERE id = ?",
+                           (recommendation, json.dumps(candidates or []), item_id))
 
 
 def ask_decision(env, fields: dict, *, tab: str = "ses_deck", book: str = "personal", under: int | None = None):

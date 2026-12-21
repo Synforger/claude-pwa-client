@@ -3758,6 +3758,45 @@ endpoints:
     implementation: backend/routes/deck_operator.py
 
   - method: GET
+    path: /deck/operator/items/{book}/{item}/questions
+    description: "every question put to the operator on a row, the newest first, each with how it was asked and its answer once there is one, for the sheet and the page of a row (the questions a tab writes with `tabs deck ask` and `tabs deck answer` are kept in the table `questions`, one row for each time a row asks)"
+    response:
+      type: object
+      properties:
+        ok: { type: boolean }
+        questions:
+          type: array
+          description: "the newest first; none for a row that was never asked"
+          items:
+            type: object
+            properties:
+              id:             { type: integer }
+              item_id:        { type: integer }
+              title:          { type: string, description: "the question, in the words the operator reads" }
+              since_last:     { type: string, nullable: true }
+              now_state:      { type: string, nullable: true }
+              outcomes:       { type: array, items: { type: string }, description: "one sentence for each candidate, in the order of `candidates`" }
+              candidates:     { type: array, items: { type: string } }
+              recommendation: { type: string, nullable: true }
+              conclusion:     { type: string, nullable: true }
+              question_due:   { type: string, nullable: true, description: "YYYY-MM-DD, the day the answer was due" }
+              needs_human:    { type: boolean, description: "true when only a human may answer it" }
+              asked_by:       { type: string, nullable: true, description: "the tab that asked" }
+              asked_at:       { type: string, description: "an ISO 8601 time with its offset" }
+              answer:         { type: string, nullable: true, description: "null while the question waits" }
+              answered_by:    { type: string, nullable: true }
+              answered_at:    { type: string, nullable: true, description: "an ISO 8601 time with its offset" }
+            required: [id, item_id, title, since_last, now_state, outcomes, candidates, recommendation, conclusion, question_due, needs_human, asked_by, asked_at, answer, answered_by, answered_at]
+      required: [ok, questions]
+    response_kind: json
+    auth: tailnet
+    caller: operator
+    invariants:
+      - "a row that is not in the book is 404 deck_not_found; a book that is not declared is 404 deck_unknown_book"
+      - "a question is asked once and kept: asking again after an answer adds a question and leaves the answered one as it was"
+    implementation: backend/routes/deck_operator.py
+
+  - method: GET
     path: /deck/operator/outlook
     description: "the outlook of /deck/outlook over every book (or the named ones): each account's 7-day window, what is due in it and what is left"
     request_query:

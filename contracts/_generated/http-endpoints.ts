@@ -5079,6 +5079,38 @@ export interface GetDeckOperatorItemsBookItemRecordResponse {
     })[]
 }
 
+/** GET /deck/operator/items/{book}/{item}/questions response */
+export interface GetDeckOperatorItemsBookItemQuestionsResponse {
+  ok: boolean
+  /** the newest first; none for a row that was never asked */
+  questions: ({
+      id: number
+      item_id: number
+      /** the question, in the words the operator reads */
+      title: string
+      since_last?: string | null
+      now_state?: string | null
+      /** one sentence for each candidate, in the order of `candidates` */
+      outcomes: string[]
+      candidates: string[]
+      recommendation?: string | null
+      conclusion?: string | null
+      /** YYYY-MM-DD, the day the answer was due */
+      question_due?: string | null
+      /** true when only a human may answer it */
+      needs_human: boolean
+      /** the tab that asked */
+      asked_by?: string | null
+      /** an ISO 8601 time with its offset */
+      asked_at: string
+      /** null while the question waits */
+      answer?: string | null
+      answered_by?: string | null
+      /** an ISO 8601 time with its offset */
+      answered_at?: string | null
+    })[]
+}
+
 /** GET /deck/operator/outlook response */
 export interface GetDeckOperatorOutlookResponse {
   ok: boolean
