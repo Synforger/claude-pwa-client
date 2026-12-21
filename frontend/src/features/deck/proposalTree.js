@@ -7,7 +7,7 @@
 import { isClosed, rowKey } from './boardData.js'
 
 /** The fields a change may carry, in the order they are shown. `parent_id` is shown as the place the row moves to. */
-export const CHANGE_FIELD_ORDER = ['title', 'done_condition', 'deadline', 'deadline_with', 'parent_id']
+export const CHANGE_FIELD_ORDER = ['title', 'done_condition', 'overview', 'deadline', 'deadline_with', 'parent_id']
 
 /** How many rows that are in a place now stand beside the rows that land in it. */
 export const NEIGHBOURS_SHOWN = 4

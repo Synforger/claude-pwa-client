@@ -820,6 +820,7 @@
   "deck.proposal_cancel": "取りやめ: {reason}",
   "deck.proposal_field_title": "題",
   "deck.proposal_field_done_condition": "完了の条件",
+  "deck.proposal_field_overview": "概要",
   "deck.proposal_field_deadline": "⚑ 締切",
   "deck.proposal_field_deadline_with": "誰との約束",
   "deck.proposal_field_parent_id": "移る先",

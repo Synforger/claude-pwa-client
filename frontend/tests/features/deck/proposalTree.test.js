@@ -78,6 +78,11 @@ describe('diffOf', () => {
     ])
   })
 
+  it('shows the overview of a theme after its done condition', () => {
+    const entry = { kind: 'change', changes: { deadline: { from: null, to: '2026-12-20' }, overview: { from: null, to: 'Why the theme is there' } } }
+    expect(diffOf(entry).map((line) => line.field)).toEqual(['overview', 'deadline'])
+  })
+
   it('tells a move by the titles of the parent it leaves and the parent it goes to', () => {
     expect(diffOf(PROPOSAL.entries[2])).toEqual([{ field: 'parent_id', from: 'Deck core', to: 'Deck views' }])
   })

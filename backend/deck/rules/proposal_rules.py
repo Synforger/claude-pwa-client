@@ -18,7 +18,7 @@ from backend.deck.vocabulary import CLOSED_STATES, State
 from backend.deck.writer import Writer
 
 # The fields of a row a tab may put forward a change of, for the operator to decide (the others it writes itself, or are the operator's).
-CHANGE_FIELDS = ("title", "done_condition", "parent_id", "deadline", "deadline_with")
+CHANGE_FIELDS = ("title", "done_condition", "overview", "parent_id", "deadline", "deadline_with")
 CANCEL = "cancel"
 # What an `add` entry of a row that was put back to provisional keeps in its changes: the state the row was in, which confirming it writes back.
 BACK_TO = "back_to"

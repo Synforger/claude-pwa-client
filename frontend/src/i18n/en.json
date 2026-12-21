@@ -820,6 +820,7 @@
   "deck.proposal_cancel": "Cancel: {reason}",
   "deck.proposal_field_title": "Title",
   "deck.proposal_field_done_condition": "Done condition",
+  "deck.proposal_field_overview": "Overview",
   "deck.proposal_field_deadline": "⚑ Deadline",
   "deck.proposal_field_deadline_with": "Promised to",
   "deck.proposal_field_parent_id": "Moves to",
