@@ -23,6 +23,7 @@ import { chooseSplit } from '../../../src/features/deck/splitState.js'
 import { setSessions } from '../../../src/state/sessions.js'
 import { AGENT_NAMES, ITEMS_RESPONSE, OUTLOOK_RESPONSE, PERSONAL_ITEMS, TIER_DECK, TODAY, row as sampleRow } from './sampleBoard.js'
 import { PROVISIONAL_GOAL, REAL_GOAL, REAL_ITEMS_RESPONSE, STANDING_GOAL, STANDING_PROJECT, WAITING } from './sampleRealBoard.js'
+import { expectButtonsZoom, keep, kept, percentOf, useDeviceStorage } from './zoomAssert.js'
 
 beforeEach(() => {
   // The provisional rows are left out unless the bar asks for them; most of what is tried here is about the rows with them in.
@@ -588,5 +589,19 @@ describe('moving a deadline', () => {
     fireEvent.click(within(dialog).getByTestId('deck-deadline-save'))
     expect((await screen.findByTestId('deck-row-refused')).textContent).toBe('Say whom the deadline was promised to')
     expect(screen.getByTestId('deck-deadline-edit')).toBeTruthy()
+  })
+})
+
+describe('the zoom', () => {
+  useDeviceStorage()
+
+  it('has its buttons at the right over the rows and a zoom of its own, kept for the tree and not for the table or the gantt', async () => {
+    keep({ table: 0.5, gantt: 2 })
+    await show()
+    expect(screen.getByTestId('deck-list').className).toContain('deck-zoom-body')
+    expect(percentOf('tree')).toBe('100%')
+    await expectButtonsZoom('tree')
+    fireEvent.click(screen.getByTestId('deck-zoom-out'))
+    await waitFor(() => expect(kept()).toEqual({ table: 0.5, gantt: 2, tree: 0.8 }))
   })
 })

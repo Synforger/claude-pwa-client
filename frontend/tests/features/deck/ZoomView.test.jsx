@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// The zoom of the gantt, the kanban, the week, the today view and the month: the buttons (−, the percent, +) and Ctrl with the wheel and two fingers change the zoom the screen is drawn at
+// The zoom of the gantt, the kanban, the week, the today view and the month (and the hands of the screens of words, which stand in a `ZoomPane`: your turn, the table, the tree, the page and the sheet are tried in their own test files): the buttons (−, the percent, +) and Ctrl with the wheel and two fingers change the zoom the screen is drawn at
 // (the CSS variable `--deck-zoom` and what it draws, `data-zoom-detail`, on the screen's own element), each screen keeps its own choice on the device and starts from it, and the screen's own
 // way of drawing follows (the rows of the gantt, the buttons that cannot go further). How it looks is tried in a browser (the screens' pictures); here is what the screens are told.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
@@ -16,6 +16,7 @@ vi.mock('../../../src/features/deck/MonthGrid.jsx', () => ({ default: ({ zoom })
 
 import GanttView from '../../../src/features/deck/GanttView.jsx'
 import KanbanView from '../../../src/features/deck/KanbanView.jsx'
+import ListView from '../../../src/features/deck/ListView.jsx'
 import MonthView from '../../../src/features/deck/MonthView.jsx'
 import TodayView from '../../../src/features/deck/TodayView.jsx'
 import WeekView from '../../../src/features/deck/WeekView.jsx'
@@ -196,6 +197,40 @@ describe('the calendar', () => {
   })
 })
 
+describe('the screens of words (the tree stands for them: your turn, the table, the page and the sheet are drawn in the same frame)', () => {
+  const showTree = async () => { const view = render(<ListView />); await screen.findByTestId('deck-list-book'); return view }
+  const frame = () => document.querySelector('[data-zoom-screen="tree"]')
+
+  it('are zoomed by Ctrl with the wheel and by two fingers anywhere in their frame, and what is kept is theirs alone', async () => {
+    await showTree()
+    const out = new WheelEvent('wheel', { deltaY: 100, ctrlKey: true, bubbles: true, cancelable: true })
+    screen.getByTestId('deck-list').dispatchEvent(out)
+    expect(out.defaultPrevented).toBe(true)
+    // a wheel of 100 pixels is a quarter
+    expect(zoomOf(frame())).toBeCloseTo(0.25, 5)
+    // two fingers twice as far apart as they began are twice the zoom they began at
+    fingers(frame(), 'touchstart', 200)
+    fingers(frame(), 'touchmove', 400)
+    expect(zoomOf(frame())).toBeCloseTo(0.5, 5)
+    fingers(frame(), 'touchend', 0)
+    await waitFor(() => expect(kept().tree).toBeCloseTo(0.5, 5))
+    expect(Object.keys(kept())).toEqual(['tree'])
+  })
+
+  it('draw only the part under the heading with the zoom (the buttons stay their own size), and say what they draw on the frame', async () => {
+    await showTree()
+    const body = screen.getByTestId('deck-list')
+    expect(body.className).toContain('deck-zoom-body')
+    expect(body.closest('[data-zoom-screen="tree"]')).toBe(frame())
+    expect(screen.getByTestId('deck-zoom').closest('.deck-zoom-body')).toBeNull()
+    expect(screen.queryByTestId('deck-zoom-fit')).toBeNull()
+    for (let press = 0; press < 3; press += 1) fireEvent.click(screen.getByTestId('deck-zoom-out'))
+    expect(frame().getAttribute('data-zoom-detail')).toBe('compact')
+    for (let press = 0; press < 3; press += 1) fireEvent.click(screen.getByTestId('deck-zoom-out'))
+    expect(frame().getAttribute('data-zoom-detail')).toBe('dots')
+  })
+})
+
 describe('the stylesheets', () => {
   const css = (name) => readFileSync(resolve(import.meta.dirname, `../../../src/features/deck/${name}`), 'utf-8')
 
@@ -214,6 +249,15 @@ describe('the stylesheets', () => {
     expect(css('Week.css')).toContain('.deck-week-calendar[data-zoom-detail="dots"] .fc-event { min-height: 5px; }')
     expect(css('Week.css')).toContain('.deck-week-calendar[data-zoom-detail="dots"] .fc-timegrid-slot { font-size: 0; line-height: 0; }')
     expect(css('Week.css')).toContain('.deck-week-calendar[data-zoom-detail="dots"] .fc-timegrid-slot-label-cushion { display: block; height: 0;')
+  })
+
+  it('draw the part of a screen of words under its heading with CSS zoom, and keep the title of a row where the words are too small for the rest', () => {
+    expect(css('Zoom.css')).toContain('.deck-zoom-body { zoom: var(--deck-zoom, 1);')
+    expect(css('table/Table.css')).toContain('.deck-zoom-pane[data-zoom-detail="dots"] .deck-table-cell:not([data-column="name"])')
+    expect(css('table/Table.css')).toContain('--deck-table-columns: minmax(0, 1fr) !important')
+    expect(css('Board.css')).toContain('.deck-zoom-pane[data-zoom-detail="dots"] .deck-task-right')
+    expect(css('YourTurn.css')).toContain('.deck-zoom-pane[data-zoom-detail="dots"] .deck-turn-cell')
+    expect(css('pages/Page.css')).toContain('.deck-zoom-pane[data-zoom-detail="dots"] .deck-page-facts')
   })
 
   it('take the pinch from the browser (so that it does not zoom the page) and leave one finger to scroll', () => {
