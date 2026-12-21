@@ -85,6 +85,15 @@ describe('the table of a book', () => {
     expect(getSheet().target).toMatchObject({ kind: 'row', book: 'personal' })
   })
 
+  it('names the book over the table of the book and leaves the name out on the page of a row, whose way names it', async () => {
+    await mount({ book: 'personal', rootId: null })
+    expect(screen.queryByTestId('deck-table-book-name')).not.toBeNull()
+    cleanup()
+    await mount({ book: 'personal', rootId: 2 })
+    expect(screen.queryByTestId('deck-table-book-name')).toBeNull()
+    expect(screen.getByTestId('deck-table-note')).toBeTruthy()
+  })
+
   it('puts the rows in the order of a heading that is pressed, turns it round when it is pressed again, and says the way in the heading', async () => {
     await mount({ book: 'personal', rootId: null }, { tableSort: [] })
     expect(heading('name').getAttribute('aria-sort')).toBe('none')

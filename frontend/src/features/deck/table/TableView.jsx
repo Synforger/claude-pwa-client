@@ -47,7 +47,8 @@ function BookTable({ book, page, view, tier, today, withAgent, wide, readOnly, t
     <section className="deck-group deck-table-book" data-testid="deck-table-book" data-book={book.name} data-machine={readOnly ? book.machine : undefined}>
       <ListContext.Provider value={context}>{milestones.length > 0 && <MilestoneBand rows={milestones} />}</ListContext.Provider>
       <div className="deck-table-title-line">
-        <h2 className="deck-table-book-name" data-testid="deck-table-book-name">{labelOr(t, `deck.book_${book.name}`, book.name)}</h2>
+        {/* the page of a row names its book in the way at its head */}
+        {page.rootId === null && <h2 className="deck-table-book-name" data-testid="deck-table-book-name">{labelOr(t, `deck.book_${book.name}`, book.name)}</h2>}
         <span className="deck-table-note" data-testid="deck-table-note">
           {t(`deck.table_count_${table.level}`, { count: table.count })}
           {hiddenWords.length > 0 && ` · ${t('deck.table_hidden', { what: hiddenWords.join(t('deck.table_hidden_join')) })}`}
