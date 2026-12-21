@@ -188,13 +188,11 @@
 .deck-machine-heading { margin: 10px 0 4px; padding: 0 2px; font-size: 13px; font-weight: 700; color: var(--dim, #8a8f98); letter-spacing: .02em; }
 .deck-machine-heading:first-child { margin-top: 0; }
 
-/* The milestones of a book, over its goals (MilestoneBand.jsx): a band of the milestone's colour at the left, the diamond, the title and its day, and the projects tied to it. */
+/* The milestones of a book, over its goals (MilestoneBand.jsx): one line each, a band of the milestone's colour at the left, the diamond, the name, the title as a link and the quiet facts after it. */
 .deck-milestones { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
-.deck-milestone { padding: 6px 12px 6px 8px; background: #2a1a22; border: 1px solid #4a2a3a; border-left: 4px solid var(--deck-level-milestone); border-radius: 8px; }
-.deck-milestone-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-.deck-milestone-mark { color: var(--deck-level-milestone); font-size: 14px; line-height: 1; }
-.deck-milestone-projects { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 4px 0 0 22px; }
-.deck-milestone-project { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; font-size: 12px; background: var(--surface, #202024); border: 1px solid var(--border, #333); border-left: 3px solid var(--deck-level-project); border-radius: 4px; }
+.deck-milestone { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 12px; font-size: 13px; background: #2a1a22; border: 1px solid #4a2a3a; border-left: 4px solid var(--deck-level-milestone); border-radius: 8px; }
+.deck-milestone-mark { color: var(--deck-level-milestone); font-size: 15px; line-height: 1; }
+.deck-milestone .deck-list-title { color: var(--link, #8ab4ff); text-decoration: underline; text-underline-offset: 2px; text-decoration-color: #4a6aa8; }
 .deck-tag-milestone { color: var(--deck-level-milestone); border: 1px solid var(--deck-level-milestone); background: transparent; }
 
 /* The heading over a group of rows of "your turn" and the proposals (SortHeading.jsx). */

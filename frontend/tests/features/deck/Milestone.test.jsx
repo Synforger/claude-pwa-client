@@ -17,7 +17,7 @@ import { resetFolds } from '../../../src/features/deck/foldState.js'
 import { chooseDisplay } from '../../../src/features/deck/displayState.js'
 import { closeSheet, getSnapshot } from '../../../src/features/deck/sheetState.js'
 import { listTree } from '../../../src/features/deck/listTree.js'
-import { milestoneLines, milestoneRows } from '../../../src/features/deck/milestoneData.js'
+import { milestoneLeftText, milestoneLines, milestoneRows, milestoneTagText } from '../../../src/features/deck/milestoneData.js'
 import { resetSeats } from '../../../src/features/deck/seatState.js'
 import { resetSplit } from '../../../src/features/deck/splitState.js'
 import { setSessions } from '../../../src/state/sessions.js'
@@ -85,6 +85,25 @@ describe('the lines and rows of the milestones', () => {
   })
 })
 
+describe('the words of a milestone', () => {
+  const t = (key, values = {}) => ({ 'deck.milestone_left': `${values.days} days left`, 'deck.milestone_late': `${values.days} days late`, 'deck.milestone_left_today': 'Today', 'deck.milestone_to_day': `→ ◆ ${values.day}`, 'deck.milestone_to': `→ ${values.title}` })[key]
+
+  it('say how far off the day is, in days left, today and days late, and nothing for a closed milestone or one with no day', () => {
+    expect(milestoneLeftText({ due: '2026-12-24', state: 'todo' }, t, '2026-12-21')).toBe('3 days left')
+    expect(milestoneLeftText({ due: '2026-12-21', state: 'todo' }, t, '2026-12-21')).toBe('Today')
+    expect(milestoneLeftText({ due: '2026-12-19', state: 'todo' }, t, '2026-12-21')).toBe('2 days late')
+    expect(milestoneLeftText({ due: '2026-12-24', state: 'done' }, t, '2026-12-21')).toBe('')
+    expect(milestoneLeftText({ due: null, state: 'todo' }, t, '2026-12-21')).toBe('')
+    expect(milestoneLeftText({ due: '2026-12-24', state: 'todo' }, t, null)).toBe('')
+  })
+
+  it('give the short tag of a milestone with a day, and its title when it has none', () => {
+    expect(milestoneTagText({ due: '2026-12-24', title: 'Release day' }, t, '2026-12-21')).toBe('→ ◆ 12/24')
+    expect(milestoneTagText({ due: '2027-01-05', title: 'Release day' }, t, '2026-12-21')).toBe('→ ◆ 2027/1/5')
+    expect(milestoneTagText({ due: null, title: 'Release day' }, t, '2026-12-21')).toBe('→ Release day')
+  })
+})
+
 describe('the list', () => {
   it('draws the milestone over the goals with its day, its tier and its projects, and tags each project with the milestone it works toward', async () => {
     render(<ListView />)
@@ -92,15 +111,18 @@ describe('the list', () => {
     const milestones = within(band).getAllByTestId('deck-milestone')
     expect(milestones).toHaveLength(1)
     expect(within(milestones[0]).getByTestId('deck-list-title').textContent).toBe('Release day')
-    expect(within(milestones[0]).getAllByTestId('deck-list-level')[0].textContent).toBe('Milestone')
-    expect(within(milestones[0]).getByTestId('deck-list-due').textContent).toMatch(/12\/24/)
-    expect(within(milestones[0]).getAllByTestId('deck-milestone-project').map((node) => node.textContent)).toEqual(['PJ Core', 'PJ Deploy'])
+    expect(within(milestones[0]).getByTestId('deck-milestone-name').textContent).toBe('Milestone')
+    expect(within(milestones[0]).getByTestId('deck-milestone-due').textContent).toBe('12/24')
+    expect(within(milestones[0]).getByTestId('deck-milestone-left').textContent).toBe('12 days left')
+    expect(within(milestones[0]).getByTestId('deck-milestone-projects').textContent).toBe('PJs toward it: 2')
+    expect(within(milestones[0]).getByTestId('deck-milestone-projects').title).toBe('Projects: Core, Deploy')
     // the band stands before the goals of the book
     expect(band.compareDocumentPosition(screen.getAllByTestId('deck-list-row').find((node) => node.dataset.level === 'goal')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     const tags = (title) => screen.getAllByTestId('deck-list-row').find((node) => node.dataset.level === 'project' && node.querySelector('[data-testid="deck-list-title"]').textContent === title)
       .querySelectorAll('[data-testid="deck-list-milestone-tag"]')
-    expect([...tags('Core')].map((node) => node.textContent)).toEqual(['→ Release day'])
-    expect([...tags('Deploy')].map((node) => node.textContent)).toEqual(['→ Release day'])
+    expect([...tags('Core')].map((node) => node.textContent)).toEqual(['→ ◆ 12/24'])
+    expect([...tags('Deploy')].map((node) => node.textContent)).toEqual(['→ ◆ 12/24'])
+    expect(tags('Core')[0].title).toBe('Works toward the milestone Release day')
   })
 
   it('draws no row of the goals for a milestone, and nothing when the book has none', async () => {
@@ -139,7 +161,7 @@ describe('the gantt', () => {
     render(<GanttView />)
     const rows = await screen.findAllByTestId('deck-gantt-row')
     const project = (title) => rows.find((node) => node.dataset.kind === 'project' && titleOf(node) === title)
-    expect([...project('Core').querySelectorAll('[data-testid="deck-gantt-milestone-tag"]')].map((node) => node.textContent)).toEqual(['→ Release day'])
+    expect([...project('Core').querySelectorAll('[data-testid="deck-gantt-milestone-tag"]')].map((node) => node.textContent)).toEqual(['→ ◆ 12/24'])
     expect(project('Deploy').querySelectorAll('[data-testid="deck-gantt-milestone-tag"]')).toHaveLength(1)
   })
 
@@ -148,7 +170,7 @@ describe('the gantt', () => {
     render(<GanttView />)
     const rows = await screen.findAllByTestId('deck-gantt-row')
     expect(rows.filter((node) => node.dataset.kind === 'milestone').map(titleOf)).toEqual(['Old event', 'Release day'])
-    expect([...rows.find((node) => node.dataset.kind === 'project' && titleOf(node) === 'Deploy').querySelectorAll('[data-testid="deck-gantt-milestone-tag"]')].map((node) => node.textContent)).toEqual(['→ Release day'])
+    expect([...rows.find((node) => node.dataset.kind === 'project' && titleOf(node) === 'Deploy').querySelectorAll('[data-testid="deck-gantt-milestone-tag"]')].map((node) => node.textContent)).toEqual(['→ ◆ 12/24'])
   })
 
   it('goes to the milestone from its title, and writes nothing over the chart about it: what it holds stands in its own row', async () => {

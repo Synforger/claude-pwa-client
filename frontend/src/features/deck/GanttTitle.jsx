@@ -5,6 +5,7 @@
 // With `inline` (a narrow view with no title column) the title stands beside the bar and has no lines of the levels at its left: the fold, the name tag and the colour say the level.
 
 import LevelTag from './LevelTag.jsx'
+import { milestoneTagText } from './milestoneData.js'
 import { pressRow } from './openSheetPress.js'
 
 const STATE_MARKS = { doing: '▶', waiting: '\u23F8\uFE0E', done: '✓', cancelled: '✕', provisional: '仮' }
@@ -20,7 +21,7 @@ function Fold({ node, toggle, t, children }) {
   )
 }
 
-export default function GanttTitle({ row, label, toggle, inline = false, t }) {
+export default function GanttTitle({ row, label, toggle, inline = false, today, t }) {
   const { kind, item, node } = row
   const mark = STATE_MARKS[item.state]
   return (
@@ -42,7 +43,7 @@ export default function GanttTitle({ row, label, toggle, inline = false, t }) {
           {kind !== 'subtask' && !(kind === 'milestone' && inline) && <LevelTag level={kind} />}
           {STATE_KINDS.has(kind) && mark && <span className="deck-gantt-state" title={t(`deck.state_${item.state}`)} data-testid="deck-gantt-state" data-state={item.state}>{mark}</span>}
           <button type="button" className="deck-gantt-title-text" aria-label={t('deck.gantt_pick', { title: item.title })} onClick={() => pressRow(item)} data-testid="deck-gantt-pick">{item.title}</button>
-          {!inline && row.milestones.map((milestone) => <span key={milestone.id} className="deck-tag deck-tag-milestone" title={t('deck.milestone_toward', { title: milestone.title })} data-testid="deck-gantt-milestone-tag">{t('deck.milestone_to', { title: milestone.title })}</span>)}
+          {!inline && row.milestones.map((milestone) => <span key={milestone.id} className="deck-tag deck-tag-milestone" title={t('deck.milestone_toward', { title: milestone.title })} data-testid="deck-gantt-milestone-tag">{milestoneTagText(milestone, t, today)}</span>)}
           {!inline && kind === 'milestone' && row.projects.length > 0 && <span className="deck-gantt-milestone-projects" title={row.projects.map((project) => project.title).join(' / ')} data-testid="deck-gantt-milestone-projects">{row.projects.map((project) => project.title).join(' / ')}</span>}
         </>
       )}
