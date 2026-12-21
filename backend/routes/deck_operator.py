@@ -38,12 +38,13 @@ from backend.deck.service import item_service, label_service, link_service, read
 from backend.deck.service.change_result import ChangeResult
 from backend.deck.store.book_declarations import read_declarations
 from backend.deck.store.deck_database import DeckDatabase
+from backend.deck.store.view_presets import ViewPresets, default_file
 from backend.deck.vocabulary import OPERATOR, State
 from backend._generated.http_endpoints import (
     PatchDeckOperatorItemsBookItemRequest, PostDeckOperatorAnswerRequest, PostDeckOperatorItemsBookItemMessageRequest, PostDeckOperatorPeersMachineDecideRequest, PostDeckOperatorChangesSeenRequest, PostDeckOperatorConfirmRequest,
     PostDeckOperatorItemsBookItemStateRequest, PostDeckOperatorLinksRequest, PostDeckOperatorItemsBookReorderRequest, PostDeckOperatorItemsRequest,
     PostDeckOperatorProposalsBookProposalDecideRequest, PostDeckOperatorProposalsBookProposalEntriesEntryConfirmRequest,
-    PostDeckOperatorProposalsBookProposalWithdrawRequest, PutDeckOperatorViewsPageKeyRequest)
+    PostDeckOperatorProposalsBookProposalWithdrawRequest, PutDeckOperatorViewPresetsRequest, PutDeckOperatorViewsPageKeyRequest)
 
 router = APIRouter()
 Result = TypeVar("Result")
@@ -287,6 +288,26 @@ async def put_view(request: Request, page_key: str, body: PutDeckOperatorViewsPa
     _from_the_operators_screen(request)
     _, database = await asyncio.to_thread(_view_book, page_key)
     return {"ok": True, "view": await _in_thread(view_door.save_page_view, database, page_key, body.model_dump(exclude_unset=True))}
+
+
+def _presets_answer(presets: ViewPresets, kept: dict[str, Any]) -> dict[str, Any]:
+    return {"ok": True, "available": presets.available, **kept}
+
+
+@router.get("/deck/operator/view-presets")
+async def get_view_presets(request: Request) -> dict:
+    """The named views of this machine's screen and the one each screen opens with, as this machine keeps them (a machine with no platform root keeps none)."""
+    _from_the_operators_screen(request)
+    presets = ViewPresets(default_file())
+    return _presets_answer(presets, await asyncio.to_thread(presets.read))
+
+
+@router.put("/deck/operator/view-presets")
+async def put_view_presets(request: Request, body: PutDeckOperatorViewPresetsRequest) -> dict:
+    """The operator keeps the presets and the defaults in place of what was kept before; the screen sends the whole of them."""
+    _from_the_operators_screen(request)
+    presets = ViewPresets(default_file())
+    return _presets_answer(presets, await _in_thread(presets.replace, body.model_dump(exclude_unset=True)))
 
 
 @router.get("/deck/operator/calendar")

@@ -1724,6 +1724,31 @@ class PutDeckOperatorViewsPageKeyResponse(BaseModel):
     view: dict[str, Any]
 
 
+class GetDeckOperatorViewPresetsResponse(BaseModel):
+    """GET /deck/operator/view-presets response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    available: bool  # false on a machine with no platform root, which keeps none
+    presets: list[dict[str, Any]]
+    defaults: dict[str, Any]  # the name of the preset each screen opens with, by screen
+
+
+class PutDeckOperatorViewPresetsRequest(BaseModel):
+    """PUT /deck/operator/view-presets request body"""
+    model_config = ConfigDict(extra="forbid")
+    presets: Optional[list[dict[str, Any]]] = None
+    defaults: Optional[dict[str, Any]] = None  # the name of the preset each screen opens with, by screen
+
+
+class PutDeckOperatorViewPresetsResponse(BaseModel):
+    """PUT /deck/operator/view-presets response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    available: bool
+    presets: list[dict[str, Any]]
+    defaults: dict[str, Any]  # the name of the preset each screen opens with, by screen
+
+
 class GetDeckOperatorCalendarResponse(BaseModel):
     """GET /deck/operator/calendar response"""
     model_config = ConfigDict(extra="forbid")
@@ -2433,6 +2458,8 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "GET", "/deck/operator/labels"): "operator",
     ("main", "GET", "/deck/operator/views/{page_key}"): "operator",
     ("main", "PUT", "/deck/operator/views/{page_key}"): "operator",
+    ("main", "GET", "/deck/operator/view-presets"): "operator",
+    ("main", "PUT", "/deck/operator/view-presets"): "operator",
     ("main", "GET", "/deck/operator/calendar"): "operator",
     ("main", "POST", "/deck/operator/answer"): "operator",
     ("main", "POST", "/deck/operator/tabs/{tab}/open"): "operator",

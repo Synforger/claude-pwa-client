@@ -6039,6 +6039,53 @@ export interface PutDeckOperatorViewsPageKeyResponse {
   }
 }
 
+/** GET /deck/operator/view-presets response */
+export interface GetDeckOperatorViewPresetsResponse {
+  ok: boolean
+  /** false on a machine with no platform root, which keeps none */
+  available: boolean
+  presets: ({
+      /** the name the operator gave the view; it stands once for a screen */
+      name: string
+      /** the screen the view is for (`tasks` for the task seat, `page` for the page of a row) */
+      screen: string
+      /** how the screen shows its rows: the kind (table, kanban, gantt), the filters, the row kind (theme, milestone, project or task), the headings stacked, the order stacked, the columns shown, how done rows show, whether requests, provisional rows and cancelled rows show, whether a project's tasks are cut by label */
+      view: Record<string, unknown>
+    })[]
+  /** the name of the preset each screen opens with, by screen */
+  defaults: Record<string, string>
+}
+
+/** PUT /deck/operator/view-presets request body */
+export interface PutDeckOperatorViewPresetsRequest {
+  presets?: ({
+      /** the name the operator gave the view; it stands once for a screen */
+      name: string
+      /** the screen the view is for (`tasks` for the task seat, `page` for the page of a row) */
+      screen: string
+      /** how the screen shows its rows: the kind (table, kanban, gantt), the filters, the row kind (theme, milestone, project or task), the headings stacked, the order stacked, the columns shown, how done rows show, whether requests, provisional rows and cancelled rows show, whether a project's tasks are cut by label */
+      view: Record<string, unknown>
+    })[]
+  /** the name of the preset each screen opens with, by screen */
+  defaults?: Record<string, string>
+}
+
+/** PUT /deck/operator/view-presets response */
+export interface PutDeckOperatorViewPresetsResponse {
+  ok: boolean
+  available: boolean
+  presets: ({
+      /** the name the operator gave the view; it stands once for a screen */
+      name: string
+      /** the screen the view is for (`tasks` for the task seat, `page` for the page of a row) */
+      screen: string
+      /** how the screen shows its rows: the kind (table, kanban, gantt), the filters, the row kind (theme, milestone, project or task), the headings stacked, the order stacked, the columns shown, how done rows show, whether requests, provisional rows and cancelled rows show, whether a project's tasks are cut by label */
+      view: Record<string, unknown>
+    })[]
+  /** the name of the preset each screen opens with, by screen */
+  defaults: Record<string, string>
+}
+
 /** GET /deck/operator/calendar response */
 export interface GetDeckOperatorCalendarResponse {
   /** id, color, title, start, end, all_day, the book each is of and what the calendar holds of it: location, description, guests, calendar_name, html_link, organizer, meeting_url, attachments (as in GET /deck/calendar) */

@@ -4001,6 +4001,82 @@ endpoints:
     implementation: backend/routes/deck_operator.py
 
   - method: GET
+    path: /deck/operator/view-presets
+    description: "the named views of this machine's screen and the one each screen opens with (kept in a file of the platform's root, not in a book: another machine keeps its own)"
+    response:
+      type: object
+      properties:
+        ok: { type: boolean }
+        available: { type: boolean, description: "false on a machine with no platform root, which keeps none" }
+        presets:
+          type: array
+          items:
+            type: object
+            properties:
+              name:   { type: string, description: "the name the operator gave the view; it stands once for a screen" }
+              screen: { type: string, description: "the screen the view is for (`tasks` for the task seat, `page` for the page of a row)" }
+              view:   { type: object, additionalProperties: true, description: "how the screen shows its rows: the kind (table, kanban, gantt), the filters, the row kind (theme, milestone, project or task), the headings stacked, the order stacked, the columns shown, how done rows show, whether requests, provisional rows and cancelled rows show, whether a project's tasks are cut by label" }
+            required: [name, screen, view]
+        defaults:
+          type: object
+          additionalProperties: { type: string }
+          description: "the name of the preset each screen opens with, by screen"
+      required: [ok, available, presets, defaults]
+    response_kind: json
+    auth: tailnet
+    caller: operator
+    invariants:
+      - "nothing kept yet, or a file that cannot be read, answers no presets and no defaults; reading writes nothing"
+    implementation: backend/routes/deck_operator.py
+
+  - method: PUT
+    path: /deck/operator/view-presets
+    description: "keep the presets and the defaults in place of what was kept before; the screen sends the whole of them"
+    request_body:
+      type: object
+      properties:
+        presets:
+          type: array
+          items:
+            type: object
+            properties:
+              name:   { type: string, description: "the name the operator gave the view; it stands once for a screen" }
+              screen: { type: string, description: "the screen the view is for (`tasks` for the task seat, `page` for the page of a row)" }
+              view:   { type: object, additionalProperties: true, description: "how the screen shows its rows: the kind (table, kanban, gantt), the filters, the row kind (theme, milestone, project or task), the headings stacked, the order stacked, the columns shown, how done rows show, whether requests, provisional rows and cancelled rows show, whether a project's tasks are cut by label" }
+            required: [name, screen, view]
+        defaults:
+          type: object
+          additionalProperties: { type: string }
+          description: "the name of the preset each screen opens with, by screen"
+      additionalProperties: false
+    response:
+      type: object
+      properties:
+        ok: { type: boolean }
+        available: { type: boolean }
+        presets:
+          type: array
+          items:
+            type: object
+            properties:
+              name:   { type: string, description: "the name the operator gave the view; it stands once for a screen" }
+              screen: { type: string, description: "the screen the view is for (`tasks` for the task seat, `page` for the page of a row)" }
+              view:   { type: object, additionalProperties: true, description: "how the screen shows its rows: the kind (table, kanban, gantt), the filters, the row kind (theme, milestone, project or task), the headings stacked, the order stacked, the columns shown, how done rows show, whether requests, provisional rows and cancelled rows show, whether a project's tasks are cut by label" }
+            required: [name, screen, view]
+        defaults:
+          type: object
+          additionalProperties: { type: string }
+          description: "the name of the preset each screen opens with, by screen"
+      required: [ok, available, presets, defaults]
+    response_kind: json
+    auth: tailnet
+    caller: operator
+    invariants:
+      - "a name or a screen that is empty or too long, a name twice for a screen, a view that is not an object or is too large, more presets than the keeping holds, or a default that names no preset of its screen is refused 400 deck_refused (`invalid_view_presets:<field>`); nothing is written"
+      - "a machine with no platform root refuses the write 400 deck_refused (`view_presets_not_kept`)"
+    implementation: backend/routes/deck_operator.py
+
+  - method: GET
     path: /deck/operator/calendar
     description: "the events of the calendars of every book (or the named ones) between two times, merged, each event with its book; a book that cannot be read says why on its own line"
     request_query:
