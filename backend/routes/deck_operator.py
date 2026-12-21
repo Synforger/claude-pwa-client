@@ -39,7 +39,7 @@ from backend.deck.store.book_declarations import read_declarations
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import OPERATOR, State
 from backend._generated.http_endpoints import (
-    PatchDeckOperatorItemsBookItemRequest, PostDeckOperatorAnswerRequest, PostDeckOperatorPeersMachineDecideRequest, PostDeckOperatorChangesSeenRequest, PostDeckOperatorConfirmRequest,
+    PatchDeckOperatorItemsBookItemRequest, PostDeckOperatorAnswerRequest, PostDeckOperatorItemsBookItemMessageRequest, PostDeckOperatorPeersMachineDecideRequest, PostDeckOperatorChangesSeenRequest, PostDeckOperatorConfirmRequest,
     PostDeckOperatorItemsBookItemStateRequest, PostDeckOperatorLinksRequest, PostDeckOperatorItemsBookReorderRequest, PostDeckOperatorItemsRequest,
     PostDeckOperatorProposalsBookProposalDecideRequest, PostDeckOperatorProposalsBookProposalEntriesEntryConfirmRequest,
     PostDeckOperatorProposalsBookProposalWithdrawRequest, PutDeckOperatorViewsPageKeyRequest)
@@ -224,6 +224,15 @@ async def post_open_row_conversation(request: Request, book: str, item: int) -> 
         raise_refused(error)
     deck_wake.changed(declaration.name)
     return result
+
+
+@router.post("/deck/operator/items/{book}/{item}/message")
+async def post_row_message(request: Request, book: str, item: int, body: PostDeckOperatorItemsBookItemMessageRequest) -> dict:
+    """Send what the operator wrote in the open sheet of a row to the tab that holds it, as the operator's words (`row_conversation.send_row_message`). The guard closes this
+    prefix to the tabs, so no tab can send words as the operator's. `deck_message_empty` (400), `deck_row_gone` (404), `deck_no_conversation` (409)."""
+    _from_the_operators_screen(request)
+    declaration, database = await asyncio.to_thread(_written_book, book)
+    return await row_conversation.send_row_message(declaration, database, item, body.text)
 
 
 @router.post("/deck/operator/proposals/{book}/{proposal}/conversation")

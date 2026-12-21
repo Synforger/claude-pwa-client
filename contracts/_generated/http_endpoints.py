@@ -1738,6 +1738,20 @@ class PostDeckOperatorItemsBookItemConversationResponse(BaseModel):
     taken_over: bool  # true when the row is open, its own tab was gone or there was none, and the tab that holds the row took the row over (it is the row's counterpart tab from now on); false for an answered or cancelled row, which is handed to no one
 
 
+class PostDeckOperatorItemsBookItemMessageRequest(BaseModel):
+    """POST /deck/operator/items/{book}/{item}/message request body"""
+    model_config = ConfigDict(extra="forbid")
+    text: str  # what the operator wrote; blank is refused as 400 deck_message_empty
+
+
+class PostDeckOperatorItemsBookItemMessageResponse(BaseModel):
+    """POST /deck/operator/items/{book}/{item}/message response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    tab: str  # the tab the words were sent to
+    kept: bool  # true when the tab was stopped by the account hold and the message waits for it; false when it was delivered
+
+
 class PostDeckOperatorProposalsBookProposalConversationResponse(BaseModel):
     """POST /deck/operator/proposals/{book}/{proposal}/conversation response"""
     model_config = ConfigDict(extra="forbid")
@@ -2388,6 +2402,7 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "POST", "/deck/operator/answer"): "operator",
     ("main", "POST", "/deck/operator/tabs/{tab}/open"): "operator",
     ("main", "POST", "/deck/operator/items/{book}/{item}/conversation"): "operator",
+    ("main", "POST", "/deck/operator/items/{book}/{item}/message"): "operator",
     ("main", "POST", "/deck/operator/proposals/{book}/{proposal}/conversation"): "operator",
     ("main", "POST", "/deck/operator/proposals/{book}/{proposal}/withdraw"): "operator",
     ("main", "POST", "/deck/operator/confirm"): "operator",
