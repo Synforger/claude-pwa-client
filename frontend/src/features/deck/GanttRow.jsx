@@ -12,7 +12,7 @@ import GanttTitle from './GanttTitle.jsx'
 import { inlinePlace } from './ganttInline.js'
 import { rowLabel, tagText } from './ganttLabel.js'
 
-export default function GanttRow({ row, range, inline, zoom = 1, viewPx = 0, today, toggle, picked, onPick, t }) {
+export default function GanttRow({ row, range, inline, zoom = 1, viewPx = 0, today, toggle, t }) {
   const { bar, span, kind } = row
   const label = rowLabel(row, today, t)
   const tag = tagText(row, today, t)
@@ -36,7 +36,7 @@ export default function GanttRow({ row, range, inline, zoom = 1, viewPx = 0, tod
       data-kind={kind}
       data-state={row.item.state}
     >
-      {!inline && <GanttTitle row={row} label={label} toggle={toggle} picked={picked} onPick={onPick} t={t} />}
+      {!inline && <GanttTitle row={row} label={label} toggle={toggle} t={t} />}
       <div className="deck-gantt-track">
         {bar && <GanttBar row={row} label={label} />}
         {inline ? (
@@ -50,7 +50,7 @@ export default function GanttRow({ row, range, inline, zoom = 1, viewPx = 0, tod
             {place.side !== 'before' && <i className="deck-gantt-inline-lead" aria-hidden="true" />}
             <span className="deck-gantt-inline-label">
               {place.side === 'before' && tagNode}
-              <GanttTitle row={row} label={label} toggle={toggle} picked={picked} onPick={onPick} inline t={t} />
+              <GanttTitle row={row} label={label} toggle={toggle} inline t={t} />
               {place.side !== 'before' && tagNode}
             </span>
             {place.side === 'before' && <i className="deck-gantt-inline-tail" aria-hidden="true" />}

@@ -24,6 +24,7 @@ from backend.deck.doors.caller import OPERATOR_WRITER
 from backend.deck.doors.book_picture import book_picture
 from backend.deck.doors.open_books import database_of
 from backend.deck.doors.outlook import read_outlook
+from backend.deck.doors.timeline_view import read_timeline
 from backend.deck.doors.refusal import raise_refused
 from backend.deck.doors import work_door
 from backend.deck.rules.due_follows import with_operator_follow
@@ -184,6 +185,14 @@ async def get_questions(request: Request, book: str, item: int) -> dict:
     if await _in_thread(read_service.get_item, database, item) is None:
         raise_error(404, "deck_not_found", "その行はありません", item=item)
     return {"ok": True, "questions": [question_history.question_json(question) for question in await _in_thread(question_history.read_history, database, item)]}
+
+
+@router.get("/deck/operator/items/{book}/{item}/timeline")
+async def get_timeline(request: Request, book: str, item: int) -> list[dict[str, Any]]:
+    """The timeline of the page of a row, newest first: what was done, decided and answered in the row and under it (under a milestone: in the projects tied to it and under them)."""
+    _from_the_operators_screen(request)
+    _declaration, database = await asyncio.to_thread(_written_book, book)
+    return await _in_thread(read_timeline, database, item)
 
 
 @router.post("/deck/operator/tabs/{tab}/open")

@@ -1320,6 +1320,23 @@ export interface GetDeckItemsResponse {
       rank?: number | null
       /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
       done_at?: string | null
+      /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+      derived_state?: "todo" | "doing" | "done_ready" | null
+      /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+      progress?: {
+        done?: number
+        total?: number
+        doing?: number
+        waiting?: number
+        todo?: number
+        estimate_pct?: number | null
+        actual_pct?: number | null
+      } | null
+      /** only a project and a milestone: how it is going, judged and never set by hand; `level` is `late` when an open row (itself included) is past its due day or deadline, `at_risk` when its end day is 3 days away or less while rows under it are open, when a waiting row's next-check day has passed, or when what is left of the estimate in hours does not fit in the days to its end day (8 hours a day), else `on_track`; `why` is a sentence for each reason, empty for `on_track`; null for any other level; only on the rows of a book read */
+      situation?: {
+        level?: "on_track" | "at_risk" | "late"
+        why?: string[]
+      } | null
       /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
       machine?: string
       /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -1432,6 +1449,23 @@ export interface GetDeckItemsBookItemResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
+    /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+    derived_state?: "todo" | "doing" | "done_ready" | null
+    /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+    progress?: {
+      done?: number
+      total?: number
+      doing?: number
+      waiting?: number
+      todo?: number
+      estimate_pct?: number | null
+      actual_pct?: number | null
+    } | null
+    /** only a project and a milestone: how it is going, judged and never set by hand; `level` is `late` when an open row (itself included) is past its due day or deadline, `at_risk` when its end day is 3 days away or less while rows under it are open, when a waiting row's next-check day has passed, or when what is left of the estimate in hours does not fit in the days to its end day (8 hours a day), else `on_track`; `why` is a sentence for each reason, empty for `on_track`; null for any other level; only on the rows of a book read */
+    situation?: {
+      level?: "on_track" | "at_risk" | "late"
+      why?: string[]
+    } | null
     /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -1616,6 +1650,23 @@ export interface GetDeckMineResponse {
       rank?: number | null
       /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
       done_at?: string | null
+      /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+      derived_state?: "todo" | "doing" | "done_ready" | null
+      /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+      progress?: {
+        done?: number
+        total?: number
+        doing?: number
+        waiting?: number
+        todo?: number
+        estimate_pct?: number | null
+        actual_pct?: number | null
+      } | null
+      /** only a project and a milestone: how it is going, judged and never set by hand; `level` is `late` when an open row (itself included) is past its due day or deadline, `at_risk` when its end day is 3 days away or less while rows under it are open, when a waiting row's next-check day has passed, or when what is left of the estimate in hours does not fit in the days to its end day (8 hours a day), else `on_track`; `why` is a sentence for each reason, empty for `on_track`; null for any other level; only on the rows of a book read */
+      situation?: {
+        level?: "on_track" | "at_risk" | "late"
+        why?: string[]
+      } | null
       /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
       machine?: string
       /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -1762,6 +1813,23 @@ export interface GetDeckOrderResponse {
       rank?: number | null
       /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
       done_at?: string | null
+      /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+      derived_state?: "todo" | "doing" | "done_ready" | null
+      /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+      progress?: {
+        done?: number
+        total?: number
+        doing?: number
+        waiting?: number
+        todo?: number
+        estimate_pct?: number | null
+        actual_pct?: number | null
+      } | null
+      /** only a project and a milestone: how it is going, judged and never set by hand; `level` is `late` when an open row (itself included) is past its due day or deadline, `at_risk` when its end day is 3 days away or less while rows under it are open, when a waiting row's next-check day has passed, or when what is left of the estimate in hours does not fit in the days to its end day (8 hours a day), else `on_track`; `why` is a sentence for each reason, empty for `on_track`; null for any other level; only on the rows of a book read */
+      situation?: {
+        level?: "on_track" | "at_risk" | "late"
+        why?: string[]
+      } | null
       /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
       machine?: string
       /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -1878,6 +1946,23 @@ export interface GetDeckReviewResponse {
         rank?: number | null
         /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
         done_at?: string | null
+        /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+        derived_state?: "todo" | "doing" | "done_ready" | null
+        /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+        progress?: {
+          done?: number
+          total?: number
+          doing?: number
+          waiting?: number
+          todo?: number
+          estimate_pct?: number | null
+          actual_pct?: number | null
+        } | null
+        /** only a project and a milestone: how it is going, judged and never set by hand; `level` is `late` when an open row (itself included) is past its due day or deadline, `at_risk` when its end day is 3 days away or less while rows under it are open, when a waiting row's next-check day has passed, or when what is left of the estimate in hours does not fit in the days to its end day (8 hours a day), else `on_track`; `why` is a sentence for each reason, empty for `on_track`; null for any other level; only on the rows of a book read */
+        situation?: {
+          level?: "on_track" | "at_risk" | "late"
+          why?: string[]
+        } | null
         /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
         machine?: string
         /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -2024,6 +2109,23 @@ export interface PostDeckItemsResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
+    /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+    derived_state?: "todo" | "doing" | "done_ready" | null
+    /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+    progress?: {
+      done?: number
+      total?: number
+      doing?: number
+      waiting?: number
+      todo?: number
+      estimate_pct?: number | null
+      actual_pct?: number | null
+    } | null
+    /** only a project and a milestone: how it is going, judged and never set by hand; `level` is `late` when an open row (itself included) is past its due day or deadline, `at_risk` when its end day is 3 days away or less while rows under it are open, when a waiting row's next-check day has passed, or when what is left of the estimate in hours does not fit in the days to its end day (8 hours a day), else `on_track`; `why` is a sentence for each reason, empty for `on_track`; null for any other level; only on the rows of a book read */
+    situation?: {
+      level?: "on_track" | "at_risk" | "late"
+      why?: string[]
+    } | null
     /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -2149,6 +2251,23 @@ export interface PatchDeckItemsBookItemResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
+    /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+    derived_state?: "todo" | "doing" | "done_ready" | null
+    /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+    progress?: {
+      done?: number
+      total?: number
+      doing?: number
+      waiting?: number
+      todo?: number
+      estimate_pct?: number | null
+      actual_pct?: number | null
+    } | null
+    /** only a project and a milestone: how it is going, judged and never set by hand; `level` is `late` when an open row (itself included) is past its due day or deadline, `at_risk` when its end day is 3 days away or less while rows under it are open, when a waiting row's next-check day has passed, or when what is left of the estimate in hours does not fit in the days to its end day (8 hours a day), else `on_track`; `why` is a sentence for each reason, empty for `on_track`; null for any other level; only on the rows of a book read */
+    situation?: {
+      level?: "on_track" | "at_risk" | "late"
+      why?: string[]
+    } | null
     /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -2278,6 +2397,23 @@ export interface PostDeckItemsBookItemStateResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
+    /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+    derived_state?: "todo" | "doing" | "done_ready" | null
+    /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+    progress?: {
+      done?: number
+      total?: number
+      doing?: number
+      waiting?: number
+      todo?: number
+      estimate_pct?: number | null
+      actual_pct?: number | null
+    } | null
+    /** only a project and a milestone: how it is going, judged and never set by hand; `level` is `late` when an open row (itself included) is past its due day or deadline, `at_risk` when its end day is 3 days away or less while rows under it are open, when a waiting row's next-check day has passed, or when what is left of the estimate in hours does not fit in the days to its end day (8 hours a day), else `on_track`; `why` is a sentence for each reason, empty for `on_track`; null for any other level; only on the rows of a book read */
+    situation?: {
+      level?: "on_track" | "at_risk" | "late"
+      why?: string[]
+    } | null
     /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -2402,6 +2538,23 @@ export interface PostDeckItemsBookItemStartResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
+    /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+    derived_state?: "todo" | "doing" | "done_ready" | null
+    /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+    progress?: {
+      done?: number
+      total?: number
+      doing?: number
+      waiting?: number
+      todo?: number
+      estimate_pct?: number | null
+      actual_pct?: number | null
+    } | null
+    /** only a project and a milestone: how it is going, judged and never set by hand; `level` is `late` when an open row (itself included) is past its due day or deadline, `at_risk` when its end day is 3 days away or less while rows under it are open, when a waiting row's next-check day has passed, or when what is left of the estimate in hours does not fit in the days to its end day (8 hours a day), else `on_track`; `why` is a sentence for each reason, empty for `on_track`; null for any other level; only on the rows of a book read */
+    situation?: {
+      level?: "on_track" | "at_risk" | "late"
+      why?: string[]
+    } | null
     /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -2523,6 +2676,23 @@ export interface PostDeckItemsBookItemActualResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
+    /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+    derived_state?: "todo" | "doing" | "done_ready" | null
+    /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+    progress?: {
+      done?: number
+      total?: number
+      doing?: number
+      waiting?: number
+      todo?: number
+      estimate_pct?: number | null
+      actual_pct?: number | null
+    } | null
+    /** only a project and a milestone: how it is going, judged and never set by hand; `level` is `late` when an open row (itself included) is past its due day or deadline, `at_risk` when its end day is 3 days away or less while rows under it are open, when a waiting row's next-check day has passed, or when what is left of the estimate in hours does not fit in the days to its end day (8 hours a day), else `on_track`; `why` is a sentence for each reason, empty for `on_track`; null for any other level; only on the rows of a book read */
+    situation?: {
+      level?: "on_track" | "at_risk" | "late"
+      why?: string[]
+    } | null
     /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -2648,6 +2818,23 @@ export interface PostDeckItemsBookItemWorkResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
+    /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+    derived_state?: "todo" | "doing" | "done_ready" | null
+    /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+    progress?: {
+      done?: number
+      total?: number
+      doing?: number
+      waiting?: number
+      todo?: number
+      estimate_pct?: number | null
+      actual_pct?: number | null
+    } | null
+    /** only a project and a milestone: how it is going, judged and never set by hand; `level` is `late` when an open row (itself included) is past its due day or deadline, `at_risk` when its end day is 3 days away or less while rows under it are open, when a waiting row's next-check day has passed, or when what is left of the estimate in hours does not fit in the days to its end day (8 hours a day), else `on_track`; `why` is a sentence for each reason, empty for `on_track`; null for any other level; only on the rows of a book read */
+    situation?: {
+      level?: "on_track" | "at_risk" | "late"
+      why?: string[]
+    } | null
     /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -2776,6 +2963,23 @@ export interface PostDeckItemsBookItemLogResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
+    /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+    derived_state?: "todo" | "doing" | "done_ready" | null
+    /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+    progress?: {
+      done?: number
+      total?: number
+      doing?: number
+      waiting?: number
+      todo?: number
+      estimate_pct?: number | null
+      actual_pct?: number | null
+    } | null
+    /** only a project and a milestone: how it is going, judged and never set by hand; `level` is `late` when an open row (itself included) is past its due day or deadline, `at_risk` when its end day is 3 days away or less while rows under it are open, when a waiting row's next-check day has passed, or when what is left of the estimate in hours does not fit in the days to its end day (8 hours a day), else `on_track`; `why` is a sentence for each reason, empty for `on_track`; null for any other level; only on the rows of a book read */
+    situation?: {
+      level?: "on_track" | "at_risk" | "late"
+      why?: string[]
+    } | null
     /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -2912,6 +3116,23 @@ export interface PostDeckItemsBookItemAskResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
+    /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+    derived_state?: "todo" | "doing" | "done_ready" | null
+    /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+    progress?: {
+      done?: number
+      total?: number
+      doing?: number
+      waiting?: number
+      todo?: number
+      estimate_pct?: number | null
+      actual_pct?: number | null
+    } | null
+    /** only a project and a milestone: how it is going, judged and never set by hand; `level` is `late` when an open row (itself included) is past its due day or deadline, `at_risk` when its end day is 3 days away or less while rows under it are open, when a waiting row's next-check day has passed, or when what is left of the estimate in hours does not fit in the days to its end day (8 hours a day), else `on_track`; `why` is a sentence for each reason, empty for `on_track`; null for any other level; only on the rows of a book read */
+    situation?: {
+      level?: "on_track" | "at_risk" | "late"
+      why?: string[]
+    } | null
     /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -3043,6 +3264,23 @@ export interface PostDeckItemsBookItemAnswerResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
+    /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+    derived_state?: "todo" | "doing" | "done_ready" | null
+    /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+    progress?: {
+      done?: number
+      total?: number
+      doing?: number
+      waiting?: number
+      todo?: number
+      estimate_pct?: number | null
+      actual_pct?: number | null
+    } | null
+    /** only a project and a milestone: how it is going, judged and never set by hand; `level` is `late` when an open row (itself included) is past its due day or deadline, `at_risk` when its end day is 3 days away or less while rows under it are open, when a waiting row's next-check day has passed, or when what is left of the estimate in hours does not fit in the days to its end day (8 hours a day), else `on_track`; `why` is a sentence for each reason, empty for `on_track`; null for any other level; only on the rows of a book read */
+    situation?: {
+      level?: "on_track" | "at_risk" | "late"
+      why?: string[]
+    } | null
     /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -3169,6 +3407,23 @@ export interface PostDeckItemsBookReorderResponse {
       rank?: number | null
       /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
       done_at?: string | null
+      /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+      derived_state?: "todo" | "doing" | "done_ready" | null
+      /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+      progress?: {
+        done?: number
+        total?: number
+        doing?: number
+        waiting?: number
+        todo?: number
+        estimate_pct?: number | null
+        actual_pct?: number | null
+      } | null
+      /** only a project and a milestone: how it is going, judged and never set by hand; `level` is `late` when an open row (itself included) is past its due day or deadline, `at_risk` when its end day is 3 days away or less while rows under it are open, when a waiting row's next-check day has passed, or when what is left of the estimate in hours does not fit in the days to its end day (8 hours a day), else `on_track`; `why` is a sentence for each reason, empty for `on_track`; null for any other level; only on the rows of a book read */
+      situation?: {
+        level?: "on_track" | "at_risk" | "late"
+        why?: string[]
+      } | null
       /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
       machine?: string
       /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -3305,6 +3560,23 @@ export interface PostDeckProposalsBookRowsResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
+    /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+    derived_state?: "todo" | "doing" | "done_ready" | null
+    /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+    progress?: {
+      done?: number
+      total?: number
+      doing?: number
+      waiting?: number
+      todo?: number
+      estimate_pct?: number | null
+      actual_pct?: number | null
+    } | null
+    /** only a project and a milestone: how it is going, judged and never set by hand; `level` is `late` when an open row (itself included) is past its due day or deadline, `at_risk` when its end day is 3 days away or less while rows under it are open, when a waiting row's next-check day has passed, or when what is left of the estimate in hours does not fit in the days to its end day (8 hours a day), else `on_track`; `why` is a sentence for each reason, empty for `on_track`; null for any other level; only on the rows of a book read */
+    situation?: {
+      level?: "on_track" | "at_risk" | "late"
+      why?: string[]
+    } | null
     /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -3696,6 +3968,23 @@ export interface GetAgentMessagesDeckYourTurnResponse {
         rank?: number | null
         /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
         done_at?: string | null
+        /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+        derived_state?: "todo" | "doing" | "done_ready" | null
+        /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+        progress?: {
+          done?: number
+          total?: number
+          doing?: number
+          waiting?: number
+          todo?: number
+          estimate_pct?: number | null
+          actual_pct?: number | null
+        } | null
+        /** only a project and a milestone: how it is going, judged and never set by hand; `level` is `late` when an open row (itself included) is past its due day or deadline, `at_risk` when its end day is 3 days away or less while rows under it are open, when a waiting row's next-check day has passed, or when what is left of the estimate in hours does not fit in the days to its end day (8 hours a day), else `on_track`; `why` is a sentence for each reason, empty for `on_track`; null for any other level; only on the rows of a book read */
+        situation?: {
+          level?: "on_track" | "at_risk" | "late"
+          why?: string[]
+        } | null
         /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
         machine?: string
         /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -3816,6 +4105,23 @@ export interface GetAgentMessagesDeckYourTurnResponse {
         rank?: number | null
         /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
         done_at?: string | null
+        /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+        derived_state?: "todo" | "doing" | "done_ready" | null
+        /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+        progress?: {
+          done?: number
+          total?: number
+          doing?: number
+          waiting?: number
+          todo?: number
+          estimate_pct?: number | null
+          actual_pct?: number | null
+        } | null
+        /** only a project and a milestone: how it is going, judged and never set by hand; `level` is `late` when an open row (itself included) is past its due day or deadline, `at_risk` when its end day is 3 days away or less while rows under it are open, when a waiting row's next-check day has passed, or when what is left of the estimate in hours does not fit in the days to its end day (8 hours a day), else `on_track`; `why` is a sentence for each reason, empty for `on_track`; null for any other level; only on the rows of a book read */
+        situation?: {
+          level?: "on_track" | "at_risk" | "late"
+          why?: string[]
+        } | null
         /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
         machine?: string
         /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -3944,6 +4250,23 @@ export interface GetAgentMessagesDeckItemsResponse {
           rank?: number | null
           /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
           done_at?: string | null
+          /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+          derived_state?: "todo" | "doing" | "done_ready" | null
+          /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+          progress?: {
+            done?: number
+            total?: number
+            doing?: number
+            waiting?: number
+            todo?: number
+            estimate_pct?: number | null
+            actual_pct?: number | null
+          } | null
+          /** only a project and a milestone: how it is going, judged and never set by hand; `level` is `late` when an open row (itself included) is past its due day or deadline, `at_risk` when its end day is 3 days away or less while rows under it are open, when a waiting row's next-check day has passed, or when what is left of the estimate in hours does not fit in the days to its end day (8 hours a day), else `on_track`; `why` is a sentence for each reason, empty for `on_track`; null for any other level; only on the rows of a book read */
+          situation?: {
+            level?: "on_track" | "at_risk" | "late"
+            why?: string[]
+          } | null
           /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
           machine?: string
           /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -4134,6 +4457,23 @@ export interface GetDeckOperatorYourTurnResponse {
         rank?: number | null
         /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
         done_at?: string | null
+        /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+        derived_state?: "todo" | "doing" | "done_ready" | null
+        /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+        progress?: {
+          done?: number
+          total?: number
+          doing?: number
+          waiting?: number
+          todo?: number
+          estimate_pct?: number | null
+          actual_pct?: number | null
+        } | null
+        /** only a project and a milestone: how it is going, judged and never set by hand; `level` is `late` when an open row (itself included) is past its due day or deadline, `at_risk` when its end day is 3 days away or less while rows under it are open, when a waiting row's next-check day has passed, or when what is left of the estimate in hours does not fit in the days to its end day (8 hours a day), else `on_track`; `why` is a sentence for each reason, empty for `on_track`; null for any other level; only on the rows of a book read */
+        situation?: {
+          level?: "on_track" | "at_risk" | "late"
+          why?: string[]
+        } | null
         /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
         machine?: string
         /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -4275,6 +4615,23 @@ export interface GetDeckOperatorYourTurnResponse {
         rank?: number | null
         /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
         done_at?: string | null
+        /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+        derived_state?: "todo" | "doing" | "done_ready" | null
+        /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+        progress?: {
+          done?: number
+          total?: number
+          doing?: number
+          waiting?: number
+          todo?: number
+          estimate_pct?: number | null
+          actual_pct?: number | null
+        } | null
+        /** only a project and a milestone: how it is going, judged and never set by hand; `level` is `late` when an open row (itself included) is past its due day or deadline, `at_risk` when its end day is 3 days away or less while rows under it are open, when a waiting row's next-check day has passed, or when what is left of the estimate in hours does not fit in the days to its end day (8 hours a day), else `on_track`; `why` is a sentence for each reason, empty for `on_track`; null for any other level; only on the rows of a book read */
+        situation?: {
+          level?: "on_track" | "at_risk" | "late"
+          why?: string[]
+        } | null
         /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
         machine?: string
         /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -4407,6 +4764,23 @@ export interface GetDeckOperatorYourTurnResponse {
         rank?: number | null
         /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
         done_at?: string | null
+        /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+        derived_state?: "todo" | "doing" | "done_ready" | null
+        /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+        progress?: {
+          done?: number
+          total?: number
+          doing?: number
+          waiting?: number
+          todo?: number
+          estimate_pct?: number | null
+          actual_pct?: number | null
+        } | null
+        /** only a project and a milestone: how it is going, judged and never set by hand; `level` is `late` when an open row (itself included) is past its due day or deadline, `at_risk` when its end day is 3 days away or less while rows under it are open, when a waiting row's next-check day has passed, or when what is left of the estimate in hours does not fit in the days to its end day (8 hours a day), else `on_track`; `why` is a sentence for each reason, empty for `on_track`; null for any other level; only on the rows of a book read */
+        situation?: {
+          level?: "on_track" | "at_risk" | "late"
+          why?: string[]
+        } | null
         /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
         machine?: string
         /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -4555,6 +4929,23 @@ export interface GetDeckOperatorYourTurnResponse {
             rank?: number | null
             /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
             done_at?: string | null
+            /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+            derived_state?: "todo" | "doing" | "done_ready" | null
+            /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+            progress?: {
+              done?: number
+              total?: number
+              doing?: number
+              waiting?: number
+              todo?: number
+              estimate_pct?: number | null
+              actual_pct?: number | null
+            } | null
+            /** only a project and a milestone: how it is going, judged and never set by hand; `level` is `late` when an open row (itself included) is past its due day or deadline, `at_risk` when its end day is 3 days away or less while rows under it are open, when a waiting row's next-check day has passed, or when what is left of the estimate in hours does not fit in the days to its end day (8 hours a day), else `on_track`; `why` is a sentence for each reason, empty for `on_track`; null for any other level; only on the rows of a book read */
+            situation?: {
+              level?: "on_track" | "at_risk" | "late"
+              why?: string[]
+            } | null
             /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
             machine?: string
             /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -4735,6 +5126,23 @@ export interface GetDeckOperatorChangesResponse {
         rank?: number | null
         /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
         done_at?: string | null
+        /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+        derived_state?: "todo" | "doing" | "done_ready" | null
+        /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+        progress?: {
+          done?: number
+          total?: number
+          doing?: number
+          waiting?: number
+          todo?: number
+          estimate_pct?: number | null
+          actual_pct?: number | null
+        } | null
+        /** only a project and a milestone: how it is going, judged and never set by hand; `level` is `late` when an open row (itself included) is past its due day or deadline, `at_risk` when its end day is 3 days away or less while rows under it are open, when a waiting row's next-check day has passed, or when what is left of the estimate in hours does not fit in the days to its end day (8 hours a day), else `on_track`; `why` is a sentence for each reason, empty for `on_track`; null for any other level; only on the rows of a book read */
+        situation?: {
+          level?: "on_track" | "at_risk" | "late"
+          why?: string[]
+        } | null
         /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
         machine?: string
         /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -4876,6 +5284,23 @@ export interface GetDeckOperatorItemsResponse {
           rank?: number | null
           /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
           done_at?: string | null
+          /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+          derived_state?: "todo" | "doing" | "done_ready" | null
+          /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+          progress?: {
+            done?: number
+            total?: number
+            doing?: number
+            waiting?: number
+            todo?: number
+            estimate_pct?: number | null
+            actual_pct?: number | null
+          } | null
+          /** only a project and a milestone: how it is going, judged and never set by hand; `level` is `late` when an open row (itself included) is past its due day or deadline, `at_risk` when its end day is 3 days away or less while rows under it are open, when a waiting row's next-check day has passed, or when what is left of the estimate in hours does not fit in the days to its end day (8 hours a day), else `on_track`; `why` is a sentence for each reason, empty for `on_track`; null for any other level; only on the rows of a book read */
+          situation?: {
+            level?: "on_track" | "at_risk" | "late"
+            why?: string[]
+          } | null
           /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
           machine?: string
           /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -5006,6 +5431,23 @@ export interface GetDeckOperatorItemsResponse {
               rank?: number | null
               /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
               done_at?: string | null
+              /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+              derived_state?: "todo" | "doing" | "done_ready" | null
+              /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+              progress?: {
+                done?: number
+                total?: number
+                doing?: number
+                waiting?: number
+                todo?: number
+                estimate_pct?: number | null
+                actual_pct?: number | null
+              } | null
+              /** only a project and a milestone: how it is going, judged and never set by hand; `level` is `late` when an open row (itself included) is past its due day or deadline, `at_risk` when its end day is 3 days away or less while rows under it are open, when a waiting row's next-check day has passed, or when what is left of the estimate in hours does not fit in the days to its end day (8 hours a day), else `on_track`; `why` is a sentence for each reason, empty for `on_track`; null for any other level; only on the rows of a book read */
+              situation?: {
+                level?: "on_track" | "at_risk" | "late"
+                why?: string[]
+              } | null
               /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
               machine: string
               /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -5110,6 +5552,23 @@ export interface GetDeckOperatorItemsBookItemQuestionsResponse {
       answered_at?: string | null
     })[]
 }
+
+/** GET /deck/operator/items/{book}/{item}/timeline response[i] */
+export interface GetDeckOperatorItemsBookItemTimelineResponseItem {
+  /** an ISO 8601 time with the offset `+09:00` */
+  at: string
+  /** `done`: the row was closed (`line` is the first paragraph of its proof of done, up to the first blank line), `decided`: a decision written in the work done on the row, `answered`: the operator answered a question of the row (`line` is the answer) */
+  kind: "done" | "decided" | "answered"
+  /** the row the entry is of */
+  item_id: number
+  /** the title of that row */
+  title: string
+  line: string
+  /** for `done`: the lines of the proof after its first blank line, each a reference to what was made (a pull request, a commit, a path, a command); empty for the other kinds */
+  refs: string[]
+}
+
+export type GetDeckOperatorItemsBookItemTimelineResponse = GetDeckOperatorItemsBookItemTimelineResponseItem[]
 
 /** GET /deck/operator/outlook response */
 export interface GetDeckOperatorOutlookResponse {
@@ -5267,6 +5726,23 @@ export interface PostDeckOperatorAnswerResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
+    /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+    derived_state?: "todo" | "doing" | "done_ready" | null
+    /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+    progress?: {
+      done?: number
+      total?: number
+      doing?: number
+      waiting?: number
+      todo?: number
+      estimate_pct?: number | null
+      actual_pct?: number | null
+    } | null
+    /** only a project and a milestone: how it is going, judged and never set by hand; `level` is `late` when an open row (itself included) is past its due day or deadline, `at_risk` when its end day is 3 days away or less while rows under it are open, when a waiting row's next-check day has passed, or when what is left of the estimate in hours does not fit in the days to its end day (8 hours a day), else `on_track`; `why` is a sentence for each reason, empty for `on_track`; null for any other level; only on the rows of a book read */
+    situation?: {
+      level?: "on_track" | "at_risk" | "late"
+      why?: string[]
+    } | null
     /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -5437,6 +5913,23 @@ export interface PostDeckOperatorConfirmResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
+    /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+    derived_state?: "todo" | "doing" | "done_ready" | null
+    /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+    progress?: {
+      done?: number
+      total?: number
+      doing?: number
+      waiting?: number
+      todo?: number
+      estimate_pct?: number | null
+      actual_pct?: number | null
+    } | null
+    /** only a project and a milestone: how it is going, judged and never set by hand; `level` is `late` when an open row (itself included) is past its due day or deadline, `at_risk` when its end day is 3 days away or less while rows under it are open, when a waiting row's next-check day has passed, or when what is left of the estimate in hours does not fit in the days to its end day (8 hours a day), else `on_track`; `why` is a sentence for each reason, empty for `on_track`; null for any other level; only on the rows of a book read */
+    situation?: {
+      level?: "on_track" | "at_risk" | "late"
+      why?: string[]
+    } | null
     /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -5614,6 +6107,23 @@ export interface PostDeckOperatorItemsResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
+    /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+    derived_state?: "todo" | "doing" | "done_ready" | null
+    /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+    progress?: {
+      done?: number
+      total?: number
+      doing?: number
+      waiting?: number
+      todo?: number
+      estimate_pct?: number | null
+      actual_pct?: number | null
+    } | null
+    /** only a project and a milestone: how it is going, judged and never set by hand; `level` is `late` when an open row (itself included) is past its due day or deadline, `at_risk` when its end day is 3 days away or less while rows under it are open, when a waiting row's next-check day has passed, or when what is left of the estimate in hours does not fit in the days to its end day (8 hours a day), else `on_track`; `why` is a sentence for each reason, empty for `on_track`; null for any other level; only on the rows of a book read */
+    situation?: {
+      level?: "on_track" | "at_risk" | "late"
+      why?: string[]
+    } | null
     /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -5732,6 +6242,23 @@ export interface PatchDeckOperatorItemsBookItemResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
+    /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+    derived_state?: "todo" | "doing" | "done_ready" | null
+    /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+    progress?: {
+      done?: number
+      total?: number
+      doing?: number
+      waiting?: number
+      todo?: number
+      estimate_pct?: number | null
+      actual_pct?: number | null
+    } | null
+    /** only a project and a milestone: how it is going, judged and never set by hand; `level` is `late` when an open row (itself included) is past its due day or deadline, `at_risk` when its end day is 3 days away or less while rows under it are open, when a waiting row's next-check day has passed, or when what is left of the estimate in hours does not fit in the days to its end day (8 hours a day), else `on_track`; `why` is a sentence for each reason, empty for `on_track`; null for any other level; only on the rows of a book read */
+    situation?: {
+      level?: "on_track" | "at_risk" | "late"
+      why?: string[]
+    } | null
     /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -5854,6 +6381,23 @@ export interface PostDeckOperatorItemsBookItemStateResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
+    /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+    derived_state?: "todo" | "doing" | "done_ready" | null
+    /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+    progress?: {
+      done?: number
+      total?: number
+      doing?: number
+      waiting?: number
+      todo?: number
+      estimate_pct?: number | null
+      actual_pct?: number | null
+    } | null
+    /** only a project and a milestone: how it is going, judged and never set by hand; `level` is `late` when an open row (itself included) is past its due day or deadline, `at_risk` when its end day is 3 days away or less while rows under it are open, when a waiting row's next-check day has passed, or when what is left of the estimate in hours does not fit in the days to its end day (8 hours a day), else `on_track`; `why` is a sentence for each reason, empty for `on_track`; null for any other level; only on the rows of a book read */
+    situation?: {
+      level?: "on_track" | "at_risk" | "late"
+      why?: string[]
+    } | null
     /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -6003,6 +6547,23 @@ export interface PostDeckOperatorItemsBookReorderResponse {
       rank?: number | null
       /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
       done_at?: string | null
+      /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+      derived_state?: "todo" | "doing" | "done_ready" | null
+      /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+      progress?: {
+        done?: number
+        total?: number
+        doing?: number
+        waiting?: number
+        todo?: number
+        estimate_pct?: number | null
+        actual_pct?: number | null
+      } | null
+      /** only a project and a milestone: how it is going, judged and never set by hand; `level` is `late` when an open row (itself included) is past its due day or deadline, `at_risk` when its end day is 3 days away or less while rows under it are open, when a waiting row's next-check day has passed, or when what is left of the estimate in hours does not fit in the days to its end day (8 hours a day), else `on_track`; `why` is a sentence for each reason, empty for `on_track`; null for any other level; only on the rows of a book read */
+      situation?: {
+        level?: "on_track" | "at_risk" | "late"
+        why?: string[]
+      } | null
       /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
       machine?: string
       /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */

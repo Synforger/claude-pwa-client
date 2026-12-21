@@ -1,8 +1,8 @@
 // The kanban: a board of the tasks (and the subtasks too when the bar's check asks for them). The columns are states (not started, in progress, waiting, done in the last seven days), the bands across
 // are the projects under their goals (a goal's band shuts the projects under it), and a task is a card in the cell of its project and its state.
 // The bar of the task seat (the split of machine, company or personal and tier, the order, done and cancelled rows) cuts the cards. The folds of the bands are the list's and the
-// gantt's (foldState.js): a band shut here is shut there. A card given to the operator is dragged to
-// another column of its own band to move the task; the backend decides, and a refusal opens the window that asks for what is missing.
+// gantt's (foldState.js): a band shut here is shut there. The board only looks: a press on a card goes to the row's page and a press on a band's title to its page (openSheetPress.js);
+// a card is not moved from here, the state of a row is changed with `tabs deck` or in the sheet.
 
 import { useMemo, useRef } from 'react'
 import { useT } from '../../i18n/t.js'
@@ -10,10 +10,8 @@ import { isOpen } from './boardData.js'
 import { useFolds } from './foldState.js'
 import KanbanBand from './KanbanBand.jsx'
 import { kanbanBoard } from './kanbanData.js'
-import KanbanElsewhereDialog from './KanbanElsewhereDialog.jsx'
 import KanbanHeads from './KanbanHeads.jsx'
 import KanbanLane from './KanbanLane.jsx'
-import KanbanMoveDialog from './KanbanMoveDialog.jsx'
 import { ListContext } from './ListContext.js'
 import { bookFacts } from './listStats.js'
 import { taskEntries } from './taskEntries.js'
@@ -21,8 +19,6 @@ import MachineHeading, { useMachineHeadings } from './MachineHeading.jsx'
 import { flatBooks, machineNames } from './splitScope.js'
 import { hasSeveralAgents } from './tierId.js'
 import { useBoard } from './useBoard.js'
-import { useCardMove } from './useCardMove.js'
-import { useKanbanDrag } from './useKanbanDrag.js'
 import { useTaskRows } from './useTaskRows.js'
 import { useZoom } from './useZoom.js'
 import { fitKanbanZoom } from './kanbanZoom.js'
@@ -45,14 +41,10 @@ export default function KanbanView() {
     () => (today ? kanbanBoard(books, taskEntries(books, scope, { withSubtasks: showSubtasks }), today, { showClosed, showProvisional }) : null),
     [books, scope, showClosed, showProvisional, showSubtasks, today],
   )
-  const move = useCardMove({ reload })
-  const { drag, handlersOf } = useKanbanDrag({ onDrop: move.drop })
 
   const hasRows = allBooks.some((book) => book.items.length > 0) || machines.some(({ books: theirs }) => theirs.some((book) => book.items.length > 0))
   const hasCards = !!board && board.bands.length > 0
   const severalBooks = hasCards && new Set(board.bands.map((band) => band.book)).size > 1
-  const laneTitles = useMemo(() => new Map((board?.bands ?? []).flatMap((band) => band.lanes.map((lane) => [lane.key, lane.project?.title ?? t('deck.kanban_no_project')]))), [board, t])
-  const titleOf = (card) => (id) => books.find((book) => book.name === card.book)?.items.find((item) => item.id === id)?.title ?? `#${id}`
 
   return (
     <div ref={paneRef} className="deck-pane deck-pane-board deck-list deck-kanban deck-zoomable" data-testid="deck-kanban">
@@ -62,15 +54,11 @@ export default function KanbanView() {
           <button type="button" className="deck-choice" onClick={reload} data-testid="deck-retry">{t('deck.retry')}</button>
         </div>
       )}
-      {move.problem && (
-        <div className="deck-read-failure" role="alert" data-testid="deck-kanban-move-failed">
-          <span>{t('deck.kanban_move_failed', { code: move.problem })}</span>
-          <button type="button" className="deck-choice" onClick={move.clearProblem}>{t('common.close')}</button>
-        </div>
-      )}
       {!loaded && !readFailure && <span className="dim" data-testid="deck-loading">{t('deck.loading')}</span>}
       {loaded && !hasRows && <p className="dim" data-testid="deck-kanban-empty">{t('deck.list_empty')}</p>}
       {hasRows && board && !hasCards && <p className="dim" data-testid="deck-kanban-none-shown">{t('deck.kanban_none_shown')}</p>}
+      {hasCards && <p className="dim deck-kanban-note" data-testid="deck-kanban-note">{t('deck.kanban_note')}</p>}
+      {hasCards && <p className="dim deck-kanban-swipe" data-testid="deck-kanban-swipe">{t('deck.kanban_swipe')}</p>}
       {hasCards && (
         <div className="deck-kanban-bar">
           <ZoomButtons screen="kanban" zoom={zoom} onFit={() => fitKanbanZoom(paneRef.current, zoom.set)} t={t} />
@@ -99,9 +87,6 @@ export default function KanbanView() {
                             lane={lane}
                             open={lane.project ? isOpen(lane.project, pressed, openLevels) : true}
                             onToggle={() => toggle(lane.project)}
-                            drag={drag}
-                            handlersOf={handlersOf}
-                            busy={move.busy}
                             withAgent={withAgent}
                             t={t}
                           />
@@ -114,22 +99,6 @@ export default function KanbanView() {
             })}
           </div>
         </div>
-      )}
-      {move.dialog?.kind === 'refused' && (
-        <KanbanMoveDialog
-          key={`${move.dialog.card.key}:${move.dialog.to}`}
-          card={move.dialog.card}
-          to={move.dialog.to}
-          codes={move.dialog.codes}
-          titleOf={titleOf(move.dialog.card)}
-          busy={move.busy}
-          onSubmit={move.submit}
-          onClose={move.close}
-          t={t}
-        />
-      )}
-      {move.dialog?.kind === 'elsewhere' && (
-        <KanbanElsewhereDialog card={move.dialog.card} fromTitle={laneTitles.get(move.dialog.card.band)} toTitle={laneTitles.get(move.dialog.band)} onClose={move.close} t={t} />
       )}
     </div>
   )
