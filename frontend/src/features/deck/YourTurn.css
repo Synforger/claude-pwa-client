@@ -100,6 +100,8 @@ a.deck-turn-link { text-decoration: none; }
 /* The zoom (ZoomPane.jsx): the bar of the heading stays as it is, with the buttons at its right (it wraps, so a narrow bar is two lines: the heading, "?" and the buttons, then the switch); what is under it is the zoomed part. */
 .deck-turn-bar { flex-wrap: wrap; }
 .deck-turn-body { display: flex; flex-direction: column; gap: 14px; }
+/* The face of "Display ▾" (Display.css) has `order: 9` to stand under the lines of a task bar; in this column an order of 9 is the end of the column, below every row. Here it stands where it is written, under the band, over the rows. */
+.deck-turn-body > .deck-display-face { order: 0; }
 
 /* Where the words are too small (the zoom's `data-zoom-detail`): the lines under a title and the notes are left out (`compact`), and a row is its mark and its title, cut to one line (`dots`). */
 .deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="compact"] .deck-turn-line,
