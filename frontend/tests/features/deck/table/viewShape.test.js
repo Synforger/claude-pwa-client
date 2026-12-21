@@ -1,0 +1,39 @@
+import { describe, it, expect } from 'vitest'
+import { DEFAULT_TABLE_VIEW, appliedOfSaved, readTableView, savedViewOf } from '../../../../src/features/deck/table/viewShape.js'
+
+describe('the choices of the table', () => {
+  it('start from a table that hides done rows, shows requests and hides the estimate', () => {
+    expect(readTableView(null)).toEqual(DEFAULT_TABLE_VIEW)
+    expect(DEFAULT_TABLE_VIEW).toMatchObject({ closedMode: 'hide', showRequests: true, hiddenColumns: ['estimate'], tableGroup: 'none' })
+  })
+
+  it('take an older choice that showed done and cancelled rows together as both shown in the flow', () => {
+    expect(readTableView({ showClosed: true })).toMatchObject({ closedMode: 'flow', showCancelled: true })
+    expect(readTableView({ showClosed: false })).toMatchObject({ closedMode: 'hide', showCancelled: false })
+  })
+
+  it('keep a value only when it has the right shape: two columns at most, each once, no column the table lacks', () => {
+    const read = readTableView({ tableSort: [{ column: 'state', direction: 'desc' }, { column: 'state', direction: 'asc' }, { column: 'nope' }, { column: 'due' }, { column: 'name' }], hiddenColumns: ['due', 'nope'], tableGroup: 'x', closedMode: 'x' })
+    expect(read.tableSort).toEqual([{ column: 'state', direction: 'desc' }, { column: 'due', direction: 'asc' }])
+    expect(read.hiddenColumns).toEqual(['due'])
+    expect([read.tableGroup, read.closedMode]).toEqual(['none', 'hide'])
+  })
+})
+
+describe('the view a page saves', () => {
+  const display = { ...DEFAULT_TABLE_VIEW, closedMode: 'bottom', showCancelled: true, tableGroup: 'tier', tableSort: [{ column: 'state', direction: 'asc' }, { column: 'due', direction: 'desc' }] }
+  const split = { agent: 'all', machine: 'all', kind: 'personal', tier: 'all' }
+
+  it('is written with the names of the view door and puts the same choices back', () => {
+    const saved = savedViewOf({ kind: 'list', split, display })
+    expect(saved).toMatchObject({ kind: 'tree', filters: split, group: 'tier', closed_mode: 'bottom', show_cancelled: true, show_requests: true, hidden_columns: ['estimate'] })
+    expect(saved.sort).toEqual(display.tableSort)
+    const applied = appliedOfSaved(saved)
+    expect(applied).toEqual({ kind: 'list', split, display: expect.objectContaining({ closedMode: 'bottom', showCancelled: true, tableGroup: 'tier', tableSort: display.tableSort }) })
+  })
+
+  it('is nothing when what was saved is not a view', () => {
+    expect(appliedOfSaved(null)).toBeNull()
+    expect(appliedOfSaved({ kind: 'cards' })).toBeNull()
+  })
+})
