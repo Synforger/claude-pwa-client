@@ -5,8 +5,8 @@
   display: flex; flex-direction: column; width: min(520px, 100%); max-width: 100%; height: 100%; box-sizing: border-box;
   background: var(--surface, #202024); border-left: 1px solid var(--border, #333); font-size: 13px;
 }
-.deck-sheet-head { display: flex; align-items: flex-start; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--border, #333); }
-.deck-sheet-headline { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.deck-sheet-head { display: flex; align-items: flex-start; gap: var(--deck-tag-gap); padding: 12px 14px; border-bottom: 1px solid var(--border, #333); }
+.deck-sheet-headline { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--deck-tag-gap); }
 .deck-sheet-title { font-size: 16px; min-width: 0; overflow-wrap: anywhere; }
 .deck-sheet-state { padding: 1px 8px; font-size: 11px; color: var(--dim, #8a8f98); border: 1px solid var(--border, #333); border-radius: 10px; }
 .deck-sheet-event-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: #3a4254; }
@@ -70,7 +70,7 @@
 /* The rows under the row of the sheet. */
 .deck-sheet-requests h3 { margin: 0 0 6px; font-size: 11px; font-weight: 400; color: var(--dim, #8a8f98); }
 .deck-sheet-requests ul { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.deck-sheet-requests li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 6px 8px; border: 1px dashed var(--border, #333); border-radius: 6px; }
+.deck-sheet-requests li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px var(--deck-tag-gap); padding: 6px 8px; border: 1px dashed var(--border, #333); border-radius: 6px; }
 .deck-sheet-requests .deck-sheet-open { color: var(--accent); }
 
 /* The foot of an open sheet: "Talk ›" and the field to write in, which stay under what slides. */
@@ -95,6 +95,8 @@
 .deck-sheet-questions, .deck-sheet-artifacts { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--border, #333); }
 .deck-sheet-questions h3, .deck-sheet-artifacts h3 { margin: 0; font-size: 13px; }
 .deck-sheet-questions article p { margin: 4px 0 0; overflow-wrap: anywhere; }
+/* The mark of a question (answered or not) and its title, with the space a row puts between a tag and a title. */
+.deck-sheet-question-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--deck-tag-gap); }
 .deck-sheet-artifacts ul { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
 
 /* The zoom (ZoomPane.jsx): the buttons stand in the head before the ×; what slides is the zoomed part, in the column the body is. On a narrow sheet the × keeps the first line and the buttons are a line of their own at the right. */

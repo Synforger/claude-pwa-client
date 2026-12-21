@@ -71,7 +71,7 @@
 .deck-turn-candidate-recommended { color: var(--text); border-color: var(--accent); }
 .deck-turn-candidate-recommended::before { content: '★ '; font-size: 10px; color: var(--accent); }
 .deck-turn-human-note { margin: 0; padding: 2px 10px; font-size: 12px; color: var(--text); border: 1px solid var(--border, #333); border-radius: 12px; }
-.deck-turn-titleline { display: flex; align-items: baseline; gap: 6px; }
+.deck-turn-titleline { display: flex; align-items: baseline; gap: var(--deck-tag-gap); }
 .deck-turn-lock { font-size: 12px; }
 .deck-turn-error { grid-column: 2 / -1; margin: 0; font-size: 13px; color: #e5534b; overflow-wrap: anywhere; white-space: pre-line; }
 

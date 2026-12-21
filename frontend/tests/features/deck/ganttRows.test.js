@@ -133,9 +133,9 @@ describe('the rows of a tier', () => {
 describe('the rows that have one end only or none', () => {
   const by = (items, title) => rowsOf(items).find((entry) => entry.item.title === title)
 
-  it('of a task with a due day only is a diamond, and one with a start only is open', () => {
+  it('of a task with a due day only is a due-day dot, and one with a start only is open', () => {
     const items = [row(1, 'task', null, 1, 'due', { due: '2026-12-20' }), row(2, 'task', null, 2, 'start', { start_planned: '2026-12-08' })]
-    expect(by(items, 'due').span.shape).toBe('diamond')
+    expect(by(items, 'due').span.shape).toBe('due')
     expect(by(items, 'start').span.shape).toBe('open')
     expect(by(items, 'due').noDate).toBe(false)
   })

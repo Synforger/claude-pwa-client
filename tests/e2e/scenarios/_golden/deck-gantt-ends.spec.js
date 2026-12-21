@@ -1,4 +1,4 @@
-// Golden path: how the gantt draws a row that has only one end. A row with both days is a bar; a row with a due day only is a diamond with its day beside it; a
+// Golden path: how the gantt draws a row that has only one end. A row with both days is a bar; a row with a due day only is a dot with its day beside it; a
 // row with a start day only is a bar that fades away to the right (its end is not decided) with its start day and "no due day" beside it; a row with no day is
 // no bar and carries a grey "no days" tag. A dot is a row of one day. The rows are of helpers/load_gantt_ends_deck_sample.py.
 
@@ -63,15 +63,15 @@ test.describe('golden: the gantt draws a row of one end', () => {
       await expect(shapeOf('One day')).toHaveClass(/deck-gantt-bar-point/)
       await expect(tagOf('One day')).toHaveAttribute('data-tag', 'day')
 
-      // A due day only: a diamond in the middle of its day's column, no bar from the day the row was made, and the due day written beside it, to its right.
-      await expect(shapeOf('Due only')).toHaveAttribute('data-shape', 'diamond')
+      // A due day only: a dot in the middle of its day's column, no bar from the day the row was made, and the due day written beside it, to its right.
+      await expect(shapeOf('Due only')).toHaveAttribute('data-shape', 'due')
       expect(Math.abs(centreOf(await boxOf(shapeOf('Due only'))) - centreOf(await dayBox(12)))).toBeLessThan(1.5)
-      await expect(tagOf('Due only')).toHaveAttribute('data-tag', 'diamond')
+      await expect(tagOf('Due only')).toHaveAttribute('data-tag', 'due')
       await expect(tagOf('Due only')).toContainText(new RegExp(`${Number(dayOffset(12).slice(5, 7))}/${Number(dayOffset(12).slice(8, 10))}`))
       expect((await boxOf(tagOf('Due only'))).left).toBeGreaterThanOrEqual((await boxOf(shapeOf('Due only'))).right - 1)
       await expect(shapeOf('Due only, late')).toHaveClass(/deck-gantt-bar-late/)
 
-      // The shape in the right half of the days has its tag to its left, and the tag does not run into the diamond.
+      // The shape in the right half of the days has its tag to its left, and the tag does not run into the dot.
       await expect(tagOf('Due only, far right')).toHaveClass(/deck-gantt-tag-before/)
       expect((await boxOf(tagOf('Due only, far right'))).right).toBeLessThanOrEqual((await boxOf(shapeOf('Due only, far right'))).left + 1)
 

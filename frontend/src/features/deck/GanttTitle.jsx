@@ -52,7 +52,6 @@ export default function GanttTitle({ row, label, toggle, inline = false, today, 
           {FOLDING_KINDS.has(kind) && node.children.length > 0
             ? <Fold node={node} toggle={toggle} t={t} />
             : <span className="deck-list-fold deck-list-fold-none" aria-hidden="true" />}
-          {kind === 'milestone' && <span className="deck-gantt-milestone-mark" aria-hidden="true">◆</span>}
           {kind !== 'subtask' && !(kind === 'milestone' && inline) && <LevelTag level={kind} />}
           {STATE_KINDS.has(kind) && mark && <span className="deck-gantt-state" title={t(`deck.state_${item.state}`)} data-testid="deck-gantt-state" data-state={item.state}>{mark}</span>}
           <button type="button" className="deck-gantt-title-text" aria-label={t('deck.gantt_pick', { title: item.title })} onClick={() => pressRow(item)} data-testid="deck-gantt-pick">{item.title}</button>

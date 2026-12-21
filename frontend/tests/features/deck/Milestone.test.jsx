@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// The milestone: a day by which something is to be done. The table lists it as a row or a heading (table/); the gantt draws it as the first row of its book (a diamond on its day, in its own colour) and names the projects; the tree of goals
+// The milestone: a day by which something is to be done. The table lists it as a row or a heading (table/); the gantt draws it as the first row of its book (a dot on its day, in its own colour) and names the projects; the tree of goals
 // has no root for it; the bar of tiers, done rows and provisional rows cut it as they cut the rest.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, fireEvent, screen, act, within } from '@testing-library/react'
@@ -102,7 +102,7 @@ describe('the lines and rows of the milestones', () => {
 })
 
 describe('the words of a milestone', () => {
-  const t = (key, values = {}) => ({ 'deck.milestone_left': `${values.days} days left`, 'deck.milestone_late': `${values.days} days late`, 'deck.milestone_left_today': 'Today', 'deck.milestone_to_day': `→ ◆ ${values.day}`, 'deck.milestone_to': `→ ${values.title}` })[key]
+  const t = (key, values = {}) => ({ 'deck.milestone_left': `${values.days} days left`, 'deck.milestone_late': `${values.days} days late`, 'deck.milestone_left_today': 'Today', 'deck.milestone_to_day': `→ ${values.day}`, 'deck.milestone_to': `→ ${values.title}` })[key]
 
   it('say how far off the day is, in days left, today and days late, and nothing for a closed milestone or one with no day', () => {
     expect(milestoneLeftText({ due: '2026-12-24', state: 'todo' }, t, '2026-12-21')).toBe('3 days left')
@@ -114,8 +114,8 @@ describe('the words of a milestone', () => {
   })
 
   it('give the short tag of a milestone with a day, and its title when it has none', () => {
-    expect(milestoneTagText({ due: '2026-12-24', title: 'Release day' }, t, '2026-12-21')).toBe('→ ◆ 12/24')
-    expect(milestoneTagText({ due: '2027-01-05', title: 'Release day' }, t, '2026-12-21')).toBe('→ ◆ 2027/1/5')
+    expect(milestoneTagText({ due: '2026-12-24', title: 'Release day' }, t, '2026-12-21')).toBe('→ 12/24')
+    expect(milestoneTagText({ due: '2027-01-05', title: 'Release day' }, t, '2026-12-21')).toBe('→ 2027/1/5')
     expect(milestoneTagText({ due: null, title: 'Release day' }, t, '2026-12-21')).toBe('→ Release day')
   })
 })
@@ -123,13 +123,13 @@ describe('the words of a milestone', () => {
 describe('the gantt', () => {
   const titleOf = (node) => node.querySelector('[data-testid="deck-gantt-title"] .deck-gantt-title-text')?.textContent
 
-  it('draws the milestone as the first row of the book, a diamond on its day in its own colour, with the projects tied to it', async () => {
+  it('draws the milestone as the first row of the book, a dot on its day in its own colour, with the projects tied to it', async () => {
     render(<GanttView />)
     const rows = await screen.findAllByTestId('deck-gantt-row')
     expect(rows[0].dataset.kind).toBe('milestone')
     expect(titleOf(rows[0])).toBe('Release day')
     const bar = within(rows[0]).getByTestId('deck-gantt-bar')
-    expect(bar.dataset.shape).toBe('diamond')
+    expect(bar.dataset.shape).toBe('due')
     expect(bar.className).toContain('deck-gantt-level-milestone')
     expect(within(rows[0]).getByTestId('deck-gantt-milestone-projects').textContent).toBe('Core / Deploy')
     expect(rows.map((node) => node.dataset.kind)).toEqual(['milestone', 'goal', 'project', 'task', 'project'])
@@ -139,7 +139,7 @@ describe('the gantt', () => {
     render(<GanttView />)
     const rows = await screen.findAllByTestId('deck-gantt-row')
     const project = (title) => rows.find((node) => node.dataset.kind === 'project' && titleOf(node) === title)
-    expect([...project('Core').querySelectorAll('[data-testid="deck-gantt-milestone-tag"]')].map((node) => node.textContent)).toEqual(['→ ◆ 12/24'])
+    expect([...project('Core').querySelectorAll('[data-testid="deck-gantt-milestone-tag"]')].map((node) => node.textContent)).toEqual(['→ 12/24'])
     expect(project('Deploy').querySelectorAll('[data-testid="deck-gantt-milestone-tag"]')).toHaveLength(1)
   })
 
@@ -155,7 +155,7 @@ describe('the gantt', () => {
     render(<GanttView />)
     const rows = await screen.findAllByTestId('deck-gantt-row')
     expect(rows.filter((node) => node.dataset.kind === 'milestone').map(titleOf)).toEqual(['Old event', 'Release day'])
-    expect([...rows.find((node) => node.dataset.kind === 'project' && titleOf(node) === 'Deploy').querySelectorAll('[data-testid="deck-gantt-milestone-tag"]')].map((node) => node.textContent)).toEqual(['→ ◆ 12/24'])
+    expect([...rows.find((node) => node.dataset.kind === 'project' && titleOf(node) === 'Deploy').querySelectorAll('[data-testid="deck-gantt-milestone-tag"]')].map((node) => node.textContent)).toEqual(['→ 12/24'])
   })
 
   it('shows a done milestone without a cancelled one when only done rows are asked for, and the other way round', async () => {

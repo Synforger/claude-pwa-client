@@ -58,7 +58,6 @@ function Title({ node }) {
     if (!value) return <span>{t(`deck.table_no_${group}`)}</span>
     return (
       <>
-        {group === 'milestone' && <span className="deck-table-diamond" aria-hidden="true">◆</span>}
         <LevelTag level={LEVEL_OF_GROUP[group]} />
         <button type="button" className="deck-table-title-button" onClick={() => openRowTarget(value)} data-testid="deck-table-group-open">{value.title}</button>
       </>

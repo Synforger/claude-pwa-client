@@ -1,4 +1,4 @@
-// The tag a project or a gantt row wears for a milestone it works toward (`→ ◆ 12/24`, the milestone's title in its tooltip). Pressed, it goes to the page of the milestone. Used by `ProjectCard.jsx` and
+// The tag a project or a gantt row wears for a milestone it works toward (`→ 12/24`, the milestone's title in its tooltip). Pressed, it goes to the page of the milestone. Used by `ProjectCard.jsx` and
 // `GanttTitle.jsx`.
 
 import { milestoneTagText } from './milestoneData.js'

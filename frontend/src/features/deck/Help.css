@@ -16,7 +16,7 @@
 .deck-help-row:first-child { border-top: none; }
 .deck-help-row dt { font-weight: 700; overflow-wrap: anywhere; }
 .deck-help-row dd { margin: 0; line-height: 1.7; white-space: pre-line; }
-.deck-help-row .deck-level { margin-right: 4px; }
+.deck-help-row .deck-level { margin-right: var(--deck-tag-gap); }
 .deck-help-line { margin: 0 0 4px; }
 @container (max-width: 680px) {
   .deck-help-row { grid-template-columns: minmax(0, 1fr); }

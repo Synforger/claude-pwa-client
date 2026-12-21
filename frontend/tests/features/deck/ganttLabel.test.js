@@ -12,7 +12,7 @@ const entry = (extra, own = {}) => {
 }
 
 describe('the tag of a row', () => {
-  it('names the due day beside a diamond, and the deadline when that is the end', () => {
+  it('names the due day beside a due-day dot, and the deadline when that is the end', () => {
     expect(tagText(entry({ due: '2026-12-20' }), TODAY, t)).toBe('deck.due 12/20')
     expect(tagText(entry({ deadline: '2026-12-25' }), TODAY, t)).toBe('deck.deadline 12/25')
   })

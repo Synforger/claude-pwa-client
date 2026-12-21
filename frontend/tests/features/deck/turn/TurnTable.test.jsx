@@ -97,7 +97,7 @@ describe('the headings of the places', () => {
     act(() => chooseDisplay({ turnGroup: ['milestone'] }))
     await show()
     const words = screen.getAllByTestId('deck-table-group').map((head) => head.querySelector('.deck-table-group-title').textContent)
-    expect(words).toEqual(['◆MilestoneRelease 1.0', '◆MilestoneBeta'])
+    expect(words).toEqual(['MilestoneRelease 1.0', 'MilestoneBeta'])
     expect(screen.queryByText('No milestone')).toBeNull()
   })
 })

@@ -29,23 +29,23 @@ describe('the days of a bar', () => {
   it('are none for a row put away or cancelled', () => {
     expect(spanOf(item({ state: 'someday', start_planned: '2026-12-09' }))).toBeNull()
     expect(spanOf(item({ state: 'cancelled', due: '2026-12-20' }))).toBeNull()
-    expect(spanOf(item({ state: 'cancelled', due: '2026-12-20' }), { showCancelled: true })).toMatchObject({ shape: 'diamond' })
+    expect(spanOf(item({ state: 'cancelled', due: '2026-12-20' }), { showCancelled: true })).toMatchObject({ shape: 'due' })
     expect(spanOf(item({ state: 'someday', due: '2026-12-20' }), { showCancelled: true })).toBeNull()
   })
 
   it('is the same for a done row whether or not cancelled rows are asked for: only a cancelled row follows that choice', () => {
-    expect(spanOf(item({ state: 'done', due: '2026-12-20' }))).toMatchObject({ shape: 'diamond' })
-    expect(spanOf(item({ state: 'done', due: '2026-12-20' }), { showCancelled: true })).toMatchObject({ shape: 'diamond' })
+    expect(spanOf(item({ state: 'done', due: '2026-12-20' }))).toMatchObject({ shape: 'due' })
+    expect(spanOf(item({ state: 'done', due: '2026-12-20' }), { showCancelled: true })).toMatchObject({ shape: 'due' })
   })
 })
 
 describe('a row that has one end only', () => {
-  it('with a due day and no start is a diamond on that day, and the day it was made is not drawn', () => {
-    expect(spanOf(item({ due: '2026-12-20' }))).toMatchObject({ shape: 'diamond', start: '2026-12-20', end: '2026-12-20', isPoint: false, hasStartDay: false, hasEndDay: true, endIsDue: true })
+  it('with a due day and no start is a dot on that day, and the day it was made is not drawn', () => {
+    expect(spanOf(item({ due: '2026-12-20' }))).toMatchObject({ shape: 'due', start: '2026-12-20', end: '2026-12-20', isPoint: false, hasStartDay: false, hasEndDay: true, endIsDue: true })
   })
 
-  it('with a deadline and no due day nor start is a diamond on the deadline, and says it is the deadline', () => {
-    expect(spanOf(item({ deadline: '2026-12-25' }))).toMatchObject({ shape: 'diamond', end: '2026-12-25', endIsDue: false, deadline: '2026-12-25' })
+  it('with a deadline and no due day nor start is a dot on the deadline, and says it is the deadline', () => {
+    expect(spanOf(item({ deadline: '2026-12-25' }))).toMatchObject({ shape: 'due', end: '2026-12-25', endIsDue: false, deadline: '2026-12-25' })
   })
 
   it('with a start and no end is an open bar that names its start only, from the day it started or the day it is planned to start', () => {
@@ -108,8 +108,8 @@ describe('the place of a bar among the days', () => {
   })
 })
 
-describe('the place of a diamond and of an open bar', () => {
-  it('puts a diamond on the one column of its day', () => {
+describe('the place of a due-day dot and of an open bar', () => {
+  it('puts a due-day dot on the one column of its day', () => {
     expect(placed({ due: '2026-12-20' })).toMatchObject({ edge: null, from: 15, to: 15, cutBefore: false, cutAfter: false })
   })
 

@@ -22,10 +22,12 @@ export default function SheetQuestions({ item, book, t }) {
       <h3>{t('deck.page_questions')}</h3>
       {entries.map((entry) => (
         <article key={entry.id} data-testid="deck-sheet-question">
-          {entry.answered_at
-            ? <span className="deck-page-chip deck-page-chip-answered">{t('deck.page_answered_at', { day: dayOfTime(entry.answered_at), clock: clockOfTime(entry.answered_at) })}</span>
-            : <span className="deck-page-chip">{t('deck.page_unanswered')}</span>}
-          {' '}<b>{entry.title}</b>
+          <div className="deck-sheet-question-head">
+            {entry.answered_at
+              ? <span className="deck-page-chip deck-page-chip-answered">{t('deck.page_answered_at', { day: dayOfTime(entry.answered_at), clock: clockOfTime(entry.answered_at) })}</span>
+              : <span className="deck-page-chip">{t('deck.page_unanswered')}</span>}
+            <b>{entry.title}</b>
+          </div>
           {entry.answer && <p><RefLine text={entry.answer} /></p>}
         </article>
       ))}

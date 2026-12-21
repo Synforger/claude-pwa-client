@@ -203,18 +203,18 @@ describe('a row that has one end only, one day or none', () => {
     ], [])
   })
 
-  it('draws a diamond on the due day of a row with no start, with the due day beside it and no bar from the day it was made', async () => {
+  it('draws a dot on the due day of a row with no start, with the due day beside it and no bar from the day it was made', async () => {
     await show()
-    const diamond = barOf('due only')
-    expect(diamond.getAttribute('data-shape')).toBe('diamond')
-    expect([diamond.getAttribute('data-from'), diamond.getAttribute('data-to')]).toEqual(['15', '15'])
-    expect(diamond.className).toContain('deck-gantt-bar-diamond')
-    expect(tagOf('due only').getAttribute('data-tag')).toBe('diamond')
+    const dot = barOf('due only')
+    expect(dot.getAttribute('data-shape')).toBe('due')
+    expect([dot.getAttribute('data-from'), dot.getAttribute('data-to')]).toEqual(['15', '15'])
+    expect(dot.className).toContain('deck-gantt-bar-due')
+    expect(tagOf('due only').getAttribute('data-tag')).toBe('due')
     expect(tagOf('due only').textContent).toContain('12/20')
     expect(tagOf('due only').className).toContain('deck-gantt-tag-after')
   })
 
-  it('gives a late diamond the red ring a late bar has', async () => {
+  it('gives a late dot the red ring a late bar has', async () => {
     await show()
     expect(barOf('late').className).toContain('deck-gantt-bar-late')
   })
@@ -499,7 +499,7 @@ describe('the bar of the task seat', () => {
     await show()
     expect(screen.queryByText('finished')).toBeNull()
     act(() => chooseDisplay({ closedMode: 'flow', showCancelled: true }))
-    expect(barOf('finished').className).toBe('deck-gantt-bar deck-gantt-level-task deck-gantt-bar-diamond')
+    expect(barOf('finished').className).toBe('deck-gantt-bar deck-gantt-level-task deck-gantt-bar-due')
     expect(within(rowOf('finished')).getByTestId('deck-gantt-state').textContent).toBe('✓')
     expect(barOf('put away').className).toContain('deck-gantt-bar-cancelled')
     expect(within(rowOf('put away')).getByTestId('deck-gantt-state').textContent).toBe('✕')

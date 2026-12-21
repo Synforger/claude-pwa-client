@@ -59,7 +59,7 @@ function subsRow(node, book, guides) {
   return { key: `${book}:${node.item.id}:subs`, kind: 'subs', item: node.item, node, book, guides: [...guides, 'subtask'], isSummary: false, isLate: false, span: null, bar: null, noDate: false, asked: questionsOf(node.children), milestones: [], projects: [] }
 }
 
-/** The row of a milestone: a diamond on its day (it has no start), with the projects tied to it; it stands over the book's goals and holds no fold. */
+/** The row of a milestone: a dot on its day (it has no start), with the projects tied to it; it stands over the book's goals and holds no fold. */
 function milestoneRow({ item, projects, isWay }, book, range, options) {
   const span = spanOf(item, options)
   const node = { item, parent: 'root', tier: null, isWay, open: false, proposalCount: 0, children: [] }

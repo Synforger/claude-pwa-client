@@ -40,6 +40,8 @@
   --deck-level-task: #3fb27f; --deck-level-task-ink: #0b1f16;
   --deck-level-subtask: #a79ccf;
   --deck-level-milestone: #e0679d; --deck-level-milestone-ink: #2a0f1b;
+  /* The space between a tag (level, state, tier, label) and the word or tag beside it, wherever a row, a heading or a card sets them in a line: one value, so that no part sets its own. */
+  --deck-tag-gap: 8px;
   /* The width of each column at the right of a task row and a subtask row. */
   --deck-col-state: 76px; --deck-col-due: 90px; --deck-col-deadline: 76px; --deck-col-marks: 160px; --deck-col-tier: 116px;
   /* The list's own width, not the screen's, decides when the columns go to two lines (see `@container` below). */
@@ -73,7 +75,7 @@
 
 /* A goal holds its projects inside, so the yellow line at its left runs down the whole of what it holds (as a project's blue line does). */
 .deck-goal { margin-top: 6px; padding-bottom: 6px; background: #2a2617; border: 1px solid #4a3f1c; border-left: 4px solid var(--deck-level-goal); border-radius: 8px; }
-.deck-goal-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 6px 12px 0 4px; }
+.deck-goal-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--deck-tag-gap); padding: 6px 12px 0 4px; }
 .deck-goal-proposals { display: block; margin: 2px 12px 0 36px; padding: 2px 0; max-width: calc(100% - 48px); border: 0; background: none; color: #cdbb85; font: inherit; font-size: 12px; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
 .deck-goal-proposals:hover { text-decoration: underline; }
 .deck-goal-body { display: flex; flex-direction: column; gap: 8px; padding: 8px 8px 0 8px; }
@@ -83,7 +85,7 @@
 .deck-goal-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin-left: auto; font-size: 12px; color: #cdbb85; }
 
 .deck-project { margin-left: 14px; padding: 6px 12px 6px 4px; background: var(--surface, #202024); border: 1px solid var(--border, #333); border-left: 4px solid var(--deck-level-project); border-radius: 8px; }
-.deck-project-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.deck-project-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--deck-tag-gap); }
 .deck-project-head .deck-list-title { font-size: 14px; font-weight: 700; }
 .deck-project-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin-left: auto; font-size: 12px; color: var(--dim, #8a8f98); }
 .deck-project-body { display: flex; flex-direction: column; margin-left: 8px; }
@@ -91,12 +93,12 @@
 .deck-progress-bar { width: 70px; height: 6px; background: #333; border-radius: 3px; overflow: hidden; }
 .deck-progress-bar i { display: block; height: 100%; background: #3fb27f; }
 
-.deck-task { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 6px 0 6px 6px; border-top: 1px solid var(--border, #333); border-left: 3px solid var(--deck-level-task); }
+.deck-task { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--deck-tag-gap); padding: 6px 0 6px 6px; border-top: 1px solid var(--border, #333); border-left: 3px solid var(--deck-level-task); }
 .deck-task:first-child { border-top: none; }
 /* A provisional task (awaiting confirmation) is a dashed row: the state is told by a shape and a sign, never by a box that looks pressable. */
 .deck-task-provisional { border: 1px dashed var(--deck-level-task); border-left-style: dashed; border-radius: 6px; }
 .deck-task-main { flex: 1 1 180px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.deck-task-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.deck-task-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--deck-tag-gap); }
 .deck-task-note { font-size: 12px; color: var(--dim, #8a8f98); }
 /* The columns at the right: fixed widths in a fixed order, so a value sits at the same place in every row whether the cells before it are full or empty. */
 .deck-task-right {
@@ -148,11 +150,11 @@
   flex: 1 1 100%; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px; margin: 2px 0 0 30px; padding: 4px 8px;
   font-size: 12px; color: #9aa0a8; border: 1px dashed var(--deck-level-subtask); border-left: 3px solid var(--deck-level-subtask); border-radius: 0 6px 6px 0;
 }
-.deck-subs-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.deck-subs-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--deck-tag-gap); }
 .deck-subs-fold { flex: none; width: auto; height: auto; padding: 0; font-size: 12px; color: inherit; }
 .deck-you { color: var(--accent); font-weight: 700; }
 .deck-subs-question { min-width: 0; overflow-wrap: anywhere; }
-.deck-subtask { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 0 4px 6px; border-left: 3px solid var(--deck-level-subtask); }
+.deck-subtask { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--deck-tag-gap); padding: 4px 0 4px 6px; border-left: 3px solid var(--deck-level-subtask); }
 .deck-subtask .deck-task-main { flex: 1 1 180px; }
 .deck-subs .deck-subtask { padding-left: 0; border-left: none; }
 .deck-subtask .deck-list-title { font-size: 13px; font-weight: 500; }

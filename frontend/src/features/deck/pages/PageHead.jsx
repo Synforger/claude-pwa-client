@@ -34,7 +34,7 @@ function Fact({ name, full = false, children }) {
 function MilestoneChips({ milestones }) {
   return milestones.map((milestone) => (
     <button key={milestone.id} type="button" className="deck-page-chip deck-page-chip-milestone" onClick={() => openPage({ kind: 'milestone', book: milestone.book, id: milestone.id })} data-testid="deck-page-milestone-chip">
-      ◆ {milestone.title}{milestone.due ? ` ${milestone.due.slice(5)}` : ''}
+      {milestone.title}{milestone.due ? ` ${milestone.due.slice(5)}` : ''}
     </button>
   ))
 }
