@@ -1,0 +1,95 @@
+/* A page of Deck (`Page.jsx`): the way to it, its head, how far it has come, the rows under it, the questions and the timeline. The tags and the lines at the left of a row take the colours of the levels
+   (`Board.css`), so a goal, a project, a task and a request are told by colour on a page as in the list. */
+.deck-page { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.deck-page-crumbs { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; margin-bottom: 4px; font-size: 12px; color: var(--dim, #8a8f98); }
+.deck-page-crumbs button, .deck-page-link { padding: 0; font: inherit; color: var(--accent, #8fb4ff); text-align: left; background: none; border: none; cursor: pointer; overflow-wrap: anywhere; }
+.deck-page-crumbs button:hover, .deck-page-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.deck-page-sec { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 18px 0 4px; font-size: 13px; font-weight: 600; color: var(--dim, #8a8f98); }
+.deck-page-closed-toggle { font-size: 12px; font-weight: 400; cursor: pointer; }
+.deck-page-note { margin: 6px 0 0; font-size: 12px; }
+
+/* The head. */
+.deck-page-head { --lc: var(--deck-level-task); padding: 14px 16px; background: var(--surface, #202024); border: 1px solid var(--border, #333); border-left: 4px solid var(--lc); border-radius: 8px; }
+.deck-page-head-goal { --lc: var(--deck-level-goal); }
+.deck-page-head-project { --lc: var(--deck-level-project); }
+.deck-page-head-milestone { --lc: var(--deck-level-milestone); }
+.deck-page-head-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.deck-page-head h1 { flex: 1 1 260px; min-width: 0; margin: 0; font-size: 20px; line-height: 1.4; overflow-wrap: anywhere; }
+.deck-page-state, .deck-page-situation, .deck-page-chip { display: inline-block; padding: 0 8px; font-size: 11px; line-height: 18px; color: var(--dim, #8a8f98); border: 1px solid var(--border, #333); border-radius: 10px; }
+.deck-page-situation-late { color: var(--red, #e5534b); border-color: var(--red, #e5534b); }
+.deck-page-situation-at_risk { color: #f0b060; border-color: #f0b060; }
+.deck-page-situation-on_track { color: #6fd6a6; border-color: #3a8f6a; }
+.deck-page-chip { background: none; cursor: default; }
+button.deck-page-chip { cursor: pointer; align-self: start; }
+.deck-page-chip-milestone { color: var(--deck-level-milestone); background: #2a1a22; border-color: #4a2a3a; }
+.deck-page-chip-goal { max-width: 100%; color: var(--deck-level-goal); background: #2a2617; border-color: #4a3f1c; white-space: normal; text-align: left; }
+.deck-page-chip-answered { color: #6fd6a6; border-color: #3a8f6a; }
+.deck-page-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; margin: 12px 0 0; }
+.deck-page-fact { min-width: 0; }
+.deck-page-fact-full { grid-column: 1 / -1; }
+.deck-page-fact dt { margin-bottom: 2px; font-size: 11px; color: var(--dim, #8a8f98); }
+.deck-page-fact dd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.deck-page-blank { width: 100%; padding: 8px 10px; font: inherit; font-size: 13px; text-align: left; color: var(--dim, #8a8f98); background: none; border: 1px dashed #4a4a52; border-radius: 6px; cursor: pointer; }
+.deck-page-blank b { color: #c9c9cf; font-weight: 600; }
+.deck-page-edit { margin-top: 12px; }
+
+/* How far it has come. */
+.deck-page-progress { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; padding: 12px 16px; background: var(--surface, #202024); border: 1px solid var(--border, #333); border-radius: 8px; }
+.deck-page-progress-full { grid-column: 1 / -1; margin: 0; }
+.deck-page-progress ul { margin: 4px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.deck-page-big { font-size: 22px; font-weight: 700; line-height: 1.2; }
+.deck-page-big small { margin-left: 6px; font-size: 13px; font-weight: 400; color: var(--dim, #8a8f98); }
+.deck-page-meter { height: 8px; margin: 8px 0 4px; overflow: hidden; background: #2c2c32; border-radius: 4px; }
+.deck-page-meter > i { display: block; height: 100%; background: var(--deck-level-task); }
+.deck-page-meter-estimate { background: #1e3347; }
+.deck-page-meter-estimate > i { background: #e8c35a; }
+.deck-page-sub { margin: 4px 0 0; font-size: 12px; color: var(--dim, #8a8f98); }
+
+/* The rows under it. */
+.deck-page-table { display: flex; flex-direction: column; overflow: hidden; background: var(--surface, #202024); border: 1px solid var(--border, #333); border-radius: 8px; }
+.deck-page-thead, .deck-page-trow { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; gap: 4px 12px; padding: 8px 12px; }
+.deck-page-thead { font-size: 11px; color: var(--dim, #8a8f98); background: #1c1c20; border-bottom: 1px solid var(--border, #333); }
+.deck-page-trow { --lc: var(--border, #333); border-top: 1px solid var(--border, #333); border-left: 4px solid var(--lc); font-size: 13px; }
+.deck-page-trow:first-of-type { border-top: none; }
+.deck-page-trow-project { --lc: var(--deck-level-project); }
+.deck-page-trow-task { --lc: var(--deck-level-task); }
+.deck-page-trow-subtask { --lc: var(--deck-level-subtask); }
+.deck-page-trow-sub { background: #1d1d22; }
+.deck-page-trow-sub .deck-page-cell-title { padding-left: 24px; }
+.deck-page-cell { min-width: 0; overflow-wrap: anywhere; }
+.deck-page-cell-title { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 2px 8px; }
+.deck-page-title-text { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-weight: 600; font-size: 14px; }
+.deck-page-title-text small { font-weight: 400; font-size: 12px; }
+.deck-page-sepline { padding: 6px 12px; font-size: 12px; background: #1c1c20; border-top: 1px solid var(--border, #333); }
+.deck-page-empty { margin: 0; padding: 10px 12px; }
+
+/* The timeline and the questions. */
+.deck-page-tl { display: flex; flex-direction: column; margin: 0 0 0 6px; padding: 0; list-style: none; border-left: 2px solid var(--border, #333); }
+.deck-page-tl-day h3 { position: relative; margin: 10px 0 2px -7px; padding-left: 14px; font-size: 12px; font-weight: 600; color: var(--dim, #8a8f98); }
+.deck-page-tl-day h3::before { content: ''; position: absolute; left: 0; top: 6px; width: 8px; height: 8px; background: #55555d; border-radius: 50%; }
+.deck-page-tl-day ul { margin: 0; padding: 0; list-style: none; }
+.deck-page-tl-entry { margin: 0 0 4px 14px; padding: 6px 10px; font-size: 13px; background: var(--surface, #202024); border-left: 3px solid var(--deck-level-task); border-radius: 0 6px 6px 0; }
+.deck-page-tl-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.deck-page-tl-title { font-weight: 600; }
+.deck-page-tl-head time { margin-left: auto; font-size: 11px; }
+.deck-page-tl-entry p { margin: 3px 0 0; color: #c8c8cf; overflow-wrap: anywhere; }
+.deck-page-question { margin-top: 6px; padding: 8px 12px; background: var(--surface, #202024); border: 1px solid var(--border, #333); border-radius: 8px; }
+.deck-page-question-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.deck-page-question-title { font-weight: 600; }
+.deck-page-question p { margin: 4px 0 0; overflow-wrap: anywhere; }
+
+/* The tasks that remain up to a milestone. */
+.deck-page-milestone-project { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 3fr); gap: 4px 12px; padding: 10px 12px; background: var(--surface, #202024); border: 1px solid var(--border, #333); border-left: 4px solid var(--deck-level-project); border-radius: 8px; margin-bottom: 6px; font-size: 13px; }
+.deck-page-remaining p { margin: 0 0 2px; font-size: 12px; }
+.deck-page-remaining ul { margin: 0 0 6px; padding: 0; list-style: none; }
+.deck-page-late { color: var(--red, #e5534b); }
+.deck-page-missing { padding: 16px; }
+
+@media (max-width: 719px) {
+  .deck-page-facts, .deck-page-progress { grid-template-columns: minmax(0, 1fr); }
+  .deck-page-thead { display: none; }
+  /* A row is a card: the title on a line of its own, then who holds it, the day, the state and the progress beside each other. */
+  .deck-page-trow { grid-template-columns: repeat(4, minmax(0, auto)); justify-content: start; }
+  .deck-page-cell-title { grid-column: 1 / -1; }
+  .deck-page-milestone-project { grid-template-columns: minmax(0, 1fr); }
+}
