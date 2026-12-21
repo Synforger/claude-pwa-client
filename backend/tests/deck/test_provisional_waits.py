@@ -166,6 +166,6 @@ def test_a_goal_that_is_confirmed_is_still_the_operators_to_close(database: Deck
     item_service.move_state(database, HUMAN, made.id, State.TODO)
     with pytest.raises(Refused) as refused:
         item_service.move_state(database, ALPHA, made.id, State.CANCELLED, reason="no")
-    assert refused.value.codes == ["operator_only:close_goal"]
+    assert refused.value.codes == ["operator_only:goal"]
     assert item_service.move_state(database, ALPHA, item_service.make_item(database, ALPHA, goal(state=State.PROVISIONAL, title="other")).item.id,
                                    State.CANCELLED, reason="no").item.state is State.CANCELLED

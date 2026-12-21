@@ -37,7 +37,7 @@ def deadline_problems(before: Item | None, after: Item, writer: Writer) -> list[
 
 
 def parent_date_problems(before: Item | None, after: Item, ancestors: Sequence[Item]) -> list[str]:
-    """What keeps a project, task or subtask inside the span of the rows above it (its parent, that one's parent, up to the goal;
+    """What keeps a project, task or subtask inside the span of the rows above it (its parent, that one's parent, up to the theme; a theme and a milestone are not kept in it, since a theme holds no day of its own and a milestone is a day of its own;
     `ancestors` are the rows above `after`, nearest first). When any row above holds a start, a due day or a deadline, the row must hold
     a start (`missing_field:start_planned`) and a due day (`missing_field:due`), and it stays inside the span: its start not before the
     latest start above (`start_before_parent_start`) nor after the earliest deadline above (`start_after_parent_deadline`), its due day
@@ -45,7 +45,7 @@ def parent_date_problems(before: Item | None, after: Item, ancestors: Sequence[I
     Asked of a row being made (`before` is `None`) and of a write that touches a start, the due day or the deadline; a row that is there and
     is written in some other way is left alone. A row in a state that holds no dates (`someday`) or asks for no fields, a question of the
     operator's (it has a due day but no start) and a standing row are not asked for what they lack."""
-    if after.level is Level.GOAL or after.permanent_key is not None:
+    if after.level in (Level.GOAL, Level.MILESTONE) or after.permanent_key is not None:
         return []
     if before is not None and _span_of(before) == _span_of(after):
         return []

@@ -5,7 +5,7 @@ import pytest
 
 from backend.deck.rules.required_fields import entry_value_problems, given_parent_problems, item_problems
 from backend.deck.vocabulary import Level, State
-from backend.tests.deck.builders import ACTUALS, ESTIMATES, goal, operator_subtask, project, subtask, task
+from backend.tests.deck.builders import ACTUALS, ESTIMATES, goal, milestone, operator_subtask, project, subtask, task
 
 
 def test_a_complete_row_of_each_level_passes() -> None:
@@ -34,8 +34,8 @@ def test_a_project_without_a_required_field_is_refused(name: str) -> None:
     assert f"missing_field:{name}" in item_problems(project(**{name: "  "}), goal(id=1))
 
 
-def test_a_project_must_sit_under_a_goal() -> None:
-    assert "parent_must_be:goal" in item_problems(project(parent_id=None), None)
+def test_a_project_sits_under_a_theme_or_under_none_and_never_under_another_level() -> None:
+    assert item_problems(project(parent_id=None), None) == []
     assert "parent_must_be:goal" in item_problems(project(), task(id=3))
 
 
@@ -60,23 +60,27 @@ def test_a_subtask_of_the_operator_needs_a_due_and_a_done_condition_and_no_recom
 
 
 def test_levels_must_sit_under_their_own_parent_level() -> None:
-    assert "parent_not_allowed" in item_problems(goal(), goal(id=9))
-    assert "parent_must_be:project" in item_problems(task(), task(id=3))
+    assert item_problems(goal(parent_id=9), goal(id=9)) == []
+    assert "parent_must_be:goal" in item_problems(goal(parent_id=9), project(id=9))
+    assert item_problems(milestone(parent_id=9), goal(id=9)) == []
+    assert "parent_must_be:goal" in item_problems(milestone(parent_id=9), project(id=9))
+    assert "parent_must_be:project_or_goal" in item_problems(task(), task(id=3))
     assert "parent_must_be:task" in item_problems(subtask(), project(id=2))
     assert "parent_must_be:task" in item_problems(subtask(parent_id=None), None)
 
 
-def test_a_task_is_given_only_a_project_as_its_parent() -> None:
+def test_a_task_is_given_a_project_or_a_theme_as_its_parent() -> None:
     assert given_parent_problems(task(), project(id=2)) == []
     assert given_parent_problems(task(parent_id=None), None) == ["missing_field:parent"]
-    assert given_parent_problems(task(), goal(id=1)) == ["parent_must_be:project"]
-    assert given_parent_problems(task(), task(id=3)) == ["parent_must_be:project"]
+    assert given_parent_problems(task(), goal(id=1)) == []
+    assert given_parent_problems(task(), task(id=3)) == ["parent_must_be:project_or_goal"]
+    assert given_parent_problems(task(), project(id=2)) == []
 
 
 def test_the_other_levels_are_given_their_parent_as_item_problems_says() -> None:
     assert given_parent_problems(project(), goal(id=1)) == []
     assert given_parent_problems(project(parent_id=None), None) == []
-    assert "parent_must_be:goal" in item_problems(project(parent_id=None), None)
+    assert item_problems(project(parent_id=None), None) == []
     assert given_parent_problems(subtask(), task(id=3)) == []
 
 

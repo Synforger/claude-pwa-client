@@ -4,7 +4,8 @@ move, the parent and the writer, and answers with the codes of what is wrong, an
 The moves: a provisional row leaves toward `todo`, `doing`, `waiting` and `someday` only by the operator's hand or on the operator's own words; a tab may still cancel it, and
 its holder may close it as done with the proof, kept provisional (the work was done while the row waited for the operator: `kept_provisional`), a task is done
 only with its proof, a row that needs a human answer is done only by a human write or one that quotes the operator, a project is closed by its owner, a
-task by its assignee, a request whose `done_check` holds by Deck's own look at the machine (`Writer.is_check`), a goal by the operator (a goal still provisional is only a proposal, so a tab may cancel it), a row that still names whom it waits on is not done, a row whose dependency is
+task by its assignee, a request whose `done_check` holds by Deck's own look at the machine (`Writer.is_check`), a theme's state is moved and a milestone is closed by the operator's screen only (`operator_only:goal`,
+`operator_only:milestone`; one still provisional is only a proposal, so a tab may cancel it), a row that still names whom it waits on is not done, a row whose dependency is
 not closed is neither taken up nor done, a row is cancelled only with a reason, a task or subtask enters `doing` only with
 its estimates and `done` only with its actuals, and a standing row is closed only when no open row is left below it.
 Going back to provisional has its own rule, `back_problems`: a row that is not closed goes back on the operator's words, by any tab that carries them, and
@@ -62,6 +63,8 @@ def move_problems(before: Item, after: Item, parent: Item | None, writer: Writer
 
 
 def _permission_problems(before: Item, after: Item, writer: Writer) -> list[str]:
+    if (found := _operator_only_problems(before, after, writer)):
+        return found
     if before.state is State.PROVISIONAL and after.state not in KEPT_PROVISIONAL_CLOSES and not writer.answers_for_human:
         return ["operator_only:confirm_provisional"]
     if after.state is State.DONE and before.needs_human and not writer.answers_human_row and not writer.is_check:
@@ -71,8 +74,18 @@ def _permission_problems(before: Item, after: Item, writer: Writer) -> list[str]
             return [f"not_the_closer:{before.level.value}"]
         if is_operator_do(before) and not writer.answers_for_human:
             return ["operator_words_required:do"]
-    if before.level is Level.GOAL and after.state in CLOSED_STATES and before.state is not State.PROVISIONAL and not writer.is_human:
-        return ["operator_only:close_goal"]
+    return []
+
+
+def _operator_only_problems(before: Item, after: Item, writer: Writer) -> list[str]:
+    """A theme keeps no state of its own that a tab moves, and a milestone is closed (done or cancelled) by the operator's screen only: the day-by-day work of a tab
+    is never what says a theme is put away or a milestone is reached. A theme or a milestone that is still provisional is a proposal a tab may cancel."""
+    if writer.is_human:
+        return []
+    if before.level is Level.GOAL and before.state is not State.PROVISIONAL:
+        return ["operator_only:goal"]
+    if before.level is Level.MILESTONE and after.state in CLOSED_STATES and not (before.state is State.PROVISIONAL and after.state is State.CANCELLED):
+        return ["operator_only:milestone"]
     return []
 
 
@@ -89,9 +102,9 @@ def _dependency_problems(after: Item, prerequisites: Sequence[Item]) -> list[str
 
 
 def _may_close(item: Item, writer: Writer) -> bool:
-    """Whether a tab may mark `item` done: the owner for a project or a milestone, the assignee for a task. A subtask: its assignee, or the
-    tab that holds a question of the operator's (`counterpart_tab`). A goal is the operator's."""
-    if item.level in (Level.PROJECT, Level.MILESTONE):
+    """Whether a tab may mark `item` done: the owner for a project, the assignee for a task. A subtask: its assignee, or the
+    tab that holds a question of the operator's (`counterpart_tab`). A theme and a milestone are the operator's."""
+    if item.level is Level.PROJECT:
         return writer.tier is not None and writer.tier == item.owner
     if item.level is Level.TASK:
         return writer.tier is not None and writer.tier == item.assignee

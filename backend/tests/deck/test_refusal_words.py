@@ -24,7 +24,10 @@ def said(*codes: str) -> tuple[int, str]:
 @pytest.mark.parametrize("code, words", [
     ("operator_only:confirm_provisional", ["--operator-said", "decide", "確定"]),
     ("human_answer_required", ["answer", "--operator-quote"]),
-    ("operator_only:close_goal", ["--proposal", "cancel"]),
+    ("operator_only:goal", ["--proposal", "cancel", "テーマ"]),
+    ("operator_only:milestone", ["操作者の画面だけ", "link"]),
+    ("theme_cycle", ["輪", "show"]),
+    ("milestone_cycle", ["輪", "show"]),
     ("not_the_closer:project", ["持ち主", "show"]),
     ("not_the_closer:task", ["担当", "show"]),
     ("not_the_closer:subtask", ["担当", "問い"]),
@@ -35,6 +38,20 @@ def test_a_refusal_a_tab_cannot_get_past_by_itself_says_what_to_do(code: str, wo
     status, message = said(code)
     assert message.startswith(f"Deck が書きを断りました: {code} (") and all(word in message for word in words)
     assert status in (403, 404, 409)
+
+
+@pytest.mark.parametrize("code, status, words", [
+    ("theme_link_not_for_task", 400, ["タスクと依頼", "theme"]),
+    ("milestone_after_upper", 400, ["期日", "上のマイルストーン"]),
+    ("depends_same_level", 400, ["同じ段"]),
+    ("theme_cycle", 409, ["輪"]),
+    ("milestone_cycle", 409, ["輪"]),
+    ("operator_only:goal", 403, ["操作者の画面だけ"]),
+    ("operator_only:milestone", 403, ["操作者の画面だけ"]),
+])
+def test_a_refusal_about_the_kinds_of_rows_has_its_status_and_its_words(code: str, status: int, words: list[str]) -> None:
+    found_status, message = said(code)
+    assert found_status == status and message.startswith(f"Deck が書きを断りました: {code} (") and all(word in message for word in words)
 
 
 def test_an_assignee_that_cannot_read_the_book_is_a_conflict_and_the_words_send_the_asking_by_a_message():

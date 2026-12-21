@@ -200,3 +200,30 @@ def test_the_operator_makes_a_milestone_ties_a_project_to_it_and_cuts_the_line_a
     assert cut.status_code == 200 and cut.json()["told"] == []
     assert [link for link in deck_env.screen.get("/deck/operator/items", params={"book": "personal"}).json()["books"][0]["links"] if link["kind"] == "milestone"] == []
 
+
+
+def test_a_tab_ties_a_project_under_a_second_theme_and_the_operator_closes_the_milestone_by_answering_deck_s_question(deck_env):
+    ids = make_tree(deck_env)
+    other = deck_env.screen.post("/deck/operator/items", json={"book": "personal", "fields": {"level": "goal", "title": "Other theme", "done_condition": "kept up"}}).json()["item"]["id"]
+    tied = deck_env.client.post("/deck/links", json={"tab": "ses_deck", "book": "personal", "item_id": ids["project"], "kind": "theme", "other_id": other})
+    assert tied.status_code == 200 and tied.json()["link"]["kind"] == "theme"
+    refused = deck_env.client.post("/deck/links", json={"tab": "ses_deck", "book": "personal", "item_id": ids["task"], "kind": "theme", "other_id": other})
+    assert refused.status_code == 400 and refused.json()["detail"]["params"]["codes"] == ["theme_link_not_for_task"]
+    milestone = deck_env.screen.post("/deck/operator/items", json={"book": "personal", "fields": {
+        "level": "milestone", "title": "Release day", "due": "2099-12-24", "done_condition": "the release is out", "owner": "tiers/Deck"}}).json()["item"]["id"]
+    deck_env.screen.post("/deck/operator/links", json={"book": "personal", "item_id": ids["project"], "kind": "milestone", "other_id": milestone})
+    rows = {row["id"]: row for row in deck_env.screen.get("/deck/operator/items", params={"book": "personal"}).json()["books"][0]["items"]}
+    assert rows[ids["project"]]["theme_ids"] == [ids["goal"], other] and rows[ids["project"]]["milestone_ids"] == [milestone]
+    assert rows[other]["theme_counts"] == {"open": 2, "late": 0} and rows[other]["derived_state"] is None
+    closed_by_tab = deck_env.client.post(f"/deck/items/personal/{milestone}/state", json={"tab": "ses_deck", "to": "done", "evidence": "https://example.test/x"})
+    assert closed_by_tab.status_code == 403 and closed_by_tab.json()["detail"]["params"]["codes"] == ["operator_only:milestone"]
+    deck_env.screen.post(f"/deck/operator/items/personal/{ids['task']}/state", json={"to": "done", "evidence": "https://example.test/t"})
+    deck_env.screen.post(f"/deck/operator/items/personal/{ids['project']}/state", json={"to": "done", "evidence": "https://example.test/p"})
+    turn = deck_env.screen.get("/deck/operator/your-turn").json()
+    asked = [entry for entry in turn["open"] if entry["item"]["id"] == milestone]
+    assert len(asked) == 1 and asked[0]["item"]["candidates"] == ["済にする", "まだ仕事がある"] and asked[0]["item"]["recommendation"] is None
+    by_tab = deck_env.client.post(f"/deck/items/personal/{milestone}/answer", json={"tab": "ses_deck", "answer": "済にする"})
+    assert by_tab.status_code == 403
+    answered = deck_env.screen.post("/deck/operator/answer", json={"book": "personal", "item_id": milestone, "text": "済にする"})
+    assert answered.status_code == 200 and answered.json()["item"]["state"] == "done", answered.json()
+    assert all(entry["item"]["id"] != milestone for entry in deck_env.screen.get("/deck/operator/your-turn").json()["open"])

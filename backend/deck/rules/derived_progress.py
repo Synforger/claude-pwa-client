@@ -1,7 +1,7 @@
-"""What Deck says of a goal and of a project from the rows under it, never kept in the file (as a sum of estimates is not, `rules/totals.py`): a derived
+"""What Deck says of a project from the rows under it, never kept in the file (as a sum of estimates is not, `rules/totals.py`): a derived
 state (`todo`: nothing under it has begun; `doing`: one has begun or been done; `done_ready`: nothing under it is open and at least one is done, so its owner may close it)
-and the progress (how many rows under it are done, doing, waiting and to do, with the estimate and the actual added up from the leaves). A goal counts its projects
-(and a task still sitting directly under it), a project its tasks; a cancelled row is not counted at all. The state the owner writes on the row is left as it is:
+and the progress (how many rows under it are done, doing, waiting and to do, with the estimate and the actual added up from the leaves). A project counts its tasks; a cancelled row is not counted at all. A theme has no state of its own and says none: it counts what is open and what is late under it
+(`rules/theme_counts.py`). The state the owner writes on the row is left as it is:
 only the owner closes a row. Pure. Used by `service/read_service.py`.
 """
 from __future__ import annotations
@@ -17,7 +17,7 @@ from backend.deck.vocabulary import Level, State
 
 
 class DerivedState(StrEnum):
-    """Where a goal or a project stands by what is under it."""
+    """Where a project stands by what is under it."""
 
     TODO = "todo"
     DOING = "doing"
@@ -26,7 +26,7 @@ class DerivedState(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class Progress:
-    """The rows just under a goal or a project, a cancelled one left out: `total` is `done + doing + waiting + todo`. `todo` also holds what is
+    """The rows just under a project, a cancelled one left out: `total` is `done + doing + waiting + todo`. `todo` also holds what is
     provisional or put away as `someday` (nothing of it has begun). `estimate_pct` and `actual_pct` are the head's and the children's shares of the
     7-day window added up from the leaves in and under the row (None where nothing is estimated, or done)."""
 
@@ -45,21 +45,18 @@ class Derived:
     progress: Progress
 
 
-# The levels each level counts when it is looked at from above (a task may still sit directly under a goal).
-COUNTED_LEVELS: dict[Level, tuple[Level, ...]] = {Level.GOAL: (Level.PROJECT, Level.TASK), Level.PROJECT: (Level.TASK,)}
-# The order they are worked out in: a goal reads what its projects came to.
-_ORDER = (Level.PROJECT, Level.GOAL)
+# The levels a project counts when it is looked at from above.
+COUNTED_LEVELS: dict[Level, tuple[Level, ...]] = {Level.PROJECT: (Level.TASK,)}
 
 
 def derive_all(items: Sequence[Item]) -> dict[int, Derived]:
-    """The derived state and progress of every goal and project of `items` (every row of the file), by id."""
+    """The derived state and progress of every project of `items` (every row of the file), by id."""
     children = children_of(items)
     found: dict[int, Derived] = {}
-    for level in _ORDER:
-        for item in items:
-            if item.level is level and item.id is not None:
-                counted = [child for child in children.get(item.id, []) if child.level in COUNTED_LEVELS[level]]
-                found[item.id] = derive(counted, found, totals_of(item.id, items))
+    for item in items:
+        if item.level is Level.PROJECT and item.id is not None:
+            counted = [child for child in children.get(item.id, []) if child.level in COUNTED_LEVELS[Level.PROJECT]]
+            found[item.id] = derive(counted, found, totals_of(item.id, items))
     return found
 
 

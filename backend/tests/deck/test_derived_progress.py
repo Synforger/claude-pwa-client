@@ -1,4 +1,4 @@
-"""What a goal and a project come to from the rows under them: the derived state and the progress, never kept."""
+"""What a project comes to from the rows under it: the derived state and the progress, never kept. A theme derives none (`test_theme_counts.py`)."""
 from __future__ import annotations
 
 from backend.deck.rules.derived_progress import DerivedState, Progress, derive_all
@@ -58,34 +58,13 @@ def test_the_estimate_and_the_actual_are_the_head_and_the_children_added_up_from
             task(id=11, parent_id=PROJECT, estimate_head_pct=0.5)]
     found = derive_all(rows)
     assert (found[PROJECT].progress.estimate_pct, found[PROJECT].progress.actual_pct) == (3.5, 0.75)
-    assert (found[GOAL].progress.estimate_pct, found[GOAL].progress.actual_pct) == (3.5, 0.75)
 
 
-def test_a_goal_counts_its_projects_by_what_their_own_tasks_came_to() -> None:
-    rows = [goal(id=GOAL), project(id=2, parent_id=GOAL), project(id=3, parent_id=GOAL), project(id=4, parent_id=GOAL, state=State.DONE),
-            project(id=5, parent_id=GOAL, state=State.CANCELLED), task(id=10, parent_id=2, state=State.DOING), task(id=11, parent_id=3)]
-    goal_found = derive_all(rows)[GOAL]
-    assert goal_found.progress == Progress(done=1, total=3, doing=1, waiting=0, todo=1, estimate_pct=None, actual_pct=None)
-    assert goal_found.state is DerivedState.DOING
-
-
-def test_a_goal_is_ready_to_be_closed_when_every_project_under_it_is_closed_and_one_is_done() -> None:
-    rows = [goal(id=GOAL), project(id=2, parent_id=GOAL, state=State.DONE), project(id=3, parent_id=GOAL, state=State.CANCELLED)]
-    assert derive_all(rows)[GOAL].state is DerivedState.DONE_READY
-
-
-def test_a_project_whose_tasks_are_all_done_but_not_closed_keeps_its_goal_open() -> None:
+def test_a_project_whose_tasks_are_all_done_but_not_closed_is_ready_to_be_closed() -> None:
     rows = [goal(id=GOAL), project(id=2, parent_id=GOAL), task(id=10, parent_id=2, state=State.DONE)]
-    found = derive_all(rows)
-    assert found[2].state is DerivedState.DONE_READY
-    assert found[GOAL].state is DerivedState.DOING and found[GOAL].progress.doing == 1
+    assert derive_all(rows)[2].state is DerivedState.DONE_READY
 
 
-def test_a_task_that_still_sits_directly_under_a_goal_is_counted() -> None:
-    rows = [goal(id=GOAL), task(id=10, parent_id=GOAL, state=State.DONE)]
-    assert derive_all(rows)[GOAL].state is DerivedState.DONE_READY
-
-
-def test_only_a_goal_and_a_project_have_one() -> None:
-    rows = [goal(id=GOAL), project(id=PROJECT, parent_id=GOAL), *tasks(State.TODO)]
-    assert set(derive_all(rows)) == {GOAL, PROJECT}
+def test_only_a_project_has_one_and_a_theme_has_none() -> None:
+    rows = [goal(id=GOAL), project(id=PROJECT, parent_id=GOAL), task(id=10, parent_id=GOAL), *tasks(State.TODO)]
+    assert set(derive_all(rows)) == {PROJECT}

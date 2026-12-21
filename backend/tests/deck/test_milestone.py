@@ -1,6 +1,6 @@
-"""The milestone: a day by which something is to be done, held by no goal, that projects are tied to by a line (a project to any number of milestones, a
-milestone with any number of projects). It is a row of its own level with the fields it is confirmed with (its owner tier, its day, what makes it done), the line is a
-link of the kind `milestone` from a project to a milestone, and a file that holds them has taken step 15."""
+"""The milestone: a day by which something is to be done, that projects and lower milestones are tied to by a line (a project to any number of milestones, a
+milestone with any number of projects). It is a row of its own level with the fields it is confirmed with (its owner tier, its day, what makes it done), it may sit under a theme,
+the line is a link of the kind `milestone` from a project or a milestone to a milestone, and only the operator closes it. A file that holds them has taken step 15."""
 from __future__ import annotations
 
 import pytest
@@ -50,9 +50,10 @@ def test_a_milestone_confirmed_without_its_owner_its_day_or_its_condition_is_ref
     assert confirm_problems(milestone(state=State.PROVISIONAL), None) == []
 
 
-def test_a_milestone_sits_under_nothing_and_holds_no_estimate(database: DeckDatabase) -> None:
+def test_a_milestone_sits_under_a_theme_or_nothing_and_holds_no_estimate(database: DeckDatabase) -> None:
     ids = build_tree(database)
-    assert "parent_not_allowed" in codes(lambda: item_service.create_item(database, HUMAN, milestone(parent_id=ids["goal"])))
+    assert item_service.create_item(database, HUMAN, milestone(parent_id=ids["goal"])).parent_id == ids["goal"]
+    assert codes(lambda: item_service.create_item(database, HUMAN, milestone(parent_id=ids["project"]))) == ["parent_must_be:goal"]
     assert codes(lambda: item_service.create_item(database, HUMAN, milestone(estimate_hours=2.0))) == ["milestone_has_no_estimate"]
 
 
@@ -69,14 +70,16 @@ def test_a_project_is_tied_to_several_milestones_and_a_milestone_has_several_pro
     assert len([link for link in read_service.links_of(database, first) if link.kind is LinkKind.MILESTONE]) == 2 and again.other_id == first
 
 
-def test_a_milestone_line_joins_a_project_to_a_milestone_and_nothing_else(database: DeckDatabase) -> None:
+def test_a_milestone_line_joins_a_project_or_a_milestone_to_a_milestone_and_nothing_else(database: DeckDatabase) -> None:
     ids = build_tree(database)
     event = made(database)
-    assert codes(lambda: link_service.add_link(database, ALPHA, ids["task"], LinkKind.MILESTONE, event)) == ["milestone_line_project_to_milestone"]
-    assert codes(lambda: link_service.add_link(database, ALPHA, ids["project"], LinkKind.MILESTONE, ids["goal"])) == ["milestone_line_project_to_milestone"]
-    assert codes(lambda: link_service.add_link(database, ALPHA, event, LinkKind.MILESTONE, ids["project"])) == ["milestone_line_project_to_milestone"]
-    assert codes(lambda: link_service.add_link(database, ALPHA, ids["project"], LinkKind.MILESTONE, external_db="other")) == ["external_only_depends_of_task_or_subtask"]
-    assert codes(lambda: link_service.add_link(database, ALPHA, event, LinkKind.DEPENDS, made(database, title="again"))) == ["depends_only_task_or_subtask"]
+    refused = "milestone_line_project_or_milestone_to_milestone"
+    assert codes(lambda: link_service.add_link(database, ALPHA, ids["task"], LinkKind.MILESTONE, event)) == [refused]
+    assert codes(lambda: link_service.add_link(database, ALPHA, ids["project"], LinkKind.MILESTONE, ids["goal"])) == [refused]
+    assert codes(lambda: link_service.add_link(database, ALPHA, ids["goal"], LinkKind.MILESTONE, event)) == [refused]
+    assert codes(lambda: link_service.add_link(database, ALPHA, event, LinkKind.MILESTONE, ids["project"])) == [refused]
+    assert codes(lambda: link_service.add_link(database, ALPHA, ids["project"], LinkKind.MILESTONE, external_db="other")) == ["external_only_depends_of_task_subtask_or_project"]
+    assert codes(lambda: link_service.add_link(database, ALPHA, event, LinkKind.DEPENDS, made(database, title="again"))) == ["depends_only_task_subtask_or_project"]
 
 
 def test_a_line_to_a_milestone_is_cut_like_any_line(database: DeckDatabase) -> None:
@@ -93,12 +96,21 @@ def test_a_tab_makes_a_milestone_as_a_proposal_or_on_the_operators_words_and_not
     assert put_forward.state is State.PROVISIONAL and put_forward.id is not None
 
 
-def test_only_the_owner_tier_or_the_operator_closes_a_milestone(database: DeckDatabase) -> None:
+def test_only_the_operator_closes_a_milestone_and_not_even_its_owner_tier(database: DeckDatabase) -> None:
     event = made(database)
-    assert codes(lambda: item_service.move_state(database, BETA, event, State.DONE)) == ["not_the_closer:milestone"]
-    assert item_service.move_state(database, ALPHA, event, State.DONE).item.state is State.DONE
+    for writer in (ALPHA, BETA):
+        assert codes(lambda: item_service.move_state(database, writer, event, State.DONE)) == ["operator_only:milestone"]
+        assert codes(lambda: item_service.move_state(database, writer, event, State.CANCELLED, reason="r")) == ["operator_only:milestone"]
+    assert item_service.move_state(database, HUMAN, event, State.DONE).item.state is State.DONE
     other = made(database, title="by the operator")
-    assert item_service.move_state(database, HUMAN, other, State.DONE).item.state is State.DONE
+    assert item_service.move_state(database, HUMAN, other, State.CANCELLED, reason="not held").item.state is State.CANCELLED
+
+
+def test_a_tab_still_takes_up_and_cancels_a_provisional_milestone_it_put_forward(database: DeckDatabase) -> None:
+    put_forward = item_service.create_item(database, ALPHA, milestone(state=State.PROVISIONAL)).id or 0
+    assert item_service.move_state(database, ALPHA, put_forward, State.CANCELLED, reason="withdrawn").item.state is State.CANCELLED
+    doing = made(database, title="doing")
+    assert item_service.move_state(database, ALPHA, doing, State.DOING).item.state is State.DOING
 
 
 def test_the_follow_pass_tells_the_owner_of_a_milestone_that_no_longer_fits(database: DeckDatabase) -> None:
@@ -121,3 +133,13 @@ def test_milestone_add_makes_the_words_of_add_with_the_level_fixed_and_link_take
     assert tie.body["kind"] == "milestone" and (tie.body["item_id"], tie.body["other_id"]) == (5, 9)
     with pytest.raises(BadWords):
         plan_of("link", ["5", "milestone"], "tab-alpha", None)
+
+
+def test_link_takes_a_milestone_under_a_milestone_and_a_row_under_a_theme_and_says_the_new_words_in_its_usage() -> None:
+    nest = plan_of("link", ["5", "milestone", "9"], "tab-alpha", None)
+    assert nest.body["kind"] == "milestone"
+    theme = plan_of("link", ["5", "theme", "2"], "tab-alpha", None)
+    assert (theme.method, theme.path) == ("POST", "/deck/links") and theme.body["kind"] == "theme" and (theme.body["item_id"], theme.body["other_id"]) == (5, 2)
+    with pytest.raises(BadWords) as bad:
+        plan_of("link", ["5", "under", "2"], "tab-alpha", None)
+    assert "theme" in str(bad.value) and "milestone" in str(bad.value)

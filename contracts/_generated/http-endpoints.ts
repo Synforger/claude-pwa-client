@@ -1322,9 +1322,9 @@ export interface GetDeckItemsResponse {
       rank?: number | null
       /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
       done_at?: string | null
-      /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+      /** only a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
       derived_state?: "todo" | "doing" | "done_ready" | null
-      /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+      /** only a project: the rows just under it (its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
       progress?: {
         done?: number
         total?: number
@@ -1339,6 +1339,15 @@ export interface GetDeckItemsResponse {
         level?: "on_track" | "at_risk" | "late"
         why?: string[]
       } | null
+      /** only a theme: it has no state, no progress and no situation, only how many rows under it are open (not done or cancelled) and how many of those are past their due day or deadline, counting every row under it (by its parent, by theme lines, and through milestones to their projects) once; null for any other level */
+      theme_counts?: {
+        open: number
+        late: number
+      } | null
+      /** the themes the row sits under: for a theme, a project and a milestone the one of its `parent_id` first and then its theme lines (`kind` theme) in the order they were made; for a task the theme it sits directly under; empty for the rest */
+      theme_ids?: number[]
+      /** the milestones a project or a milestone works toward directly (its milestone lines, `item_id` the row); empty for the rest */
+      milestone_ids?: number[]
       /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
       machine?: string
       /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -1453,9 +1462,9 @@ export interface GetDeckItemsBookItemResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
-    /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+    /** only a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
     derived_state?: "todo" | "doing" | "done_ready" | null
-    /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+    /** only a project: the rows just under it (its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
     progress?: {
       done?: number
       total?: number
@@ -1470,6 +1479,15 @@ export interface GetDeckItemsBookItemResponse {
       level?: "on_track" | "at_risk" | "late"
       why?: string[]
     } | null
+    /** only a theme: it has no state, no progress and no situation, only how many rows under it are open (not done or cancelled) and how many of those are past their due day or deadline, counting every row under it (by its parent, by theme lines, and through milestones to their projects) once; null for any other level */
+    theme_counts?: {
+      open: number
+      late: number
+    } | null
+    /** the themes the row sits under: for a theme, a project and a milestone the one of its `parent_id` first and then its theme lines (`kind` theme) in the order they were made; for a task the theme it sits directly under; empty for the rest */
+    theme_ids?: number[]
+    /** the milestones a project or a milestone works toward directly (its milestone lines, `item_id` the row); empty for the rest */
+    milestone_ids?: number[]
     /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -1487,7 +1505,7 @@ export interface GetDeckItemsBookItemResponse {
     })[]
   links: ({
       id: number
-      kind: "depends" | "related" | "duplicate" | "milestone"
+      kind: "depends" | "related" | "duplicate" | "milestone" | "theme"
       /** the row the line starts at; for `depends`, the row that waits */
       item_id: number
       other_id?: number | null
@@ -1656,9 +1674,9 @@ export interface GetDeckMineResponse {
       rank?: number | null
       /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
       done_at?: string | null
-      /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+      /** only a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
       derived_state?: "todo" | "doing" | "done_ready" | null
-      /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+      /** only a project: the rows just under it (its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
       progress?: {
         done?: number
         total?: number
@@ -1673,6 +1691,15 @@ export interface GetDeckMineResponse {
         level?: "on_track" | "at_risk" | "late"
         why?: string[]
       } | null
+      /** only a theme: it has no state, no progress and no situation, only how many rows under it are open (not done or cancelled) and how many of those are past their due day or deadline, counting every row under it (by its parent, by theme lines, and through milestones to their projects) once; null for any other level */
+      theme_counts?: {
+        open: number
+        late: number
+      } | null
+      /** the themes the row sits under: for a theme, a project and a milestone the one of its `parent_id` first and then its theme lines (`kind` theme) in the order they were made; for a task the theme it sits directly under; empty for the rest */
+      theme_ids?: number[]
+      /** the milestones a project or a milestone works toward directly (its milestone lines, `item_id` the row); empty for the rest */
+      milestone_ids?: number[]
       /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
       machine?: string
       /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -1821,9 +1848,9 @@ export interface GetDeckOrderResponse {
       rank?: number | null
       /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
       done_at?: string | null
-      /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+      /** only a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
       derived_state?: "todo" | "doing" | "done_ready" | null
-      /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+      /** only a project: the rows just under it (its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
       progress?: {
         done?: number
         total?: number
@@ -1838,6 +1865,15 @@ export interface GetDeckOrderResponse {
         level?: "on_track" | "at_risk" | "late"
         why?: string[]
       } | null
+      /** only a theme: it has no state, no progress and no situation, only how many rows under it are open (not done or cancelled) and how many of those are past their due day or deadline, counting every row under it (by its parent, by theme lines, and through milestones to their projects) once; null for any other level */
+      theme_counts?: {
+        open: number
+        late: number
+      } | null
+      /** the themes the row sits under: for a theme, a project and a milestone the one of its `parent_id` first and then its theme lines (`kind` theme) in the order they were made; for a task the theme it sits directly under; empty for the rest */
+      theme_ids?: number[]
+      /** the milestones a project or a milestone works toward directly (its milestone lines, `item_id` the row); empty for the rest */
+      milestone_ids?: number[]
       /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
       machine?: string
       /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -1956,9 +1992,9 @@ export interface GetDeckReviewResponse {
         rank?: number | null
         /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
         done_at?: string | null
-        /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+        /** only a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
         derived_state?: "todo" | "doing" | "done_ready" | null
-        /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+        /** only a project: the rows just under it (its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
         progress?: {
           done?: number
           total?: number
@@ -1973,6 +2009,15 @@ export interface GetDeckReviewResponse {
           level?: "on_track" | "at_risk" | "late"
           why?: string[]
         } | null
+        /** only a theme: it has no state, no progress and no situation, only how many rows under it are open (not done or cancelled) and how many of those are past their due day or deadline, counting every row under it (by its parent, by theme lines, and through milestones to their projects) once; null for any other level */
+        theme_counts?: {
+          open: number
+          late: number
+        } | null
+        /** the themes the row sits under: for a theme, a project and a milestone the one of its `parent_id` first and then its theme lines (`kind` theme) in the order they were made; for a task the theme it sits directly under; empty for the rest */
+        theme_ids?: number[]
+        /** the milestones a project or a milestone works toward directly (its milestone lines, `item_id` the row); empty for the rest */
+        milestone_ids?: number[]
         /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
         machine?: string
         /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -2121,9 +2166,9 @@ export interface PostDeckItemsResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
-    /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+    /** only a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
     derived_state?: "todo" | "doing" | "done_ready" | null
-    /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+    /** only a project: the rows just under it (its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
     progress?: {
       done?: number
       total?: number
@@ -2138,6 +2183,15 @@ export interface PostDeckItemsResponse {
       level?: "on_track" | "at_risk" | "late"
       why?: string[]
     } | null
+    /** only a theme: it has no state, no progress and no situation, only how many rows under it are open (not done or cancelled) and how many of those are past their due day or deadline, counting every row under it (by its parent, by theme lines, and through milestones to their projects) once; null for any other level */
+    theme_counts?: {
+      open: number
+      late: number
+    } | null
+    /** the themes the row sits under: for a theme, a project and a milestone the one of its `parent_id` first and then its theme lines (`kind` theme) in the order they were made; for a task the theme it sits directly under; empty for the rest */
+    theme_ids?: number[]
+    /** the milestones a project or a milestone works toward directly (its milestone lines, `item_id` the row); empty for the rest */
+    milestone_ids?: number[]
     /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -2265,9 +2319,9 @@ export interface PatchDeckItemsBookItemResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
-    /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+    /** only a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
     derived_state?: "todo" | "doing" | "done_ready" | null
-    /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+    /** only a project: the rows just under it (its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
     progress?: {
       done?: number
       total?: number
@@ -2282,6 +2336,15 @@ export interface PatchDeckItemsBookItemResponse {
       level?: "on_track" | "at_risk" | "late"
       why?: string[]
     } | null
+    /** only a theme: it has no state, no progress and no situation, only how many rows under it are open (not done or cancelled) and how many of those are past their due day or deadline, counting every row under it (by its parent, by theme lines, and through milestones to their projects) once; null for any other level */
+    theme_counts?: {
+      open: number
+      late: number
+    } | null
+    /** the themes the row sits under: for a theme, a project and a milestone the one of its `parent_id` first and then its theme lines (`kind` theme) in the order they were made; for a task the theme it sits directly under; empty for the rest */
+    theme_ids?: number[]
+    /** the milestones a project or a milestone works toward directly (its milestone lines, `item_id` the row); empty for the rest */
+    milestone_ids?: number[]
     /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -2413,9 +2476,9 @@ export interface PostDeckItemsBookItemStateResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
-    /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+    /** only a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
     derived_state?: "todo" | "doing" | "done_ready" | null
-    /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+    /** only a project: the rows just under it (its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
     progress?: {
       done?: number
       total?: number
@@ -2430,6 +2493,15 @@ export interface PostDeckItemsBookItemStateResponse {
       level?: "on_track" | "at_risk" | "late"
       why?: string[]
     } | null
+    /** only a theme: it has no state, no progress and no situation, only how many rows under it are open (not done or cancelled) and how many of those are past their due day or deadline, counting every row under it (by its parent, by theme lines, and through milestones to their projects) once; null for any other level */
+    theme_counts?: {
+      open: number
+      late: number
+    } | null
+    /** the themes the row sits under: for a theme, a project and a milestone the one of its `parent_id` first and then its theme lines (`kind` theme) in the order they were made; for a task the theme it sits directly under; empty for the rest */
+    theme_ids?: number[]
+    /** the milestones a project or a milestone works toward directly (its milestone lines, `item_id` the row); empty for the rest */
+    milestone_ids?: number[]
     /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -2556,9 +2628,9 @@ export interface PostDeckItemsBookItemStartResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
-    /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+    /** only a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
     derived_state?: "todo" | "doing" | "done_ready" | null
-    /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+    /** only a project: the rows just under it (its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
     progress?: {
       done?: number
       total?: number
@@ -2573,6 +2645,15 @@ export interface PostDeckItemsBookItemStartResponse {
       level?: "on_track" | "at_risk" | "late"
       why?: string[]
     } | null
+    /** only a theme: it has no state, no progress and no situation, only how many rows under it are open (not done or cancelled) and how many of those are past their due day or deadline, counting every row under it (by its parent, by theme lines, and through milestones to their projects) once; null for any other level */
+    theme_counts?: {
+      open: number
+      late: number
+    } | null
+    /** the themes the row sits under: for a theme, a project and a milestone the one of its `parent_id` first and then its theme lines (`kind` theme) in the order they were made; for a task the theme it sits directly under; empty for the rest */
+    theme_ids?: number[]
+    /** the milestones a project or a milestone works toward directly (its milestone lines, `item_id` the row); empty for the rest */
+    milestone_ids?: number[]
     /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -2696,9 +2777,9 @@ export interface PostDeckItemsBookItemActualResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
-    /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+    /** only a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
     derived_state?: "todo" | "doing" | "done_ready" | null
-    /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+    /** only a project: the rows just under it (its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
     progress?: {
       done?: number
       total?: number
@@ -2713,6 +2794,15 @@ export interface PostDeckItemsBookItemActualResponse {
       level?: "on_track" | "at_risk" | "late"
       why?: string[]
     } | null
+    /** only a theme: it has no state, no progress and no situation, only how many rows under it are open (not done or cancelled) and how many of those are past their due day or deadline, counting every row under it (by its parent, by theme lines, and through milestones to their projects) once; null for any other level */
+    theme_counts?: {
+      open: number
+      late: number
+    } | null
+    /** the themes the row sits under: for a theme, a project and a milestone the one of its `parent_id` first and then its theme lines (`kind` theme) in the order they were made; for a task the theme it sits directly under; empty for the rest */
+    theme_ids?: number[]
+    /** the milestones a project or a milestone works toward directly (its milestone lines, `item_id` the row); empty for the rest */
+    milestone_ids?: number[]
     /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -2840,9 +2930,9 @@ export interface PostDeckItemsBookItemWorkResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
-    /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+    /** only a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
     derived_state?: "todo" | "doing" | "done_ready" | null
-    /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+    /** only a project: the rows just under it (its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
     progress?: {
       done?: number
       total?: number
@@ -2857,6 +2947,15 @@ export interface PostDeckItemsBookItemWorkResponse {
       level?: "on_track" | "at_risk" | "late"
       why?: string[]
     } | null
+    /** only a theme: it has no state, no progress and no situation, only how many rows under it are open (not done or cancelled) and how many of those are past their due day or deadline, counting every row under it (by its parent, by theme lines, and through milestones to their projects) once; null for any other level */
+    theme_counts?: {
+      open: number
+      late: number
+    } | null
+    /** the themes the row sits under: for a theme, a project and a milestone the one of its `parent_id` first and then its theme lines (`kind` theme) in the order they were made; for a task the theme it sits directly under; empty for the rest */
+    theme_ids?: number[]
+    /** the milestones a project or a milestone works toward directly (its milestone lines, `item_id` the row); empty for the rest */
+    milestone_ids?: number[]
     /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -2987,9 +3086,9 @@ export interface PostDeckItemsBookItemLogResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
-    /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+    /** only a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
     derived_state?: "todo" | "doing" | "done_ready" | null
-    /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+    /** only a project: the rows just under it (its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
     progress?: {
       done?: number
       total?: number
@@ -3004,6 +3103,15 @@ export interface PostDeckItemsBookItemLogResponse {
       level?: "on_track" | "at_risk" | "late"
       why?: string[]
     } | null
+    /** only a theme: it has no state, no progress and no situation, only how many rows under it are open (not done or cancelled) and how many of those are past their due day or deadline, counting every row under it (by its parent, by theme lines, and through milestones to their projects) once; null for any other level */
+    theme_counts?: {
+      open: number
+      late: number
+    } | null
+    /** the themes the row sits under: for a theme, a project and a milestone the one of its `parent_id` first and then its theme lines (`kind` theme) in the order they were made; for a task the theme it sits directly under; empty for the rest */
+    theme_ids?: number[]
+    /** the milestones a project or a milestone works toward directly (its milestone lines, `item_id` the row); empty for the rest */
+    milestone_ids?: number[]
     /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -3142,9 +3250,9 @@ export interface PostDeckItemsBookItemAskResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
-    /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+    /** only a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
     derived_state?: "todo" | "doing" | "done_ready" | null
-    /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+    /** only a project: the rows just under it (its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
     progress?: {
       done?: number
       total?: number
@@ -3159,6 +3267,15 @@ export interface PostDeckItemsBookItemAskResponse {
       level?: "on_track" | "at_risk" | "late"
       why?: string[]
     } | null
+    /** only a theme: it has no state, no progress and no situation, only how many rows under it are open (not done or cancelled) and how many of those are past their due day or deadline, counting every row under it (by its parent, by theme lines, and through milestones to their projects) once; null for any other level */
+    theme_counts?: {
+      open: number
+      late: number
+    } | null
+    /** the themes the row sits under: for a theme, a project and a milestone the one of its `parent_id` first and then its theme lines (`kind` theme) in the order they were made; for a task the theme it sits directly under; empty for the rest */
+    theme_ids?: number[]
+    /** the milestones a project or a milestone works toward directly (its milestone lines, `item_id` the row); empty for the rest */
+    milestone_ids?: number[]
     /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -3292,9 +3409,9 @@ export interface PostDeckItemsBookItemAnswerResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
-    /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+    /** only a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
     derived_state?: "todo" | "doing" | "done_ready" | null
-    /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+    /** only a project: the rows just under it (its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
     progress?: {
       done?: number
       total?: number
@@ -3309,6 +3426,15 @@ export interface PostDeckItemsBookItemAnswerResponse {
       level?: "on_track" | "at_risk" | "late"
       why?: string[]
     } | null
+    /** only a theme: it has no state, no progress and no situation, only how many rows under it are open (not done or cancelled) and how many of those are past their due day or deadline, counting every row under it (by its parent, by theme lines, and through milestones to their projects) once; null for any other level */
+    theme_counts?: {
+      open: number
+      late: number
+    } | null
+    /** the themes the row sits under: for a theme, a project and a milestone the one of its `parent_id` first and then its theme lines (`kind` theme) in the order they were made; for a task the theme it sits directly under; empty for the rest */
+    theme_ids?: number[]
+    /** the milestones a project or a milestone works toward directly (its milestone lines, `item_id` the row); empty for the rest */
+    milestone_ids?: number[]
     /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -3437,9 +3563,9 @@ export interface PostDeckItemsBookReorderResponse {
       rank?: number | null
       /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
       done_at?: string | null
-      /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+      /** only a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
       derived_state?: "todo" | "doing" | "done_ready" | null
-      /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+      /** only a project: the rows just under it (its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
       progress?: {
         done?: number
         total?: number
@@ -3454,6 +3580,15 @@ export interface PostDeckItemsBookReorderResponse {
         level?: "on_track" | "at_risk" | "late"
         why?: string[]
       } | null
+      /** only a theme: it has no state, no progress and no situation, only how many rows under it are open (not done or cancelled) and how many of those are past their due day or deadline, counting every row under it (by its parent, by theme lines, and through milestones to their projects) once; null for any other level */
+      theme_counts?: {
+        open: number
+        late: number
+      } | null
+      /** the themes the row sits under: for a theme, a project and a milestone the one of its `parent_id` first and then its theme lines (`kind` theme) in the order they were made; for a task the theme it sits directly under; empty for the rest */
+      theme_ids?: number[]
+      /** the milestones a project or a milestone works toward directly (its milestone lines, `item_id` the row); empty for the rest */
+      milestone_ids?: number[]
       /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
       machine?: string
       /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -3592,9 +3727,9 @@ export interface PostDeckProposalsBookRowsResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
-    /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+    /** only a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
     derived_state?: "todo" | "doing" | "done_ready" | null
-    /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+    /** only a project: the rows just under it (its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
     progress?: {
       done?: number
       total?: number
@@ -3609,6 +3744,15 @@ export interface PostDeckProposalsBookRowsResponse {
       level?: "on_track" | "at_risk" | "late"
       why?: string[]
     } | null
+    /** only a theme: it has no state, no progress and no situation, only how many rows under it are open (not done or cancelled) and how many of those are past their due day or deadline, counting every row under it (by its parent, by theme lines, and through milestones to their projects) once; null for any other level */
+    theme_counts?: {
+      open: number
+      late: number
+    } | null
+    /** the themes the row sits under: for a theme, a project and a milestone the one of its `parent_id` first and then its theme lines (`kind` theme) in the order they were made; for a task the theme it sits directly under; empty for the rest */
+    theme_ids?: number[]
+    /** the milestones a project or a milestone works toward directly (its milestone lines, `item_id` the row); empty for the rest */
+    milestone_ids?: number[]
     /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -3772,7 +3916,7 @@ export interface PostDeckLinksRequest {
   book?: string | null
   /** for a dependency, the row that waits */
   item_id: number
-  kind: "depends" | "related" | "duplicate" | "milestone"
+  kind: "depends" | "related" | "duplicate" | "milestone" | "theme"
   /** the row it needs first (or is tied to) */
   other_id?: number | null
   /** instead of other_id: the name of another book the row waits on; its title is never written */
@@ -4002,9 +4146,9 @@ export interface GetAgentMessagesDeckYourTurnResponse {
         rank?: number | null
         /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
         done_at?: string | null
-        /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+        /** only a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
         derived_state?: "todo" | "doing" | "done_ready" | null
-        /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+        /** only a project: the rows just under it (its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
         progress?: {
           done?: number
           total?: number
@@ -4019,6 +4163,15 @@ export interface GetAgentMessagesDeckYourTurnResponse {
           level?: "on_track" | "at_risk" | "late"
           why?: string[]
         } | null
+        /** only a theme: it has no state, no progress and no situation, only how many rows under it are open (not done or cancelled) and how many of those are past their due day or deadline, counting every row under it (by its parent, by theme lines, and through milestones to their projects) once; null for any other level */
+        theme_counts?: {
+          open: number
+          late: number
+        } | null
+        /** the themes the row sits under: for a theme, a project and a milestone the one of its `parent_id` first and then its theme lines (`kind` theme) in the order they were made; for a task the theme it sits directly under; empty for the rest */
+        theme_ids?: number[]
+        /** the milestones a project or a milestone works toward directly (its milestone lines, `item_id` the row); empty for the rest */
+        milestone_ids?: number[]
         /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
         machine?: string
         /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -4141,9 +4294,9 @@ export interface GetAgentMessagesDeckYourTurnResponse {
         rank?: number | null
         /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
         done_at?: string | null
-        /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+        /** only a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
         derived_state?: "todo" | "doing" | "done_ready" | null
-        /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+        /** only a project: the rows just under it (its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
         progress?: {
           done?: number
           total?: number
@@ -4158,6 +4311,15 @@ export interface GetAgentMessagesDeckYourTurnResponse {
           level?: "on_track" | "at_risk" | "late"
           why?: string[]
         } | null
+        /** only a theme: it has no state, no progress and no situation, only how many rows under it are open (not done or cancelled) and how many of those are past their due day or deadline, counting every row under it (by its parent, by theme lines, and through milestones to their projects) once; null for any other level */
+        theme_counts?: {
+          open: number
+          late: number
+        } | null
+        /** the themes the row sits under: for a theme, a project and a milestone the one of its `parent_id` first and then its theme lines (`kind` theme) in the order they were made; for a task the theme it sits directly under; empty for the rest */
+        theme_ids?: number[]
+        /** the milestones a project or a milestone works toward directly (its milestone lines, `item_id` the row); empty for the rest */
+        milestone_ids?: number[]
         /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
         machine?: string
         /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -4288,9 +4450,9 @@ export interface GetAgentMessagesDeckItemsResponse {
           rank?: number | null
           /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
           done_at?: string | null
-          /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+          /** only a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
           derived_state?: "todo" | "doing" | "done_ready" | null
-          /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+          /** only a project: the rows just under it (its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
           progress?: {
             done?: number
             total?: number
@@ -4305,6 +4467,15 @@ export interface GetAgentMessagesDeckItemsResponse {
             level?: "on_track" | "at_risk" | "late"
             why?: string[]
           } | null
+          /** only a theme: it has no state, no progress and no situation, only how many rows under it are open (not done or cancelled) and how many of those are past their due day or deadline, counting every row under it (by its parent, by theme lines, and through milestones to their projects) once; null for any other level */
+          theme_counts?: {
+            open: number
+            late: number
+          } | null
+          /** the themes the row sits under: for a theme, a project and a milestone the one of its `parent_id` first and then its theme lines (`kind` theme) in the order they were made; for a task the theme it sits directly under; empty for the rest */
+          theme_ids?: number[]
+          /** the milestones a project or a milestone works toward directly (its milestone lines, `item_id` the row); empty for the rest */
+          milestone_ids?: number[]
           /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
           machine?: string
           /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -4497,9 +4668,9 @@ export interface GetDeckOperatorYourTurnResponse {
         rank?: number | null
         /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
         done_at?: string | null
-        /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+        /** only a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
         derived_state?: "todo" | "doing" | "done_ready" | null
-        /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+        /** only a project: the rows just under it (its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
         progress?: {
           done?: number
           total?: number
@@ -4514,6 +4685,15 @@ export interface GetDeckOperatorYourTurnResponse {
           level?: "on_track" | "at_risk" | "late"
           why?: string[]
         } | null
+        /** only a theme: it has no state, no progress and no situation, only how many rows under it are open (not done or cancelled) and how many of those are past their due day or deadline, counting every row under it (by its parent, by theme lines, and through milestones to their projects) once; null for any other level */
+        theme_counts?: {
+          open: number
+          late: number
+        } | null
+        /** the themes the row sits under: for a theme, a project and a milestone the one of its `parent_id` first and then its theme lines (`kind` theme) in the order they were made; for a task the theme it sits directly under; empty for the rest */
+        theme_ids?: number[]
+        /** the milestones a project or a milestone works toward directly (its milestone lines, `item_id` the row); empty for the rest */
+        milestone_ids?: number[]
         /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
         machine?: string
         /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -4657,9 +4837,9 @@ export interface GetDeckOperatorYourTurnResponse {
         rank?: number | null
         /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
         done_at?: string | null
-        /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+        /** only a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
         derived_state?: "todo" | "doing" | "done_ready" | null
-        /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+        /** only a project: the rows just under it (its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
         progress?: {
           done?: number
           total?: number
@@ -4674,6 +4854,15 @@ export interface GetDeckOperatorYourTurnResponse {
           level?: "on_track" | "at_risk" | "late"
           why?: string[]
         } | null
+        /** only a theme: it has no state, no progress and no situation, only how many rows under it are open (not done or cancelled) and how many of those are past their due day or deadline, counting every row under it (by its parent, by theme lines, and through milestones to their projects) once; null for any other level */
+        theme_counts?: {
+          open: number
+          late: number
+        } | null
+        /** the themes the row sits under: for a theme, a project and a milestone the one of its `parent_id` first and then its theme lines (`kind` theme) in the order they were made; for a task the theme it sits directly under; empty for the rest */
+        theme_ids?: number[]
+        /** the milestones a project or a milestone works toward directly (its milestone lines, `item_id` the row); empty for the rest */
+        milestone_ids?: number[]
         /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
         machine?: string
         /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -4808,9 +4997,9 @@ export interface GetDeckOperatorYourTurnResponse {
         rank?: number | null
         /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
         done_at?: string | null
-        /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+        /** only a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
         derived_state?: "todo" | "doing" | "done_ready" | null
-        /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+        /** only a project: the rows just under it (its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
         progress?: {
           done?: number
           total?: number
@@ -4825,6 +5014,15 @@ export interface GetDeckOperatorYourTurnResponse {
           level?: "on_track" | "at_risk" | "late"
           why?: string[]
         } | null
+        /** only a theme: it has no state, no progress and no situation, only how many rows under it are open (not done or cancelled) and how many of those are past their due day or deadline, counting every row under it (by its parent, by theme lines, and through milestones to their projects) once; null for any other level */
+        theme_counts?: {
+          open: number
+          late: number
+        } | null
+        /** the themes the row sits under: for a theme, a project and a milestone the one of its `parent_id` first and then its theme lines (`kind` theme) in the order they were made; for a task the theme it sits directly under; empty for the rest */
+        theme_ids?: number[]
+        /** the milestones a project or a milestone works toward directly (its milestone lines, `item_id` the row); empty for the rest */
+        milestone_ids?: number[]
         /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
         machine?: string
         /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -4975,9 +5173,9 @@ export interface GetDeckOperatorYourTurnResponse {
             rank?: number | null
             /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
             done_at?: string | null
-            /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+            /** only a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
             derived_state?: "todo" | "doing" | "done_ready" | null
-            /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+            /** only a project: the rows just under it (its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
             progress?: {
               done?: number
               total?: number
@@ -4992,6 +5190,15 @@ export interface GetDeckOperatorYourTurnResponse {
               level?: "on_track" | "at_risk" | "late"
               why?: string[]
             } | null
+            /** only a theme: it has no state, no progress and no situation, only how many rows under it are open (not done or cancelled) and how many of those are past their due day or deadline, counting every row under it (by its parent, by theme lines, and through milestones to their projects) once; null for any other level */
+            theme_counts?: {
+              open: number
+              late: number
+            } | null
+            /** the themes the row sits under: for a theme, a project and a milestone the one of its `parent_id` first and then its theme lines (`kind` theme) in the order they were made; for a task the theme it sits directly under; empty for the rest */
+            theme_ids?: number[]
+            /** the milestones a project or a milestone works toward directly (its milestone lines, `item_id` the row); empty for the rest */
+            milestone_ids?: number[]
             /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
             machine?: string
             /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -5174,9 +5381,9 @@ export interface GetDeckOperatorChangesResponse {
         rank?: number | null
         /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
         done_at?: string | null
-        /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+        /** only a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
         derived_state?: "todo" | "doing" | "done_ready" | null
-        /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+        /** only a project: the rows just under it (its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
         progress?: {
           done?: number
           total?: number
@@ -5191,6 +5398,15 @@ export interface GetDeckOperatorChangesResponse {
           level?: "on_track" | "at_risk" | "late"
           why?: string[]
         } | null
+        /** only a theme: it has no state, no progress and no situation, only how many rows under it are open (not done or cancelled) and how many of those are past their due day or deadline, counting every row under it (by its parent, by theme lines, and through milestones to their projects) once; null for any other level */
+        theme_counts?: {
+          open: number
+          late: number
+        } | null
+        /** the themes the row sits under: for a theme, a project and a milestone the one of its `parent_id` first and then its theme lines (`kind` theme) in the order they were made; for a task the theme it sits directly under; empty for the rest */
+        theme_ids?: number[]
+        /** the milestones a project or a milestone works toward directly (its milestone lines, `item_id` the row); empty for the rest */
+        milestone_ids?: number[]
         /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
         machine?: string
         /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -5334,9 +5550,9 @@ export interface GetDeckOperatorItemsResponse {
           rank?: number | null
           /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
           done_at?: string | null
-          /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+          /** only a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
           derived_state?: "todo" | "doing" | "done_ready" | null
-          /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+          /** only a project: the rows just under it (its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
           progress?: {
             done?: number
             total?: number
@@ -5351,6 +5567,15 @@ export interface GetDeckOperatorItemsResponse {
             level?: "on_track" | "at_risk" | "late"
             why?: string[]
           } | null
+          /** only a theme: it has no state, no progress and no situation, only how many rows under it are open (not done or cancelled) and how many of those are past their due day or deadline, counting every row under it (by its parent, by theme lines, and through milestones to their projects) once; null for any other level */
+          theme_counts?: {
+            open: number
+            late: number
+          } | null
+          /** the themes the row sits under: for a theme, a project and a milestone the one of its `parent_id` first and then its theme lines (`kind` theme) in the order they were made; for a task the theme it sits directly under; empty for the rest */
+          theme_ids?: number[]
+          /** the milestones a project or a milestone works toward directly (its milestone lines, `item_id` the row); empty for the rest */
+          milestone_ids?: number[]
           /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
           machine?: string
           /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -5360,7 +5585,7 @@ export interface GetDeckOperatorItemsResponse {
         })[]
       links: ({
           id: number
-          kind: "depends" | "related" | "duplicate" | "milestone"
+          kind: "depends" | "related" | "duplicate" | "milestone" | "theme"
           item_id: number
           other_id?: number | null
           external_db?: string | null
@@ -5483,9 +5708,9 @@ export interface GetDeckOperatorItemsResponse {
               rank?: number | null
               /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
               done_at?: string | null
-              /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+              /** only a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
               derived_state?: "todo" | "doing" | "done_ready" | null
-              /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+              /** only a project: the rows just under it (its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
               progress?: {
                 done?: number
                 total?: number
@@ -5500,6 +5725,15 @@ export interface GetDeckOperatorItemsResponse {
                 level?: "on_track" | "at_risk" | "late"
                 why?: string[]
               } | null
+              /** only a theme: it has no state, no progress and no situation, only how many rows under it are open (not done or cancelled) and how many of those are past their due day or deadline, counting every row under it (by its parent, by theme lines, and through milestones to their projects) once; null for any other level */
+              theme_counts?: {
+                open: number
+                late: number
+              } | null
+              /** the themes the row sits under: for a theme, a project and a milestone the one of its `parent_id` first and then its theme lines (`kind` theme) in the order they were made; for a task the theme it sits directly under; empty for the rest */
+              theme_ids?: number[]
+              /** the milestones a project or a milestone works toward directly (its milestone lines, `item_id` the row); empty for the rest */
+              milestone_ids?: number[]
               /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
               machine: string
               /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -5892,9 +6126,9 @@ export interface PostDeckOperatorAnswerResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
-    /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+    /** only a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
     derived_state?: "todo" | "doing" | "done_ready" | null
-    /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+    /** only a project: the rows just under it (its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
     progress?: {
       done?: number
       total?: number
@@ -5909,6 +6143,15 @@ export interface PostDeckOperatorAnswerResponse {
       level?: "on_track" | "at_risk" | "late"
       why?: string[]
     } | null
+    /** only a theme: it has no state, no progress and no situation, only how many rows under it are open (not done or cancelled) and how many of those are past their due day or deadline, counting every row under it (by its parent, by theme lines, and through milestones to their projects) once; null for any other level */
+    theme_counts?: {
+      open: number
+      late: number
+    } | null
+    /** the themes the row sits under: for a theme, a project and a milestone the one of its `parent_id` first and then its theme lines (`kind` theme) in the order they were made; for a task the theme it sits directly under; empty for the rest */
+    theme_ids?: number[]
+    /** the milestones a project or a milestone works toward directly (its milestone lines, `item_id` the row); empty for the rest */
+    milestone_ids?: number[]
     /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -6096,9 +6339,9 @@ export interface PostDeckOperatorConfirmResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
-    /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+    /** only a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
     derived_state?: "todo" | "doing" | "done_ready" | null
-    /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+    /** only a project: the rows just under it (its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
     progress?: {
       done?: number
       total?: number
@@ -6113,6 +6356,15 @@ export interface PostDeckOperatorConfirmResponse {
       level?: "on_track" | "at_risk" | "late"
       why?: string[]
     } | null
+    /** only a theme: it has no state, no progress and no situation, only how many rows under it are open (not done or cancelled) and how many of those are past their due day or deadline, counting every row under it (by its parent, by theme lines, and through milestones to their projects) once; null for any other level */
+    theme_counts?: {
+      open: number
+      late: number
+    } | null
+    /** the themes the row sits under: for a theme, a project and a milestone the one of its `parent_id` first and then its theme lines (`kind` theme) in the order they were made; for a task the theme it sits directly under; empty for the rest */
+    theme_ids?: number[]
+    /** the milestones a project or a milestone works toward directly (its milestone lines, `item_id` the row); empty for the rest */
+    milestone_ids?: number[]
     /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -6292,9 +6544,9 @@ export interface PostDeckOperatorItemsResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
-    /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+    /** only a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
     derived_state?: "todo" | "doing" | "done_ready" | null
-    /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+    /** only a project: the rows just under it (its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
     progress?: {
       done?: number
       total?: number
@@ -6309,6 +6561,15 @@ export interface PostDeckOperatorItemsResponse {
       level?: "on_track" | "at_risk" | "late"
       why?: string[]
     } | null
+    /** only a theme: it has no state, no progress and no situation, only how many rows under it are open (not done or cancelled) and how many of those are past their due day or deadline, counting every row under it (by its parent, by theme lines, and through milestones to their projects) once; null for any other level */
+    theme_counts?: {
+      open: number
+      late: number
+    } | null
+    /** the themes the row sits under: for a theme, a project and a milestone the one of its `parent_id` first and then its theme lines (`kind` theme) in the order they were made; for a task the theme it sits directly under; empty for the rest */
+    theme_ids?: number[]
+    /** the milestones a project or a milestone works toward directly (its milestone lines, `item_id` the row); empty for the rest */
+    milestone_ids?: number[]
     /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -6429,9 +6690,9 @@ export interface PatchDeckOperatorItemsBookItemResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
-    /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+    /** only a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
     derived_state?: "todo" | "doing" | "done_ready" | null
-    /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+    /** only a project: the rows just under it (its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
     progress?: {
       done?: number
       total?: number
@@ -6446,6 +6707,15 @@ export interface PatchDeckOperatorItemsBookItemResponse {
       level?: "on_track" | "at_risk" | "late"
       why?: string[]
     } | null
+    /** only a theme: it has no state, no progress and no situation, only how many rows under it are open (not done or cancelled) and how many of those are past their due day or deadline, counting every row under it (by its parent, by theme lines, and through milestones to their projects) once; null for any other level */
+    theme_counts?: {
+      open: number
+      late: number
+    } | null
+    /** the themes the row sits under: for a theme, a project and a milestone the one of its `parent_id` first and then its theme lines (`kind` theme) in the order they were made; for a task the theme it sits directly under; empty for the rest */
+    theme_ids?: number[]
+    /** the milestones a project or a milestone works toward directly (its milestone lines, `item_id` the row); empty for the rest */
+    milestone_ids?: number[]
     /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -6570,9 +6840,9 @@ export interface PostDeckOperatorItemsBookItemStateResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
-    /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+    /** only a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
     derived_state?: "todo" | "doing" | "done_ready" | null
-    /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+    /** only a project: the rows just under it (its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
     progress?: {
       done?: number
       total?: number
@@ -6587,6 +6857,15 @@ export interface PostDeckOperatorItemsBookItemStateResponse {
       level?: "on_track" | "at_risk" | "late"
       why?: string[]
     } | null
+    /** only a theme: it has no state, no progress and no situation, only how many rows under it are open (not done or cancelled) and how many of those are past their due day or deadline, counting every row under it (by its parent, by theme lines, and through milestones to their projects) once; null for any other level */
+    theme_counts?: {
+      open: number
+      late: number
+    } | null
+    /** the themes the row sits under: for a theme, a project and a milestone the one of its `parent_id` first and then its theme lines (`kind` theme) in the order they were made; for a task the theme it sits directly under; empty for the rest */
+    theme_ids?: number[]
+    /** the milestones a project or a milestone works toward directly (its milestone lines, `item_id` the row); empty for the rest */
+    milestone_ids?: number[]
     /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
     machine?: string
     /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
@@ -6602,7 +6881,7 @@ export interface PostDeckOperatorLinksRequest {
   book: string
   /** for a milestone line, the project */
   item_id: number
-  kind: "depends" | "related" | "duplicate" | "milestone"
+  kind: "depends" | "related" | "duplicate" | "milestone" | "theme"
   /** the row it is tied to (for a milestone line, the milestone) */
   other_id: number
   at?: string | null
@@ -6738,9 +7017,9 @@ export interface PostDeckOperatorItemsBookReorderResponse {
       rank?: number | null
       /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
       done_at?: string | null
-      /** only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
+      /** only a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read */
       derived_state?: "todo" | "doing" | "done_ready" | null
-      /** only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
+      /** only a project: the rows just under it (its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read */
       progress?: {
         done?: number
         total?: number
@@ -6755,6 +7034,15 @@ export interface PostDeckOperatorItemsBookReorderResponse {
         level?: "on_track" | "at_risk" | "late"
         why?: string[]
       } | null
+      /** only a theme: it has no state, no progress and no situation, only how many rows under it are open (not done or cancelled) and how many of those are past their due day or deadline, counting every row under it (by its parent, by theme lines, and through milestones to their projects) once; null for any other level */
+      theme_counts?: {
+        open: number
+        late: number
+      } | null
+      /** the themes the row sits under: for a theme, a project and a milestone the one of its `parent_id` first and then its theme lines (`kind` theme) in the order they were made; for a task the theme it sits directly under; empty for the rest */
+      theme_ids?: number[]
+      /** the milestones a project or a milestone works toward directly (its milestone lines, `item_id` the row); empty for the rest */
+      milestone_ids?: number[]
       /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
       machine?: string
       /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
