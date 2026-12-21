@@ -9,7 +9,7 @@ from backend.deck.store.migration_steps import (
     step_006_hidden, step_007_proposals, step_008_proposal_words, step_009_tier_close, step_010_pct, step_011_calendar_body,
     step_012_work_path, step_013_push_marks, step_014_question_due, step_015_milestone, step_016_done_check,
     step_017_question_form, step_018_why_and_end, step_019_status_and_dates,
-    step_020_overview, step_021_questions, step_022_views,
+    step_020_overview, step_021_questions, step_022_views, step_023_view_levels,
 )
 from backend.deck.store.migrations import Migration
 
@@ -36,4 +36,5 @@ MIGRATIONS: tuple[Migration, ...] = (
     step_020_overview.STEP,
     step_021_questions.STEP,
     step_022_views.STEP,
+    step_023_view_levels.STEP,
 )

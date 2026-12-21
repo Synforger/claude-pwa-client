@@ -5677,6 +5677,14 @@ export interface GetDeckOperatorViewsPageKeyResponse {
     show_provisional: boolean
     /** cancelled rows are shown */
     show_cancelled: boolean
+    /** which kinds of row a tree and a gantt open at first; a kind that is left out stays at what the screen opens first (goals and projects open, tasks shut) */
+    open_levels: {
+      goal?: boolean
+      project?: boolean
+      task?: boolean
+    }
+    /** the kanban draws requests as cards of their own */
+    requests_as_cards: boolean
     /** false when the view is the default because none was saved for the page */
     saved: boolean
   }
@@ -5705,6 +5713,14 @@ export interface PutDeckOperatorViewsPageKeyRequest {
   show_provisional?: boolean
   /** cancelled rows are shown */
   show_cancelled?: boolean
+  /** which kinds of row a tree and a gantt open at first; a kind that is left out stays at what the screen opens first (goals and projects open, tasks shut) */
+  open_levels?: {
+    goal?: boolean
+    project?: boolean
+    task?: boolean
+  }
+  /** the kanban draws requests as cards of their own */
+  requests_as_cards?: boolean
 }
 
 /** PUT /deck/operator/views/{page_key} response */
@@ -5734,6 +5750,14 @@ export interface PutDeckOperatorViewsPageKeyResponse {
     show_provisional: boolean
     /** cancelled rows are shown */
     show_cancelled: boolean
+    /** which kinds of row a tree and a gantt open at first; a kind that is left out stays at what the screen opens first (goals and projects open, tasks shut) */
+    open_levels: {
+      goal?: boolean
+      project?: boolean
+      task?: boolean
+    }
+    /** the kanban draws requests as cards of their own */
+    requests_as_cards: boolean
     saved: boolean
   }
 }
