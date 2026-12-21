@@ -103,8 +103,9 @@ def test_cutting_one_of_two_waits_or_a_relation_names_no_one(database: DeckDatab
     assert codes(lambda: link_service.remove_link(database, ALPHA, 999)) == ["not_found"]
 
 
-def test_a_label_is_made_on_first_use_tied_once_and_let_go(database: DeckDatabase) -> None:
+def test_a_label_of_the_list_is_tied_once_and_let_go(database: DeckDatabase) -> None:
     ids = build_tree(database)
+    label_service.add_to_list(database, ALPHA, "backend", "work on the backend")
     assert label_service.add_label(database, ALPHA, ids["task"], " backend ") is True
     assert label_service.add_label(database, ALPHA, ids["task"], "backend") is False
     assert read_service.labels_of(database, ids["task"]) == ["backend"]

@@ -111,6 +111,7 @@ def build_sample(database: DeckDatabase) -> SampleRows:
         database, CLIENT_TAB, "outside-list", "42",
         {"level": "task", "parent_id": project_client, "title": "Mirror of an outside row", "assignee": TIER_CLIENT,
          "done_condition": "Done in the outside list", "start_planned": "2026-12-12", "due": "2026-12-24"}).item.id or 0
+    label_service.add_to_list(database, DECK_TAB, "backend", "work on the backend")
     label_service.add_label(database, DECK_TAB, task_blocking, "backend")
     label_service.add_label(database, DECK_TAB, task_blocked, "backend")
     standing = legacy_standing.ensure_standing_rows(database, DECK_TAB, tab_name="deck", tier_id=TIER_DECK)

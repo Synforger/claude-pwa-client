@@ -33,12 +33,43 @@ function goalAbove(item, byId) {
   return null
 }
 
+const sortDone = (cells) => cells.find((cell) => cell.state === 'done').cards.sort((a, b) => b.doneDay.localeCompare(a.doneDay))
+const labelsOf = (card) => [...new Set(card.item.labels || [])].sort()
+
+/**
+ * The cards of a project's band cut by label, one section for each label (by name) and last the section of the tasks with none (label null); null when no card of the band has a label. A card with several labels
+ * stands whole in the section of the first of its labels, and in each other one as a folded card (`alsoIn` says in how many other sections it stands), so a task is counted once.
+ */
+function labelSections(lane) {
+  const names = [...new Set(lane.cells.flatMap((cell) => cell.cards.flatMap(labelsOf)))].sort()
+  if (names.length === 0) return null
+  const sections = [...names, null].map((label) => ({ key: `${lane.key}:label:${label ?? ''}`, label, count: 0, cells: COLUMNS.map((state) => ({ state, cards: [] })) }))
+  const sectionOf = (label) => sections.find((section) => section.label === label)
+  for (const cell of lane.cells) {
+    for (const card of cell.cards) {
+      const own = labelsOf(card)
+      const homes = own.length > 0 ? own : [null]
+      homes.forEach((label, at) => {
+        const section = sectionOf(label)
+        section.cells.find((one) => one.state === cell.state).cards.push(at === 0 ? card : { ...card, key: `${card.key}:also:${label}`, alsoIn: homes.length - 1 })
+        if (at === 0) section.count += 1
+      })
+    }
+  }
+  sections.forEach((section) => sortDone(section.cells))
+  return sections.filter((section) => section.label !== null || section.count > 0)
+}
+
 /**
  * @typedef {import('./taskEntries.js').TaskEntry & {
  *   key: string, band: string, column: string, doneDay: string, isProvisional: boolean, subCount: number, isSubtask: boolean, parentTitle: string | null,
  *   asked: { count: number, first: string | null } }} KanbanCard
  *   `band` names the project band the card stands in
- * @typedef {{ key: string, project: import('./boardData.js').Item | null, count: number, cells: { state: string, cards: KanbanCard[] }[] }} KanbanLane
+ * @typedef {{ state: string, cards: KanbanCard[] }} KanbanCell
+ * @typedef {{ key: string, label: string | null, count: number, cells: KanbanCell[] }} KanbanSection
+ *   a row of the cells of a project's band that holds the cards of one label (`label` null for the tasks with no label)
+ * @typedef {{ key: string, project: import('./boardData.js').Item | null, count: number, cells: KanbanCell[], sections: KanbanSection[] | null }} KanbanLane
+ *   `cells` hold every card of the project once; `sections` are the same cards cut by label, null when the band is not cut
  * @typedef {{ book: string, goal: import('./boardData.js').Item | null, lanes: KanbanLane[] }} KanbanBand
  */
 
@@ -46,10 +77,11 @@ function goalAbove(item, byId) {
  * @param {import('./boardData.js').Book[]} books the rows the entries were taken from
  * @param {import('./taskEntries.js').TaskEntry[]} entries the tasks, in the order the list draws them
  * @param {string} today YYYY-MM-DD
- * @param {{ showDone?: boolean, showCancelled?: boolean, showProvisional?: boolean }} [options] `showDone` shows every done task whatever its age, `showCancelled` the cancelled ones, `showProvisional` the provisional ones
+ * @param {{ showDone?: boolean, showCancelled?: boolean, showProvisional?: boolean, labelSplit?: boolean }} [options] `showDone` shows every done task whatever its age, `showCancelled` the cancelled ones, `showProvisional` the provisional ones,
+ *   `labelSplit` (on unless it is false) cuts the band of a project by label when one of its cards has a label
  * @returns {{ columns: { state: string, count: number }[], bands: KanbanBand[] }} how many cards each column holds, and the goals' bands in the order of the list, each with its projects' lanes of four cells; a goal or a project with no card is left out
  */
-export function kanbanBoard(books, entries, today, { showDone = false, showCancelled = false, showProvisional = false } = {}) {
+export function kanbanBoard(books, entries, today, { showDone = false, showCancelled = false, showProvisional = false, labelSplit = true } = {}) {
   const rowsById = new Map(books.map((book) => [book.name, new Map(book.items.map((item) => [item.id, item]))]))
   const counts = new Map(COLUMNS.map((state) => [state, 0]))
   const bands = new Map()
@@ -62,7 +94,7 @@ export function kanbanBoard(books, entries, today, { showDone = false, showCance
     const laneKey = `${entry.book}:${entry.project ? entry.project.id : `none:${goal ? goal.id : 'none'}`}`
     if (!bands.has(bandKey)) bands.set(bandKey, { book: entry.book, goal, lanes: [] })
     if (!lanes.has(laneKey)) {
-      const lane = { key: laneKey, project: entry.project, count: 0, cells: COLUMNS.map((state) => ({ state, cards: [] })) }
+      const lane = { key: laneKey, project: entry.project, count: 0, cells: COLUMNS.map((state) => ({ state, cards: [] })), sections: null }
       lanes.set(laneKey, lane)
       bands.get(bandKey).lanes.push(lane)
     }
@@ -82,6 +114,9 @@ export function kanbanBoard(books, entries, today, { showDone = false, showCance
     lane.count += 1
     counts.set(column, counts.get(column) + 1)
   }
-  for (const lane of lanes.values()) lane.cells.find((cell) => cell.state === 'done').cards.sort((a, b) => b.doneDay.localeCompare(a.doneDay))
+  for (const lane of lanes.values()) {
+    sortDone(lane.cells)
+    if (labelSplit && lane.project) lane.sections = labelSections(lane)
+  }
   return { columns: COLUMNS.map((state) => ({ state, count: counts.get(state) })), bands: [...bands.values()] }
 }

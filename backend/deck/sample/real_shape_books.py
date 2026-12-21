@@ -139,6 +139,7 @@ def _make_tasks(database: DeckDatabase, writer: Writer, project: int, short: str
                 _make(database, writer, level=Level.SUBTASK, parent_id=task, assignee=tier, start_planned=due, due=due,
                       title=f"依頼 {step}: 手順の細かい 1 つ ({name})", done_condition="手順が済んでいる")
         if number == TASK_LABELLED:
+            label_service.add_to_list(database, writer, "backend", "work on the backend")
             label_service.add_label(database, writer, task, "backend")
     return task_count
 

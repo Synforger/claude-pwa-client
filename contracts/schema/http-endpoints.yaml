@@ -3217,6 +3217,60 @@ endpoints:
     implementation: backend/routes/deck.py
 
   - method: GET
+    path: /deck/labels
+    description: "the labels a book lists, each with what it gathers (= `tabs deck labels`)"
+    request_query:
+      tab:  { type: string }
+      book: { type: string, nullable: true, description: "the one book to read; left out, the tab's default book" }
+    response:
+      type: object
+      properties:
+        ok:   { type: boolean }
+        book: { type: string }
+        labels:
+          type: array
+          items:
+            type: object
+            properties:
+              name:     { type: string }
+              note:     { type: string, nullable: true, description: "what the label gathers" }
+              added_by: { type: string, nullable: true, description: "who put it on the list" }
+              added_at: { type: string, nullable: true }
+            required: [name]
+      required: [ok, book, labels]
+    response_kind: json
+    auth: localhost
+    caller: agent
+    invariants:
+      - "a label a row holds that is not on the list is not in it (a row keeps what it holds)"
+    implementation: backend/routes/deck.py
+
+  - method: POST
+    path: /deck/labels/{book}
+    description: "a tab puts a label on the book's list with what it gathers (= `tabs deck labels add`); a label is tied to a row only when it is on the list (`label_not_listed:<name>` otherwise)"
+    request_body:
+      type: object
+      properties:
+        tab:  { type: string }
+        name: { type: string }
+        note: { type: string, description: "what the label gathers" }
+        on_row: { type: integer, description: "the row the change is told on in the operator's changes (a line of the record is a row's): the project the label is for" }
+        at:   { type: string, nullable: true }
+      required: [tab, name, note, on_row]
+    response:
+      type: object
+      properties:
+        ok:    { type: boolean }
+        added: { type: boolean, description: "false when the name was on the list already; nothing is changed then" }
+      required: [ok, added]
+    response_kind: json
+    auth: localhost
+    caller: agent
+    invariants:
+      - "the name is judged by the guard as the make door is"
+    implementation: backend/routes/deck.py
+
+  - method: GET
     path: /deck/outlook
     description: "for each account, the 7-day window now: when it resets, what the rows due in it are estimated at and have cost, and what is left of the account's window (= `tabs deck outlook`)"
     request_query:
@@ -3837,6 +3891,32 @@ endpoints:
     caller: operator
     invariants:
       - "the same figures and rules as /deck/outlook, with no tab's books to filter by"
+    implementation: backend/routes/deck_operator.py
+
+  - method: GET
+    path: /deck/operator/labels
+    description: "the labels the books list, each with what it gathers: the labels the screen offers to group by and to pick (a label a row holds that is not on a list is not in it)"
+    request_query:
+      book: { type: string, nullable: true, description: "book names separated by commas; left out, every book" }
+    response:
+      type: object
+      properties:
+        ok: { type: boolean }
+        labels:
+          type: array
+          items:
+            type: object
+            properties:
+              name: { type: string }
+              note: { type: string, nullable: true, description: "what the label gathers" }
+            required: [name]
+          description: "by name, once each, in the order the names sort"
+      required: [ok, labels]
+    response_kind: json
+    auth: tailnet
+    caller: operator
+    invariants:
+      - "a name listed by two books is one label (the first book's note)"
     implementation: backend/routes/deck_operator.py
 
   - method: GET

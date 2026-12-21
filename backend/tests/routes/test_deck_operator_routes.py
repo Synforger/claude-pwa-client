@@ -202,6 +202,15 @@ def test_the_operator_makes_a_milestone_ties_a_project_to_it_and_cuts_the_line_a
 
 
 
+def test_the_screen_reads_the_labels_the_books_list_once_each_by_name(deck_env):
+    ids = make_tree(deck_env)
+    for name, note in (("frontend", "the screens"), ("backend", "the services")):
+        deck_env.client.post("/deck/labels/personal", json={"tab": "ses_deck", "name": name, "note": note, "on_row": ids["project"]})
+    shown = deck_env.screen.get("/deck/operator/labels").json()
+    assert shown == {"ok": True, "labels": [{"name": "backend", "note": "the services"}, {"name": "frontend", "note": "the screens"}]}
+    assert deck_env.screen.get("/deck/operator/labels", params={"book": "personal"}).json() == shown
+
+
 def test_a_tab_ties_a_project_under_a_second_theme_and_the_operator_closes_the_milestone_by_answering_deck_s_question(deck_env):
     ids = make_tree(deck_env)
     other = deck_env.screen.post("/deck/operator/items", json={"book": "personal", "fields": {"level": "goal", "title": "Other theme", "done_condition": "kept up"}}).json()["item"]["id"]

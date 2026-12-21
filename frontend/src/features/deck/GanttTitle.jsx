@@ -1,6 +1,7 @@
 // The title cell of a row of the gantt, as the list draws the same row: a line at the left for each level down to its own, the fold of its
 // children (a goal, a project; a task's are folded on the line of its subtasks), the name tag, the mark of its state and its title.
 // The line of a task's subtasks holds their fold, their number and how many wait for the operator. A project names the milestones it works toward ("→ <milestone>") and a milestone the projects tied to it, in the title column.
+// The band of a label under a project (`label`) has the label's name in place of a title (no press: it is not a row) and a folded line (`folded`) of a task under its other labels says where else it stands.
 // The title is a button: pressing it goes where the row lives (`pressRow`: the page of a goal, a project or a milestone, the sheet of a task on its project's page).
 // With `inline` (a narrow view with no title column) the title stands beside the bar and has no lines of the levels at its left: the fold, the name tag and the colour say the level.
 
@@ -33,6 +34,18 @@ export default function GanttTitle({ row, label, toggle, inline = false, today, 
           <LevelTag level="subtask" />
           <Fold node={node} toggle={toggle} t={t}> <span data-testid="deck-gantt-count">{t('deck.list_subs_count', { count: node.children.length })}</span></Fold>
           {row.asked.count > 0 && <span className="deck-you" data-testid="deck-gantt-your-turn">{t('deck.list_your_turn', { count: row.asked.count })}</span>}
+        </>
+      ) : kind === 'label' ? (
+        <>
+          <span className="deck-list-fold deck-list-fold-none" aria-hidden="true" />
+          <span className={`deck-gantt-label-name${row.labelName === null ? ' dim' : ''}`} data-testid="deck-gantt-label-name" data-label={row.labelName ?? ''}>{row.labelName === null ? t('deck.label_none') : `#${row.labelName}`}</span>
+          <span className="dim" data-testid="deck-gantt-label-count">{row.node.children.length}</span>
+        </>
+      ) : kind === 'folded' ? (
+        <>
+          <span className="deck-list-fold deck-list-fold-none" aria-hidden="true" />
+          <button type="button" className="deck-gantt-title-text" aria-label={t('deck.gantt_pick', { title: item.title })} onClick={() => pressRow(item)} data-testid="deck-gantt-pick">{item.title}</button>
+          <span className="dim deck-gantt-folded-note" data-testid="deck-gantt-folded-note">{t('deck.label_elsewhere', { count: row.alsoIn })}</span>
         </>
       ) : (
         <>

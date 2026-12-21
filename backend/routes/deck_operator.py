@@ -34,7 +34,7 @@ from backend.deck.refused import Refused
 from backend.deck.rules.milestone_question import is_open_milestone_question
 from backend.deck.rules.question_rules import waits_on_operator
 from backend.deck.rules.source_key import split_source_key
-from backend.deck.service import item_service, link_service, read_service, review_service
+from backend.deck.service import item_service, label_service, link_service, read_service, review_service
 from backend.deck.service.change_result import ChangeResult
 from backend.deck.store.book_declarations import read_declarations
 from backend.deck.store.deck_database import DeckDatabase
@@ -261,6 +261,16 @@ async def get_outlook(request: Request, book: str | None = None) -> dict:
     _from_the_operators_screen(request)
     books = await asyncio.to_thread(_read_books, book)
     return await asyncio.to_thread(read_outlook, [(declaration.name, database) for declaration, database in books], date.today())
+
+
+@router.get("/deck/operator/labels")
+async def get_labels(request: Request, book: str | None = None) -> dict:
+    """The labels the books list, once each by name, with what each gathers."""
+    _from_the_operators_screen(request)
+    books = await asyncio.to_thread(_read_books, book)
+    listed = await asyncio.to_thread(lambda: [label for _, database in books for label in label_service.list_labels(database)])
+    notes = {label.name: label.note for label in reversed(listed)}
+    return {"ok": True, "labels": [{"name": name, "note": notes[name]} for name in sorted(notes)]}
 
 
 @router.get("/deck/operator/views/{page_key}")

@@ -912,6 +912,8 @@
   "deck.kanban_subs": "▸ Requests: {count}",
   "deck.kanban_band_count": "{count} cards",
   "deck.kanban_no_project": "Tasks with no project",
+  "deck.label_none": "No label",
+  "deck.label_elsewhere": "Also under {count} more",
   "deck.kanban_done_note": "Done in the last {days} days",
   "deck.kanban_open": "Open \"{title}\"",
   "deck.kanban_note": "Look only: there is no handle to move a card, a press on a card opens the row on the page of its project, and a press on a band opens its page.",

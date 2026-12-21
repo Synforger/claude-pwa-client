@@ -27,3 +27,5 @@ GOAL_DAYS_MIN, GOAL_DAYS_MAX = 14, 92
 # the pushes are free (a tab moves a due day by itself), so the record is what keeps count.
 DUE_SLIP_COUNT = 3
 DUE_SLIP_DAYS_MAX = 7
+# A project with more open tasks than this, one of which has no label, is told to its owner (`rules/labels_wanted.py`): the labels are what gather the tasks of a project that grew.
+LABELS_WANTED_OVER = 10

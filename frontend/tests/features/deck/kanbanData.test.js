@@ -113,3 +113,39 @@ describe('the done column', () => {
     expect(cards.some((card) => 'canMove' in card)).toBe(false)
   })
 })
+
+describe('the sections of a project\'s band', () => {
+  const items = [
+    row(1, 'goal', null, 1, 'G'), row(2, 'project', 1, 1, 'P'),
+    row(3, 'task', 2, 1, 'Plain'), row(4, 'task', 2, 2, 'Backend one', { labels: ['backend'] }), row(5, 'task', 2, 3, 'Both', { labels: ['screens', 'backend'], state: 'doing' }),
+    row(6, 'task', 2, 4, 'Backend done', { labels: ['backend'], state: 'done', done_at: '2026-12-11T09:00:00+09:00' }),
+  ]
+  const sectionsOf = (board) => laneNamed(board, 'P').sections
+  const shape = (sections) => sections.map((section) => [section.label, section.count, section.cells.map((cell) => cell.cards.map((card) => `${card.item.title}${card.alsoIn ? `*${card.alsoIn}` : ''}`))])
+
+  it('are one for each label by name and last the tasks with none, a task under two labels whole under the first and folded under the other', () => {
+    expect(shape(sectionsOf(boardOf(items)))).toEqual([
+      ['backend', 3, [['Backend one'], ['Both'], [], ['Backend done']]],
+      ['screens', 0, [[], ['Both*1'], [], []]],
+      [null, 1, [['Plain'], [], [], []]],
+    ])
+  })
+
+  it('keep the cards of the project whole in its cells, counted once', () => {
+    const lane = laneNamed(boardOf(items), 'P')
+    expect(lane.count).toBe(4)
+    expect(lane.cells.map((cell) => cell.cards.length)).toEqual([2, 1, 0, 1])
+  })
+
+  it('are none when no card has a label, when the split is off, and for the tasks that stand under no project', () => {
+    expect(sectionsOf(boardOf(items.map((item) => ({ ...item, labels: [] }))))).toBeNull()
+    expect(sectionsOf(boardOf(items, null, { labelSplit: false }))).toBeNull()
+    const loose = boardOf([row(1, 'goal', null, 1, 'G'), row(3, 'task', 1, 1, 'Loose', { labels: ['backend'] })])
+    expect(lanesOf(loose).map((lane) => lane.sections)).toEqual([null])
+  })
+
+  it('keep the done cards of a section with the one done last first', () => {
+    const more = [...items, row(7, 'task', 2, 5, 'Backend done later', { labels: ['backend'], state: 'done', done_at: '2026-12-12T09:00:00+09:00' })]
+    expect(shape(sectionsOf(boardOf(more)))[0][2][3]).toEqual(['Backend done later', 'Backend done'])
+  })
+})

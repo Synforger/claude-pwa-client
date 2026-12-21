@@ -912,6 +912,8 @@
   "deck.kanban_subs": "▸ {count} 件の依頼",
   "deck.kanban_band_count": "{count} 件のカード",
   "deck.kanban_no_project": "プロジェクトの無いタスク",
+  "deck.label_none": "ラベルなし",
+  "deck.label_elsewhere": "ほかに {count} か所",
   "deck.kanban_done_note": "済んで {days} 日以内",
   "deck.kanban_open": "「{title}」を開く",
   "deck.kanban_note": "見るだけの画面です。カードを動かす取っ手は無く、カードを押すと親の PJ のページでその行の 1 枚が開きます · 帯を押すとそのページへ",

@@ -139,6 +139,8 @@
                                              one dated event, make a milestone and tie each project to it with `link <project> milestone <milestone>`. A tab makes it as a proposal
                                              (or with the operator's words), as a project is made
     tabs deck milestone [--state S] [--book B]   the milestones, with their due days
+    tabs deck labels [--book B]  /  labels add <name> --note <what it gathers> --on <row>   the labels the book lists (a label is tied to a row only when it is on
+                                             the list: `label_not_listed:<name>`) / put one on the list (the operator is told as a change, on the row `--on` names: the project it is for)
     tabs deck label <id> <name>  /  unlabel <id> <name>  /  reorder <parent id|root> <child ids in the new order>
     tabs deck proposals [--book a,b]         the proposals of this tab's tier that are still to decide, with their rows
     tabs deck proposals --count-missing-summary
@@ -164,12 +166,12 @@ import urllib.parse
 from collections.abc import Callable
 from typing import Any
 
-from backend.cli import deck_text
+from backend.cli import deck_labels, deck_text
 from backend.cli.deck_plan import BOOK_HOLE, BadWords, Plan, plan_of
 
 #: The calls that change a book wait as long as a send that wakes a tab can take
 LONG_TIMEOUT_SEC = 300.0
-READING = {"books", "mine", "order", "review", "proposals", "marks", "list", "milestone", "show", "record", "totals", "outlook", "calendar"}
+READING = {"books", "mine", "order", "review", "proposals", "marks", "list", "milestone", "show", "record", "totals", "outlook", "calendar", "labels"}
 JSON_SWITCH = "--json"
 #: What a write says it did, by word
 WROTE = {"add": "書きました", "milestone": "マイルストーンを書きました", "set": "直しました", "start": "着手しました", "done": "済にしました", "wait": "待ちにしました",
@@ -184,9 +186,9 @@ READERS: dict[str, Callable[[dict[str, Any]], str]] = {
     "milestone": lambda body: deck_text.rows_text(body["items"], "マイルストーンはありません"),
     "review": deck_text.review_text, "proposals": deck_text.proposals_text, "marks": deck_text.marks_text, "show": deck_text.one_text,
     "record": deck_text.record_text, "totals": deck_text.totals_text, "outlook": deck_text.outlook_text,
-    "calendar": deck_text.calendar_text,
+    "calendar": deck_text.calendar_text, "labels": deck_labels.labels_text,
 }
-USAGE = "tabs deck <books|mine|order|review|proposals|marks|list|show|record|totals|add|milestone|set|start|done|wait|todo|someday|cancel|withdraw|decide|provisional|ask|answer|actual|link|unlink|label|unlabel|reorder|work|log|outlook|calendar|provisional> ... (使い方の全部: backend/cli/deck.py)"
+USAGE = "tabs deck <books|mine|order|review|proposals|marks|list|show|record|totals|add|milestone|set|start|done|wait|todo|someday|cancel|withdraw|decide|provisional|ask|answer|actual|link|unlink|label|unlabel|labels|reorder|work|log|outlook|calendar|provisional> ... (使い方の全部: backend/cli/deck.py)"
 
 #: The backend's call: (path, form, method, timeout, body) → (HTTP status, JSON body); status 0 when nothing answered
 Call = Callable[..., tuple[int, object]]
@@ -254,6 +256,8 @@ def _with_default_book(plan: Plan, tab: str, call: Call) -> Plan | str:
 def _printed(word: str, body: dict[str, Any], reads: bool) -> str:
     if reads and word in READERS:
         return READERS[word](body)
+    if word == "labels":
+        return deck_labels.added_text(body)
     return deck_text.wrote_text(body, WROTE.get(word, "書きました"))
 
 
