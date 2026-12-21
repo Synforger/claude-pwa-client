@@ -2,8 +2,8 @@
 
 import RefLine from './RefLine.jsx'
 
-/** @param {{ fields: import('./sheetFields.js').SheetField[], t: Function, titleOf?: (id: number) => string | null, onOpenRow?: (id: number) => void }} props `titleOf` and `onOpenRow` are for the sentences of a row (the event's have none) */
-export default function SheetFields({ fields, t, titleOf, onOpenRow }) {
+/** @param {{ fields: import('./sheetFields.js').SheetField[], t: Function }} props */
+export default function SheetFields({ fields, t }) {
   return (
     <dl className="deck-sheet-fields" data-testid="deck-sheet-fields">
       {fields.map(({ key, lines, scroll }) => (
@@ -11,7 +11,7 @@ export default function SheetFields({ fields, t, titleOf, onOpenRow }) {
           <dt>{t(`deck.sheet_f_${key}`)}</dt>
           <dd data-scroll={scroll && lines.length > 0 ? '1' : undefined}>
             {lines.length === 0 ? <span className="deck-sheet-none">{t('deck.proposal_none')}</span> : lines.map((line, at) => (
-              <p key={at}>{typeof line === 'string' ? <RefLine text={line} titleOf={titleOf} onOpenRow={onOpenRow} /> : <a href={line.href} {...(line.external === false ? {} : { target: '_blank', rel: 'noopener noreferrer' })} data-testid="deck-sheet-link">{line.text}</a>}</p>
+              <p key={at}>{typeof line === 'string' ? <RefLine text={line} /> : <a href={line.href} {...(line.external === false ? {} : { target: '_blank', rel: 'noopener noreferrer' })} data-testid="deck-sheet-link">{line.text}</a>}</p>
             ))}
           </dd>
         </div>

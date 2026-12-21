@@ -22,10 +22,10 @@ export default function Page({ page, book, item, today, withAgent, t }) {
     <article className="deck-page" data-testid="deck-page" data-kind={page.kind}>
       <PageCrumbs item={item} book={book} t={t} />
       <PageHead item={item} book={book} today={today} withAgent={withAgent} t={t} />
-      {!isMilestone && (
+      {!isMilestone && item.progress && (
         <>
           <h2 className="deck-page-sec">{t('deck.page_progress')}</h2>
-          <PageProgress item={item} book={book} t={t} />
+          <PageProgress item={item} book={book} today={today} t={t} />
         </>
       )}
       <h2 className="deck-page-sec">

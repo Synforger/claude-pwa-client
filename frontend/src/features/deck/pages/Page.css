@@ -43,6 +43,8 @@ button.deck-page-chip { cursor: pointer; align-self: start; }
 .deck-page-meter > i { display: block; height: 100%; background: var(--deck-level-task); }
 .deck-page-meter-estimate { background: #1e3347; }
 .deck-page-meter-estimate > i { background: #e8c35a; }
+.deck-page-why { margin: 6px 0 0; padding-left: 18px; font-size: 12px; color: var(--dim, #8a8f98); }
+.deck-page-progress .deck-page-why { margin: 2px 0 4px 0; }
 .deck-page-sub { margin: 4px 0 0; font-size: 12px; color: var(--dim, #8a8f98); }
 
 /* The rows under it. */
@@ -74,6 +76,9 @@ button.deck-page-chip { cursor: pointer; align-self: start; }
 .deck-page-tl-head time { margin-left: auto; font-size: 11px; }
 .deck-page-tl-doing { border-left-color: var(--accent, #7c6fff); }
 .deck-page-tl-waiting { border-left-color: var(--deck-level-project); }
+.deck-page-tl-refs { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 2px; font-size: 12px; }
+.deck-page-tl-decided { border-left-color: var(--accent, #7c6fff); }
+.deck-page-tl-answered { border-left-color: #3a8f6a; }
 .deck-page-tl-entry p { margin: 3px 0 0; color: #c8c8cf; overflow-wrap: anywhere; }
 .deck-page-question { margin-top: 6px; padding: 8px 12px; background: var(--surface, #202024); border: 1px solid var(--border, #333); border-radius: 8px; }
 .deck-page-question-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }

@@ -197,7 +197,7 @@ describe('the estimate of a row that has an estimate below it', () => {
 })
 
 describe('what presses the sheet open', () => {
-  it('is the card of the kanban and the title of a row of the gantt', async () => {
+  it('is the card of the kanban and the title of a task of the gantt (a goal and a project go to their page)', async () => {
     const view = render(<><KanbanView /><DeckSheet /></>)
     const card = (await screen.findAllByTestId('deck-kanban-card')).find((node) => node.textContent.includes('Doors for the tabs'))
     fireEvent.click(within(card).getByTestId('deck-kanban-open'))
@@ -205,9 +205,9 @@ describe('what presses the sheet open', () => {
     act(() => closeSheet())
     view.unmount()
     render(<><GanttView /><DeckSheet /></>)
-    const pick = (await screen.findAllByTestId('deck-gantt-pick')).find((node) => node.textContent === 'Deck core')
+    const pick = (await screen.findAllByTestId('deck-gantt-pick')).find((node) => node.textContent === 'Doors for the tabs')
     fireEvent.click(pick)
-    expect(within(sheet()).getByTestId('deck-sheet-title').textContent).toBe('Deck core')
+    expect(within(sheet()).getByTestId('deck-sheet-title').textContent).toBe('Doors for the tabs')
   })
 
   it('is a day of a row on the grid (the sheet of the row) and an event of a calendar (the sheet of the event, read only)', async () => {

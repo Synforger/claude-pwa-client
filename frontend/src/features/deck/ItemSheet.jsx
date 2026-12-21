@@ -16,7 +16,6 @@ import SheetRequests from './SheetRequests.jsx'
 import SheetTalk from './SheetTalk.jsx'
 import { readFields } from './sheetRead.js'
 import { sheetFields } from './sheetFields.js'
-import { openRowSheet } from './sheetState.js'
 import { hasSeveralAgents } from './tierId.js'
 
 /** The words of the state in the head: a done row says when it was done (`✓ Done 12-21 12:01`, in Japan's time). */
@@ -44,7 +43,6 @@ export default function ItemSheet({ book, id }) {
   }
   const context = { t, today, byId, links: shown.links, withAgent }
   const titleOf = (otherId) => byId.get(otherId)?.title ?? null
-  const onOpenRow = (otherId) => openRowSheet(book, otherId)
   const below = shown.items.filter((row) => row.parent_id === item.id).sort((a, b) => a.position - b.position || a.id - b.id)
   const head = (
     <>
@@ -63,7 +61,7 @@ export default function ItemSheet({ book, id }) {
         ? <SheetEdit key={`${item.book}:${item.id}`} item={item} rows={shown.items} t={t} onDone={() => setIsEditing(false)} />
         : (
           <>
-            <SheetFields fields={readFields(sheetFields(item, context).filter(({ key }) => key !== 'path'))} t={t} titleOf={titleOf} onOpenRow={onOpenRow} />
+            <SheetFields fields={readFields(sheetFields(item, context).filter(({ key }) => key !== 'path'))} t={t} />
             <SheetRequests rows={below} today={today} t={t} />
           </>
         )}

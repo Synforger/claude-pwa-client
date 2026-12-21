@@ -38,8 +38,8 @@ function MilestoneChips({ milestones }) {
   ))
 }
 
-function StateChip({ item, rows, t }) {
-  const derived = item.level === 'milestone' ? null : derivedStateOf(item, rows)
+function StateChip({ item, t }) {
+  const derived = derivedStateOf(item)
   const word = derived ? t(`deck.page_derived_${derived}`) : t(`deck.state_${item.state}`)
   return <span className="deck-page-state" data-testid="deck-page-state" data-state={derived ?? item.state}>{word}</span>
 }
@@ -47,7 +47,7 @@ function StateChip({ item, rows, t }) {
 function SituationChip({ item, t }) {
   const situation = item.situation
   if (!situation) return null
-  return <span className={`deck-page-situation deck-page-situation-${situation.level}`} title={(situation.why ?? []).join('\n')} data-testid="deck-page-situation" data-level={situation.level}>{t(`deck.page_situation_${situation.level}`)}</span>
+  return <span className={`deck-page-situation deck-page-situation-${situation.level}`} data-testid="deck-page-situation" data-level={situation.level}>{t(`deck.page_situation_${situation.level}`)}</span>
 }
 
 /** @param {{ item: object, book: { name: string, items: object[] }, today: string | null, withAgent: boolean, t: Function }} props `item` is the row of the page */
@@ -64,10 +64,11 @@ export default function PageHead({ item, book, today, withAgent, t }) {
       <div className="deck-page-head-top">
         <LevelTag level={item.level} />
         <h1 data-testid="deck-page-title">{item.title}</h1>
-        <StateChip item={item} rows={book.items} t={t} />
+        <StateChip item={item} t={t} />
         <SituationChip item={item} t={t} />
         {!isEditing && <button type="button" className="deck-choice" onClick={() => setIsEditing(true)} data-testid="deck-page-edit-open">✎ {t('deck.sheet_edit')}</button>}
       </div>
+      {item.situation && item.situation.why.length > 0 && <ul className="deck-page-why" data-testid="deck-page-why">{item.situation.why.map((why) => <li key={why}>{why}</li>)}</ul>}
       {isEditing
         ? <PageHeadEdit item={item} rows={book.items} keys={keys} t={t} onDone={() => setIsEditing(false)} />
         : (

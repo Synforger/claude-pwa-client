@@ -18,11 +18,14 @@ import { OUTLOOK_RESPONSE, TIER_DECK, TODAY, row } from '../sampleBoard.js'
 const evidence = (n) => `Made ${n}. PR #${n}`
 const done = (id, parent, title, at) => row(id, 'task', parent, id, title, { state: 'done', done_at: at, done_evidence: evidence(id), assignee: TIER_DECK })
 const ROWS = [
-  row(1, 'goal', null, 1, 'One place for rows', { done_condition: 'Every tab reads Deck', due: '2027-01-31', due_kind: 'estimate' }),
-  row(2, 'project', 1, 1, 'Make Deck', { owner: TIER_DECK, purpose: 'Replace the tickets', deliverable: 'The screens', done_condition: 'plan at tiers/AP/plan.md is done', estimate_head_pct: 4, estimate_children_pct: 18, actual_head_pct: 1, actual_children_pct: 4.7 }),
-  row(3, 'project', 1, 2, 'Move the tickets'),
+  row(1, 'goal', null, 1, 'One place for rows', { done_condition: 'Every tab reads Deck', due: '2027-01-31', due_kind: 'estimate', overview: null,
+    derived_state: 'doing', progress: { done: 0, total: 2, doing: 1, waiting: 0, todo: 1, estimate_pct: null, actual_pct: null } }),
+  row(2, 'project', 1, 1, 'Make Deck', { owner: TIER_DECK, purpose: 'Replace the tickets', deliverable: 'The screens', done_condition: 'plan at tiers/AP/plan.md is done', estimate_head_pct: 4, estimate_children_pct: 18, actual_head_pct: 1, actual_children_pct: 4.7,
+    derived_state: 'doing', progress: { done: 2, total: 6, doing: 1, waiting: 1, todo: 2, estimate_pct: 22, actual_pct: 5.7 },
+    situation: { level: 'late', why: ['2 open rows are past their day'] } }),
+  row(3, 'project', 1, 2, 'Move the tickets', { derived_state: 'todo', progress: { done: 0, total: 0, doing: 0, waiting: 0, todo: 0, estimate_pct: null, actual_pct: null } }),
   row(4, 'task', 2, 1, 'Write to the calendar', { state: 'doing', assignee: TIER_DECK, due: '2026-12-26', next_step: 'paste the URL' }),
-  row(5, 'task', 2, 2, 'Rework proposals', { state: 'waiting', assignee: TIER_DECK, waiting_on: 'AP', due: '2026-12-11', marks: ['due_passed'] }),
+  row(5, 'task', 2, 2, 'Rework proposals', { state: 'waiting', assignee: TIER_DECK, waiting_on: 'AP', due: '2026-12-11', next_check: '2026-12-22' }),
   row(6, 'subtask', 4, 1, 'Agree to the permission', { assignee: 'operator', due: '2026-12-22' }),
   done(7, 2, 'Answer the why', '2026-12-21T12:01:00+09:00'),
   done(8, 2, 'Split the hands', '2026-12-20T03:35:00+09:00'),
@@ -63,16 +66,20 @@ describe('the page of a project', () => {
     expect(facts.deliverable).toContain('The screens')
     expect(facts.milestones).toContain('Ship the rebuild')
     expect(text('deck-page-state')).toContain('Doing')
+    expect(text('deck-page-situation')).toBe('Late')
+    expect(text('deck-page-why')).toContain('2 open rows are past their day')
   })
 
-  it('counts its progress from the tasks below, leaving the cancelled one out of the whole, and says the estimate against what was spent', async () => {
+  it('says the progress the backend worked out, the cancelled one outside the whole, the estimate against what was spent and its head and children, and when the waiting are to be looked at again', async () => {
     await show({ kind: 'project', id: 2 })
     expect(text('deck-page-progress-count')).toContain('Tasks done 2 / 6')
     expect(text('deck-page-progress-count')).toContain('(1 cancelled, not counted)')
     expect(text('deck-page-progress-split')).toBe('Doing 1 · Waiting 1 · Not begun 2')
     expect(text('deck-page-progress-estimate')).toContain('22.00%')
     expect(text('deck-page-progress-estimate')).toContain('5.70%')
+    expect(text('deck-page-progress-shares')).toBe('Share of the 7-day window. The sum of the rows below · estimate: head 4.00% + children 18.00% · spent: head 1.00% + children 4.70%')
     expect(text('deck-page-last-done')).toContain('12-21')
+    expect(text('deck-page-look-again')).toBe('1 waiting; next day to look at them: 12/22 (1)')
   })
 
   it('leaves done and cancelled rows out and says how many, then gathers them under the open ones, the newest done first', async () => {
@@ -111,12 +118,21 @@ describe('the page of a project', () => {
     expect(getPage().page).toEqual({ kind: 'goal', book: 'personal', id: 1 })
   })
 
-  it('shows the timeline from the rows while the door gives none: a day at a time, newest first, the first five and "Earlier ›" for the rest', async () => {
+  it('shows the timeline the door gave: a day at a time, newest first, each entry with its row, its line and what the work made', async () => {
+    api.fetchTimeline.mockResolvedValue([
+      { at: '2026-12-21T12:01:00+09:00', kind: 'done', item_id: 7, title: 'Answer the why', line: 'Made 7.', refs: ['PR #7', '`task check`'] },
+      { at: '2026-12-21T09:00:00+09:00', kind: 'decided', item_id: 4, title: 'Write to the calendar', line: 'Write it from Deck', refs: [] },
+      { at: '2026-12-20T22:29:00+09:00', kind: 'answered', item_id: 4, title: 'Write to the calendar', line: 'Yes, measure first', refs: [] },
+    ])
     await show({ kind: 'project', id: 2 })
+    await act(async () => {})
     const days = screen.getAllByTestId('deck-page-timeline-day')
     expect(days.map((node) => node.querySelector('h3').textContent)).toEqual(['12-21', '12-20'])
-    expect(within(days[0]).getByTestId('deck-page-timeline-entry').textContent).toContain('Made 7. PR #7')
-    expect(screen.queryByTestId('deck-page-timeline-more')).toBeNull()
+    const entries = within(days[0]).getAllByTestId('deck-page-timeline-entry')
+    expect(entries.map((node) => node.dataset.kind)).toEqual(['done', 'decided'])
+    expect(entries[0].textContent).toContain('Made 7.')
+    expect(within(entries[0]).getByTestId('deck-page-timeline-refs').textContent).toContain('task check')
+    expect(api.fetchTimeline).toHaveBeenCalledWith({ book: 'personal', id: 2 }, expect.anything())
   })
 
   it('shows the timeline the door gave in its place, and folds what is past the first five', async () => {
@@ -164,10 +180,13 @@ describe('the page of a goal', () => {
     expect(screen.getByTestId('deck-page-edit')).toBeTruthy()
   })
 
-  it('counts its projects, lists what is late, and goes to a project\'s page from its title', async () => {
+  it('says its projects, lists the projects that are late or at risk with the reasons, and goes to a project\'s page from its title', async () => {
     await show({ kind: 'goal', id: 1 })
     expect(text('deck-page-progress-count')).toContain('Projects done 0 / 2')
-    expect(screen.getAllByTestId('deck-page-attention-row').map((node) => node.textContent)).toEqual(['Rework proposals'])
+    const flagged = screen.getByTestId('deck-page-attention-row')
+    expect(flagged.dataset.level).toBe('late')
+    expect(flagged.textContent).toContain('Make Deck')
+    expect(flagged.textContent).toContain('2 open rows are past their day')
     fireEvent.click(screen.getAllByTestId('deck-page-row-title')[0])
     expect(getPage().page).toEqual({ kind: 'project', book: 'personal', id: 2 })
   })
@@ -199,7 +218,9 @@ describe('a page whose row is not there', () => {
 
 describe('the head of a project\'s timeline', () => {
   it('says what is moving with its next step and what waits with whom, before the days', async () => {
+    api.fetchTimeline.mockResolvedValue([{ at: '2026-12-21T12:01:00+09:00', kind: 'done', item_id: 7, title: 'Answer the why', line: 'Made 7.', refs: [] }])
     await show({ kind: 'project', id: 2 })
+    await act(async () => {})
     const now = screen.getByTestId('deck-page-now')
     expect(within(now).getByTestId('deck-page-now-doing').textContent).toContain('Write to the calendar')
     expect(within(now).getByTestId('deck-page-now-doing').textContent).toContain('Next step: paste the URL')

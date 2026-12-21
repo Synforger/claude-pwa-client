@@ -8,18 +8,16 @@ import RefLine from '../RefLine.jsx'
 import PageNow from './PageNow.jsx'
 import { TIMELINE_SHOWN, groupByDay, nowFromRows } from './pageFeed.js'
 import { fetchTimeline } from './pageApi.js'
-import { timelineFromRows } from './pageFeed.js'
 import { openRowOnPage } from './pageState.js'
 import { useFeed } from './useFeed.js'
 
 /** @param {{ page: import('./pageState.js').Page, book: { items: object[] }, today: string | null, t: Function }} props */
 export default function PageTimeline({ page, book, today, t }) {
   const [isAll, setIsAll] = useState(false)
-  const { entries } = useFeed({ page, read: fetchTimeline, fromRows: timelineFromRows })
+  const { entries } = useFeed({ page, read: fetchTimeline })
   const byId = new Map(book.items.map((row) => [row.id, row]))
   const shown = isAll ? entries : entries.slice(0, TIMELINE_SHOWN)
   const folded = entries.length - shown.length
-  const titleOf = (id) => byId.get(id)?.title ?? null
   return (
     <section className="deck-page-timeline" aria-label={t('deck.page_timeline')} data-testid="deck-page-timeline">
       {entries.length === 0 && <p className="dim" data-testid="deck-page-timeline-empty">{t('deck.page_timeline_empty')}</p>}
@@ -38,7 +36,8 @@ export default function PageTimeline({ page, book, today, t }) {
                       <button type="button" className="deck-sheet-open deck-page-tl-title" onClick={() => row && openRowOnPage(row)}>{entry.title}</button>
                       <time className="dim">{t(`deck.page_timeline_${entry.kind}`, { clock: clockOfTime(entry.at) })}</time>
                     </div>
-                    {entry.line && <p><RefLine text={entry.line} titleOf={titleOf} onOpenRow={(id) => byId.has(id) && openRowOnPage(byId.get(id))} /></p>}
+                    {entry.line && <p><RefLine text={entry.line} /></p>}
+                    {entry.refs.length > 0 && <div className="deck-page-tl-refs" data-testid="deck-page-timeline-refs">{entry.refs.map((ref, at) => <span key={at}><RefLine text={ref} /></span>)}</div>}
                   </li>
                 )
               })}

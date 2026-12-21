@@ -21,7 +21,7 @@ export default function MilestoneProjects({ milestone, book, today, t }) {
         const before = tasks.filter((row) => row.due && milestone.due && row.due <= milestone.due)
         const after = tasks.filter((row) => row.due && milestone.due && row.due > milestone.due)
         const undated = tasks.filter((row) => !row.due).length
-        const progress = progressOf(project, book.items)
+        const progress = progressOf(project) ?? { done: 0, total: 0 }
         const goal = goalOf(project)
         return (
           <article key={project.id} className="deck-page-milestone-project" data-testid="deck-page-milestone-project">

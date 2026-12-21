@@ -1,42 +1,18 @@
 import { describe, it, expect } from 'vitest'
-import { barShare, countedProgress, derivedStateOf, progressOf } from '../../../../src/features/deck/pages/pageProgress.js'
-import { row } from '../sampleBoard.js'
+import { barShare, derivedStateOf, progressOf } from '../../../../src/features/deck/pages/pageProgress.js'
 
-const project = row(2, 'project', 1, 1, 'Project', { estimate_head_pct: 1, estimate_children_pct: 2.5, actual_head_pct: 0.5 })
-const tasks = [
-  row(3, 'task', 2, 1, 'Done', { state: 'done' }),
-  row(4, 'task', 2, 2, 'Done too', { state: 'done' }),
-  row(5, 'task', 2, 3, 'Doing', { state: 'doing' }),
-  row(6, 'task', 2, 4, 'Waiting', { state: 'waiting' }),
-  row(7, 'task', 2, 5, 'Not begun'),
-  row(8, 'task', 2, 6, 'Cancelled', { state: 'cancelled' }),
-  row(9, 'subtask', 5, 1, 'Under a task', { state: 'done' }),
-]
+const given = { done: 2, total: 5, doing: 1, waiting: 1, todo: 1, estimate_pct: 3.5, actual_pct: 0.5 }
 
-describe('the progress counted from below', () => {
-  it('counts the rows right below, leaves the cancelled one out of the whole, and adds the head and the children for the shares', () => {
-    expect(countedProgress(project, [project, ...tasks])).toEqual({ done: 2, total: 5, doing: 1, waiting: 1, todo: 1, estimate_pct: 3.5, actual_pct: 0.5 })
+describe('the progress of a row', () => {
+  it('is what the backend gave on the row, and nothing for a row that carries none (nothing is counted on the screen)', () => {
+    expect(progressOf({ progress: given })).toBe(given)
+    expect(progressOf({ level: 'task' })).toBeNull()
+    expect(progressOf({ progress: null })).toBeNull()
   })
 
-  it('has no share for what is not estimated', () => {
-    expect(countedProgress(row(1, 'goal', null, 1, 'Goal'), [])).toMatchObject({ total: 0, estimate_pct: null, actual_pct: null })
-  })
-
-  it('reads what the backend gave when the row carries it', () => {
-    const given = { done: 9, total: 9, doing: 0, waiting: 0, todo: 0, estimate_pct: 1, actual_pct: 1 }
-    expect(progressOf({ ...project, progress: given }, [project, ...tasks])).toBe(given)
-  })
-})
-
-describe('the state derived from below', () => {
-  it('is not begun when nothing below has begun, doing when one is moving or done, and can be closed when all are done', () => {
-    expect(derivedStateOf(project, [project, tasks[4]])).toBe('todo')
-    expect(derivedStateOf(project, [project, ...tasks])).toBe('doing')
-    expect(derivedStateOf(project, [project, tasks[0], tasks[1], tasks[5]])).toBe('done_ready')
-  })
-
-  it('is what the backend gave when the row carries it', () => {
-    expect(derivedStateOf({ ...project, derived_state: 'todo' }, [project, ...tasks])).toBe('todo')
+  it('has the state the backend derived, and none for a row that has none', () => {
+    expect(derivedStateOf({ derived_state: 'done_ready' })).toBe('done_ready')
+    expect(derivedStateOf({ level: 'task' })).toBeNull()
   })
 })
 
