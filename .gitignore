@@ -25,6 +25,7 @@ scripts/*
 !scripts/ws-pty-smoketest.py
 !scripts/healthcheck.sh
 !scripts/calendar_write_check.py
+!scripts/deck_ref_repos.py
 # CI の試験の段 (= 差分から試験を選び、 shard に割って流す)。 `task ci` が呼ぶので追う。
 !scripts/ci/
 .tooling/local-ci/anon-words.txt
