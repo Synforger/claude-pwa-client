@@ -23,8 +23,9 @@
                                              --assignee me|operator|<tier>|<tab>, --owner, --due, --deadline, --done-condition,
                                              --candidates a,b, --needs-human ... A value `@file` is the file's text.
                                              --request <text|@file> keeps the first words of a request as they were said (written
-                                             once, with the row; no later write changes it). A row made with --request (or on the operator's words) is given its origin by
-                                             Deck: the link to this conversation and the time. A row made from a meeting or a thread takes --origin <URL>; a project is refused
+                                             once, with the row; no later write changes it). A row made (add) with --request (or on the operator's words) is given its origin by
+                                             Deck: the link to this conversation and the time. A row made from a meeting or a thread takes --origin <URL>, and so does a row that is
+                                             there already (set gives none, even on the operator's words); a project is refused
                                              without an origin (`missing_field:origin`) and, in a book of a company, without --for-whom <who receives it> (`missing_field:for_whom`).
                                              A row with a due day says whether it is sure or an estimate (`show`: 期日の種類): a due day written on the operator's words is sure (`--due-follows operator`
                                              is put by Deck), a day fitted to something names it: --due-follows deadline:<row> | event:<id of an event> | after:<row> | operator. A due day with none is an estimate,
