@@ -46,7 +46,7 @@ export function appliedOfPreset(view) {
     display: {
       ...readTableView({
         rowKind: view.row_kind, closedMode: view.closed_mode, showCancelled: view.show_cancelled, showProvisional: view.show_provisional, showRequests: view.show_requests,
-        labelSplit: view.label_split, columns: view.columns, tableSort: view.sort, tableGroup: view.group,
+        labelSplit: view.label_split, columns: view.columns, tableSort: view.sort, tableGroup: view.group, groupChosen: true,
       }),
       openLevels: Object.fromEntries(Object.entries(DEFAULT_OPEN_LEVELS).map(([level, open]) => [level, typeof levels[level] === 'boolean' ? levels[level] : open])),
       showSubtasks: view.requests_as_cards === true,

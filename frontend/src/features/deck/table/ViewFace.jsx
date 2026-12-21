@@ -9,11 +9,11 @@ import { usePartCall } from './usePartCall.js'
 import { ColumnsPart, GroupPart, RowKindPart } from './TableChoiceParts.jsx'
 import { ClosedPart, KeptPart, LabelSplitPart, OpenPart, RequestsPart, SortPart, SplitPart } from './ViewFaceParts.jsx'
 import { resetView } from './useViewPage.js'
-import { GANTT, TABLE } from './viewShape.js'
+import { GANTT, TABLE, viewForKind } from './viewShape.js'
 
 /** @param {{ t: Function, faceRef: import('react').RefObject<HTMLElement>, kind: string, screen: string, part?: string | null }} props `kind` is the kind of view the page shows now, `screen` the screen the presets are for */
 export default function ViewFace({ t, faceRef, kind, screen, part = null }) {
-  const display = useDisplay()
+  const display = viewForKind(useDisplay(), kind)
   const isTable = kind === TABLE
   // the gantt draws the table's rows, so the kind of row, the headings, the order and the requests are the table's choices for it too; only the columns are the table's alone
   const hasRows = isTable || kind === GANTT

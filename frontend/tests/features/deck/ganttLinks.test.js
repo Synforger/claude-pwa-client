@@ -20,7 +20,7 @@ const FLAGS = { closedMode: 'hide', showCancelled: false, showProvisional: false
 function linesOf(links, { items = ITEMS, groups = [] } = {}) {
   const books = [{ name: 'personal', items, links }]
   const table = buildTable({ books, rootId: null, rowKind: 'task', groups, sort: [{ column: 'hand', direction: 'asc' }], columns: null, scope: null, flags: FLAGS, labelSplit: true, today: TODAY })
-  return ganttLinks(books, ganttLines([{ machine: null, table }], { range, shut: new Set(), showCancelled: false, named: false }))
+  return ganttLinks(books, ganttLines([{ machine: null, table }], { range, pressed: new Map(), openLevels: { goal: true, project: true, task: false }, showCancelled: false, showRequests: true, named: false }))
 }
 
 describe('the line of a dependence', () => {

@@ -16,6 +16,7 @@ import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetDeck } from '../../../src/features/deck/deckState.js'
 import { resetSeats } from '../../../src/features/deck/seatState.js'
 import { chooseSplit } from '../../../src/features/deck/splitState.js'
+import { chooseOpen, resetDisplay } from '../../../src/features/deck/displayState.js'
 import { ROW_MARK } from '../../../src/features/deck/stateMarks.js'
 import { readTableView } from '../../../src/features/deck/table/viewShape.js'
 import { setSessions } from '../../../src/state/sessions.js'
@@ -48,7 +49,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
-  act(() => { resetBoard(); resetDeck(); resetSeats(); setSessions([]) })
+  act(() => { resetBoard(); resetDeck(); resetSeats(); resetDisplay(); setSessions([]) })
   vi.resetAllMocks()
 })
 
@@ -120,7 +121,7 @@ describe('the headings', () => {
     await show({ tableGroup: ['project'] })
     expect(screen.getAllByTestId('deck-gantt-body')).toHaveLength(1)
     const body = screen.getByTestId('deck-gantt-body')
-    expect([...body.querySelectorAll(':scope > .deck-gantt-row')].map((node) => node.getAttribute('data-testid'))).toEqual(['deck-gantt-heading', 'deck-gantt-row', 'deck-gantt-row', 'deck-gantt-row', 'deck-gantt-row', 'deck-gantt-row', 'deck-gantt-row'])
+    expect([...body.querySelectorAll('.deck-gantt-row')].map((node) => node.getAttribute('data-testid'))).toEqual(['deck-gantt-heading', 'deck-gantt-row', 'deck-gantt-row', 'deck-gantt-row', 'deck-gantt-row', 'deck-gantt-row', 'deck-gantt-row'])
   })
 
   it('fold the rows under them with their fold and open them again, the bar of the heading staying', async () => {
@@ -146,6 +147,125 @@ describe('the headings', () => {
     // the heading (0), `Write` (1), `Sketch` (2), `Check` (3)
     expect(points[0][1]).toBe(1 * rowHeight + rowHeight / 2)
     expect(points[points.length - 1][1]).toBe(3 * rowHeight + rowHeight / 2)
+  })
+})
+
+describe('the tree', () => {
+  const TREE = { tableGroup: ['theme', 'project'] }
+  const guide = (title, at) => within(rowOf(title)).getByTestId('deck-gantt-title').style.getPropertyValue(`--guide-${at}`)
+  const headingOf = (title) => screen.getAllByTestId('deck-gantt-heading').find((node) => node.querySelector('.deck-table-title-button')?.textContent === title)
+
+  it('has a heading for each theme and PJ, each folded by its head, and the rows under them one step further in for each level', async () => {
+    await show(TREE)
+    expect(screen.getAllByTestId('deck-gantt-heading').map((node) => node.querySelector('.deck-table-group-title').textContent)).toEqual(['ThemeShip', 'PJCore'])
+    const depthOf = (node) => node.querySelector('.deck-gantt-title').style.getPropertyValue('--gantt-depth')
+    expect([depthOf(headingOf('Ship')), depthOf(headingOf('Core')), depthOf(rowOf('Write')), depthOf(rowOf('Sketch'))]).toEqual(['0', '1', '2', '3'])
+  })
+
+  it('draws the line of each level at the left of everything under it, in that level\'s colour: a theme\'s yellow and a PJ\'s blue run down through the rows, the row\'s own line last', async () => {
+    await show(TREE)
+    expect([guide('Write', 0), guide('Write', 1), guide('Write', 2)]).toEqual(['var(--deck-level-goal)', 'var(--deck-level-project)', 'var(--deck-level-task)'])
+    expect([guide('Sketch', 0), guide('Sketch', 1), guide('Sketch', 2), guide('Sketch', 3)]).toEqual(['var(--deck-level-goal)', 'var(--deck-level-project)', 'var(--deck-level-task)', 'var(--deck-level-subtask)'])
+    const ship = headingOf('Ship').querySelector('.deck-gantt-title').style
+    expect(ship.getPropertyValue('--guide-0')).toBe('var(--deck-level-goal)')
+    expect(ship.getPropertyValue('--guide-1')).toBe('')
+  })
+
+  it('sums up a theme in its yellow and a PJ in its blue, a thin bar with a cap at each end', async () => {
+    await show(TREE)
+    const bar = (title) => within(headingOf(title)).getByTestId('deck-gantt-bar')
+    expect(bar('Ship').className).toContain('deck-gantt-level-goal')
+    expect(bar('Ship').className).toContain('deck-gantt-bar-sum')
+    expect(bar('Core').className).toContain('deck-gantt-level-project')
+    expect([bar('Core').getAttribute('data-from'), bar('Core').getAttribute('data-to')]).toEqual(['3', '17'])
+  })
+
+  it('stands each theme and what is under it in a box of its own', async () => {
+    respondWith([...ITEMS, row(20, 'goal', null, 2, 'Rest'), row(21, 'project', 20, 1, 'Calm'), row(22, 'task', 21, 1, 'Breathe', { start_planned: '2026-12-10', due: '2026-12-12' })], LINKS)
+    await show(TREE)
+    const boxes = screen.getAllByTestId('deck-gantt-box')
+    expect(boxes.map((box) => box.querySelector('.deck-table-title-button').textContent)).toEqual(['Ship', 'Rest'])
+    expect(boxes[0].contains(rowOf('Write'))).toBe(true)
+    expect(boxes[1].contains(rowOf('Breathe'))).toBe(true)
+  })
+
+  it('folds at first by the "open at first" choices of the face, a press on a head going before them', async () => {
+    act(() => chooseOpen('project', false))
+    await show(TREE)
+    expect(screen.getAllByTestId('deck-gantt-heading')).toHaveLength(2)
+    expect(screen.queryAllByTestId('deck-gantt-row')).toHaveLength(0)
+    fireEvent.click(within(headingOf('Core')).getByTestId('deck-table-fold'))
+    expect(screen.getAllByTestId('deck-gantt-row')).toHaveLength(6)
+    cleanup()
+    act(() => { chooseOpen('project', true); chooseOpen('goal', false) })
+    await show(TREE)
+    expect(screen.getAllByTestId('deck-gantt-heading')).toHaveLength(1)
+    fireEvent.click(within(headingOf('Ship')).getByTestId('deck-table-fold'))
+    expect(screen.getAllByTestId('deck-gantt-row')).toHaveLength(6)
+    fireEvent.click(within(headingOf('Ship')).getByTestId('deck-table-fold'))
+    expect(screen.queryAllByTestId('deck-gantt-row')).toHaveLength(0)
+  })
+})
+
+describe('the requests of a task', () => {
+  const NO_ROWS = { showRequests: false }
+
+  it('stand under their task as rows when the face makes requests rows, with no folded line', async () => {
+    await show()
+    expect(screen.queryByTestId('deck-gantt-requests')).toBeNull()
+    expect(rowOf('Sketch').getAttribute('data-kind')).toBe('subtask')
+  })
+
+  it('are one folded line, "Requests ▸ N", when the face makes them no rows, which opens them when it is pressed', async () => {
+    await show(NO_ROWS)
+    const line = screen.getByTestId('deck-gantt-requests')
+    expect(within(line).getByTestId('deck-gantt-count').textContent).toBe('Requests: 1')
+    expect(within(line).getByTestId('deck-gantt-fold').getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByText('Sketch')).toBeNull()
+    fireEvent.click(within(line).getByTestId('deck-gantt-fold'))
+    expect(rowOf('Sketch').getAttribute('data-kind')).toBe('subtask')
+    expect(within(screen.getByTestId('deck-gantt-requests')).getByTestId('deck-gantt-fold').getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it('says how many wait for the operator on that line, and open at first when the tasks are ticked in the face', async () => {
+    await show(NO_ROWS)
+    expect(within(screen.getByTestId('deck-gantt-requests')).getByTestId('deck-gantt-your-turn').textContent).toContain('1')
+    cleanup()
+    act(() => chooseOpen('task', true))
+    await show(NO_ROWS)
+    expect(rowOf('Sketch')).toBeTruthy()
+  })
+})
+
+describe('the milestones', () => {
+  const MILESTONE_ITEMS = [row(30, 'milestone', null, 5, 'Release day', { due: '2026-12-24' }), ...ITEMS]
+  const MILESTONE_LINKS = [...LINKS, { id: 5, kind: 'milestone', item_id: 2, other_id: 30, external_db: null }]
+
+  it('stand first, as rows of their own, with a dot on their day in their colour, the tag "Due 12/24" and the PJs tied to them', async () => {
+    respondWith(MILESTONE_ITEMS, MILESTONE_LINKS)
+    await show({ tableGroup: ['theme', 'project'] })
+    const first = screen.getAllByTestId('deck-gantt-row')[0]
+    expect(first.getAttribute('data-kind')).toBe('milestone')
+    expect(within(first).getByTestId('deck-gantt-bar').className).toContain('deck-gantt-level-milestone')
+    expect(within(first).getByTestId('deck-gantt-tag').textContent).toBe('Due 12/24')
+    expect(within(first).getByTestId('deck-gantt-milestone-projects').textContent).toBe('Core')
+    expect(screen.getAllByTestId('deck-gantt-box')[0].contains(first)).toBe(true)
+  })
+
+  it('give a PJ the tag "→ 12/24" of the milestone it works toward, on its heading, and on its row where the face lists PJs, and the tag goes to the milestone', async () => {
+    respondWith(MILESTONE_ITEMS, MILESTONE_LINKS)
+    await show({ tableGroup: ['theme', 'project'] })
+    const heading = screen.getAllByTestId('deck-gantt-heading').find((node) => node.querySelector('.deck-table-title-button')?.textContent === 'Core')
+    expect(within(heading).getByTestId('deck-gantt-milestone-tag').textContent).toBe('→ 12/24')
+    cleanup()
+    await show({ rowKind: 'project' })
+    expect(within(rowOf('Core')).getByTestId('deck-gantt-milestone-tag').textContent).toBe('→ 12/24')
+  })
+
+  it('are not drawn twice where the face lists the milestones itself', async () => {
+    respondWith(MILESTONE_ITEMS, MILESTONE_LINKS)
+    await show({ rowKind: 'milestone' })
+    expect(screen.getAllByTestId('deck-gantt-row')).toHaveLength(1)
   })
 })
 
@@ -481,7 +601,7 @@ describe('the lines of dependence', () => {
     fireEvent.click(screen.getByTestId('deck-table-fold'))
     // `Sketch` ends on day 10 of the quarter (12-10 = place 5), so its end is at (5 + 1) x 20 px, in the middle of its row
     const [first] = screen.getByTestId('deck-gantt-link-line').getAttribute('points').split(' ')
-    const rowAt = [...screen.getByTestId('deck-gantt-body').querySelectorAll(':scope > .deck-gantt-row')].indexOf(rowOf('Sketch'))
+    const rowAt = [...screen.getByTestId('deck-gantt-body').querySelectorAll('.deck-gantt-row')].indexOf(rowOf('Sketch'))
     expect(first).toBe(`120,${rowAt * 28 + 14}`)
     measured.mockRestore()
     vi.unstubAllGlobals()
@@ -574,7 +694,7 @@ describe('a narrow view (the list 680 px wide or less)', () => {
 
   it('narrows the column by the container query and cuts a long title to an ellipsis, and nothing follows the days when they scroll', () => {
     const css = readFileSync(resolve(import.meta.dirname, '../../../src/features/deck/Gantt.css'), 'utf-8')
-    expect(css).toMatch(/@container \(max-width: 680px\) \{\s*\.deck-gantt-chart \{ --gantt-title: max\(44px, calc\(160px/)
+    expect(css).toMatch(/@container \(max-width: 680px\) \{\s*\.deck-gantt-chart \{ --gantt-title: max\(44px, calc\(192px/)
     expect(css).toMatch(/\.deck-gantt-title \.deck-table-title-button \{[^}]*text-overflow: ellipsis/)
     expect(css).not.toContain('position: sticky')
     expect(css).not.toContain('deck-gantt-inline')

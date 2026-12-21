@@ -97,6 +97,6 @@ describe('the gantt', () => {
     expect(along).toBeCloseTo(500 / (268 + 91 * 8), 5)
     expect(down).toBeCloseTo(300 / (24 + 9 * 28), 5)
     // a narrow screen has the title column too, only narrower
-    expect(ganttFitRatios({ width: 400, height: 300, days: 91, dayPx: 8, titlePx: 160, rows: 9 })[0]).toBeCloseTo(400 / (160 + 728), 5)
+    expect(ganttFitRatios({ width: 400, height: 300, days: 91, dayPx: 8, titlePx: 192, rows: 9 })[0]).toBeCloseTo(400 / (192 + 728), 5)
   })
 })

@@ -31,7 +31,7 @@ export default function GanttRow({ line, today, t }) {
       data-kind={level}
       data-state={item.state}
     >
-      <GanttTitle line={line} label={label} />
+      <GanttTitle line={line} label={label} today={today} t={t} />
       <div className="deck-gantt-track">
         {bar && <GanttBar line={line} label={label} />}
         {tagNode}

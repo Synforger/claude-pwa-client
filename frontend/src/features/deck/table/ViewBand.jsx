@@ -5,13 +5,13 @@ import { useDisplay } from '../displayState.js'
 import { TURN_KIND } from '../turn/turnShape.js'
 import { usePresetState } from './presetState.js'
 import { effectiveSort } from './tableSort.js'
-import { GANTT, TABLE, groupFits, shownColumns } from './viewShape.js'
+import { GANTT, TABLE, groupFits, shownColumns, viewForKind } from './viewShape.js'
 
 const arrowOf = (direction) => (direction === 'asc' ? '↑' : '↓')
 
 /** @param {{ t: Function, kind: string, screen: string, onShow: (part: string) => void }} props `kind` is the kind of view the screen shows now (the table, "your turn" with `TURN_KIND`, the kanban or the gantt), `screen` the screen whose default preset the band names */
 export default function ViewBand({ t, kind, screen, onShow }) {
-  const display = useDisplay()
+  const display = viewForKind(useDisplay(), kind)
   const presets = usePresetState()
   // the gantt draws the table's rows, so it has the table's tags
   const isTable = kind === TABLE || kind === GANTT

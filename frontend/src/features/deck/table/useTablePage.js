@@ -10,13 +10,17 @@ import { useBoard } from '../useBoard.js'
 import { useTaskRows } from '../useTaskRows.js'
 import { buildTable } from './tableRows.js'
 
+/** The milestones in the order of their days. */
+const BY_DAY = Object.freeze([Object.freeze({ column: 'due', direction: 'asc' })])
+
 /**
  * @param {{ book: string | null, rootId: number | null }} page the page the rows stand in: one book (null for every book) and the row it lists the rows under (null for the books)
  * @param {ReturnType<typeof import('./viewShape.js').readTableView>} view the choices of the face
+ * @param {{ milestones?: boolean }} [options] `milestones`: each table also holds the milestones as rows of their own (`milestoneTable`, null where the face lists milestones itself), for the screen that draws them over the rest
  * @returns {{ loaded: boolean, today: string | null, peers: object | null, readFailure: boolean, reload: () => void, withAgent: boolean, headings: ReturnType<typeof useMachineHeadings>, hasRows: boolean, hasShown: boolean,
- *   tables: { machine: string | null, books: object[], readOnly: boolean, table: ReturnType<typeof buildTable> }[] }}
+ *   tables: { machine: string | null, books: object[], readOnly: boolean, table: ReturnType<typeof buildTable>, milestoneTable: ReturnType<typeof buildTable> | null }[] }}
  */
-export function useTablePage(page, view) {
+export function useTablePage(page, view, { milestones = false } = {}) {
   const { loaded, today, books: allBooks, machines, peers, readFailure, reload } = useBoard()
   const { books: ownBooks, machines: theirMachines, scope: tier } = useTaskRows(allBooks, machines, peers, today, { ordered: false })
   const withAgent = useMemo(() => hasSeveralAgents(flatBooks({ books: allBooks, machines })), [allBooks, machines])
@@ -39,8 +43,9 @@ export function useTablePage(page, view) {
       books: items,
       readOnly: items.length > 0 && items.every((book) => book.machine),
       table: buildTable({ books: items, rootId: page.rootId, rowKind: view.rowKind, groups: view.tableGroup, sort: view.tableSort, columns: view.columns, scope: tier, flags, labelSplit: view.labelSplit, today }),
+      milestoneTable: milestones && view.rowKind !== 'milestone' ? buildTable({ books: items, rootId: page.rootId, rowKind: 'milestone', groups: [], sort: BY_DAY, columns: null, scope: tier, flags, labelSplit: view.labelSplit, today }) : null,
     })),
-    [books, headings.show, headings.order, page.rootId, view.rowKind, view.tableGroup, view.tableSort, view.columns, tier, flags, view.labelSplit, today],
+    [books, headings.show, headings.order, page.rootId, view.rowKind, view.tableGroup, view.tableSort, view.columns, tier, flags, view.labelSplit, today, milestones],
   )
   const hasShown = tables.some(({ table }) => table.count > 0 || table.hiddenCount.done + table.hiddenCount.cancelled > 0)
   return { loaded, today, peers, readFailure, reload, withAgent, headings, tables, hasRows, hasShown }

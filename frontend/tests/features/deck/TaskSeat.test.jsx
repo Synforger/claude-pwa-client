@@ -275,6 +275,42 @@ describe('the order', () => {
     expect(shown.table()).toEqual(['first by priority', 'first by hand'])
   })
 
+  it('opens the gantt as the tree of themes and PJs, the table with no headings, until the headings are chosen; then both keep what was chosen', async () => {
+    const groups = () => [...screen.getByTestId('deck-view-group').querySelectorAll('[data-id]')].map((node) => node.dataset.id)
+    await show()
+    expect(groups()).toEqual([])
+    pickView('gantt')
+    await screen.findByTestId(READY.gantt)
+    expect(groups()).toEqual(['theme', 'project'])
+    expect(screen.getByTestId('deck-view-tag-group').textContent).toContain('Theme › PJ')
+    expect(screen.getAllByTestId('deck-gantt-heading').length).toBeGreaterThan(0)
+    // taking the headings away in the gantt is a choice: the gantt stays without them, and so does the table
+    fireEvent.click(within(screen.getByTestId('deck-view-group').querySelectorAll('[data-id]')[1]).getByTestId('deck-view-group-remove'))
+    fireEvent.click(within(screen.getByTestId('deck-view-group').querySelectorAll('[data-id]')[0]).getByTestId('deck-view-group-remove'))
+    expect(groups()).toEqual([])
+    expect(screen.queryAllByTestId('deck-gantt-heading')).toHaveLength(0)
+    pickView('table')
+    await screen.findByTestId('deck-table-pane')
+    expect(groups()).toEqual([])
+    pickView('gantt')
+    await screen.findByTestId(READY.gantt)
+    expect(groups()).toEqual([])
+  })
+
+  it('keeps the headings a table was given for the gantt too, and the "first form" button puts the gantt back to the tree', async () => {
+    const groups = () => [...screen.getByTestId('deck-view-group').querySelectorAll('[data-id]')].map((node) => node.dataset.id)
+    await show()
+    fireEvent.change(screen.getByTestId('deck-view-group-add'), { target: { value: 'state' } })
+    expect(groups()).toEqual(['state'])
+    pickView('gantt')
+    await screen.findByTestId(READY.gantt)
+    expect(groups()).toEqual(['state'])
+    fireEvent.click(screen.getByTestId('deck-view-reset'))
+    pickView('gantt')
+    await screen.findByTestId(READY.gantt)
+    expect(groups()).toEqual(['theme', 'project'])
+  })
+
   it('has the handle of a row only while the hand\'s order is the first column of the table\'s order', async () => {
     await show()
     expect(screen.queryAllByTestId('deck-table-handle')).toHaveLength(0)

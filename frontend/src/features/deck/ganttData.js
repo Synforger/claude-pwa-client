@@ -6,12 +6,12 @@ import { ganttLinks } from './ganttLinks.js'
 import { rangeOf } from './ganttRange.js'
 
 /**
- * @param {{ machine: string | null, books: import('./boardData.js').Book[], table: object }[]} sections the tables of the page (`table/useTablePage.js`)
- * @param {{ shut: Set<string>, showCancelled: boolean, named: boolean, today: string, width: string }} view
+ * @param {{ machine: string | null, books: import('./boardData.js').Book[], table: object, milestoneTable?: object | null }[]} sections the tables of the page (`table/useTablePage.js`)
+ * @param {{ pressed: Map<string, boolean>, openLevels: Record<string, boolean>, showCancelled: boolean, showRequests: boolean, named: boolean, today: string, width: string }} view
  * @returns {{ range: ReturnType<typeof rangeOf>, lines: import('./ganttLines.js').GanttLine[], links: import('./ganttLinks.js').GanttLink[] }}
  */
-export function ganttChart(sections, { shut, showCancelled, named, today, width }) {
+export function ganttChart(sections, { pressed, openLevels, showCancelled, showRequests, named, today, width }) {
   const range = rangeOf(today, width)
-  const lines = ganttLines(sections, { range, shut, showCancelled, named })
+  const lines = ganttLines(sections, { range, pressed, openLevels, showCancelled, showRequests, named })
   return { range, lines, links: ganttLinks(sections.flatMap(({ books }) => books), lines) }
 }

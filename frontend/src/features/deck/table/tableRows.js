@@ -87,7 +87,7 @@ function readBook(book, at, { rootId, scope }) {
  *   flags: { closedMode: string, showCancelled: boolean, showProvisional: boolean, showRequests: boolean }, labelSplit: boolean, today: string | null }} input
  *   `books` are the books the table draws as one list (the name of each is the `book` of its rows, so no two share one), `rootId` the row the page stands in (null for the books), `groups` the headings of the face,
  *   `columns` the columns the face chose (null for the ones the row kind and the headings leave), `scope` the tier the split cuts to
- * @returns {{ rowKind: string, columns: string[], nodes: object[], headingIds: string[], grouped: boolean, wayOf: (item: object) => object[], count: number, hiddenCount: { done: number, cancelled: number } }}
+ * @returns {{ rowKind: string, columns: string[], nodes: object[], headingIds: string[], grouped: boolean, wayOf: (item: object) => object[], placesOf: (item: object, kind: string) => object[], belowOf: (item: object, kind: string) => object[], count: number, hiddenCount: { done: number, cancelled: number } }}
  *   `count` is the rows listed (requests apart); `hiddenCount` the done and cancelled rows the face leaves out; `wayOf` the rows of an item's own kind above it, the highest first
  */
 export function buildTable({ books, rootId, rowKind, groups: asked, sort, columns: chosen, scope, flags, labelSplit, today }) {
@@ -136,19 +136,23 @@ export function buildTable({ books, rootId, rowKind, groups: asked, sort, column
     if (flags.closedMode !== 'bottom') return ordered
     return [...ordered.filter((row) => !isClosedRow(row.item)), ...ordered.filter((row) => isClosedRow(row.item)).sort(newerFirst)]
   }
-  const requestsOf = (one, row) => {
-    if (!flags.showRequests || row.item.level !== 'task') return []
+  const heldRequestsOf = (one, row) => {
+    if (row.item.level !== 'task') return []
     return arrange((one.children.get(row.item.id) || []).filter((item) => showsBy(item, flags) && one.stays(item)).map((item) => rowOf(one, item)))
   }
   const lineIdOf = (row) => `row:${rowKey(row.item)}`
   const lineOf = (row) => {
     const one = readOf.get(row.item.book)
-    return { type: 'line', id: lineIdOf(row), row, requests: requestsOf(one, row) }
+    const held = heldRequestsOf(one, row)
+    return { type: 'line', id: lineIdOf(row), row, requests: flags.showRequests ? held : [], held }
   }
   /** The rows of an item's own kind above it, in the book the item is of. */
   const wayOf = (item) => readOf.get(item.book)?.relations.chainOf(item) ?? []
 
   const rows = listedBy.flatMap(({ one, listed }) => listed.map((item) => rowOf(one, item)))
   const nodes = groupRows(rows, groups, { arrange, lineOf, today, labelSplit, rowKind, chainOf: wayOf, keyOf: rowKey, lineIdOf })
-  return { rowKind, columns, nodes, headingIds: headingIds(nodes), grouped: groups.length > 0, wayOf, count: rows.length, hiddenCount }
+  /** The rows of `kind` an item stands in, or lies below: what a screen that draws a tag for them (the gantt's "→ milestone") asks. */
+  const placesOf = (item, kind) => readOf.get(item.book)?.relations.placesOf(item, kind) ?? []
+  const belowOfItem = (item, kind) => (readOf.get(item.book)?.relations.belowOf(item, kind) ?? []).filter((row) => showsBy(row, { ...flags, closedMode: 'flow' }))
+  return { rowKind, columns, nodes, headingIds: headingIds(nodes), grouped: groups.length > 0, wayOf, placesOf, belowOf: belowOfItem, count: rows.length, hiddenCount }
 }

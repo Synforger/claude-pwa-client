@@ -7,7 +7,9 @@ import { useT } from '../../i18n/t.js'
 import GanttChart from './GanttChart.jsx'
 import { ganttChart } from './ganttData.js'
 import GanttWidth from './GanttWidth.jsx'
+import { useGanttFolds } from './ganttFolds.js'
 import { useNarrowView } from './ganttNarrow.js'
+import { useDisplay } from './displayState.js'
 import { useGanttFull } from './useGanttFull.js'
 import { ganttFitRatios, TITLE_NARROW_PX, TITLE_PX } from './ganttZoom.js'
 import { DEFAULT_WIDTH } from './ganttRange.js'
@@ -15,7 +17,6 @@ import { useZoom } from './useZoom.js'
 import { roomUnder } from './zoomRoom.js'
 import ZoomButtons from './ZoomButtons.jsx'
 import { readsOf } from './table/readsOf.js'
-import { useHeadingFolds } from './table/useHeadingFolds.js'
 import { useTablePage } from './table/useTablePage.js'
 import { EVERY_BOOK } from './table/viewShape.js'
 import './Board.css'
@@ -25,13 +26,12 @@ import './Gantt.css'
 // The frame's border (a line each side) is not room.
 const BORDER_PX = 2
 
-/** What a line of the chart reads of its table (the words, the way up through its rows, what its books give them; no write: the gantt only reads), the folds of the headings kept apart for each table. */
+/** What a line of the chart reads of its table (the words, the way up through its rows, what its books give them; no write: the gantt only reads); the press of a fold is the line's own (GanttChart.jsx), and the folds are kept apart for each table. */
 function contextOf({ section, table, books }, { t, today, withAgent, folds }) {
   const reads = readsOf(books, undefined)
-  const inSection = (id) => `${section}/${id}`
   return {
-    t, today, withAgent, wayOf: table.wayOf, bookOf: (item) => reads.get(item.book), canDrag: false, handlers: {}, drag: null, shut: folds.shut,
-    toggle: (id) => folds.toggle(inSection(id)), jump: (homePath, homeId) => folds.jump(homePath.map(inSection), homeId),
+    t, today, withAgent, wayOf: table.wayOf, bookOf: (item) => reads.get(item.book), canDrag: false, handlers: {}, drag: null, shut: new Set(),
+    toggle: () => {}, jump: (homePath, homeId) => folds.jump(homePath.map((id) => `${section}/${id}`), homeId),
   }
 }
 
@@ -41,19 +41,20 @@ function contextOf({ section, table, books }, { t, today, withAgent, folds }) {
  */
 export default function GanttView({ scope: page = EVERY_BOOK, view }) {
   const t = useT()
-  const { loaded, today, readFailure, reload, withAgent, headings, tables, hasRows } = useTablePage(page, view)
+  const { loaded, today, readFailure, reload, withAgent, headings, tables, hasRows } = useTablePage(page, view, { milestones: true })
+  const { openLevels } = useDisplay()
   const [width, setWidth] = useState(DEFAULT_WIDTH)
   const ref = useRef(null)
   const scrollRef = useRef(null)
   const zoom = useZoom('gantt', ref, { scrollerRef: scrollRef })
   const narrow = useNarrowView(ref)
-  const folds = useHeadingFolds(scrollRef)
+  const folds = useGanttFolds(scrollRef)
   const [full, toggleFull] = useGanttFull()
   const sections = useMemo(() => tables.map((one, section) => ({ ...one, section })), [tables])
   const contexts = useMemo(() => sections.map((one) => contextOf(one, { t, today, withAgent, folds })), [sections, t, today, withAgent, folds])
   const chart = useMemo(
-    () => (today ? ganttChart(sections, { shut: folds.shut, showCancelled: view.showCancelled, named: headings.show, today, width }) : null),
-    [sections, folds.shut, view.showCancelled, headings.show, today, width],
+    () => (today ? ganttChart(sections, { pressed: folds.pressed, openLevels, showCancelled: view.showCancelled, showRequests: view.showRequests, named: headings.show, today, width }) : null),
+    [sections, folds.pressed, openLevels, view.showCancelled, view.showRequests, headings.show, today, width],
   )
   // The full screen stands only while the chart has rows (its way out is in the bar over them).
   const stand = full && !!chart && chart.lines.length > 0
@@ -92,7 +93,7 @@ export default function GanttView({ scope: page = EVERY_BOOK, view }) {
             </div>
           </div>
           <div className="deck-gantt-scroll" data-testid="deck-gantt-scroll" ref={scrollRef}>
-            <GanttChart chart={chart} contexts={contexts} zoom={zoom.zoom} today={today} t={t} />
+            <GanttChart chart={chart} contexts={contexts} onToggle={(line) => folds.toggle(line.foldKey, line.open)} zoom={zoom.zoom} today={today} t={t} />
           </div>
         </>
       )}

@@ -7,7 +7,7 @@ import { GANTT_ROW_PX } from './ganttRange.js'
 export const ROW_MIN_PX = 6
 // The title column's width at zoom 1 in a wide and in a narrow view (Gantt.css's `--gantt-title`), and the least it is drawn wide (enough for a few letters and "…", which is what a press opens the row from).
 export const TITLE_PX = 268
-export const TITLE_NARROW_PX = 160
+export const TITLE_NARROW_PX = 192
 export const TITLE_MIN_PX = 44
 // The height of the axis of days over the rows (Gantt.css's `.deck-gantt-days`).
 const AXIS_PX = 24
