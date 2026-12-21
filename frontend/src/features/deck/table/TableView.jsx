@@ -75,7 +75,7 @@ function RowsTable({ books, table, readOnly, view, today, withAgent, wide, onPro
   return (
     <section className="deck-group deck-table-section" ref={containerRef} data-drag-container data-testid="deck-table-section" data-machine={machine}>
       <div className="deck-table-title-line">
-        {/* the page of a row names its book in the way at its head */}
+        {/* the tag of the other machine whose rows these are (a book is not named: it is where Deck keeps a row) */}
         {readOnly && <span className="deck-tag deck-tag-machine" data-testid="deck-table-machine">{machineLabel(machine)}</span>}
         <span className="deck-table-note" data-testid="deck-table-note">
           {t(`deck.table_count_${table.rowKind}`, { count: table.count })}
