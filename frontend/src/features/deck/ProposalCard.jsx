@@ -13,6 +13,8 @@
 import { useState } from 'react'
 import { applyBundleDecided, applyEntryDecided } from './deckState.js'
 import { DrawerToggle } from './RowDrawer.jsx'
+import { Chip } from './table/KindCells.jsx'
+import './table/Table.css'
 import { bundleKey, proposalEntryKey } from './proposalData.js'
 import { refusedEntries } from './refusedRows.js'
 import { confirmBundleEntry, decideBundle, decidePassing, withdrawBundle } from './proposalDecide.js'
@@ -52,6 +54,9 @@ function whoText(bundle, counterpart, withAgent) {
   const tab = counterpart && counterpart.kind !== 'gone' && counterpart.name ? `${counterpart.kind === 'fork' ? `${FORK_MARK} ` : ''}${counterpart.name}` : ''
   return [tier ? tierLabel(tier, { withAgent, machine: bundle.machine || null }) : '', tab].filter(Boolean).join(' · ')
 }
+
+/** A place of the way as a row the tag opens: the step with the book and the machine of the bundle. */
+const placeItem = (step, bundle) => ({ ...step, book: bundle.book, machine: bundle.machine || null })
 
 /** @param {{ bundle: object, tab: object | null, withAgent: boolean, bookRows: object[], t: Function }} props `tab` is the tab that put the bundle forward, from the list of tabs, `bookRows` the rows of the bundle's book (empty before they are read) */
 export default function ProposalCard({ bundle, tab, withAgent, bookRows, t }) {
@@ -140,7 +145,18 @@ export default function ProposalCard({ bundle, tab, withAgent, bookRows, t }) {
         </span>
         <span className="deck-proposal-meta">
           {(bundle.summary || loose) && counts && <span data-testid="deck-proposal-counts">{counts}</span>}
-          {places.length > 0 && <span data-testid="deck-proposal-route">{t('deck.proposal_route', { places: places.join(' / ') })}</span>}
+          {places.length > 0 && (
+            <span className="deck-proposal-route" data-testid="deck-proposal-route">
+              {t('deck.proposal_route')}
+              {places.map(({ goal, projects }) => (
+                <span key={goal?.id ?? 'none'} className="deck-proposal-place">
+                  {goal && <Chip item={placeItem(goal, bundle)} kind="theme" />}
+                  {goal && projects.length > 0 && ' › '}
+                  {projects.map((project) => <Chip key={project.id} item={placeItem(project, bundle)} kind="project" />)}
+                </span>
+              ))}
+            </span>
+          )}
           {bundle.machine && <span className="deck-tag deck-tag-machine" title={bundle.machine} data-testid="deck-proposal-machine">{machineLabel(bundle.machine)}</span>}
           {who && <span className="deck-tag" title={who} data-testid="deck-proposal-by">{who}</span>}
         </span>

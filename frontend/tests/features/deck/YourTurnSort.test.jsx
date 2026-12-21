@@ -19,7 +19,7 @@ import YourTurn from '../../../src/features/deck/YourTurn.jsx'
 import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { applyDeckFrame, resetDeck } from '../../../src/features/deck/deckState.js'
 import { resetSeats } from '../../../src/features/deck/seatState.js'
-import { chooseSort, choiceOf, resetSort } from '../../../src/features/deck/sortState.js'
+import { chooseSort, resetSort } from '../../../src/features/deck/sortState.js'
 import { chooseDisplay, getSnapshot as getDisplay, resetDisplay } from '../../../src/features/deck/displayState.js'
 import { setActiveId, setSessions } from '../../../src/state/sessions.js'
 import { setOverlay } from '../../../src/state/ui.js'
@@ -189,6 +189,5 @@ describe('the proposals', () => {
     expect(optionsOf('deck-turn-sort-group')).toEqual(['none', 'tier'])
     choose('deck-turn-sort-order', 'count')
     expect(bundleIds()).toEqual([4, 7, 6, 5])
-    expect(choiceOf('turn').order).toBe('due')
   })
 })

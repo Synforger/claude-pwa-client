@@ -1,4 +1,4 @@
-// The choices of the order and the headings of "your turn" and the proposals, beside the "Display ▾" button of a bar: "Order ▾" and "Group ▾" on a wide bar, one "Order ▾" that holds both
+// The choices of the order and the headings of the proposals, beside the "Display ▾" button of a bar: "Order ▾" and "Group ▾" on a wide bar, one "Order ▾" that holds both
 // in one face on a narrow one (an iPhone). Each opens its face under the bar (the face of DisplayFace.jsx: it closes with a press outside and with Escape). What is chosen is kept for each
 // screen on the device (sortState.js) and the screen puts its rows in order by it (sortData.js). The orders and the headings offered are those that mean something on the screen.
 
@@ -43,7 +43,7 @@ function Face({ faceRef, label, testId, className = 'deck-display-face', childre
   return <section className={className} ref={faceRef} aria-label={label} data-testid={testId}>{children}</section>
 }
 
-/** @param {{ screen: 'turn' | 'proposals', narrow: boolean, t: Function, testId?: string }} props `narrow` puts the two choices in the one face of one button */
+/** @param {{ screen: 'proposals', narrow: boolean, t: Function, testId?: string }} props `narrow` puts the two choices in the one face of one button */
 export default function SortMenu({ screen, narrow, t, testId = 'deck-sort' }) {
   const sort = useSort(screen)
   const order = useDisplayMenu()

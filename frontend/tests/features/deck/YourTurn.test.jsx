@@ -603,7 +603,9 @@ describe('the proposals', () => {
     await waitFor(() => expect(getBoardSnapshot().loaded).toBe(true))
     expect(textOf(card(), 'deck-proposal-title')).toBe('Put a map screen under Deck core and tidy three of its tasks')
     expect(textOf(card(), 'deck-proposal-counts')).toBe('add 1 · move 1 · cancel 1 · change 1')
-    expect(textOf(card(), 'deck-proposal-route')).toBe('Goes to: Ship Deck › Deck core・Deck views')
+    // the places it goes to are tags of the theme and the PJ, the same tags as the table's cells
+    expect(textOf(card(), 'deck-proposal-route')).toContain('Goes to:')
+    expect([...part(card(), 'deck-proposal-route').querySelectorAll('[data-testid="deck-table-chip"]')].map((chip) => [chip.className.match(/deck-table-chip-(\w+)/)[1], chip.textContent])).toEqual([['goal', 'Ship Deck'], ['project', 'Deck core'], ['project', 'Deck views']])
     expect(textOf(card(), 'deck-proposal-by')).toBe('AP / Deck · Deck tab')
     expect(textOf(card(), 'deck-proposal-reason')).toBe('Why: The week needs a map of the screens')
     expect(textOf(card(), 'deck-proposal-context')).toBe('From the conversation: operator: "the week has no map of the screens"\nthe tab saw three tasks that no longer fit')

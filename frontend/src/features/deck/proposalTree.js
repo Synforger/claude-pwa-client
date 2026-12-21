@@ -40,24 +40,24 @@ function placeOf(entry, byId) {
 }
 
 /**
- * The places the entries of a bundle land in, as the heading names them: for each goal once, the projects of it, joined with "・"
- * (`Goal › Project A・Project B`); a place with no goal above it stands alone. A place the entries share is named once, and the places stand
- * in the order the entries first name them.
+ * The places the entries of a bundle land in, as the heading names them: for each goal (a theme) once, the projects of it; a place with no goal above it stands under none.
+ * A place the entries share is named once, and the places stand in the order the entries first name them.
  * @param {import('./proposalData.js').BundleEntry[]} entries
  * @param {import('./boardData.js').Item[]} [bookRows] the book's rows, which tell the goal above a place a row moves to
- * @returns {string[]}
+ * @returns {{ goal: { id: number, level: string, title: string } | null, projects: { id: number, level: string, title: string }[] }[]}
  */
 export function routeOf(entries, bookRows = []) {
   const byId = new Map(bookRows.map((row) => [row.id, row]))
   const goals = new Map()
   for (const entry of entries) {
     const way = placeOf(entry, byId)
-    const goal = way.find((step) => step.level === 'goal')?.title ?? ''
-    const projects = way.filter((step) => step.level !== 'goal').map((step) => step.title)
-    if (!goals.has(goal)) goals.set(goal, [])
-    for (const title of projects) if (!goals.get(goal).includes(title)) goals.get(goal).push(title)
+    const goal = way.find((step) => step.level === 'goal') ?? null
+    const key = goal ? goal.id : ''
+    if (!goals.has(key)) goals.set(key, { goal, projects: [] })
+    const group = goals.get(key)
+    for (const step of way.filter((one) => one.level !== 'goal')) if (!group.projects.some((known) => known.id === step.id)) group.projects.push(step)
   }
-  return [...goals].map(([goal, projects]) => [goal, projects.join('・')].filter(Boolean).join(' › ')).filter(Boolean)
+  return [...goals.values()].filter(({ goal, projects }) => goal || projects.length > 0)
 }
 
 const textOf = (value) => (typeof value === 'string' && value.trim() ? value.trim() : null)

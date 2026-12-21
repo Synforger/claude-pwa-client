@@ -16,7 +16,8 @@ import { DeckApiError } from '../../../src/features/deck/deckApi.js'
 import { applyDeckFrame, getSnapshot as getDeckSnapshot, resetDeck } from '../../../src/features/deck/deckState.js'
 import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetSeats } from '../../../src/features/deck/seatState.js'
-import { chooseSort, resetSort } from '../../../src/features/deck/sortState.js'
+import { resetSort } from '../../../src/features/deck/sortState.js'
+import { chooseDisplay, resetDisplay } from '../../../src/features/deck/displayState.js'
 import { getSnapshot as getPrefills } from '../../../src/state/inputPrefill.js'
 import { getSnapshot as getSessionsSnapshot, setActiveId, setSessions } from '../../../src/state/sessions.js'
 import { setOverlay } from '../../../src/state/ui.js'
@@ -56,12 +57,12 @@ beforeEach(() => {
   setSessions([{ id: 'tab-deck', title: 'Deck tab', created_at: 1 }, { id: 'tab-other', title: 'Other', created_at: 2 }])
   setActiveId('tab-other')
   act(() => applyDeckFrame({ revisions: { personal: 1 }, your_turn: 3 }))
-  act(() => chooseSort('turn', { group: 'none' }))
+  act(() => chooseDisplay({ turnGroup: [] }))
 })
 
 afterEach(() => {
   cleanup()
-  act(() => { resetDeck(); resetBoard(); resetSeats(); resetSort(); setOverlay('deck', false); setSessions([]) })
+  act(() => { resetDeck(); resetBoard(); resetSeats(); resetSort(); resetDisplay(); setOverlay('deck', false); setSessions([]) })
   vi.resetAllMocks()
   vi.useRealTimers()
 })
