@@ -60,7 +60,7 @@ function headingOrder(group) {
  * @returns {Node[]}
  */
 export function groupRows(rows, groups, context) {
-  const nodes = build(rows, groups, { keyOf: idKeyOf, lineIdOf: rowLineId, ...context }, context.root ?? 'h')
+  const nodes = build(rows, groups, { keyOf: idKeyOf, lineIdOf: rowLineId, ...context, allGroups: groups }, context.root ?? 'h')
   return annotateHomes(nodes)
 }
 
@@ -102,7 +102,7 @@ function build(rows, groups, context, path) {
 function finish(headings, group, rest, context) {
   const order = headingOrder(group)
   return [...headings].sort(order).map((heading) => {
-    const cut = group === PROJECT && context.labelSplit && context.rowKind === TASK && rest[0] !== 'label' && heading.rows.some((row) => row.labels.length > 0)
+    const cut = group === PROJECT && context.labelSplit && context.rowKind === TASK && !context.allGroups.includes('label') && heading.rows.some((row) => row.labels.length > 0)
     const inside = build(heading.rows, cut ? ['label', ...rest] : rest, context, heading.id)
     const othersOf = new Map(heading.folded.map(({ row, others }) => [row, others]))
     const folded = context.arrange(heading.folded.map(({ row }) => row)).map((row) => ({ type: 'folded', id: `${heading.id}~${context.lineIdOf(row)}`, row, others: othersOf.get(row), homeId: context.lineIdOf(row), homePath: [] }))

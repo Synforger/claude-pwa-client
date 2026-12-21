@@ -570,6 +570,7 @@
   "deck.view_sort_asc": "↑ 昇順",
   "deck.view_sort_desc": "↓ 降順",
   "deck.view_sort_note": "表の列の見出しを押しても並べ替わります (もう 1 度で逆順)。列を引いて入れ替えられます。",
+  "deck.view_sort_muted": "この表では効いていません (列が無い・行にしている物・下の種類の列)。台や列を戻すと効きます。",
   "deck.view_column_hand": "手の順",
   "deck.view_column_theme": "テーマ",
   "deck.view_column_milestone": "マイルストーン",

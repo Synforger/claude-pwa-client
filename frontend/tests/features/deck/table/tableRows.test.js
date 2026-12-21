@@ -138,6 +138,8 @@ describe('the headings of a table', () => {
   it('do not cut by label when the face takes the cut off, and cut once when a label heading is already asked for', () => {
     expect(outline(build({ groups: ['project'], labelSplit: false }).nodes)).toEqual(['# Deck table (3)', '  Doors for the presets', '  Plain task', '  Write the table', '    - Write the migration', '# none (1)', '  Keep the servers'])
     expect(outline(build({ groups: ['project', 'label'] }).nodes).filter((line) => line.includes('# backend'))).toHaveLength(1)
+    expect(outline(build({ groups: ['label', 'project'] }).nodes).filter((line) => line.includes('# backend'))).toHaveLength(1)
+    expect(outline(build({ groups: ['project', 'state', 'label'] }).nodes).filter((line) => line.includes('# backend'))).toHaveLength(1)
   })
 
   it('give each folded line the headings above its row\'s own place', () => {

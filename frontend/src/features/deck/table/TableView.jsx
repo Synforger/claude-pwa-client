@@ -31,7 +31,7 @@ import { TableContext } from './TableContext.js'
 import TableHead from './TableHead.jsx'
 import { buildTable } from './tableRows.js'
 import { useHeadingFolds } from './useHeadingFolds.js'
-import { pressHeading } from './tableSort.js'
+import { effectiveSort, pressHeading, sortableColumns } from './tableSort.js'
 import { columnsFromPx, templateOf } from './tableWidth.js'
 import { EVERY_BOOK, HAND, groupFits, shownColumns } from './viewShape.js'
 import './Table.css'
@@ -75,7 +75,7 @@ function BookTable({ book, table, page, view, today, withAgent, wide, readOnly, 
       {table.count > 0 && (
         <TableContext.Provider value={context}>
           <div className={`deck-table${wide ? '' : ' deck-table-narrow'}`} style={{ '--deck-table-template': templateOf(table.columns) }} data-testid="deck-table">
-            {wide && <TableHead columns={table.columns} rowKind={table.rowKind} sort={view.tableSort} onPress={(column) => chooseDisplay({ tableSort: pressHeading(view.tableSort, column) })} t={t} />}
+            {wide && <TableHead columns={table.columns} rowKind={table.rowKind} sort={effectiveSort(view.tableSort, table.columns, table.rowKind)} sortable={sortableColumns(table.columns, table.rowKind)} onPress={(column) => chooseDisplay({ tableSort: pressHeading(view.tableSort, column) })} t={t} />}
             <TableBody nodes={table.nodes} columns={table.columns} />
           </div>
         </TableContext.Provider>

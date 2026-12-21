@@ -1,7 +1,8 @@
 // The order of the table's rows: the columns an order is made of (any number, strongest first, each rising or falling), what a press on a heading does to them, the steps of the face that add, take out, turn and
 // move a column of the order, and the comparison of two rows by them. A column the table does not have in this page is left out of the order. No screen, no request.
 
-import { ASC, DESC, HAND, SORT_COLUMNS } from './viewShape.js'
+import { isAbove } from './rowRelations.js'
+import { ASC, DESC, HAND, KIND_COLUMNS, SORT_COLUMNS } from './viewShape.js'
 
 /** The states from the one that needs the eye first: moving, ready to be closed, waiting, not started, put aside, proposed, done, cancelled. */
 export const STATE_ORDER = ['doing', 'done_ready', 'waiting', 'todo', 'someday', 'provisional', 'done', 'cancelled']
@@ -77,8 +78,21 @@ export function comparatorOf(sort) {
   }
 }
 
-/** The rows in the order `sort` asks for (a copy), by the columns the page has (`columns` are the ones it draws; the hand's order and the title are always there). */
-export function sortRows(rows, sort, columns) {
-  const usable = sort.filter((part) => part.column === HAND || part.column === 'name' || columns.includes(part.column))
-  return [...rows].sort(comparatorOf(usable))
+/**
+ * The columns a table is put in order by: the hand's order, the title, and among the columns it draws the facts and the kinds above its rows (a kind below a row is a count, which stands for no order; a column the
+ * table does not draw takes no part). The order, the band, the face and the headings all read this one list.
+ * @param {string[]} columns the columns the table draws after its title
+ * @param {string} rowKind the kind of row the table lists
+ */
+export const sortableColumns = (columns, rowKind) => [HAND, 'name', ...columns.filter((column) => SORT_COLUMNS.includes(column) && (!KIND_COLUMNS.includes(column) || isAbove(column, rowKind)))]
+
+/** The parts of `sort` that put the rows in order in this table (the others stand in the choice for a table that has their columns). */
+export const effectiveSort = (sort, columns, rowKind) => {
+  const usable = sortableColumns(columns, rowKind)
+  return sort.filter((part) => usable.includes(part.column))
+}
+
+/** The rows in the order `sort` asks for (a copy), by the columns the table can be put in order by. */
+export function sortRows(rows, sort, columns, rowKind) {
+  return [...rows].sort(comparatorOf(effectiveSort(sort, columns, rowKind)))
 }

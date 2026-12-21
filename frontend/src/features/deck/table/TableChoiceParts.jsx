@@ -4,8 +4,8 @@
 import { chooseDisplay } from '../displayState.js'
 import { Radio } from './FaceInputs.jsx'
 import StackEditor from './StackEditor.jsx'
-import { addSort, moveSort, removeSort, sortChoices, turnSort } from './tableSort.js'
-import { ASC, COLUMNS, GROUP_KINDS, ROW_KINDS, groupFits, isSaidByHeadings, wantedColumns } from './viewShape.js'
+import { addSort, effectiveSort, moveSort, removeSort, sortChoices, turnSort } from './tableSort.js'
+import { ASC, COLUMNS, GROUP_KINDS, ROW_KINDS, groupFits, isSaidByHeadings, shownColumns, wantedColumns } from './viewShape.js'
 
 /** The kind of row the table lists. A heading that does not fit the new kind (a PJ heading over PJs) is taken out with it. */
 export function RowKindPart({ display, t }) {
@@ -46,11 +46,13 @@ export function GroupPart({ display, t }) {
 /** The order of the table, strongest first; the headings of the table press the same. */
 export function TableSortPart({ display, t }) {
   const { tableSort } = display
+  const groups = display.tableGroup.filter((group) => groupFits(group, display.rowKind))
+  const working = effectiveSort(tableSort, shownColumns({ columns: display.columns, rowKind: display.rowKind, groups }), display.rowKind)
   const put = (next) => chooseDisplay({ tableSort: next })
   return (
     <>
       <StackEditor
-        items={tableSort.map((part) => ({ id: part.column, label: t(`deck.view_column_${part.column}`), directionLabel: t(part.direction === ASC ? 'deck.view_sort_asc' : 'deck.view_sort_desc') }))}
+        items={tableSort.map((part) => ({ id: part.column, label: t(`deck.view_column_${part.column}`), directionLabel: t(part.direction === ASC ? 'deck.view_sort_asc' : 'deck.view_sort_desc'), muted: working.includes(part) ? undefined : t('deck.view_sort_muted') }))}
         choices={sortChoices(tableSort).map((column) => ({ id: column, label: t(`deck.view_column_${column}`) }))}
         addLabel={t('deck.view_stack_add')}
         emptyLabel={t('deck.view_sort_none')}

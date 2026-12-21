@@ -4,7 +4,7 @@
 import { useState } from 'react'
 
 /**
- * @param {{ items: { id: string, label: string, direction?: string, directionLabel?: string }[], choices: { id: string, label: string }[], addLabel: string, emptyLabel: string, testId: string,
+ * @param {{ items: { id: string, label: string, direction?: string, directionLabel?: string, muted?: string }[], choices: { id: string, label: string }[], addLabel: string, emptyLabel: string, testId: string,
  *   onAdd: (id: string) => void, onRemove: (at: number) => void, onMove: (from: number, to: number) => void, onTurn?: (at: number) => void, t: Function }} props
  */
 export default function StackEditor({ items, choices, addLabel, emptyLabel, testId, onAdd, onRemove, onMove, onTurn, t }) {
@@ -15,14 +15,16 @@ export default function StackEditor({ items, choices, addLabel, emptyLabel, test
       {items.map((item, at) => (
         <div
           key={item.id}
-          className={`deck-stack-item${from === at ? ' deck-stack-item-dragging' : ''}`}
+          className={`deck-stack-item${from === at ? ' deck-stack-item-dragging' : ''}${item.muted ? ' deck-stack-item-muted' : ''}`}
           draggable
           onDragStart={() => setFrom(at)}
           onDragOver={(event) => event.preventDefault()}
           onDrop={() => { if (from !== null) onMove(from, at); setFrom(null) }}
           onDragEnd={() => setFrom(null)}
+          title={item.muted}
           data-testid={`${testId}-item`}
           data-id={item.id}
+          data-muted={item.muted ? 'true' : undefined}
         >
           <span className="deck-stack-rank" aria-hidden="true">{at + 1}</span>
           <span className="deck-stack-label">{item.label}</span>

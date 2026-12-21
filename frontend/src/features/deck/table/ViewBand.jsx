@@ -3,7 +3,8 @@
 
 import { useDisplay } from '../displayState.js'
 import { usePresetState } from './presetState.js'
-import { TABLE, groupFits } from './viewShape.js'
+import { effectiveSort } from './tableSort.js'
+import { TABLE, groupFits, shownColumns } from './viewShape.js'
 
 /** @param {{ t: Function, kind: string, screen: string, onShow: (part: string) => void }} props `kind` is the kind of view the page shows now, `screen` the screen whose default preset the band names */
 export default function ViewBand({ t, kind, screen, onShow }) {
@@ -11,11 +12,12 @@ export default function ViewBand({ t, kind, screen, onShow }) {
   const presets = usePresetState()
   const isTable = kind === TABLE
   const groups = display.tableGroup.filter((group) => groupFits(group, display.rowKind))
+  const sort = effectiveSort(display.tableSort, shownColumns({ columns: display.columns, rowKind: display.rowKind, groups }), display.rowKind)
   const none = t('deck.band_none')
   const tags = [
     isTable && { part: 'row_kind', name: t('deck.band_row_kind'), text: t(`deck.view_row_kind_${display.rowKind}`) },
     isTable && { part: 'group', name: t('deck.band_group'), text: groups.length > 0 ? groups.map((group) => t(`deck.view_group_${group}`)).join(' › ') : none },
-    isTable && { part: 'sort', name: t('deck.band_sort'), text: display.tableSort.length > 0 ? display.tableSort.map((part) => `${t(`deck.view_column_${part.column}`)} ${part.direction === 'asc' ? '↑' : '↓'}`).join(' › ') : none },
+    isTable && { part: 'sort', name: t('deck.band_sort'), text: sort.length > 0 ? sort.map((part) => `${t(`deck.view_column_${part.column}`)} ${part.direction === 'asc' ? '↑' : '↓'}`).join(' › ') : none },
     { part: 'presets', name: t('deck.band_preset'), text: presets.defaults[screen] ?? none },
   ].filter(Boolean)
   return (

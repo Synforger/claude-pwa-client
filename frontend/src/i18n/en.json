@@ -570,6 +570,7 @@
   "deck.view_sort_asc": "↑ Rising",
   "deck.view_sort_desc": "↓ Falling",
   "deck.view_sort_note": "Pressing a heading of the table orders it too (again to reverse). Places can be dragged over each other.",
+  "deck.view_sort_muted": "Not in effect in this table (no such column, the kind the rows are, or a kind below them). It takes effect again when the rows or the columns are put back.",
   "deck.view_column_hand": "The hand's order",
   "deck.view_column_theme": "Theme",
   "deck.view_column_milestone": "Milestone",

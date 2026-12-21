@@ -119,7 +119,7 @@ export function buildTable({ book, rootId, rowKind, groups: asked, sort, columns
     }
   }
   const arrange = (rows) => {
-    const ordered = sortRows(rows, sort, columns)
+    const ordered = sortRows(rows, sort, columns, rowKind)
     if (flags.closedMode !== 'bottom') return ordered
     return [...ordered.filter((row) => !isClosedRow(row.item)), ...ordered.filter((row) => isClosedRow(row.item)).sort(newerFirst)]
   }

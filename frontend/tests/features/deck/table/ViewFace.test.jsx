@@ -123,6 +123,20 @@ describe('the face of the table', () => {
     expect(screen.getByTestId('deck-view-tag-sort').textContent).toContain('State ↓ › Due ↑')
   })
 
+  it('shows only the order that takes effect: a column the table does not draw or a kind below its rows is dimmed in the face, left out of the band and not pressed in the headings', async () => {
+    await open()
+    press('deck-view-row-kind-theme')
+    pick('deck-view-sort-add', 'project')
+    pick('deck-view-sort-add', 'estimate')
+    const muted = [...ranks('deck-view-sort')].filter((node) => node.dataset.muted === 'true').map((node) => node.dataset.id)
+    expect(muted).toEqual(['project', 'estimate'])
+    expect(screen.getByTestId('deck-view-tag-sort').textContent).toBe('Order: State ↑ › Due ↑')
+    expect(screen.getByTestId('deck-table-heading-project').tagName).toBe('SPAN')
+    expect(screen.getByTestId('deck-table-heading-state').tagName).toBe('BUTTON')
+    press('deck-view-row-kind-task')
+    expect([...ranks('deck-view-sort')].filter((node) => node.dataset.muted === 'true').map((node) => node.dataset.id)).toEqual(['estimate'])
+  })
+
   it('offers the hand\'s order and the columns above a row as places of the order', async () => {
     await open()
     expect(Array.from(screen.getByTestId('deck-view-sort-add').options).map((option) => option.value)).toEqual(['', 'hand', 'name', 'theme', 'milestone', 'project', 'assignee', 'progress', 'estimate'])
@@ -178,7 +192,7 @@ describe('the band under the bar', () => {
     await waitFor(() => expect(screen.getByTestId('deck-view-tag-presets').textContent).toContain('Week'))
     expect(screen.getByTestId('deck-view-tag-row_kind').textContent).toContain('PJ')
     expect(screen.getByTestId('deck-view-tag-group').textContent).toContain('Milestone › State')
-    expect(screen.getByTestId('deck-view-tag-sort').textContent).toContain('Due ↓ › The hand\'s order ↑')
+    expect(screen.getByTestId('deck-view-tag-sort').textContent).toBe('Order: The hand\'s order ↑')
     expect(screen.queryByTestId('deck-display-face')).toBeNull()
     press('deck-view-tag-sort')
     const face = screen.getByTestId('deck-display-face')
