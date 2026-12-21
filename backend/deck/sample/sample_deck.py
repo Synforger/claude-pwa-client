@@ -62,7 +62,7 @@ def open_sample(path: Path | str = MEMORY_PATH) -> tuple[DeckDatabase, SampleRow
 def build_sample(database: DeckDatabase) -> SampleRows:
     """Fill an empty file with the sample. → the ids of its rows."""
     make = lambda writer, **fields: item_service.create_item(database, writer, Item(**fields)).id or 0  # noqa: E731
-    goal = make(OPERATOR_WRITER, level=Level.GOAL, title="Ship Deck", deadline="2026-12-31", deadline_with="the operator",
+    goal = make(OPERATOR_WRITER, level=Level.GOAL, title="Ship Deck", owner=OPERATOR, deadline="2026-12-31", deadline_with="the operator",
                 due="2026-12-28", done_condition="Deck runs on the real machine and the tabs use it")
     project_deck = make(OPERATOR_WRITER, level=Level.PROJECT, parent_id=goal, title="Deck core", owner=TIER_DECK,
                         deliverable="backend/deck/ in the client repo", done_condition="The core is merged",

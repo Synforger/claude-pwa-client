@@ -619,7 +619,7 @@ def test_a_bundle_named_wrongly_is_refused_with_the_use(words, monkeypatch, caps
 
 def test_a_tab_takes_back_a_bundle_of_a_goal_and_a_project_by_the_name_proposals_printed(deck_env, monkeypatch, capsys) -> None:
     call = _through(deck_env, "ses_deck", monkeypatch)
-    code, out, err = _run(call, capsys, "add", "goal", "Maybe a goal", "--proposal", "plan", "--reason", "from a stock-taking",
+    code, out, err = _run(call, capsys, "add", "goal", "Maybe a goal", "--owner", "me", "--proposal", "plan", "--reason", "from a stock-taking",
                           "--summary", "puts the goals forward", "--context", "the operator listed them", "--since-last", "last", "--now", "now", "--if-passed", "then", "--done-condition", "it is done", "--due", "2099-12-30")
     assert (code, err) == (0, ""), err
     goal = int(out.split("#")[1].split()[0])

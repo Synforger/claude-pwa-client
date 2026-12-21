@@ -17,7 +17,7 @@ from backend.deck.sample.ticking_clock import TickingClock
 from backend.deck.service import item_service, label_service, link_service, read_service
 from backend.deck.sample import legacy_standing
 from backend.deck.store.deck_database import MEMORY_PATH, DeckDatabase
-from backend.deck.vocabulary import Level, LinkKind, State, WriterKind
+from backend.deck.vocabulary import OPERATOR, Level, LinkKind, State, WriterKind
 from backend.deck.writer import Writer
 
 PERSONAL_AGENT = "agent_a"
@@ -170,14 +170,14 @@ def _make_stock_taking(database: DeckDatabase, agent: str, tiers: tuple[tuple[st
     """A goal with a project the operator made, and the provisional goal and project of a stock-taking (with provisional tasks, none
     confirmed). → the provisional goal and project."""
     first, second = f"{agent}:{tiers[0][0]}", f"{agent}:{tiers[1][0]}"
-    goal = _make(database, OPERATOR_WRITER, level=Level.GOAL, title="器を公開の製品にする", deadline=_day(60), deadline_with="自分",
+    goal = _make(database, OPERATOR_WRITER, level=Level.GOAL, title="器を公開の製品にする", owner=OPERATOR, deadline=_day(60), deadline_with="自分",
                  due=_day(45), done_condition="器が公開され使われている")
     project = _make(database, OPERATOR_WRITER, level=Level.PROJECT, parent_id=goal, title="計画と配備", owner=first, deliverable="計画書",
                     done_condition="配備済", purpose="公開", origin="https://example.test/talks/plan", start_planned=_day(0), due=_day(30))
     _make(database, _tab(first), level=Level.TASK, parent_id=project, title="器の README を書く", assignee=first,
           done_condition="README が在る", start_planned=_day(1), due=_day(5), estimate_hours=3.0, estimate_head_pct=0.04, estimate_children_pct=0.07)
     proposer = _tab(second)
-    provisional_goal = _make(database, proposer, level=Level.GOAL, title="Deck で目標から依頼まで 1 か所で回す", done_condition="目標から依頼までが Deck で回っている",
+    provisional_goal = _make(database, proposer, level=Level.GOAL, title="Deck で目標から依頼まで 1 か所で回す", owner=second, done_condition="目標から依頼までが Deck で回っている",
                              due=_day(50), state=State.PROVISIONAL)
     provisional_project = _make(database, proposer, level=Level.PROJECT, parent_id=provisional_goal, title="Deck を作る", owner=second,
                                 deliverable="Deck の画面と口", done_condition="Deck が使える", purpose="仕事の置き場を 1 か所にする", origin="https://example.test/talks/deck",

@@ -58,7 +58,7 @@ def test_a_row_cannot_be_made_closed_or_standing_or_with_an_answer_a_tab_wrote_f
 
 def test_a_tab_puts_a_goal_forward_as_provisional_and_makes_it_outright_only_on_the_operators_word(database: DeckDatabase) -> None:
     assert codes(lambda: item_service.create_item(database, ALPHA, goal())) == ["needs_approval:deadline", "needs_approval:make_goal"]
-    goal_fields = {"level": "goal", "title": "g", "due": "2026-12-31", "done_condition": "x"}
+    goal_fields = {"level": "goal", "title": "g", "owner": "alpha", "due": "2026-12-31", "done_condition": "x"}
     assert codes(lambda: item_service.upsert_by_source(
         database, ALPHA, "list", "1", {**goal_fields, "state": "todo"})) == ["needs_approval:make_goal"]
     assert item_service.create_item(database, ALPHA_SAID, goal()).state is State.TODO
