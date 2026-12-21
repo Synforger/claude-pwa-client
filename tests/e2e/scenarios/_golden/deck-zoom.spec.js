@@ -200,7 +200,7 @@ test.describe('golden: zoom', () => {
       })).toBeLessThanOrEqual(TOLERANCE_PX)
       await expect.poll(() => percent(page)).toBeLessThanOrEqual(100)
       await page.screenshot({ path: testInfo.outputPath(`gantt-${size.name}-fit.png`) })
-      await page.locator('.deck-gantt-title-text').first().click()
+      await page.locator('[data-testid=deck-gantt-title] [data-testid=deck-table-open]').first().click()
       await expect(byId(page, 'deck-sheet')).toBeVisible()
     })
   }
