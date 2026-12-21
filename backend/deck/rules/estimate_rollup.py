@@ -23,7 +23,7 @@ def hand_written_problems(before: Item, after: Item, children: Sequence[Item]) -
 
 def rolled_up(items: Mapping[int, Item], from_parent_id: int | None) -> list[Item]:
     """The rows from `from_parent_id` up to the top whose estimate is not yet the sum of what is under them, each as it must be written
-    (nearest first; a goal holds no estimate, so the walk ends below it). `items` is every row of the file, by id; a row that holds nothing under it with an estimate is left as it is."""
+    (nearest first; a goal and a milestone hold no estimate, so the walk ends below them). `items` is every row of the file, by id; a row that holds nothing under it with an estimate is left as it is."""
     changed: list[Item] = []
     rows = dict(items)
     parent_id = from_parent_id
@@ -31,7 +31,7 @@ def rolled_up(items: Mapping[int, Item], from_parent_id: int | None) -> list[Ite
     while parent_id is not None and parent_id in rows and parent_id not in seen:
         seen.add(parent_id)
         row = rows[parent_id]
-        if row.level is Level.GOAL:
+        if row.level in (Level.GOAL, Level.MILESTONE):
             break
         total = estimate_below(parent_id, list(rows.values()))
         if total is not None:

@@ -9,7 +9,7 @@ import pytest
 from backend.deck.rules.deadline_rules import deadline_problems, parent_date_problems
 from backend.deck.rules.edit_rules import edit_problems
 from backend.deck.vocabulary import State
-from backend.tests.deck.builders import HUMAN, goal, project, subtask, tab, task
+from backend.tests.deck.builders import HUMAN, goal, milestone, project, subtask, tab, task
 
 TAB = tab("alpha")
 TAB_ON_WORD = TAB.with_operator_said("move the deadline to the 25th")
@@ -84,9 +84,38 @@ def test_a_task_made_under_a_dated_row_needs_a_due_day(parent) -> None:
     assert parent_date_problems(None, task(due="2026-12-10"), [parent]) == []
 
 
-def test_a_row_under_rows_with_no_date_is_not_asked_for_one() -> None:
-    assert parent_date_problems(None, task(due=None), [BARE_PARENT, goal(id=1, deadline=None, due=None)]) == []
+def test_a_row_under_rows_with_no_date_and_no_theme_is_not_asked_for_one() -> None:
+    assert parent_date_problems(None, task(due=None), [BARE_PARENT]) == []
     assert parent_date_problems(None, task(due=None), []) == []
+
+
+def test_a_row_under_a_theme_is_asked_for_a_due_day_even_when_nothing_above_holds_a_date() -> None:
+    bare_theme = goal(id=1, deadline=None, due=None)
+    assert parent_date_problems(None, task(due=None, start_planned=None), [BARE_PARENT, bare_theme]) == ["missing_field:due"]
+    assert parent_date_problems(None, task(due=None, start_planned=None), [bare_theme]) == ["missing_field:due"]
+    assert parent_date_problems(None, subtask(due=None, start_planned=None), [task(id=3, due=None, start_planned=None), BARE_PARENT, bare_theme]) == ["missing_field:due"]
+    assert parent_date_problems(None, project(due=None, start_planned=None), [bare_theme]) == ["missing_field:due"]
+    assert parent_date_problems(None, task(due="2026-12-10", start_planned=None), [BARE_PARENT, bare_theme]) == []
+
+
+def test_the_start_is_still_asked_only_when_a_row_above_holds_a_date() -> None:
+    assert parent_date_problems(None, task(due=None, start_planned=None), [BARE_PARENT, GOAL_DEADLINE]) == ["missing_field:due", "missing_field:start_planned"]
+    assert parent_date_problems(None, task(due="2026-12-10", start_planned=None), [BARE_PARENT, goal(id=1, deadline=None, due=None)]) == []
+
+
+def test_a_theme_does_not_ask_the_rows_a_standing_row_a_someday_row_a_theme_or_a_milestone_for_a_due_day() -> None:
+    bare_theme = goal(id=1, deadline=None, due=None)
+    assert parent_date_problems(None, task(due=None, permanent_key="waiting"), [bare_theme]) == []
+    assert parent_date_problems(None, task(due=None, state=State.SOMEDAY), [bare_theme]) == []
+    assert parent_date_problems(None, goal(due=None, parent_id=1), [bare_theme]) == []
+    assert parent_date_problems(None, milestone(due=None, parent_id=1), [bare_theme]) == []
+    assert parent_date_problems(None, task(due=None), [project(id=2, permanent_key="tab", start_planned=None, due=None), goal(id=1, deadline=None, due=None, permanent_key="daily")]) == []
+
+
+def test_a_milestone_a_project_sits_under_is_no_span_above_it() -> None:
+    above = [milestone(id=4, start_planned="2026-12-10", due="2026-12-15", deadline="2026-12-16", deadline_with="the client")]
+    assert parent_date_problems(None, project(due=None, start_planned=None, parent_id=4), above) == []
+    assert parent_date_problems(None, project(due="2026-12-30", start_planned="2026-12-01", parent_id=4), above) == []
 
 
 def test_a_task_under_an_undated_project_of_a_goal_with_a_deadline_needs_a_due_day() -> None:

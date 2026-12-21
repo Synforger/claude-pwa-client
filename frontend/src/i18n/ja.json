@@ -853,7 +853,7 @@
   "deck.refused_sep": "・",
   "deck.proposal_blocked_head": "{count} 項目は確定できません。 出したタブが直すまで、 この束はあなたの番の数に入りません",
   "deck.proposal_entry_blocked": "この項目は確定できません: {why}",
-  "deck.refused_parent_must_be": "付け先の親が、PJ でもテーマでもありません",
+  "deck.refused_parent_must_be": "付け先の親が合いません (タスクは PJ かテーマ、PJ はテーマかマイルストーンの下です)",
   "deck.refused_parent_closed": "付け先の親 #{id} が取りやめか済です",
   "deck.refused_open_below": "下に開いた行 #{id} が残っています",
   "deck.proposal_pass_rest": "通る項目だけ通す ({count})",

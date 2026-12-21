@@ -12,7 +12,7 @@ from backend.deck.rules.totals import totals_of
 from backend.deck.service import item_service, read_service
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import EventKind, Level
-from backend.tests.deck.builders import HUMAN, build_tree, goal, project, subtask, tab, task
+from backend.tests.deck.builders import HUMAN, build_tree, goal, milestone, project, subtask, tab, task
 
 ALPHA = tab("alpha", "tab-alpha")
 
@@ -41,6 +41,14 @@ def test_a_project_takes_the_sum_of_its_tasks_when_an_estimate_under_it_is_put(d
     assert estimate(database, ids["project"]) == (1.5, 3.0, 4.5)
     assert totals_of(ids["project"], read_service.list_items(database)).estimate is not None
     assert estimate(database, ids["goal"]) == (None, None, None)
+
+
+def test_a_milestone_a_project_sits_under_holds_no_estimate_and_the_project_still_takes_the_sum(database: DeckDatabase) -> None:
+    held_by = item_service.create_item(database, HUMAN, milestone(title="the day")).id or 0
+    under = item_service.create_item(database, HUMAN, project(parent_id=held_by, title="under the day")).id or 0
+    item_service.create_item(database, ALPHA, task(parent_id=under, title="work", estimate_head_pct=1.0, estimate_children_pct=2.0, estimate_hours=3.0))
+    assert estimate(database, under) == (1.0, 2.0, 3.0)
+    assert estimate(database, held_by) == (None, None, None)
 
 
 def test_the_stored_sum_is_the_same_number_as_the_totals(database: DeckDatabase) -> None:

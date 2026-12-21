@@ -762,14 +762,13 @@ def test_wait_writes_the_day_it_is_looked_at_next_before_it_moves_the_row() -> N
     assert changed.body["fields"]["due_follows"] == "deadline:3"
 
 
-def test_labels_add_needs_a_name_what_it_gathers_and_the_project_it_is_told_on_and_the_list_is_said_in_lines() -> None:
+def test_labels_add_needs_a_name_and_what_it_gathers_takes_the_row_it_is_told_on_and_the_list_is_said_in_lines() -> None:
     from backend.cli.deck_labels import added_text, labels_text
 
-    for words in (["add", "backend"], ["add", "--note", "x", "--on", "4"], ["add", "a", "b", "--note", "x", "--on", "4"], ["add", "backend", "--note", "x"]):
+    for words in (["add", "backend"], ["add", "--note", "x", "--on", "4"], ["add", "a", "b", "--note", "x", "--on", "4"], ["add", "backend", "--on", "4"]):
         with pytest.raises(BadWords):
             plan_of("labels", words, "ses_a", None)
-    with pytest.raises(BadWords, match="一番関わる PJ"):
-        plan_of("labels", ["add", "backend", "--note", "x"], "ses_a", None)
+    assert plan_of("labels", ["add", "backend", "--note", "x"], "ses_a", None).body == {"tab": "ses_a", "name": "backend", "note": "x"}
     assert labels_text({"labels": []}).startswith("一覧のラベルはありません")
     assert labels_text({"labels": [{"name": "backend", "note": "the services", "added_by": "ses_a"}]}) == "backend  the services  (ses_a)"
     assert added_text({"added": True}) != added_text({"added": False})

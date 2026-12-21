@@ -34,9 +34,10 @@ def test_a_project_without_a_required_field_is_refused(name: str) -> None:
     assert f"missing_field:{name}" in item_problems(project(**{name: "  "}), goal(id=1))
 
 
-def test_a_project_sits_under_a_theme_or_under_none_and_never_under_another_level() -> None:
+def test_a_project_sits_under_a_theme_or_a_milestone_or_under_none_if_it_is_an_old_row_and_never_under_another_level() -> None:
     assert item_problems(project(parent_id=None), None) == []
-    assert "parent_must_be:goal" in item_problems(project(), task(id=3))
+    assert item_problems(project(parent_id=4), milestone(id=4)) == []
+    assert "parent_must_be:goal_or_milestone" in item_problems(project(), task(id=3))
 
 
 def test_a_parent_that_is_named_and_not_there_is_not_found_not_a_wrong_level() -> None:
@@ -79,7 +80,9 @@ def test_a_task_is_given_a_project_or_a_theme_as_its_parent() -> None:
 
 def test_the_other_levels_are_given_their_parent_as_item_problems_says() -> None:
     assert given_parent_problems(project(), goal(id=1)) == []
-    assert given_parent_problems(project(parent_id=None), None) == []
+    assert given_parent_problems(project(parent_id=4), milestone(id=4)) == []
+    assert given_parent_problems(project(parent_id=None), None) == ["missing_field:parent"]
+    assert given_parent_problems(project(), task(id=3)) == ["parent_must_be:goal_or_milestone"]
     assert item_problems(project(parent_id=None), None) == []
     assert given_parent_problems(subtask(), task(id=3)) == []
 

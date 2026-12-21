@@ -85,10 +85,10 @@ def test_a_theme_never_ends_up_under_itself_by_a_line_or_by_a_parent(database: D
     assert moved.value.codes == ["theme_cycle"]
 
 
-def test_a_project_under_no_theme_is_made_and_a_theme_under_a_theme_is_made(database: DeckDatabase) -> None:
-    free = item_service.create_item(database, HUMAN, project(parent_id=None, title="free")).id or 0
-    assert read_service.get_item(database, free).parent_id is None
+def test_a_project_under_no_theme_or_milestone_is_refused_and_a_theme_under_a_theme_is_made(database: DeckDatabase) -> None:
+    assert codes(lambda: item_service.create_item(database, HUMAN, project(parent_id=None, title="free"))) == ["missing_field:parent"]
     top = theme(database, "top")
+    free = item_service.create_item(database, HUMAN, project(parent_id=top, title="free")).id or 0
     child = item_service.create_item(database, HUMAN, goal(title="child", parent_id=top)).id or 0
     assert read_service.get_item(database, child).parent_id == top
     assert codes(lambda: item_service.create_item(database, HUMAN, goal(title="bad", parent_id=free))) == ["parent_must_be:goal"]

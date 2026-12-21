@@ -16,9 +16,11 @@
                                              another tab takes (the word is kept in the command; the screens and the answers say 依頼). A task sits under a
                                              project or under a theme (--parent is required: no parent, or a parent that is neither, is refused with
                                              `missing_field:parent` / `parent_must_be:project_or_goal`; a task with a deliverable goes under a project, a task of upkeep
-                                             or operation with no end goes straight under a theme). A theme, a project and a milestone take their first theme as --parent
-                                             (none is allowed) and their later themes by `link <id> theme <theme>`. A project, task or request under a row that holds a start,
-                                             a due day or a deadline holds a start (--start-planned) and a due day inside the span above it. An
+                                             or operation with no end goes straight under a theme). A project is made under a theme or a milestone (--parent is required: none is refused
+                                             `missing_field:parent`, any other row `parent_must_be:goal_or_milestone`); its later themes and milestones go by `link <id> theme <theme>` /
+                                             `link <id> milestone <milestone>`. A theme and a milestone take their first theme as --parent (none is allowed). A project, task or request
+                                             under a theme holds a due day (--due; only a theme holds none), and under a row that holds a start, a due day or a deadline it holds a start
+                                             (--start-planned) and a due day inside the span above it. An
                                              estimate on a row that has rows with estimates under it is their sum, written by itself, and is not set by
                                              hand (`estimate_from_children`). A field is its name with `-`:
                                              --assignee me|operator|<tier>|<tab>, --owner, --due, --deadline, --done-condition,
@@ -139,8 +141,8 @@
                                              one dated event, make a milestone and tie each project to it with `link <project> milestone <milestone>`. A tab makes it as a proposal
                                              (or with the operator's words), as a project is made
     tabs deck milestone [--state S] [--book B]   the milestones, with their due days
-    tabs deck labels [--book B]  /  labels add <name> --note <what it gathers> --on <row>   the labels the book lists (a label is tied to a row only when it is on
-                                             the list: `label_not_listed:<name>`) / put one on the list (the operator is told as a change, on the row `--on` names: the project it is for)
+    tabs deck labels [--book B]  /  labels add <name> --note <what it gathers> [--on <row>]   the labels the book lists (a label is tied to a row only when it is on
+                                             the list: `label_not_listed:<name>`) / put one on the list (`--on` names a row to tell the operator on, as a change: the project it is for)
     tabs deck label <id> <name>  /  unlabel <id> <name>  /  reorder <parent id|root> <child ids in the new order>
     tabs deck proposals [--book a,b]         the proposals of this tab's tier that are still to decide, with their rows
     tabs deck proposals --count-missing-summary

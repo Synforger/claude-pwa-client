@@ -200,7 +200,7 @@ def _estimate_words(codes: list[str]) -> str:
 # What each code that keeps a row inside the span above it asks for.
 _SPAN_WORDS = {
     "missing_field:start_planned": "上の行に開始か期日か締切があるので、 この行も開始 (--start-planned) を持ちます",
-    "missing_field:due": "上の行に開始か期日か締切があるので、 この行も期日 (--due) を持ちます",
+    "missing_field:due": "上にテーマがあるか、 上の行に開始か期日か締切があるので、 この行も期日 (--due) を持ちます (期日を持たないのはテーマだけです)",
     "start_before_parent_start": "開始が上の行の開始より前です。 上の期間の中に収めてください",
     "start_after_parent_deadline": "開始が上の行の締切より後です。 上の期間の中に収めてください",
     "due_before_parent_start": "期日が上の行の開始より前です。 上の期間の中に収めてください",
@@ -238,6 +238,8 @@ def _work_words(codes: list[str]) -> str:
     return "".join(f" ({_WORK_WORDS[code]})" for code in codes if code in _WORK_WORDS)
 
 
+_PROJECT_PARENT_WORDS = ("PJ は必ずテーマかマイルストーンの 1 つ以上に入れます。 1 つ目は --parent にテーマかマイルストーンを渡し、 2 つ目からは "
+                         "`tabs deck link <PJ> theme <テーマ>` か `tabs deck link <PJ> milestone <マイルストーン>` で結びます")
 _TASK_PARENT_WORDS = ("タスクは必ずプロジェクトかテーマの下に置きます。 成果物のあるタスクは本物のプロジェクトを探して、 保守や運用のような終わりの無い置き場の仕事はテーマを探して、 "
                       "--parent に渡してください。 どちらも無ければ、 成果物 1 つのプロジェクトを作って (テーマの下に) その下に置きます")
 
@@ -282,13 +284,15 @@ def _required_words(codes: list[str]) -> str:
 
 
 def _task_parent_words(codes: list[str]) -> str:
-    """` (…)` that says a task goes under a real project, for a task with no parent or under a row that is not a project."""
+    """` (…)` that says a task goes under a real project (or theme), for a task with no parent or under a row that is not one, and a project goes under a theme or a milestone."""
+    if "parent_must_be:goal_or_milestone" in codes:
+        return f" ({_PROJECT_PARENT_WORDS})"
     return f" ({_TASK_PARENT_WORDS})" if "missing_field:parent" in codes or "parent_must_be:project_or_goal" in codes else ""
 
 
 def _label_words(codes: list[str]) -> str:
     """` (…)` that says how a label that is not on the book's list gets there: the list is read with `tabs deck labels` and a label is put on it with `tabs deck labels add`."""
-    return " (一覧のラベルは `tabs deck labels` で読めます。 無ければ `tabs deck labels add <名> --note <何をまとめるか> --on <一番関わる PJ の番号>` で足してから貼ります)" if any(code.startswith("label_not_listed:") for code in codes) else ""
+    return " (一覧のラベルは `tabs deck labels` で読めます。 無ければ `tabs deck labels add <名> --note <何をまとめるか>` で足してから貼ります)" if any(code.startswith("label_not_listed:") for code in codes) else ""
 
 
 def _why_end_words(codes: list[str]) -> str:

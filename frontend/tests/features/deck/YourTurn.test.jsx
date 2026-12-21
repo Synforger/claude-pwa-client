@@ -700,7 +700,7 @@ describe('the proposals', () => {
     api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, proposals: [withBlocked(['parent_must_be:project_or_goal', 'missing_field:purpose'])] })
     await openCard()
     expect(textOf(card(), 'deck-proposal-blocked')).toBe('1 entries cannot be passed. The bundle is not in the count until the tab that put it forward mends them')
-    expect(textOf(entryOf('Week on a phone'), 'deck-proposal-entry-blocked')).toMatch(/^This entry cannot be passed: .*Purpose.*the parent it goes under is neither a PJ nor a theme$/)
+    expect(textOf(entryOf('Week on a phone'), 'deck-proposal-entry-blocked')).toMatch(/^This entry cannot be passed: .*Purpose.*the parent it goes under does not fit \(a task goes under a PJ or a theme, a PJ under a theme or a milestone\)$/)
     expect(part(entryOf('Week on a phone'), 'deck-proposal-confirm')).toBeNull()
     expect(part(entryOf('Tables and rules'), 'deck-proposal-confirm')).not.toBeNull()
     expect(part(entryOf('Tables and rules'), 'deck-proposal-entry-blocked')).toBeNull()

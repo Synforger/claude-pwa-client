@@ -63,6 +63,14 @@ describe('the lines and rows of the milestones', () => {
     expect(projectsOf.has(99)).toBe(false)
   })
 
+  it('reads a project under a milestone (its parent) as tied to it, first, and once when a line says the same', () => {
+    const held = row(5, 'project', 30, 1, 'Held by the day', { owner: TIER_DECK })
+    const book = { ...BOOK, items: [...ITEMS, held], links: [...BOOK.links, { id: 20, kind: 'milestone', item_id: 5, other_id: 30, external_db: null }, { id: 21, kind: 'milestone', item_id: 5, other_id: 31, external_db: null }] }
+    const { projectsOf, milestonesOf } = milestoneLines(book)
+    expect(projectsOf.get(30).map((item) => item.title)).toEqual(['Core', 'Held by the day', 'Deploy'])
+    expect(milestonesOf.get(5).map((item) => item.title)).toEqual(['Release day'])
+  })
+
   it('leaves a milestone line that does not join a project to a milestone out', () => {
     const odd = { ...BOOK, links: [{ id: 9, kind: 'milestone', item_id: 4, other_id: 30, external_db: null }, { id: 10, kind: 'milestone', item_id: 2, other_id: 2, external_db: null }] }
     expect(milestoneLines(odd).projectsOf.size).toBe(0)

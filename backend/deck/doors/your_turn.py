@@ -11,6 +11,7 @@ from datetime import datetime
 from typing import Any, Sequence
 
 from backend.deck.doors.book_reader import path_of
+from backend.deck.doors.place_view import milestone_ids_of
 from backend.deck.doors.proposal_view import proposals_json
 from backend.deck.doors.row_view import row_json, why_json
 from backend.deck.event import Event
@@ -27,7 +28,7 @@ from backend.deck.rules.waiting_since import waiting_since
 from backend.deck.rules.review_lines import sitting_count
 from backend.deck.service import read_service, review_service
 from backend.deck.store.deck_database import DeckDatabase
-from backend.deck.vocabulary import CLOSED_STATES, Level, LinkKind, State
+from backend.deck.vocabulary import CLOSED_STATES, Level, State
 
 FAR_DAY = "9999-12-31"
 # What a row of `open` asks of the operator: answer it, or do it.
@@ -141,10 +142,7 @@ def read_your_turn(books: Sequence[tuple[str, DeckDatabase]]) -> dict[str, Any]:
         asked_ids = {item.id for item in items if is_open_request(item)}
         shown_proposals = proposals_json(name, database, items, labels)
         records = _events_by_row(database) if (now is not None and answered_ids) or opened_ids or asked_ids or shown_proposals else {}
-        toward: dict[int, list[int]] = {}
-        for link in links:
-            if link.kind is LinkKind.MILESTONE and link.other_id is not None:
-                toward.setdefault(link.item_id, []).append(link.other_id)
+        toward = {item.id: milestone_ids_of(item, by_id, links) for item in items if item.level is Level.PROJECT and item.id is not None}
         for item in items:
             if item.state is State.PROVISIONAL:
                 continue
