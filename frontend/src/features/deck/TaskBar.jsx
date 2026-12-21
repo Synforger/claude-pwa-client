@@ -9,8 +9,7 @@ import HelpButton from './HelpButton.jsx'
 import HelpPanel from './HelpPanel.jsx'
 import { helpRows } from './helpRows.js'
 import { GANTT, KANBAN, LIST, TABLE, useSeats } from './seatState.js'
-import { useSplit } from './splitState.js'
-import { seatPageKey } from './table/viewStorage.js'
+import { useSeatPageKey } from './table/useSeatPageKey.js'
 import ViewFace from './table/ViewFace.jsx'
 import { useDisplayMenu } from './useDisplayMenu.js'
 
@@ -26,7 +25,7 @@ export default function TaskBar({ t }) {
   const [helpOpen, setHelpOpen] = useState(false)
   const menu = useDisplayMenu()
   const { taskView, choose } = useSeats()
-  const { split } = useSplit()
+  const pageKey = useSeatPageKey()
   // the table has no help of its own yet: it reads the tree's, which names the same columns and marks
   const helpScreen = taskView === TABLE ? LIST : taskView
 
@@ -45,7 +44,7 @@ export default function TaskBar({ t }) {
         <DisplayButton t={t} open={menu.open} onToggle={menu.toggle} buttonRef={menu.buttonRef} testId="deck-task-display" />
         <HelpButton t={t} open={helpOpen} onToggle={() => setHelpOpen((was) => !was)} testId="deck-task-help" />
       </div>
-      {menu.open && <ViewFace t={t} faceRef={menu.faceRef} kind={taskView} pageKey={seatPageKey(split)} />}
+      {menu.open && <ViewFace t={t} faceRef={menu.faceRef} kind={taskView} pageKey={pageKey} />}
       {helpOpen && <HelpPanel t={t} screen={helpScreen} rows={helpRows(t, helpScreen)} />}
     </div>
   )

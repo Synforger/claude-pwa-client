@@ -1,6 +1,8 @@
 // The shape of how a page shows its rows: the kind (table, tree, kanban, gantt), the filters, the order of the table's columns (up to two), the headings, the hidden columns,
-// how done rows show, and whether requests, provisional and cancelled rows show. Two forms: the choices the face keeps on the device (`DEFAULT_TABLE_VIEW`, read by the views) and
+// how done rows show, whether requests, provisional and cancelled rows show, which kinds of row a tree and a gantt open at first and whether the kanban draws requests as cards. Two forms: the choices the face keeps on the device (`DEFAULT_TABLE_VIEW`, read by the views) and
 // the view a page saves (`GET`/`PUT /deck/operator/views/{page_key}`, snake_case). Each value is taken only when it has the right shape. No screen, no request.
+
+import { DEFAULT_OPEN_LEVELS } from '../boardData.js'
 
 export const TABLE = 'table'
 export const TREE = 'list'
@@ -24,6 +26,10 @@ export const ASC = 'asc'
 export const DESC = 'desc'
 /** How many columns the order can stack. */
 export const MAX_SORT = 2
+
+/** The filters of the saved view and the choices of the split they come from: the saved view calls the books step `book`. */
+const FILTER_OF_SPLIT = { agent: 'agent', machine: 'machine', kind: 'book', tier: 'tier' }
+const ALL_WORD = 'all'
 
 export const DEFAULT_TABLE_VIEW = Object.freeze({
   closedMode: 'hide',
@@ -66,32 +72,45 @@ export function readTableView(saved) {
   }
 }
 
+/** The filters of a saved view out of the split: a step that lets everything through is left out, the others name the one value chosen. */
+const filtersOf = (split) => Object.fromEntries(Object.entries(FILTER_OF_SPLIT).filter(([step]) => split[step] && split[step] !== ALL_WORD).map(([step, name]) => [name, [split[step]]]))
+
+/** The split a saved view's filters make: a filter that is not there lets everything through. */
+const splitOf = (filters) => Object.fromEntries(Object.entries(FILTER_OF_SPLIT).map(([step, name]) => [step, Array.isArray(filters?.[name]) && typeof filters[name][0] === 'string' ? filters[name][0] : ALL_WORD]))
+
 /** The view a page saves, out of the kind the seat shows, the split (the four filters) and the choices of the face. */
 export function savedViewOf({ kind, split, display }) {
   return {
     kind: SAVED_KIND[kind],
-    filters: { ...split },
+    filters: filtersOf(split),
     sort: display.tableSort.map((part) => ({ ...part })),
-    group: display.tableGroup,
+    group: display.tableGroup === 'none' ? null : display.tableGroup,
     hidden_columns: [...display.hiddenColumns],
     closed_mode: display.closedMode,
     show_requests: display.showRequests,
     show_provisional: display.showProvisional,
     show_cancelled: display.showCancelled,
+    open_levels: { ...display.openLevels },
+    requests_as_cards: display.showSubtasks,
   }
 }
 
 /**
- * What a saved view puts back: the kind of the seat, the split and the choices of the face; null when it is not a view.
- * @returns {{ kind: string, split: object | null, display: ReturnType<typeof readTableView> } | null}
+ * What a saved view puts back: the kind of the seat, the split and the choices of the face (with the kinds opened at first and the requests as cards); null when it is not a view.
+ * @returns {{ kind: string, split: object, display: ReturnType<typeof readTableView> & { openLevels: Record<string, boolean>, showSubtasks: boolean } } | null}
  */
 export function appliedOfSaved(saved) {
   if (!saved || typeof saved !== 'object') return null
   const kind = KINDS.find((one) => SAVED_KIND[one] === saved.kind)
   if (!kind) return null
+  const levels = saved.open_levels && typeof saved.open_levels === 'object' ? saved.open_levels : {}
   return {
     kind,
-    split: saved.filters && typeof saved.filters === 'object' ? saved.filters : null,
-    display: readTableView({ closedMode: saved.closed_mode, showCancelled: saved.show_cancelled, showProvisional: saved.show_provisional, showRequests: saved.show_requests, hiddenColumns: saved.hidden_columns, tableSort: saved.sort, tableGroup: saved.group }),
+    split: splitOf(saved.filters),
+    display: {
+      ...readTableView({ closedMode: saved.closed_mode, showCancelled: saved.show_cancelled, showProvisional: saved.show_provisional, showRequests: saved.show_requests, hiddenColumns: saved.hidden_columns, tableSort: saved.sort, tableGroup: saved.group ?? 'none' }),
+      openLevels: Object.fromEntries(Object.entries(DEFAULT_OPEN_LEVELS).map(([level, open]) => [level, typeof levels[level] === 'boolean' ? levels[level] : open])),
+      showSubtasks: saved.requests_as_cards === true,
+    },
   }
 }

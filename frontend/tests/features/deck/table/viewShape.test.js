@@ -21,15 +21,25 @@ describe('the choices of the table', () => {
 })
 
 describe('the view a page saves', () => {
-  const display = { ...DEFAULT_TABLE_VIEW, closedMode: 'bottom', showCancelled: true, tableGroup: 'tier', tableSort: [{ column: 'state', direction: 'asc' }, { column: 'due', direction: 'desc' }] }
-  const split = { agent: 'all', machine: 'all', kind: 'personal', tier: 'all' }
+  const display = { ...DEFAULT_TABLE_VIEW, closedMode: 'bottom', showCancelled: true, tableGroup: 'tier', tableSort: [{ column: 'state', direction: 'asc' }, { column: 'due', direction: 'desc' }],
+    openLevels: { goal: false, project: true, task: true }, showSubtasks: true }
+  const split = { agent: 'all', machine: 'here', kind: 'personal', tier: 'below:agent_a:tiers/AP' }
 
-  it('is written with the names of the view door and puts the same choices back', () => {
+  it('is written with the names of the view door (the books step is the `book` filter, a step that lets everything through is left out) and puts the same choices back', () => {
     const saved = savedViewOf({ kind: 'list', split, display })
-    expect(saved).toMatchObject({ kind: 'tree', filters: split, group: 'tier', closed_mode: 'bottom', show_cancelled: true, show_requests: true, hidden_columns: ['estimate'] })
+    expect(saved).toMatchObject({ kind: 'tree', filters: { machine: ['here'], book: ['personal'], tier: ['below:agent_a:tiers/AP'] }, group: 'tier', closed_mode: 'bottom', show_cancelled: true, show_requests: true,
+      hidden_columns: ['estimate'], open_levels: { goal: false, project: true, task: true }, requests_as_cards: true })
+    expect(saved.filters).not.toHaveProperty('agent')
     expect(saved.sort).toEqual(display.tableSort)
-    const applied = appliedOfSaved(saved)
-    expect(applied).toEqual({ kind: 'list', split, display: expect.objectContaining({ closedMode: 'bottom', showCancelled: true, tableGroup: 'tier', tableSort: display.tableSort }) })
+    expect(appliedOfSaved(saved)).toEqual({ kind: 'list', split, display: expect.objectContaining({ closedMode: 'bottom', showCancelled: true, tableGroup: 'tier', tableSort: display.tableSort,
+      openLevels: { goal: false, project: true, task: true }, showSubtasks: true }) })
+  })
+
+  it('has no grouping as a null group, and takes a view that says nothing of the new fields as the first values', () => {
+    expect(savedViewOf({ kind: 'table', split: { agent: 'all', machine: 'all', kind: 'all', tier: 'all' }, display: { ...display, tableGroup: 'none' } })).toMatchObject({ group: null, filters: {} })
+    const applied = appliedOfSaved({ kind: 'gantt', filters: {}, sort: [], group: null })
+    expect(applied.split).toEqual({ agent: 'all', machine: 'all', kind: 'all', tier: 'all' })
+    expect(applied.display).toMatchObject({ tableGroup: 'none', openLevels: { goal: true, project: true, task: false }, showSubtasks: false })
   })
 
   it('is nothing when what was saved is not a view', () => {

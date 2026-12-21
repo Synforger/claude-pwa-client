@@ -1,5 +1,5 @@
 // The doors of the operator's side of Deck (`/deck/operator/*`) the screen calls: read "your turn", answer a row, confirm a
-// provisional one, decide a proposal whole or one entry of it, take a proposal back, open the tab of a row, read the rows and the 7-day outlook and the calendar, read the record of a row, put the rows under a parent in a new order. A failure is thrown as `DeckApiError` (the backend's code and a sentence for the operator).
+// provisional one, decide a proposal whole or one entry of it, take a proposal back, open the tab of a row, read the rows and the 7-day outlook and the calendar, read the record of a row, put the rows under a parent in a new order, read and keep the view of a page. A failure is thrown as `DeckApiError` (the backend's code and a sentence for the operator).
 // The tab doors (`/deck/*`) are not used here: the guard closes the operator's doors to the tabs, and the screen is the only caller.
 
 import { apiFetch } from '../../_common/api.js'
@@ -21,6 +21,7 @@ import { translateHttpErrorDetail } from '../../_common/httpError.js'
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorItemsBookItemStateResponse} StateResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PatchDeckOperatorItemsBookItemResponse} ChangeResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').GetDeckOperatorItemsBookItemRecordResponse} RecordResponse */
+/** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').GetDeckOperatorViewsPageKeyResponse} ViewResponse */
 
 // The backend asks Google for every calendar, so the calendar gets longer than the usual request.
 const CALENDAR_TIMEOUT_MS = 20_000
@@ -258,4 +259,24 @@ export function patchItem({ book, id, changes }) {
  */
 export function fetchRecord({ book, id }, signal) {
   return call(`/deck/operator/items/${encodeURIComponent(book)}/${id}/record`, { signal })
+}
+
+/**
+ * The view saved for a page (`book:<book>` or `item:<book>:<id>`), or the default with `saved: false` when none is.
+ * @param {string} pageKey
+ * @param {AbortSignal} [signal]
+ * @returns {Promise<ViewResponse>}
+ */
+export function fetchView(pageKey, signal) {
+  return call(`/deck/operator/views/${encodeURIComponent(pageKey)}`, { signal })
+}
+
+/**
+ * Keep the view the screen shows as the view of a page, in place of the one kept before.
+ * @param {string} pageKey
+ * @param {object} view the fields of a view (`kind`, `filters`, `sort`, `group`, `hidden_columns`, `closed_mode`, `show_*`, `open_levels`, `requests_as_cards`)
+ * @returns {Promise<ViewResponse>}
+ */
+export function putView(pageKey, view) {
+  return call(`/deck/operator/views/${encodeURIComponent(pageKey)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(view) })
 }

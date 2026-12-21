@@ -12,24 +12,29 @@ import { chooseSplit, getSnapshot as getSplit } from '../splitState.js'
 import { readSavedView, writeSavedView } from './viewStorage.js'
 import { DEFAULT_TABLE_VIEW, TABLE, appliedOfSaved, savedViewOf } from './viewShape.js'
 
-/** Put a view back: the kind, the filters when it saved some, the choices. */
+/** Put a view back: the kind, the filters, the choices. */
 function apply({ kind, split, display }) {
   chooseSeat({ taskView: kind })
-  if (split) chooseSplit({ ...NO_SPLIT, ...split })
+  chooseSplit({ ...NO_SPLIT, ...split })
   chooseDisplay(display)
 }
 
-/** Open the page with the view it saved, when it saved one. */
+/** Open the page with the view it saved, when it saved one (read once for a key; `pageKey` is null while no book has been read). */
 export function useSavedView(pageKey) {
   useEffect(() => {
-    const applied = appliedOfSaved(readSavedView(pageKey))
-    if (applied) apply(applied)
+    if (!pageKey) return undefined
+    const controller = new AbortController()
+    readSavedView(pageKey, controller.signal).then((saved) => {
+      const applied = controller.signal.aborted ? null : appliedOfSaved(saved)
+      if (applied) apply(applied)
+    })
+    return () => controller.abort()
   }, [pageKey])
 }
 
-/** Keep the view in force as the page's. */
+/** Keep the view in force as the page's. Throws `DeckApiError` when the backend refuses or does not answer. */
 export function saveView(pageKey) {
-  writeSavedView(pageKey, savedViewOf({ kind: getSeats().taskView, split: getSplit(), display: getDisplay() }))
+  return writeSavedView(pageKey, savedViewOf({ kind: getSeats().taskView, split: getSplit(), display: getDisplay() }))
 }
 
 /** The first form: the table, no filter, the choices the face starts from. */

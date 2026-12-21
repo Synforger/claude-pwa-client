@@ -23,10 +23,10 @@ const SUBTASK = 12
 
 const withChanges = (changes) => PERSONAL_ITEMS.map((item) => (changes[item.id] ? { ...item, ...changes[item.id] } : item))
 
-function respondWith({ items = PERSONAL_ITEMS, links = [], obstacles = {}, workingChildren = {} } = {}) {
+function respondWith({ items = PERSONAL_ITEMS, links = [], workingChildren = {} } = {}) {
   api.fetchItems.mockResolvedValue({
     ok: true, today: TODAY,
-    books: [{ name: 'personal', items, links, health_advice: {}, obstacles, working_children: workingChildren }],
+    books: [{ name: 'personal', items, links, health_advice: {}, working_children: workingChildren }],
   })
 }
 
@@ -111,17 +111,6 @@ describe('a cancelled row', () => {
     fireEvent.click(foldOf('Tables and rules'))
     expect(textsOf('Own calendar widget', 'deck-list-cancel-reason')).toEqual(['Cancelled because: We build on the system calendar'])
     expect(textsOf('Dropped idea', 'deck-list-cancel-reason')).toEqual(['Cancelled because: Not needed any more'])
-  })
-})
-
-describe('the obstacle of a goal and a project', () => {
-  it('names the late tasks under them, and draws none for a row that has none', async () => {
-    respondWith({ obstacles: { 1: ['Doors for the tabs', 'Tables and rules'], 2: ['Doors for the tabs'] } })
-    await show()
-    expect(textsOf('Ship Deck', 'deck-list-obstacle')[0]).toBe('Obstacle: late — Doors for the tabs / Tables and rules')
-    expect(within(rowOf('Deck core')).getAllByTestId('deck-list-obstacle')[0].textContent).toBe('Obstacle: late — Doors for the tabs')
-    expect(within(rowOf('Deploy')).queryByTestId('deck-list-obstacle')).toBeNull()
-    expect(rowOf('Ship Deck').querySelector('.deck-late').textContent).toBe('late')
   })
 })
 

@@ -75,7 +75,7 @@ const answerFor = (parentId) => async ({ ids }) => ({
 describe('the tree', () => {
   it('shows each row once, from the goals down in the hand\'s order, under the book\'s name', async () => {
     await show()
-    expect(screen.getByTestId('deck-list-book-name').textContent).toBe('Personal')
+    expect(screen.getByTestId('deck-list-book-name').textContent).toMatch(/^Personal/)
     expect(titles()).toEqual(DEFAULT_TITLES)
     expect(new Set(titles()).size).toBe(titles().length)
   })
@@ -177,34 +177,65 @@ describe('the tree', () => {
   })
 })
 
-describe('what each row shows', () => {
-  it('shows a goal\'s term (its deadline), how many of its projects are done and its health', async () => {
+describe('the rows the tree keeps out and the look of a done row', () => {
+  it('says under a project how many done and cancelled rows it keeps out, and beside the name of the book what the tree is made of', async () => {
     await show()
-    expect(textOf('Ship Deck', 'deck-list-term')).toBe('Term 12/31')
-    expect(textOf('Ship Deck', 'deck-list-goal-progress')).toBe('PJ 0 / 2 done')
-    expect(textOf('Ship Deck', 'deck-list-health')).toBe('On track')
+    expect(screen.getAllByTestId('deck-list-hidden-note').map((node) => node.textContent)).toEqual(['1 done, 1 cancelled hidden'])
+    expect(within(rowOf('Deck core')).getAllByTestId('deck-list-hidden-note')).toHaveLength(1)
+    expect(screen.getByTestId('deck-list-book-note').textContent).toBe('Tree of goals › PJs › tasks · done and cancelled are hidden')
   })
 
-  it('shows a project\'s done tasks over all of them as a bar and a number, its due day, and its health with Deck\'s advice where it differs', async () => {
+  it('draws no note when nothing is kept out', async () => {
+    act(() => chooseDisplay({ closedMode: 'flow', showCancelled: true }))
     await show()
+    expect(screen.queryAllByTestId('deck-list-hidden-note')).toHaveLength(0)
+    expect(screen.getByTestId('deck-list-book-note').textContent).toBe('Tree of goals › PJs › tasks')
+  })
+
+  it('greys the title of a done or cancelled row and says the day it was done, the name tag staying as it is', async () => {
+    act(() => chooseDisplay({ closedMode: 'flow', showCancelled: true }))
+    await show()
+    const done = rowOf('Write the plan')
+    expect(done.className).toContain('deck-list-closed')
+    expect(rowOf('Own calendar widget').className).toContain('deck-list-closed')
+    expect(rowOf('Tables and rules').className).not.toContain('deck-list-closed')
+    expect(textOf('Write the plan', 'deck-list-state')).toBe('Done 12/10')
+    expect(within(done).getByTestId('deck-list-level').textContent).toBe('Task')
+  })
+})
+
+describe('what each row shows', () => {
+  const GIVEN = (done, total, extra = {}) => ({ done, total, doing: 0, waiting: 0, todo: total - done, estimate_pct: null, actual_pct: null, ...extra })
+  const withFields = (fields) => PERSONAL_ITEMS.map((item) => (fields[item.id] ? { ...item, ...fields[item.id] } : item))
+
+  it('shows a goal\'s term (its deadline), how far its projects have come and the state Deck derived from them', async () => {
+    respondWith(withFields({ 1: { derived_state: 'doing', progress: GIVEN(1, 2) } }))
+    await show()
+    expect(textOf('Ship Deck', 'deck-list-term')).toBe('Term 12/31')
+    expect(textOf('Ship Deck', 'deck-list-goal-progress')).toBe('PJ 1 / 2 done')
+    expect(within(rowOf('Ship Deck')).getAllByTestId('deck-list-derived-state')[0].dataset.state).toBe('doing')
+    expect(within(rowOf('Ship Deck')).queryByTestId('deck-list-health')).toBeNull()
+  })
+
+  it('counts a goal\'s projects and a project\'s tasks itself for a row that carries no progress', async () => {
+    await show()
+    expect(textOf('Ship Deck', 'deck-list-goal-progress')).toBe('PJ 0 / 2 done')
     const progress = within(rowOf('Deck core')).getAllByTestId('deck-list-progress')[0]
     expect([progress.textContent, progress.dataset.done, progress.dataset.total]).toEqual(['Tasks 1 / 5 done', '1', '5'])
     expect(textOf('Deck core', 'deck-list-due')).toBe('due 12/20')
-    expect(textOf('Deploy', 'deck-list-health')).toBe('On track')
-    expect(textOf('Deploy', 'deck-list-advice')).toBe('Deck advises: At risk')
-    expect(within(rowOf('Deck core')).queryByTestId('deck-list-advice')).toBeNull()
   })
 
-  it('shows what a project\'s leaves estimate and have spent, the leaves only', async () => {
-    const withMoney = (id, extra) => PERSONAL_ITEMS.map((item) => (item.id === id ? { ...item, ...extra } : item))
-    respondWith([
-      ...withMoney(5, { estimate_head_pct: 50, estimate_children_pct: 50, estimate_hours: 50 }),
-      sampleRow(30, 'subtask', 5, 4, 'Leaf one', { estimate_head_pct: 1, estimate_children_pct: 2, estimate_hours: 1, actual_head_pct: 0.5, actual_children_pct: 0.25 }),
-      sampleRow(31, 'subtask', 5, 5, 'Leaf two', { estimate_head_pct: 3, estimate_children_pct: 6, estimate_hours: 2.5 }),
-    ].map((item) => (item.id === 6 ? { ...item, estimate_head_pct: 2, estimate_hours: 1.5 } : item)))
+  it('shows a project\'s tasks done over all of them with the estimate and its actual, and how it is going only when it is at risk or late, with the reasons for a tooltip', async () => {
+    respondWith(withFields({
+      2: { derived_state: 'doing', progress: GIVEN(1, 5, { estimate_pct: 14, actual_pct: 0.75 }), situation: { level: 'on_track', why: [] } },
+      3: { derived_state: 'todo', progress: GIVEN(0, 4), situation: { level: 'late', why: ['Release notes is past its day'] } },
+    }))
     await show()
-    expect(textOf('Deck core', 'deck-list-estimate')).toBe('Plan 14.00% · 5h')
-    expect(textOf('Deck core', 'deck-list-actual')).toBe('Actual 0.75%')
+    expect(textOf('Deck core', 'deck-list-project-progress')).toBe('Tasks 1 / 5 done')
+    expect(textOf('Deck core', 'deck-list-totals')).toBe('Estimate 14.00% of which actual 0.75%')
+    expect(within(rowOf('Deck core')).queryByTestId('deck-list-situation')).toBeNull()
+    const late = within(rowOf('Deploy')).getAllByTestId('deck-list-situation')[0]
+    expect([late.textContent, late.dataset.level, late.title]).toEqual(['Late', 'late', 'Release notes is past its day'])
     expect(within(rowOf('Deploy')).queryByTestId('deck-list-totals')).toBeNull()
   })
 
@@ -461,7 +492,6 @@ describe('closing a goal', () => {
     respondWith(GOALS)
     await show()
     expect(within(rowOf('Ship Deck')).getAllByTestId('deck-goal-close-open')).toHaveLength(1)
-    expect(within(rowOf('Ship Deck')).getByTestId('deck-list-goal-condition').textContent).toBe('Aim: Deck is the only place of the tasks')
     expect(within(rowOf('Old goal')).queryByTestId('deck-goal-close-open')).toBeNull()
     expect(within(rowOf('Standing')).queryByTestId('deck-goal-close-open')).toBeNull()
   })

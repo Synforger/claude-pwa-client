@@ -5,7 +5,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, fireEvent, screen, act } from '@testing-library/react'
 
-const api = vi.hoisted(() => ({ fetchItems: vi.fn(), fetchOutlook: vi.fn(), postReorder: vi.fn() }))
+const api = vi.hoisted(() => ({ fetchItems: vi.fn(), fetchOutlook: vi.fn(), postReorder: vi.fn(), fetchView: vi.fn(), putView: vi.fn() }))
 vi.mock('../../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
 
 const wide = vi.hoisted(() => ({ value: true }))
@@ -18,7 +18,6 @@ import { getSnapshot as getDisplay } from '../../../../src/features/deck/display
 import { getSnapshot as getSeats, resetSeats } from '../../../../src/features/deck/seatState.js'
 import { resetSort } from '../../../../src/features/deck/sortState.js'
 import { getSnapshot as getSplit } from '../../../../src/features/deck/splitState.js'
-import { LS_DECK_VIEWS } from '../../../../src/_common/constants.js'
 import { ITEMS_RESPONSE, OUTLOOK_RESPONSE } from '../sampleBoard.js'
 
 function makeLocalStorage() {
@@ -30,6 +29,8 @@ beforeEach(() => {
   vi.stubGlobal('localStorage', makeLocalStorage())
   api.fetchItems.mockResolvedValue(ITEMS_RESPONSE)
   api.fetchOutlook.mockResolvedValue(OUTLOOK_RESPONSE)
+  api.fetchView.mockResolvedValue({ ok: true, view: { saved: false } })
+  api.putView.mockResolvedValue({ ok: true })
 })
 
 afterEach(() => {
@@ -96,19 +97,48 @@ describe('the face of the table', () => {
 })
 
 describe('the view of the page', () => {
-  it('is saved for the page with the kind, the filters and the choices, and put back when the seat opens', async () => {
+  it('is saved in the backend for the page (the first book) with the kind, the filters, the choices and what is open at first', async () => {
     await open()
+    pick('deck-task-split-kind', 'personal')
     pick('deck-view-sort-1', 'name')
     press('deck-view-closed-bottom')
+    press('deck-open-task')
+    press('deck-task-subtasks')
     press('deck-view-save')
-    expect(screen.getByTestId('deck-view-save-note').textContent).toContain('Saved')
-    const saved = JSON.parse(localStorage.getItem(LS_DECK_VIEWS))['book:all']
-    expect(saved).toMatchObject({ kind: 'table', closed_mode: 'bottom', sort: [{ column: 'name', direction: 'asc' }, { column: 'due', direction: 'asc' }], filters: getSplit() })
-    cleanup()
-    act(() => { resetSeats(); resetSort() })
+    await screen.findByText(/Saved/)
+    expect(api.putView).toHaveBeenCalledTimes(1)
+    const [pageKey, view] = api.putView.mock.calls[0]
+    expect(pageKey).toBe('book:personal')
+    expect(view).toEqual({
+      kind: 'table', filters: { book: ['personal'] }, sort: [{ column: 'name', direction: 'asc' }, { column: 'due', direction: 'asc' }], group: null, hidden_columns: ['estimate'], closed_mode: 'bottom',
+      show_requests: true, show_provisional: false, show_cancelled: false, open_levels: { goal: true, project: true, task: true }, requests_as_cards: true,
+    })
+  })
+
+  it('says so when the backend does not keep it', async () => {
+    api.putView.mockRejectedValue(new Error('no'))
+    await open()
+    press('deck-view-save')
+    expect((await screen.findByRole('alert')).textContent).toContain('Could not save')
+  })
+
+  it('is put back when the seat opens: the kind, the filters, the choices, what is open at first and the requests as cards', async () => {
+    api.fetchView.mockResolvedValue({ ok: true, view: {
+      page_key: 'book:personal', kind: 'tree', filters: { book: ['personal'], tier: ['below:agent_a:tiers/AP'] }, sort: [{ column: 'name', direction: 'desc' }], group: 'state', hidden_columns: ['pj'],
+      closed_mode: 'flow', show_requests: false, show_provisional: true, show_cancelled: true, open_levels: { goal: false, project: true, task: true }, requests_as_cards: true, saved: true } })
     render(<TaskSeat />)
-    await screen.findByTestId('deck-table')
-    expect(getDisplay()).toMatchObject({ closedMode: 'bottom', tableSort: [{ column: 'name', direction: 'asc' }, { column: 'due', direction: 'asc' }] })
+    await screen.findByTestId('deck-list')
+    expect(api.fetchView).toHaveBeenCalledWith('book:personal', expect.anything())
+    expect(getSeats().taskView).toBe('list')
+    expect(getSplit()).toEqual({ agent: 'all', machine: 'all', kind: 'personal', tier: 'below:agent_a:tiers/AP' })
+    expect(getDisplay()).toMatchObject({ closedMode: 'flow', showCancelled: true, showProvisional: true, showRequests: false, hiddenColumns: ['pj'], tableGroup: 'state', showSubtasks: true,
+      tableSort: [{ column: 'name', direction: 'desc' }], openLevels: { goal: false, project: true, task: true } })
+  })
+
+  it('leaves the seat as it is when no view is saved for the page', async () => {
+    await open()
+    expect(getSeats().taskView).toBe('table')
+    expect(getDisplay().closedMode).toBe('hide')
   })
 
   it('goes back to the first form: the table, no filter, the choices the face starts from', async () => {

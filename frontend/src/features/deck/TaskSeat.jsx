@@ -5,21 +5,19 @@ import { useSyncExternalStore } from 'react'
 import { useT } from '../../i18n/t.js'
 import { getSnapshot, subscribe } from './boardState.js'
 import OutlookBand from './OutlookBand.jsx'
-import { useSplit } from './splitState.js'
 import TaskBar from './TaskBar.jsx'
 import RowsView from './table/RowsView.jsx'
 import { useCurrentView } from './table/useCurrentView.js'
+import { useSeatPageKey } from './table/useSeatPageKey.js'
 import { useSavedView } from './table/useViewPage.js'
 import { EVERY_BOOK } from './table/viewShape.js'
-import { seatPageKey } from './table/viewStorage.js'
 
 export default function TaskSeat() {
   const t = useT()
   const view = useCurrentView()
-  const { split } = useSplit()
   // The views read the board when they open; the seat only looks at what they have read.
   const { loaded, outlook, outlookFailed } = useSyncExternalStore(subscribe, getSnapshot)
-  useSavedView(seatPageKey(split))
+  useSavedView(useSeatPageKey())
 
   return (
     <div className="deck-seat" data-testid="deck-task-seat">
