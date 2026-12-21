@@ -42,11 +42,11 @@ export function columnsFromPx(columns, widths = COLUMN_WIDTH) {
   return MARK_PX + PAD_PX + GAP_PX * all.length + all.reduce((sum, column) => sum + widths[column].least, 0)
 }
 
+/** The width a row has after the zoom from which its cells stand in columns, the same line the bars of the screens use to tell a card from a line (640 px). The columns the table draws need more than this (`columnsFromPx`), so what does not fit goes sideways inside the frame. */
+export const COLUMNS_FROM_PX = 640
+
 /**
- * The width of the frame from which the cells stand in columns: the columns the table draws need `columnsFromPx(columns)`, but a table with more columns than it starts with does not ask for more than the ones it starts
- * with (`defaults`), so the rest is sent sideways inside the frame. The rows are drawn at the zoom, so their own width is the frame's over the zoom: drawn smaller, the same frame holds a wider row.
- * @param {string[]} columns the columns drawn after the title
- * @param {string[]} defaults the columns the table starts with
+ * The width of the frame from which the cells stand in columns. The rows are drawn at the zoom, so their own width is the frame's over the zoom: drawn smaller, the same frame holds a wider row, and a card turns into a table at a zoom.
  * @param {number} zoom the zoom of the frame
  */
-export const columnsSwitchPx = (columns, defaults, widths = COLUMN_WIDTH, zoom = 1) => Math.min(columnsFromPx(columns, widths), columnsFromPx(defaults, widths)) * zoom
+export const columnsSwitchPx = (zoom = 1) => COLUMNS_FROM_PX * zoom

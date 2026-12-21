@@ -34,7 +34,7 @@ import { useMachineHeadings } from './MachineHeading.jsx'
 import SortMenu from './SortMenu.jsx'
 import { PROPOSALS } from './sortData.js'
 import { useSort } from './sortState.js'
-import { TURN_COLUMN_WIDTH, columnsSwitchPx } from './table/tableWidth.js'
+import { columnsSwitchPx } from './table/tableWidth.js'
 import { useBoard } from './useBoard.js'
 import { useDisplay } from './displayState.js'
 import { useDisplayMenu } from './useDisplayMenu.js'
@@ -104,11 +104,8 @@ function TurnPane() {
   // the columns after the title: the face's choice for the rows that wait, and the ones no heading is over for the rows answered and the looks
   const waitingColumns = useMemo(() => shownTurnColumns({ columns: display.turnColumns, groups: display.turnGroup }), [display.turnColumns, display.turnGroup])
   const plainColumns = useMemo(() => shownTurnColumns({ columns: display.turnColumns, groups: [] }), [display.turnColumns])
-  // the table is laid in columns when the pane has the room for the columns it starts with (at the zoom the pane is drawn at: drawn smaller the same pane holds a wider row), else each row is a card
-  const startWaiting = useMemo(() => shownTurnColumns({ columns: null, groups: display.turnGroup }), [display.turnGroup])
-  const startPlain = useMemo(() => shownTurnColumns({ columns: null, groups: [] }), [])
-  const tableWide = useIsWide(paneRef, columnsSwitchPx(waitingColumns, startWaiting, TURN_COLUMN_WIDTH, zoom))
-  const plainWide = useIsWide(paneRef, columnsSwitchPx(plainColumns, startPlain, TURN_COLUMN_WIDTH, zoom))
+  // the table is laid in columns when a row of the pane has 640 px after the zoom (drawn smaller the same pane holds a wider row), else each row is a card; the columns that do not fit go sideways
+  const tableWide = useIsWide(paneRef, columnsSwitchPx(zoom))
   const renderRow = useCallback((turnRow) => {
     const Row = ROW_OF[turnRow.turnKind]
     const waiting = turnRow.turnKind === QUESTION_ROW || turnRow.turnKind === DO_ROW
@@ -119,7 +116,7 @@ function TurnPane() {
   const table = (name, title, sources, { plain = false } = {}) => (
     <TurnTable
       name={name} title={title} sources={sources} display={plain ? PLAIN_VIEW : display} columns={plain ? plainColumns : waitingColumns} resolver={resolver} tabs={tabs} today={today}
-      wide={plain ? plainWide : tableWide} headings={headings} head={!plain} renderRow={renderRow} t={t}
+      wide={tableWide} headings={headings} head={!plain} renderRow={renderRow} t={t}
     />
   )
 

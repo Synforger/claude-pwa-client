@@ -29,8 +29,7 @@ import { PROPOSAL_BOARD } from './sampleProposalBoard.js'
 import { getSnapshot as getBoardSnapshot, resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetSeats } from '../../../src/features/deck/seatState.js'
 import { chooseDisplay, resetDisplay } from '../../../src/features/deck/displayState.js'
-import { TURN_COLUMN_WIDTH, columnsSwitchPx } from '../../../src/features/deck/table/tableWidth.js'
-import { shownTurnColumns } from '../../../src/features/deck/turn/turnShape.js'
+import { COLUMNS_FROM_PX } from '../../../src/features/deck/table/tableWidth.js'
 import { resetSort } from '../../../src/features/deck/sortState.js'
 import { CHANGES, DECISION, LOOSE, OPEN_TALK, PROPOSAL, QUESTION, RECHECKING, SAMPLE_RESPONSE, TASK_QUESTION, answeredVersionOf } from './sampleYourTurn.js'
 import { expectButtonsZoom, keep, kept, percentOf, zoomOf, useDeviceStorage } from './zoomAssert.js'
@@ -1014,14 +1013,12 @@ describe('a notebook in the shape of the operator\'s: the questions stand under 
 describe('the zoom', () => {
   useDeviceStorage()
 
-  it('asks for the columns it starts with by the width the pane has at the zoom: drawn smaller, the same pane holds a wider row, so the cards turn into a table', async () => {
-    const columns = shownTurnColumns({ columns: null, groups: ['due'] })
-    const start = columnsSwitchPx(columns, columns, TURN_COLUMN_WIDTH)
+  it('asks for the width a row has after the zoom (640 px): drawn smaller, the same pane holds a wider row, so the cards turn into a table', async () => {
     widthAsks.widths.length = 0
     keep({ turn: 0.5 })
     await show()
-    expect(widthAsks.widths).toContain(start * 0.5)
-    expect(widthAsks.widths).not.toContain(start)
+    expect(widthAsks.widths).toContain(COLUMNS_FROM_PX * 0.5)
+    expect(widthAsks.widths).not.toContain(COLUMNS_FROM_PX)
   })
 
   it('has its buttons at the right of the heading, a zoom of its own for the questions and another for the proposals, each kept for its own screen', async () => {

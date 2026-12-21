@@ -21,8 +21,7 @@ import { closePage, getSnapshot as getPage } from '../../../../src/features/deck
 import { closeSheet, getSnapshot as getSheet } from '../../../../src/features/deck/sheetState.js'
 import { getSnapshot as getSplit, resetSplit } from '../../../../src/features/deck/splitState.js'
 import RowsView from '../../../../src/features/deck/table/RowsView.jsx'
-import { columnsFromPx } from '../../../../src/features/deck/table/tableWidth.js'
-import { shownColumns } from '../../../../src/features/deck/table/viewShape.js'
+import { COLUMNS_FROM_PX, columnsFromPx } from '../../../../src/features/deck/table/tableWidth.js'
 import { useCurrentView } from '../../../../src/features/deck/table/useCurrentView.js'
 import { DeckApiError } from '../../../../src/features/deck/deckApi.js'
 import { ITEMS_RESPONSE, OUTLOOK_RESPONSE, PERSONAL_ITEMS, row } from '../sampleBoard.js'
@@ -476,26 +475,24 @@ describe('the zoom', () => {
     await waitFor(() => expect(kept()).toEqual({ gantt: 0.5, table: 0.8 }))
   })
 
-  it('asks for the columns it starts with by the width it has at the zoom: a table drawn smaller has the room for them in a narrower screen, so a card turns into a table', async () => {
-    const start = columnsFromPx(shownColumns({ columns: null, rowKind: 'task', groups: [] }))
+  it('asks for the width a row has after the zoom (640 px): a table drawn smaller has the room in a narrower screen, so a card turns into a table', async () => {
     const lastAsk = () => asked.widths[asked.widths.length - 1]
     await mount()
     expect(screen.getByTestId('deck-table-pane').className).toContain('deck-zoom-body')
-    expect(lastAsk()).toBe(start)
+    expect(lastAsk()).toBe(COLUMNS_FROM_PX)
     cleanup()
     keep({ table: 0.5 })
     await mount()
-    expect(lastAsk()).toBe(start * 0.5)
+    expect(lastAsk()).toBe(COLUMNS_FROM_PX * 0.5)
     cleanup()
     keep({ table: 1.25 })
     await mount()
-    expect(lastAsk()).toBe(start * 1.25)
+    expect(lastAsk()).toBe(COLUMNS_FROM_PX * 1.25)
   })
 
-  it('does not ask for more than the columns it starts with when more are chosen: the rest goes sideways inside the frame, in a frame that keeps the width the columns need', async () => {
-    const start = columnsFromPx(shownColumns({ columns: null, rowKind: 'task', groups: [] }))
+  it('asks for the same width however many columns are chosen: the rest goes sideways inside the frame, in a frame that keeps the width the columns need', async () => {
     await mount(undefined, { columns: ['theme', 'milestone', 'project', 'assignee', 'due', 'state', 'progress', 'estimate', 'marks'] })
-    expect(asked.widths[asked.widths.length - 1]).toBe(start)
+    expect(asked.widths[asked.widths.length - 1]).toBe(COLUMNS_FROM_PX)
     const frame = screen.getByTestId('deck-table-frame')
     expect(frame.contains(screen.getByTestId('deck-table'))).toBe(true)
     expect(screen.getByTestId('deck-table').style.getPropertyValue('--deck-table-min')).toBe(`${columnsFromPx(['theme', 'milestone', 'project', 'assignee', 'due', 'state', 'progress', 'estimate', 'marks'])}px`)

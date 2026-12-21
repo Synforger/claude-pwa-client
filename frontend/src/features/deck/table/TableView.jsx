@@ -33,7 +33,7 @@ import { buildTable } from './tableRows.js'
 import { useHeadingFolds } from './useHeadingFolds.js'
 import { effectiveSort, pressHeading, sortableColumns } from './tableSort.js'
 import { columnsFromPx, columnsSwitchPx, templateOf } from './tableWidth.js'
-import { EVERY_BOOK, HAND, groupFits, shownColumns } from './viewShape.js'
+import { EVERY_BOOK, HAND } from './viewShape.js'
 import './Table.css'
 
 function BookTable({ book, table, page, view, today, withAgent, wide, readOnly, onProblem, onRefused, t }) {
@@ -107,12 +107,9 @@ export default function TableView({ scope: page = EVERY_BOOK, view }) {
 function TablePane({ page, view, widthRef }) {
   const t = useT()
   const { zoom } = useZoomPane().zoom
-  // The cells stand in columns from the width the columns the table starts with need (`columnsSwitchPx`): drawn larger the rows have less room, so it asks for more width; drawn smaller the same frame holds a wider
-  // row, so a card turns into a table at a zoom. The columns beyond the ones it starts with go sideways inside the frame, the title staying at the left.
-  const columns = useMemo(() => shownColumns({ columns: view.columns, rowKind: view.rowKind, groups: view.tableGroup.filter((group) => groupFits(group, view.rowKind)) }), [view.columns, view.rowKind, view.tableGroup])
-  const groups = useMemo(() => view.tableGroup.filter((group) => groupFits(group, view.rowKind)), [view.tableGroup, view.rowKind])
-  const startColumns = useMemo(() => shownColumns({ columns: null, rowKind: view.rowKind, groups }), [view.rowKind, groups])
-  const wide = useIsWide(widthRef, columnsSwitchPx(columns, startColumns, undefined, zoom))
+  // The cells stand in columns from the width a row has after the zoom (`columnsSwitchPx`): drawn smaller the same frame holds a wider row, so a card turns into a table at a zoom. What the columns need beyond the
+  // frame goes sideways inside it, the title staying at the left.
+  const wide = useIsWide(widthRef, columnsSwitchPx(zoom))
   const { loaded, today, books: allBooks, machines, peers, readFailure, reload } = useBoard()
   const [problem, setProblem] = useState(null)
   const { books: ownBooks, machines: theirMachines, scope: tier } = useTaskRows(allBooks, machines, peers, today, { ordered: false })
