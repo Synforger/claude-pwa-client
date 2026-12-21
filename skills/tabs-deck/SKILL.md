@@ -92,7 +92,7 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
   (`missing_field:<name>`, `parent_must_be:project`, `parent_closed:<id>`). The refusal names the option for each missing field: add them to the same call. A project or a task is not cancelled
   while open rows stay below it, and is not done while open rows stay below it either (`open_row_below:<id>`: finish or cancel those first; a provisional row closed as it stood is judged the same). A row put back to provisional is not asked.
 - **`<deck-notice kind="off_rule" ...>`** lists rows (`#<id>: <codes>`) that no longer fit the rules (a rule was added, or the parent closed): `tabs deck show <id>`, then `tabs deck set <id> --<field> <value>`
-  for `missing_field:<field>`; for `parent_must_be:*` and `parent_closed:*` choose a real parent, or `withdraw` the proposal and put it forward again. Your next `tabs deck mine` shows what is left.
+  for `missing_field:<field>`; for `parent_must_be:*` and `parent_closed:*` choose a real parent, or `withdraw` the proposal and put it forward again; for `standing_row_open` (a standing row you hold, "単発の用事と判断待ち" or "判断待ち", is still open) put the open rows below it under a real project (a proposal, or the operator's words), then close it with `tabs deck cancel <id> --reason "..."`. Your next `tabs deck mine` shows what is left.
 - **Who holds a row.** A project has an `--owner` (a tab's tier, one), a task or request an `--assignee`. Write `me` for this
   tab's tier, `operator` for the operator, a tab's name or id for that tab's tier, or a person's name. Only the owner closes a
   project and only the assignee a task; a theme is the operator's.

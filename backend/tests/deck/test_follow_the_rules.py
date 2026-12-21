@@ -75,9 +75,14 @@ def test_what_was_told_is_not_told_again_and_a_new_fault_is_told(database) -> No
     assert follow_service.untold_lines(off, told) == {}
 
 
-def test_a_standing_row_is_left_alone(database) -> None:
+def test_an_open_standing_row_is_off_the_rules_for_its_holder_until_it_is_closed(database) -> None:
     build_tree(database)
-    legacy_standing.ensure_standing_rows(database, ALPHA, tab_name="deck", tier_id="alpha")
+    rows = legacy_standing.ensure_standing_rows(database, ALPHA, tab_name="deck", tier_id="alpha")
+    off = {one.item.id: one for one in follow_service.rows_off_the_rules(database)}
+    assert set(off) == {rows.project_id, rows.waiting_task_id}
+    assert all(one.codes == (follow_service.STANDING_OPEN,) and one.to == one.tier and one.to for one in off.values())
+    item_service.move_state(database, HUMAN, rows.waiting_task_id, State.CANCELLED, reason="standing rows are no longer made")
+    item_service.move_state(database, HUMAN, rows.project_id, State.CANCELLED, reason="standing rows are no longer made")
     assert follow_service.rows_off_the_rules(database) == []
 
 
