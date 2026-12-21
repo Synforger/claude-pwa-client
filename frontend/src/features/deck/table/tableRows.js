@@ -72,7 +72,7 @@ export function holderKeyOf(item, tier) {
  * @param {{ book: { items: object[], links?: object[] }, rootId: number | null, rowKind: string, groups: string[], sort: { column: string, direction: string }[], columns: string[] | null, scope: object | null,
  *   flags: { closedMode: string, showCancelled: boolean, showProvisional: boolean, showRequests: boolean }, labelSplit: boolean, today: string | null }} input
  *   `rootId` is the row the page stands in (null for the book), `groups` the headings of the face, `columns` the columns the face chose (null for the ones the row kind and the headings leave), `scope` the tier the split cuts to
- * @returns {{ rowKind: string, columns: string[], nodes: object[], headingIds: string[], wayOf: (item: object) => object[], count: number, hiddenCount: { done: number, cancelled: number } }}
+ * @returns {{ rowKind: string, columns: string[], nodes: object[], headingIds: string[], grouped: boolean, wayOf: (item: object) => object[], count: number, hiddenCount: { done: number, cancelled: number } }}
  *   `count` is the rows listed (requests apart); `hiddenCount` the done and cancelled rows the face leaves out; `wayOf` the rows of an item's own kind above it, the highest first
  */
 export function buildTable({ book, rootId, rowKind, groups: asked, sort, columns: chosen, scope, flags, labelSplit, today }) {
@@ -131,5 +131,5 @@ export function buildTable({ book, rootId, rowKind, groups: asked, sort, columns
 
   const rows = listed.map(rowOf)
   const nodes = groupRows(rows, groups, { arrange, lineOf, today, labelSplit, rowKind, chainOf: relations.chainOf })
-  return { rowKind, columns, nodes, headingIds: headingIds(nodes), wayOf: relations.chainOf, count: rows.length, hiddenCount }
+  return { rowKind, columns, nodes, headingIds: headingIds(nodes), grouped: groups.length > 0, wayOf: relations.chainOf, count: rows.length, hiddenCount }
 }

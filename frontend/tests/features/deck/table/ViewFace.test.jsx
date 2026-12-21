@@ -230,6 +230,26 @@ describe('the presets of the screen', () => {
     expect(screen.getAllByTestId('deck-view-preset')).toHaveLength(1)
   })
 
+  it('read the machine again before a change, so a preset another window kept in the meantime stays', async () => {
+    const week = { name: 'Week', screen: 'tasks', view: WEEK_VIEW }
+    const phone = { name: 'From the phone', screen: 'tasks', view: WEEK_VIEW }
+    api.fetchViewPresets.mockResolvedValueOnce({ ...EMPTY, presets: [week] }).mockResolvedValue({ ...EMPTY, presets: [week, phone] })
+    await open()
+    await screen.findAllByTestId('deck-view-preset')
+    fireEvent.change(screen.getByTestId('deck-view-preset-name'), { target: { value: 'Mine' } })
+    press('deck-view-preset-save')
+    await screen.findByText('Kept.')
+    expect(api.putViewPresets.mock.calls[0][0].presets.map((preset) => preset.name)).toEqual(['Week', 'From the phone', 'Mine'])
+  })
+
+  it('write nothing while the machine has not been read, and when the read fails', async () => {
+    api.fetchViewPresets.mockRejectedValue(new Error('down'))
+    await open()
+    fireEvent.change(screen.getByTestId('deck-view-preset-name'), { target: { value: 'Mine' } })
+    expect(screen.getByTestId('deck-view-preset-save').disabled).toBe(true)
+    expect(api.putViewPresets).not.toHaveBeenCalled()
+  })
+
   it('put a view back when its name is pressed: the kind, the filters and the choices', async () => {
     api.fetchViewPresets.mockResolvedValue({ ...EMPTY, presets: [{ name: 'Week', screen: 'tasks', view: { ...WEEK_VIEW, kind: 'kanban', filters: { book: ['personal'], tier: ['below:agent_a:tiers/AP'] } } }] })
     await open()

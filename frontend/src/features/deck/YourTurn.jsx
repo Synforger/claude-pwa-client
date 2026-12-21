@@ -54,6 +54,8 @@ import { todayText } from './yourTurnRow.js'
 const SORT_WIDE_PX = 640
 // What the rows answered and the looks are shown in: no headings, the one moved last first.
 const PLAIN_VIEW = Object.freeze({ turnGroup: [], turnSort: [{ column: 'moved', direction: 'desc' }] })
+/** The rows of a table out of the entries of one kind (a key for each, so that a row keeps its place across a read). */
+const sourcesOf = (kind, entries) => entries.map((entry) => ({ kind, key: `${kind}:${entryKey(entry)}`, entry }))
 const ROW_OF = { [QUESTION_ROW]: YourTurnRow, [DO_ROW]: DoRow, [ANSWERED_ROW]: AnsweredRow, [NEWS_ROW]: NewsRow }
 
 export default function YourTurn() {
@@ -88,7 +90,6 @@ function TurnPane() {
   const { open, proposals, answered, news } = shown
   const cutAway = (kind) => turn.open.some((entry) => kindOf(entry) === kind) && !open.some((entry) => kindOf(entry) === kind)
   // what waits, as the rows of the tables: the questions to answer, the things to do, the rows answered and the looks
-  const sourcesOf = (kind, entries) => entries.map((entry) => ({ kind, key: `${kind}:${entryKey(entry)}`, entry }))
   const questions = useMemo(() => sourcesOf(QUESTION_ROW, open.filter((entry) => kindOf(entry) === QUESTION)), [open])
   const dos = useMemo(() => sourcesOf(DO_ROW, open.filter((entry) => kindOf(entry) === DO)), [open])
   const answeredRows = useMemo(() => sourcesOf(ANSWERED_ROW, answered), [answered])

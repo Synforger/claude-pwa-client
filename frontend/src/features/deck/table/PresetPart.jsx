@@ -11,6 +11,8 @@ export default function PresetPart({ screen, t, apply = applyPreset, save: keep 
   const [name, setName] = useState('')
   const [note, setNote] = useState(null)
   const mine = state.presets.filter((preset) => preset.screen === screen)
+  // what the machine kept is not known until it has been read, and a write made then would put the few the screen holds in place of all of them
+  const unread = !state.loaded
   const run = (work, done) => work().then(() => setNote(done), () => setNote('failed'))
   const save = () => {
     const trimmed = name.trim()
@@ -26,17 +28,17 @@ export default function PresetPart({ screen, t, apply = applyPreset, save: keep 
         return (
           <div key={preset.name} className="deck-preset" data-testid="deck-view-preset" data-name={preset.name}>
             <button type="button" className="deck-choice deck-preset-name" onClick={() => apply(preset)} data-testid="deck-view-preset-apply">{preset.name}</button>
-            <button type="button" className="deck-choice" aria-pressed={isDefault} onClick={() => run(() => setDefaultPreset(screen, isDefault ? null : preset.name), 'default')} data-testid="deck-view-preset-default">
+            <button type="button" className="deck-choice" aria-pressed={isDefault} disabled={unread} onClick={() => run(() => setDefaultPreset(screen, isDefault ? null : preset.name), 'default')} data-testid="deck-view-preset-default">
               {t(isDefault ? 'deck.view_preset_default_on' : 'deck.view_preset_default')}
             </button>
-            <button type="button" className="deck-choice" aria-label={t('deck.view_preset_remove')} onClick={() => run(() => removePreset(screen, preset.name), 'removed')} data-testid="deck-view-preset-remove">✕</button>
+            <button type="button" className="deck-choice" aria-label={t('deck.view_preset_remove')} disabled={unread} onClick={() => run(() => removePreset(screen, preset.name), 'removed')} data-testid="deck-view-preset-remove">✕</button>
           </div>
         )
       })}
       {state.available && (
         <div className="deck-preset-save">
           <input type="text" value={name} placeholder={t('deck.view_preset_name')} maxLength={80} onChange={(event) => setName(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && save()} data-testid="deck-view-preset-name" />
-          <button type="button" className="deck-choice" disabled={!name.trim()} onClick={save} data-testid="deck-view-preset-save">{t('deck.view_preset_save')}</button>
+          <button type="button" className="deck-choice" disabled={unread || !name.trim()} onClick={save} data-testid="deck-view-preset-save">{t('deck.view_preset_save')}</button>
         </div>
       )}
       <span className="deck-display-note" role={note === 'failed' ? 'alert' : undefined} data-testid="deck-view-preset-note">{t({ failed: 'deck.view_preset_failed', saved: 'deck.view_preset_saved', removed: 'deck.view_preset_removed', default: 'deck.view_preset_default_set' }[note] ?? 'deck.view_presets_note')}</span>

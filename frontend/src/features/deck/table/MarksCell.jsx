@@ -10,6 +10,7 @@ import { useTableBook } from './TableContext.js'
 /** How many marks a row shows on its own; more than this fold into one button. */
 const MARKS_SHOWN = 1
 
+/** @param {{ row: { item: object } }} props the row whose marks the cell draws */
 export default function MarksCell({ row }) {
   const { t } = useTableBook()
   const [open, setOpen] = useState(false)

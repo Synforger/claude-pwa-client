@@ -40,7 +40,8 @@ function BookTable({ book, table, page, view, today, withAgent, wide, readOnly, 
   const containerRef = useRef(null)
   const { wayOf } = table
   const folds = useHeadingFolds(containerRef)
-  const canDrag = !readOnly && view.tableSort[0]?.column === HAND
+  // a heading cuts the rows of one parent apart, so the places a drag could put a row in are not the places of the parent: with headings the hand's order has no handle
+  const canDrag = !readOnly && view.tableSort[0]?.column === HAND && !table.grouped
   const onDrop = useCallback(async ({ parent, id, index, visibleIds }) => {
     const parentId = parent === 'root' ? null : Number(parent)
     const ids = orderAfterDrag(siblingIds(book.items, parentId), visibleIds, id, index)

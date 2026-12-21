@@ -17,6 +17,7 @@ function makeLocalStorage() {
 
 beforeEach(() => {
   vi.stubGlobal('localStorage', makeLocalStorage())
+  api.fetchViewPresets.mockResolvedValue({ ok: true, available: true, presets: [], defaults: {} })
   api.putViewPresets.mockImplementation(async (body) => ({ ok: true, available: true, ...body }))
 })
 

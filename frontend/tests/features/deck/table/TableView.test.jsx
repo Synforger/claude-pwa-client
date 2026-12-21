@@ -329,6 +329,8 @@ describe('the new place of a row', () => {
     act(() => chooseDisplay({ tableSort: [{ column: 'hand', direction: 'asc' }] }))
     expect(screen.getAllByTestId('deck-table-handle')).toHaveLength(4)
     expect(titles()).toEqual(['Write the table', 'Write the migration', 'Doors for the presets', 'Plain task', 'Keep the servers'])
+    act(() => chooseDisplay({ tableGroup: ['project'] }))
+    expect(screen.queryAllByTestId('deck-table-handle')).toHaveLength(0)
   })
 
   it('moves a row down with the arrow key on its handle among the brothers of its parent on the screen, asking for the order of every child of the parent', async () => {

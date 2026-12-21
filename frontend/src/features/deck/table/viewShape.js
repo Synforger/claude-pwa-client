@@ -38,7 +38,7 @@ export const DESC = 'desc'
 /** The filters of the saved view and the choices of the split they come from: the saved view calls the books step `book`. */
 const FILTER_OF_SPLIT = { agent: 'agent', machine: 'machine', kind: 'book', tier: 'tier' }
 const ALL_WORD = 'all'
-/** What the older face called its headings, as the headings of today. */
+/** The words a heading was kept under in a value saved before the kinds of row, read as the headings of today. */
 const OLDER_GROUP = { goal: THEME, project: PROJECT, tier: 'assignee', state: 'state' }
 
 export const DEFAULT_TABLE_VIEW = Object.freeze({
@@ -63,7 +63,7 @@ export function groupFits(group, rowKind) {
   return isAbove(group, rowKind) || (group === rowKind && group !== PROJECT)
 }
 
-/** The headings held to what the table offers: one it does not know is dropped, so is one twice, and the older word of a single heading is read as its own. */
+/** The headings held to what the table offers: one it does not know is dropped, so is one twice, and a single heading kept under a saved word is read as the heading of today. */
 export function readGroups(value) {
   const list = Array.isArray(value) ? value : typeof value === 'string' && OLDER_GROUP[value] ? [OLDER_GROUP[value]] : []
   return [...new Set(list.filter((group) => GROUP_KINDS.includes(group)))]
@@ -87,14 +87,14 @@ export function readColumns(value) {
   return Array.isArray(value) ? COLUMNS.filter((column) => value.includes(column)) : null
 }
 
-/** The choices of the table out of what the device remembers (also an older value, which had `showClosed` for done and cancelled rows together and `hiddenColumns`). */
+/** The choices of the table out of what the device remembers (a value kept in the form that held done and cancelled rows together as `showClosed` is read too). */
 export function readTableView(saved) {
   const given = saved && typeof saved === 'object' ? saved : {}
-  const olderOpen = given.showClosed === true
+  const keptOpen = given.showClosed === true
   return {
     rowKind: isOneOf(ROW_KINDS, given.rowKind) ? given.rowKind : DEFAULT_TABLE_VIEW.rowKind,
-    closedMode: isOneOf(CLOSED_MODES, given.closedMode) ? given.closedMode : olderOpen ? 'flow' : DEFAULT_TABLE_VIEW.closedMode,
-    showCancelled: asBoolean(given.showCancelled, olderOpen),
+    closedMode: isOneOf(CLOSED_MODES, given.closedMode) ? given.closedMode : keptOpen ? 'flow' : DEFAULT_TABLE_VIEW.closedMode,
+    showCancelled: asBoolean(given.showCancelled, keptOpen),
     showProvisional: asBoolean(given.showProvisional, DEFAULT_TABLE_VIEW.showProvisional),
     showRequests: asBoolean(given.showRequests, DEFAULT_TABLE_VIEW.showRequests),
     labelSplit: asBoolean(given.labelSplit, DEFAULT_TABLE_VIEW.labelSplit),
