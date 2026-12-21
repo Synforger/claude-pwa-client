@@ -11,7 +11,7 @@ import {
 } from './refFinders.js'
 import { commitUrl, pullUrl } from './refUrls.js'
 
-// The kinds of a priority: what a place can be when two finders found the same one.
+// What may not stand right before a repository word: a letter or digit (`myclient`), or a Han or Katakana character (`原型` is not `型`).
 const NOT_A_WORD_BEFORE = /[A-Za-z0-9_-]|[\p{Script=Han}\p{Script=Katakana}]/u
 // Between a repository word and its number: `番人の #375`, `client #735`.
 const WORD_GAP = /の?\s*$/u
