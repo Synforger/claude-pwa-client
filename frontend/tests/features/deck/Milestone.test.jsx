@@ -15,6 +15,7 @@ import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetDeck } from '../../../src/features/deck/deckState.js'
 import { resetFolds } from '../../../src/features/deck/foldState.js'
 import { chooseDisplay } from '../../../src/features/deck/displayState.js'
+import { closeSheet, getSnapshot } from '../../../src/features/deck/sheetState.js'
 import { listTree } from '../../../src/features/deck/listTree.js'
 import { milestoneLines, milestoneRows } from '../../../src/features/deck/milestoneData.js'
 import { resetSeats } from '../../../src/features/deck/seatState.js'
@@ -47,6 +48,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  act(() => closeSheet())
   act(() => { resetBoard(); resetDeck(); resetFolds(); resetSeats(); resetSplit(); setSessions([]) })
   vi.resetAllMocks()
 })
@@ -149,10 +151,12 @@ describe('the gantt', () => {
     expect([...rows.find((node) => node.dataset.kind === 'project' && titleOf(node) === 'Deploy').querySelectorAll('[data-testid="deck-gantt-milestone-tag"]')].map((node) => node.textContent)).toEqual(['→ Release day'])
   })
 
-  it('says what a pressed row works toward or holds in the line over the chart', async () => {
+  it('goes to the milestone from its title, and writes nothing over the chart about it: what it holds stands in its own row', async () => {
     render(<GanttView />)
     const rows = await screen.findAllByTestId('deck-gantt-row')
     fireEvent.click(within(rows[0]).getByTestId('deck-gantt-pick'))
-    expect(screen.getByTestId('deck-gantt-picked-projects').textContent).toBe('Projects: Core / Deploy')
+    expect(getSnapshot().target).toEqual({ kind: 'row', book: 'personal', id: 30 })
+    expect(screen.queryByTestId('deck-gantt-picked')).toBeNull()
+    expect(within(rows[0]).getByTestId('deck-gantt-milestone-projects').textContent).toBe('Core / Deploy')
   })
 })

@@ -20,9 +20,15 @@ function linesOf(links, { items = ITEMS, pressed = new Map() } = {}) {
 }
 
 describe('the line of a dependence', () => {
+  it('carries the box each of its rows stands in, so that the gaps between boxes are part of its height', () => {
+    const items = [row(1, 'goal', null, 1, 'G1'), row(2, 'task', 1, 1, 'first', { start_planned: '2026-12-08', due: '2026-12-14' }),
+      row(3, 'goal', null, 2, 'G2'), row(4, 'task', 3, 1, 'then', { start_planned: '2026-12-15', due: '2026-12-20' })]
+    expect(linesOf([dependsOn(1, 4, 2)], { items })[0]).toMatchObject({ fromAt: 1, toAt: 3, fromGroup: 0, toGroup: 1 })
+  })
+
   it('runs from the end of the row that comes first to the start of the row that waits, with the places of the rows and of the days', () => {
     // rows: P (0), first (1), then (2), the line of the subtasks of `then` (3)
-    expect(linesOf([dependsOn(1, 3, 2)])).toEqual([{ key: 'personal:1', fromAt: 1, toAt: 2, fromDay: 9, toDay: 10, broken: false }])
+    expect(linesOf([dependsOn(1, 3, 2)])).toEqual([{ key: 'personal:1', fromAt: 1, toAt: 2, fromGroup: 0, toGroup: 0, fromDay: 9, toDay: 10, broken: false }])
   })
 
   it('is broken when the row that waits starts before the first is done', () => {

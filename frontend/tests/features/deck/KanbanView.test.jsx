@@ -1,15 +1,16 @@
 // @vitest-environment jsdom
 //
 // The kanban: the tasks as cards in four columns of state under the bands of their projects and goals, a provisional task a dashed card among the
-// not started, done tasks of the last seven days only, the subtasks of a task one count, the same bar of tiers as the list, and the cards of the
-// operator dragged to another column of their own band: the backend moves them or refuses, and a refusal opens the window that asks for what is missing.
+// not started, done tasks of the last seven days only (the last three done in view, the rest behind "N more"), the subtasks of a task one count, the
+// same bar of tiers as the list. The board only looks: no handle, no move, and a press goes to the page of the row (`pressRow`).
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { render, cleanup, screen, act, within, fireEvent, waitFor } from '@testing-library/react'
+import { render, cleanup, screen, act, within, fireEvent } from '@testing-library/react'
 
 const api = vi.hoisted(() => ({ fetchItems: vi.fn(), fetchOutlook: vi.fn(), postState: vi.fn(), patchItem: vi.fn() }))
 vi.mock('../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
+const press = vi.hoisted(() => ({ pressRow: vi.fn() }))
+vi.mock('../../../src/features/deck/openSheetPress.js', () => press)
 
-import { DeckApiError } from '../../../src/features/deck/deckApi.js'
 import KanbanView from '../../../src/features/deck/KanbanView.jsx'
 import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetDeck } from '../../../src/features/deck/deckState.js'
@@ -24,6 +25,8 @@ import { PROVISIONAL_GOAL, REAL_ITEMS_RESPONSE, REAL_GOAL, STANDING_GOAL } from 
 const withRows = (...rows) => ({ ...ITEMS_RESPONSE, books: [{ ...ITEMS_RESPONSE.books[0], items: [...ITEMS_RESPONSE.books[0].items, ...rows] }] })
 // Two tasks given to the operator: one in "Deck core" (band `personal:2`) and one in "Deploy" (band `personal:3`).
 const OPERATOR_ROWS = [row(30, 'task', 2, 7, 'Mine', { assignee: 'operator', due: '2026-12-15' }), row(31, 'task', 3, 5, 'Mine in deploy', { assignee: 'operator', state: 'doing' })]
+// Five tasks done on five days, in the project "Deck core": the done cell shows the last three.
+const DONE_ROWS = [1, 2, 3, 4, 5].map((day) => row(40 + day, 'task', 2, 10 + day, `Done on ${day}`, { state: 'done', done_at: `2026-12-1${day}T09:00:00+09:00` }))
 
 beforeEach(() => {
   // The provisional rows are left out unless the bar asks for them; most of what is tried here is about the rows with them in.
@@ -37,7 +40,6 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   act(() => { resetBoard(); resetDeck(); resetFolds(); resetSeats(); setSessions([]) })
-  delete document.elementFromPoint
   delete Element.prototype.scrollBy
   vi.resetAllMocks()
 })
@@ -45,7 +47,7 @@ afterEach(() => {
 // The bar of the task seat narrows the cards to `tier` of the agent `agent_a` and the tiers below it.
 const narrowTo = (tier) => act(() => chooseSplit({ tier: `below:agent_a:${tier}` }))
 const headOf = (state) => screen.getAllByTestId('deck-kanban-column').find((node) => node.getAttribute('data-state') === state)
-const cellOf = (band, state) => document.querySelector(`[data-kanban-cell][data-band="${band}"][data-state="${state}"]`)
+const cellOf = (band, state) => document.querySelector(`[data-testid="deck-kanban-lane"][data-band="${band}"] [data-testid="deck-kanban-cell"][data-state="${state}"]`)
 const laneOf = (title) => screen.getAllByTestId('deck-kanban-lane').find((node) => within(node).getByTestId('deck-kanban-lane-title').textContent === title)
 const cardTitlesIn = (node) => within(node).queryAllByTestId('deck-kanban-title').map((title) => title.textContent)
 const cardTitles = (state) => screen.getAllByTestId('deck-kanban-cell').filter((node) => node.getAttribute('data-state') === state).flatMap(cardTitlesIn)
@@ -54,15 +56,6 @@ const cardOf = (title) => screen.getAllByTestId('deck-kanban-card').find((node) 
 async function show() {
   render(<KanbanView />)
   await screen.findByTestId('deck-kanban-board')
-}
-
-// Drag the card to the cell under the pointer, as a mouse does: down on the handle, a move over the cell, up.
-function dragTo(title, cell) {
-  document.elementFromPoint = () => cell
-  const handle = within(cardOf(title)).getByTestId('deck-kanban-handle')
-  fireEvent.pointerDown(handle)
-  fireEvent.pointerMove(handle)
-  fireEvent.pointerUp(handle)
 }
 
 describe('the board', () => {
@@ -154,13 +147,6 @@ describe('a card', () => {
     expect(cardOf('Spend on the extra seat?')).toBeUndefined()
   })
 
-  it('has the handle on a subtask given to the operator, as on a task given to the operator, and not on the others', async () => {
-    await show()
-    act(() => chooseDisplay({ showSubtasks: true }))
-    expect(within(cardOf('Where do the books live?')).queryByTestId('deck-kanban-handle')).not.toBeNull()
-    expect(within(cardOf('Write the migration')).queryByTestId('deck-kanban-handle')).toBeNull()
-  })
-
   it('is a dashed card marked "Provisional" when the task is provisional', async () => {
     await show()
     const card = cardOf('Maybe a map screen')
@@ -169,11 +155,67 @@ describe('a card', () => {
     expect(cellOf('personal:2', 'todo').contains(card)).toBe(true)
   })
 
-  it('has a handle only when the task is given to the operator', async () => {
+  it('has no handle, on a task or a subtask given to the operator or on any other, and no window that moves it', async () => {
     api.fetchItems.mockResolvedValue(withRows(...OPERATOR_ROWS))
     await show()
-    expect(screen.getAllByTestId('deck-kanban-handle').map((node) => node.getAttribute('aria-label'))).toEqual(['Move "Mine" to another column', 'Move "Mine in deploy" to another column'])
-    expect(within(cardOf('Tables and rules')).queryByTestId('deck-kanban-handle')).toBeNull()
+    act(() => chooseDisplay({ showSubtasks: true }))
+    expect(screen.queryAllByTestId('deck-kanban-handle')).toHaveLength(0)
+    expect(document.querySelector('.deck-list-handle')).toBeNull()
+    expect(screen.queryByTestId('deck-kanban-overlay')).toBeNull()
+  })
+
+  it('goes where the row lives when its title is pressed, a task and a subtask alike, and writes nothing', async () => {
+    api.fetchItems.mockResolvedValue(withRows(...OPERATOR_ROWS))
+    await show()
+    act(() => chooseDisplay({ showSubtasks: true }))
+    fireEvent.click(within(cardOf('Mine')).getByTestId('deck-kanban-open'))
+    expect(press.pressRow).toHaveBeenLastCalledWith(expect.objectContaining({ id: 30, level: 'task' }))
+    fireEvent.click(within(cardOf('Write the migration')).getByTestId('deck-kanban-open'))
+    expect(press.pressRow).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Write the migration', level: 'subtask' }))
+    expect(api.postState).not.toHaveBeenCalled()
+    expect(api.patchItem).not.toHaveBeenCalled()
+  })
+
+  it('says how long ago it was done on a done card, whose title alone goes grey', async () => {
+    await show()
+    const card = cardOf('Write the plan')
+    expect(card.className).toContain('deck-kanban-card-done')
+    expect(within(card).getByTestId('deck-kanban-done-on').textContent).toMatch(/^Done \d+\/\d+$/)
+    expect(within(cardOf('Tables and rules')).queryByTestId('deck-kanban-done-on')).toBeNull()
+  })
+})
+
+describe('the board only looks', () => {
+  it('says so in a line over the bands, and in a line for the sideways swipe that a narrow view shows', async () => {
+    await show()
+    expect(screen.getByTestId('deck-kanban-note').textContent).toContain('no handle')
+    expect(screen.getByTestId('deck-kanban-swipe')).toBeTruthy()
+  })
+
+  it('goes to the page of a goal when the title of its band is pressed, and to the page of a project when the title of its lane is', async () => {
+    await show()
+    fireEvent.click(within(screen.getAllByTestId('deck-kanban-goal')[0]).getByTestId('deck-kanban-goal-title'))
+    expect(press.pressRow).toHaveBeenLastCalledWith(expect.objectContaining({ level: 'goal' }))
+    fireEvent.click(within(laneOf('Deck core')).getByTestId('deck-kanban-lane-title'))
+    expect(press.pressRow).toHaveBeenLastCalledWith(expect.objectContaining({ level: 'project', title: 'Deck core' }))
+  })
+
+  it('shows the last three done cards of a project, the one done last first, and opens the rest from the line "N more"', async () => {
+    api.fetchItems.mockResolvedValue(withRows(...DONE_ROWS))
+    await show()
+    const cell = cellOf('personal:2', 'done')
+    expect(cardTitlesIn(cell)).toEqual(['Done on 5', 'Done on 4', 'Done on 3'])
+    const more = within(cell).getByTestId('deck-kanban-more')
+    expect(more.textContent).toContain('3 more')
+    expect(within(headOf('done')).getByTestId('deck-kanban-count').textContent).toBe('6')
+    fireEvent.click(more)
+    expect(cardTitlesIn(cell)).toEqual(['Done on 5', 'Done on 4', 'Done on 3', 'Done on 2', 'Done on 1', 'Write the plan'])
+    expect(within(cell).queryByTestId('deck-kanban-more')).toBeNull()
+  })
+
+  it('has no line "N more" in a done cell that holds three cards or fewer', async () => {
+    await show()
+    expect(screen.queryByTestId('deck-kanban-more')).toBeNull()
   })
 })
 
@@ -206,113 +248,6 @@ describe('the tiers', () => {
     api.fetchItems.mockResolvedValue({ ok: true, today: TODAY, books: [{ name: 'personal', items: [row(1, 'task', null, 1, 'only', { state: 'someday' })], links: [], health_advice: {} }] })
     render(<KanbanView />)
     expect(await screen.findByTestId('deck-kanban-none-shown')).toBeTruthy()
-  })
-})
-
-describe('dragging a card to another column', () => {
-  beforeEach(() => {
-    api.fetchItems.mockResolvedValue(withRows(...OPERATOR_ROWS))
-    api.postState.mockResolvedValue({ ok: true, item: {}, told: [] })
-    api.patchItem.mockResolvedValue({ ok: true, item: {} })
-  })
-
-  it('asks the backend to move the task to the state of the column, and reads the board again', async () => {
-    await show()
-    const reads = api.fetchItems.mock.calls.length
-    dragTo('Mine', cellOf('personal:2', 'doing'))
-    await waitFor(() => expect(api.postState).toHaveBeenCalledWith({ book: 'personal', id: 30, to: 'doing', evidence: undefined }))
-    await waitFor(() => expect(api.fetchItems.mock.calls.length).toBeGreaterThan(reads))
-    expect(screen.queryByTestId('deck-kanban-overlay')).toBeNull()
-  })
-
-  it('moves with the arrow keys on the handle too, to the next column', async () => {
-    await show()
-    fireEvent.keyDown(within(cardOf('Mine')).getByTestId('deck-kanban-handle'), { key: 'ArrowRight' })
-    await waitFor(() => expect(api.postState).toHaveBeenCalledWith({ book: 'personal', id: 30, to: 'doing', evidence: undefined }))
-  })
-
-  it('asks nothing of the backend when it is dropped in the cell it came from, or outside every cell', async () => {
-    await show()
-    dragTo('Mine', cellOf('personal:2', 'todo'))
-    dragTo('Mine', null)
-    expect(api.postState).not.toHaveBeenCalled()
-    expect(screen.queryByTestId('deck-kanban-overlay')).toBeNull()
-  })
-
-  it('says it cannot move to another project, and writes nothing, when it is dropped on the band of another project', async () => {
-    await show()
-    dragTo('Mine', cellOf('personal:3', 'doing'))
-    const window = await screen.findByTestId('deck-kanban-elsewhere')
-    expect(within(window).getByText('It cannot move to another project')).toBeTruthy()
-    expect(within(window).getByTestId('deck-kanban-move-path').textContent).toBe('Deck core → Deploy')
-    expect(api.postState).not.toHaveBeenCalled()
-    fireEvent.click(within(window).getByTestId('deck-kanban-back'))
-    expect(screen.queryByTestId('deck-kanban-overlay')).toBeNull()
-  })
-
-  it('says a dependency that is not done holds it back and names that task, with no field to type and "Back" only', async () => {
-    api.postState.mockRejectedValue(new DeckApiError('deck_refused', '', 409, ['dependency_open:6', 'missing_field:estimate_head_pct', 'missing_field:estimate_children_pct', 'missing_field:estimate_hours']))
-    await show()
-    dragTo('Mine', cellOf('personal:2', 'doing'))
-    const window = await screen.findByTestId('deck-kanban-refused')
-    expect(within(window).getByTestId('deck-kanban-reason-dependency').textContent).toContain('"Doors for the tabs" is not done')
-    expect(within(window).getByTestId('deck-kanban-move-path').textContent).toBe('To do → Doing')
-    expect(within(window).queryAllByTestId('deck-kanban-group')).toHaveLength(0)
-    expect(within(window).queryAllByRole('textbox')).toHaveLength(0)
-    expect(within(window).queryByTestId('deck-kanban-submit')).toBeNull()
-    fireEvent.click(within(window).getByTestId('deck-kanban-back'))
-    expect(screen.queryByTestId('deck-kanban-overlay')).toBeNull()
-  })
-
-  it('asks for the three estimates when taking a task up without them, writes them, and moves again', async () => {
-    api.postState.mockRejectedValueOnce(new DeckApiError('deck_refused', '', 400, ['missing_field:estimate_head_pct', 'missing_field:estimate_children_pct', 'missing_field:estimate_hours']))
-    await show()
-    dragTo('Mine', cellOf('personal:2', 'doing'))
-    const window = await screen.findByTestId('deck-kanban-refused')
-    // What moving to done will ask for is shown faint under the estimates, and cannot be typed yet.
-    expect(within(window).getAllByTestId('deck-kanban-group').map((group) => group.disabled)).toEqual([false, true, true])
-    const submit = within(window).getByTestId('deck-kanban-submit')
-    expect(submit.disabled).toBe(true)
-    for (const [name, value] of [['estimate_head_pct', '1'], ['estimate_children_pct', '2.5'], ['estimate_hours', '0']]) fireEvent.change(within(window).getByTestId(`deck-kanban-input-${name}`), { target: { value } })
-    expect(submit.disabled).toBe(false)
-    fireEvent.click(submit)
-    await waitFor(() => expect(api.postState).toHaveBeenCalledTimes(2))
-    expect(api.patchItem).toHaveBeenCalledWith({ book: 'personal', id: 30, changes: { estimate_head_pct: 1, estimate_children_pct: 2.5, estimate_hours: 0 } })
-    expect(api.patchItem.mock.invocationCallOrder[0]).toBeLessThan(api.postState.mock.invocationCallOrder[1])
-    await waitFor(() => expect(screen.queryByTestId('deck-kanban-overlay')).toBeNull())
-  })
-
-  it('asks for the three actuals and the proof of done when finishing a task without them, and sends the proof with the move', async () => {
-    api.postState.mockRejectedValueOnce(new DeckApiError('deck_refused', '', 400, ['missing_field:actual_head_pct', 'missing_field:actual_children_pct', 'missing_field:actual_hours', 'evidence_required']))
-    await show()
-    dragTo('Mine in deploy', cellOf('personal:3', 'done'))
-    const window = await screen.findByTestId('deck-kanban-refused')
-    expect(within(window).getByTestId('deck-kanban-submit').textContent).toBe('Enter and mark done')
-    for (const name of ['actual_head_pct', 'actual_children_pct', 'actual_hours']) fireEvent.change(within(window).getByTestId(`deck-kanban-input-${name}`), { target: { value: '1' } })
-    fireEvent.change(within(window).getByTestId('deck-kanban-input-evidence'), { target: { value: 'PR 540' } })
-    fireEvent.click(within(window).getByTestId('deck-kanban-submit'))
-    await waitFor(() => expect(api.postState).toHaveBeenLastCalledWith({ book: 'personal', id: 31, to: 'done', evidence: 'PR 540' }))
-    expect(api.patchItem).toHaveBeenCalledWith({ book: 'personal', id: 31, changes: { actual_head_pct: 1, actual_children_pct: 1, actual_hours: 1 } })
-  })
-
-  it('keeps the window open with the new reason when the move is refused again', async () => {
-    api.postState
-      .mockRejectedValueOnce(new DeckApiError('deck_refused', '', 400, ['missing_field:estimate_head_pct', 'missing_field:estimate_children_pct', 'missing_field:estimate_hours']))
-      .mockRejectedValueOnce(new DeckApiError('deck_refused', '', 409, ['dependency_open:6']))
-    await show()
-    dragTo('Mine', cellOf('personal:2', 'doing'))
-    const window = await screen.findByTestId('deck-kanban-refused')
-    for (const name of ['estimate_head_pct', 'estimate_children_pct', 'estimate_hours']) fireEvent.change(within(window).getByTestId(`deck-kanban-input-${name}`), { target: { value: '1' } })
-    fireEvent.click(within(window).getByTestId('deck-kanban-submit'))
-    expect(await screen.findByTestId('deck-kanban-reason-dependency')).toBeTruthy()
-  })
-
-  it('says so on the board, with the code, when the backend fails in another way', async () => {
-    api.postState.mockRejectedValue(new DeckApiError('network', '', 0))
-    await show()
-    dragTo('Mine', cellOf('personal:2', 'doing'))
-    expect((await screen.findByTestId('deck-kanban-move-failed')).textContent).toContain('network')
-    expect(screen.queryByTestId('deck-kanban-overlay')).toBeNull()
   })
 })
 

@@ -1,10 +1,12 @@
 // The chart of the gantt: the axis of days (a date over each day the width names), the rows of the tree, and over them the lines of
-// dependence. It reads like a table whose title column stays at the left while the days scroll.
+// dependence. It reads like a table whose title column stays at the left while the days scroll. The rows stand in boxes, one for each goal (and one for the milestones),
+// with a gap between them, so that the line of a goal's colour at the left stops where the goal's rows do.
 
+import { Fragment } from 'react'
 import GanttLinks from './GanttLinks.jsx'
 import GanttRow from './GanttRow.jsx'
 import { isTick } from './ganttRange.js'
-import { rowPxOf } from './ganttZoom.js'
+import { gapPxOf, rowPxOf } from './ganttZoom.js'
 
 /** The words over a day of the axis: the day (with the year's last two digits in front when it is not this year's) for a day or a week, the month for the first of a month. */
 function tickText(day, range, today, t) {
@@ -22,12 +24,22 @@ function dayColumns(at, days, tick) {
   return `${at + 1} / ${(next === -1 ? days.length : next) + 1}`
 }
 
-export default function GanttChart({ chart, zoom = 1, inline, viewPx, today, toggle, pickedKey, onPick, t }) {
+/** The rows cut into the boxes `ganttRows.js` gave them, in order. */
+function boxesOf(rows) {
+  const boxes = []
+  for (const row of rows) {
+    if (row.group === boxes.length) boxes.push([])
+    boxes[row.group].push(row)
+  }
+  return boxes
+}
+
+export default function GanttChart({ chart, zoom = 1, inline, viewPx, today, toggle, t }) {
   const { range, rows, links } = chart
   return (
     <div
       className={`deck-gantt-chart${inline ? ' deck-gantt-chart-inline' : ''}`}
-      style={{ '--gantt-days': range.days.length, '--gantt-today': range.todayAt, '--gantt-day': `calc(${range.dayPx}px * var(--deck-zoom, 1))`, '--gantt-row': `${rowPxOf(zoom)}px` }}
+      style={{ '--gantt-days': range.days.length, '--gantt-today': range.todayAt, '--gantt-day': `calc(${range.dayPx}px * var(--deck-zoom, 1))`, '--gantt-row': `${rowPxOf(zoom)}px`, '--gantt-gap': `${gapPxOf(zoom)}px` }}
       data-testid="deck-gantt-chart"
       data-width={range.width}
       data-titles={inline ? 'inline' : 'column'}
@@ -51,8 +63,20 @@ export default function GanttChart({ chart, zoom = 1, inline, viewPx, today, tog
         </div>
       </div>
       <div className="deck-gantt-body">
-        {rows.map((row) => <GanttRow key={row.key} row={row} range={range} inline={inline} zoom={zoom} viewPx={viewPx} today={today} toggle={toggle} picked={row.key === pickedKey} onPick={onPick} t={t} />)}
-        <GanttLinks links={links} rowCount={rows.length} rowHeight={rowPxOf(zoom)} dayCount={range.days.length} dayPx={range.dayPx * zoom} />
+        {boxesOf(rows).map((box, at) => (
+          <Fragment key={box[0].key}>
+            {at > 0 && (
+              <div className="deck-gantt-gap" aria-hidden="true" data-testid="deck-gantt-gap">
+                {!inline && <span className="deck-gantt-title" />}
+                <div className="deck-gantt-track" />
+              </div>
+            )}
+            <div className="deck-gantt-box" data-testid="deck-gantt-box" data-box-kind={box[0].kind}>
+              {box.map((row) => <GanttRow key={row.key} row={row} range={range} inline={inline} zoom={zoom} viewPx={viewPx} today={today} toggle={toggle} t={t} />)}
+            </div>
+          </Fragment>
+        ))}
+        <GanttLinks links={links} rowCount={rows.length} groupCount={chart.groupCount} rowHeight={rowPxOf(zoom)} gapHeight={gapPxOf(zoom)} dayCount={range.days.length} dayPx={range.dayPx * zoom} />
       </div>
     </div>
   )
