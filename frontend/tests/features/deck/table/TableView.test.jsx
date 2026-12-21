@@ -64,7 +64,7 @@ describe('the table of a book', () => {
     expect(within(ship).getAllByTestId('deck-table-open').map((node) => node.textContent)).toEqual(['Ship Deck', 'Deck core', 'Deploy'])
     expect(within(ship).getByTestId('deck-table-progress').textContent).toBe('PJ 0 / 2 done')
     expect(within(ship).getByTestId('deck-table-state').dataset.state).toBe('todo')
-    expect(screen.getByTestId('deck-table-note').textContent).toContain('2 goals')
+    expect(screen.getByTestId('deck-table-note').textContent).toContain('2 themes')
     expect([...screen.getByTestId('deck-table-head').querySelectorAll('button')].map((node) => node.dataset.testid)).toEqual(
       ['name', 'pj', 'assignee', 'due', 'state', 'progress'].map((column) => `deck-table-heading-${column}`),
     )
@@ -143,6 +143,17 @@ describe('the headings of the rows', () => {
     expect(screen.getAllByTestId('deck-table-group').map((node) => node.textContent)).toEqual(['PJDeck core3', 'PJDeploy4'])
     expect(rowOf('Phone signing')).toBeTruthy()
     expect(within(rowOf('Phone signing')).getAllByTestId('deck-table-open').map((node) => node.textContent)).toEqual(['Phone signing', 'Ship Deck', 'Deploy'])
+  })
+
+  it('say under a heading of a project how far it has come, the state Deck derived and how it is going, and say nothing when the row carries none', async () => {
+    const facts = { derived_state: 'doing', progress: { done: 1, total: 4, doing: 1, waiting: 0, todo: 2, estimate_pct: null, actual_pct: null }, situation: { level: 'late', why: ['a task is past its day'] } }
+    api.fetchItems.mockResolvedValue({ ...ITEMS_RESPONSE, books: [{ ...ITEMS_RESPONSE.books[0], items: ITEMS_RESPONSE.books[0].items.map((item) => (item.title === 'Deck core' ? { ...item, ...facts } : item)) }] })
+    await mount({ book: 'personal', rootId: null }, { tableGroup: 'project' })
+    const [first, second] = screen.getAllByTestId('deck-table-group')
+    expect(within(first).getByTestId('deck-table-group-progress').textContent).toBe('Tasks 1 / 4 done')
+    expect(within(first).getByTestId('deck-table-group-state').dataset.state).toBe('doing')
+    expect(within(first).getByTestId('deck-table-group-situation').dataset.level).toBe('late')
+    expect(within(second).queryByTestId('deck-table-group-facts')?.textContent ?? '').toBe('')
   })
 })
 

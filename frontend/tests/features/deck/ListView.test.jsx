@@ -182,14 +182,14 @@ describe('the rows the tree keeps out and the look of a done row', () => {
     await show()
     expect(screen.getAllByTestId('deck-list-hidden-note').map((node) => node.textContent)).toEqual(['1 done, 1 cancelled hidden'])
     expect(within(rowOf('Deck core')).getAllByTestId('deck-list-hidden-note')).toHaveLength(1)
-    expect(screen.getByTestId('deck-list-book-note').textContent).toBe('Tree of goals › PJs › tasks · done and cancelled are hidden')
+    expect(screen.getByTestId('deck-list-book-note').textContent).toBe('Tree of themes › PJs › tasks · done and cancelled are hidden')
   })
 
   it('draws no note when nothing is kept out', async () => {
     act(() => chooseDisplay({ closedMode: 'flow', showCancelled: true }))
     await show()
     expect(screen.queryAllByTestId('deck-list-hidden-note')).toHaveLength(0)
-    expect(screen.getByTestId('deck-list-book-note').textContent).toBe('Tree of goals › PJs › tasks')
+    expect(screen.getByTestId('deck-list-book-note').textContent).toBe('Tree of themes › PJs › tasks')
   })
 
   it('greys the title of a done or cancelled row and says the day it was done, the name tag staying as it is', async () => {
