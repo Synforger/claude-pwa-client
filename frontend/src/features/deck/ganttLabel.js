@@ -5,14 +5,14 @@ import { dueKindText } from './dueKind.js'
 import { dayText } from './listFormat.js'
 
 /**
- * The tag of a row whose shape does not say its days by itself, `''` for a bar of two days: `Due 12/21` (a diamond; `Deadline 12/21` when the end is the deadline, as the rest of Deck says them),
+ * The tag of a row whose shape does not say its days by itself, `''` for a bar of two days: `Due 12/21` (a dot on the due day; `Deadline 12/21` when the end is the deadline, as the rest of Deck says them),
  * `Start 12/19, no due day` (a bar that fades away), `12/19 only` (a dot, one day), `No days` (a row with no bar).
  * @param {import('./ganttRows.js').GanttRow} row
  */
 export function tagText(row, today, t) {
   const { span } = row
   if (!span) return row.noDate ? t('deck.gantt_tag_none') : ''
-  if (span.shape === 'diamond') return t(span.endIsDue ? 'deck.due' : 'deck.deadline', { date: dayText(span.end, today) })
+  if (span.shape === 'due') return t(span.endIsDue ? 'deck.due' : 'deck.deadline', { date: dayText(span.end, today) })
   if (span.shape === 'open') return t('deck.gantt_tag_start', { date: dayText(span.start, today) })
   return span.isPoint && !row.isSummary ? t('deck.gantt_tag_day', { date: dayText(span.start, today) }) : ''
 }

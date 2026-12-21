@@ -62,7 +62,7 @@ export function milestoneRows(book, { scope, showDone, showCancelled, showProvis
   return rows.sort((a, b) => (a.item.due || '9999-12-31').localeCompare(b.item.due || '9999-12-31') || a.item.id - b.item.id)
 }
 
-/** The tag a project or a gantt row wears for a milestone it works toward: `→ ◆ 12/24` (the title stays in the tag's tooltip), or the title when the milestone has no day. */
+/** The tag a project or a gantt row wears for a milestone it works toward: `→ 12/24` (the title stays in the tag's tooltip), or the title when the milestone has no day. */
 export function milestoneTagText(milestone, t, today) {
   return milestone.due ? t('deck.milestone_to_day', { day: dayText(milestone.due, today) }) : t('deck.milestone_to', { title: milestone.title })
 }

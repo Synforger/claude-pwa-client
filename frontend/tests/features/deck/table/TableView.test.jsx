@@ -62,7 +62,7 @@ const titles = () => screen.getAllByTestId('deck-table-row').map(titleOf)
 const rowOf = (title) => screen.getAllByTestId('deck-table-row').find((node) => titleOf(node) === title)
 const heading = (column) => screen.getByTestId(`deck-table-heading-${column}`)
 const chipsOf = (title, column) => [...rowOf(title).querySelectorAll(`[data-column="${column}"] [data-testid="deck-table-chip"]`)].map((node) => node.textContent)
-const groups = () => screen.getAllByTestId('deck-table-group').map((node) => `${'  '.repeat(Number(node.dataset.depth))}${node.dataset.groupKind}:${node.querySelector('[data-testid="deck-table-group-title"]').textContent.replace(/^(◆)?(Theme|Milestone|PJ)/, '')}`)
+const groups = () => screen.getAllByTestId('deck-table-group').map((node) => `${'  '.repeat(Number(node.dataset.depth))}${node.dataset.groupKind}:${node.querySelector('[data-testid="deck-table-group-title"]').textContent.replace(/^(Theme|Milestone|PJ)/, '')}`)
 
 describe('the table of tasks of a book', () => {
   it('lists the open tasks with a column for each kind above them, the requests one step in, and the heading line named by the columns', async () => {

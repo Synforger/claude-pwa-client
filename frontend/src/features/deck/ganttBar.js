@@ -13,22 +13,22 @@ const hiddenStates = (showCancelled) => (showCancelled ? NO_BAR_STATES_SHOWING_C
 const daysOf = (item) => ({ first: item.start_actual || item.start_planned || '', last: item.due || item.deadline || '' })
 
 /**
- * The days a row's bar runs over, and the shape they make: `bar` for a row with both a start and an end, a `diamond` for a row with an end only (its due day,
+ * The days a row's bar runs over, and the shape they make: `bar` for a row with both a start and an end, a `due` for a row with an end only (its due day,
  * else its deadline), `open` for a row with a start only (a bar that fades away to the right, as its end is not decided; it is drawn from the start up to today,
  * or on the start day alone when that is after today). A row with neither has no bar (see `isUndated`), nor has a row put away (someday) or a cancelled one
  * unless `showCancelled`. The day a row was made is not a day of its own and is never drawn. For `bar` the earlier of the two is the start.
- * `start` and `end` are the days the row names: for a diamond and an open bar both are the one day it names.
+ * `start` and `end` are the days the row names: for a `due` and an open bar both are the one day it names.
  * `hasStartDay` and `hasEndDay` say the row has a start and an end of its own: a line of dependence may call a row too early only by days that are not a guess.
- * `endIsDue` says the end is the due day and not the deadline, which the diamond's tag names.
+ * `endIsDue` says the end is the due day and not the deadline, which the tag of a `due` names.
  * @param {{ showCancelled?: boolean }} [options]
- * @returns {{ shape: 'bar' | 'diamond' | 'open', start: string, end: string, isPoint: boolean, hasStartDay: boolean, hasEndDay: boolean, endIsDue: boolean, deadline: string | null } | null} null for a row with no bar
+ * @returns {{ shape: 'bar' | 'due' | 'open', start: string, end: string, isPoint: boolean, hasStartDay: boolean, hasEndDay: boolean, endIsDue: boolean, deadline: string | null } | null} null for a row with no bar
  */
 export function spanOf(item, { showCancelled = false } = {}) {
   if (hiddenStates(showCancelled).has(item.state)) return null
   const { first, last } = daysOf(item)
   if (!first && !last) return null
   const base = { hasStartDay: !!first, hasEndDay: !!last, endIsDue: !!item.due, deadline: item.deadline || null }
-  if (!first) return { ...base, shape: 'diamond', start: last, end: last, isPoint: false }
+  if (!first) return { ...base, shape: 'due', start: last, end: last, isPoint: false }
   if (!last) return { ...base, shape: 'open', start: first, end: first, isPoint: false }
   const [start, end] = first <= last ? [first, last] : [last, first]
   return { ...base, shape: 'bar', start, end, isPoint: start === end }

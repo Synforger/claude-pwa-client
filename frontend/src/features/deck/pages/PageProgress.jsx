@@ -77,9 +77,9 @@ export default function PageProgress({ item, book, today, t }) {
           <p className="deck-page-sub">{t('deck.page_attention', { count: flagged.length })}</p>
           <ul>
             {flagged.map((row) => (
-              <li key={row.id} data-testid="deck-page-attention-row" data-level={row.situation.level}>
-                <span className={`deck-page-situation deck-page-situation-${row.situation.level}`}>{t(`deck.page_situation_${row.situation.level}`)}</span>{' '}
-                <LevelTag level="project" />{' '}
+              <li key={row.id} className="deck-page-attention-row" data-testid="deck-page-attention-row" data-level={row.situation.level}>
+                <span className={`deck-page-situation deck-page-situation-${row.situation.level}`}>{t(`deck.page_situation_${row.situation.level}`)}</span>
+                <LevelTag level="project" />
                 <button type="button" className="deck-page-link" onClick={() => openPage({ kind: 'project', book: row.book, id: row.id })}>{row.title}</button>
                 <ul className="deck-page-why">{row.situation.why.map((why) => <li key={why}>{why}</li>)}</ul>
               </li>

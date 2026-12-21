@@ -28,7 +28,7 @@ button.deck-page-chip { cursor: pointer; align-self: start; }
 .deck-page-fact { min-width: 0; }
 .deck-page-fact-full { grid-column: 1 / -1; }
 .deck-page-fact dt { margin-bottom: 2px; font-size: 11px; color: var(--dim, #8a8f98); }
-.deck-page-fact dd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.deck-page-fact dd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px var(--deck-tag-gap); margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .deck-page-blank { width: 100%; padding: 8px 10px; font: inherit; font-size: 13px; text-align: left; color: var(--dim, #8a8f98); background: none; border: 1px dashed #4a4a52; border-radius: 6px; cursor: pointer; }
 .deck-page-blank b { color: #c9c9cf; font-weight: 600; }
 .deck-page-edit { margin-top: 12px; }
@@ -43,13 +43,16 @@ button.deck-page-chip { cursor: pointer; align-self: start; }
 .deck-page-meter > i { display: block; height: 100%; background: var(--deck-level-task); }
 .deck-page-meter-estimate { background: #1e3347; }
 .deck-page-meter-estimate > i { background: #e8c35a; }
+/* A project that needs a look: its situation, its tag and its title in a line with the space a row puts between a tag and a title; the reasons under them. */
+.deck-page-attention-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--deck-tag-gap); }
+.deck-page-attention-row .deck-page-why { flex-basis: 100%; }
 .deck-page-why { margin: 6px 0 0; padding-left: 18px; font-size: 12px; color: var(--dim, #8a8f98); }
 .deck-page-progress .deck-page-why { margin: 2px 0 4px 0; }
 .deck-page-sub { margin: 4px 0 0; font-size: 12px; color: var(--dim, #8a8f98); }
 
 /* The rows under a milestone (the rows under a goal and a project are the view's: `table/Table.css`). */
 .deck-page-cell { min-width: 0; overflow-wrap: anywhere; }
-.deck-page-cell-title { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 2px 8px; }
+.deck-page-cell-title { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 2px var(--deck-tag-gap); }
 .deck-page-empty { margin: 0; padding: 10px 12px; }
 
 /* The timeline and the questions. */
@@ -58,7 +61,7 @@ button.deck-page-chip { cursor: pointer; align-self: start; }
 .deck-page-tl-day h3::before { content: ''; position: absolute; left: 0; top: 6px; width: 8px; height: 8px; background: #55555d; border-radius: 50%; }
 .deck-page-tl-day ul { margin: 0; padding: 0; list-style: none; }
 .deck-page-tl-entry { margin: 0 0 4px 14px; padding: 6px 10px; font-size: 13px; background: var(--surface, #202024); border-left: 3px solid var(--deck-level-task); border-radius: 0 6px 6px 0; }
-.deck-page-tl-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.deck-page-tl-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--deck-tag-gap); }
 .deck-page-tl-title { font-weight: 600; }
 .deck-page-tl-head time { margin-left: auto; font-size: 11px; }
 .deck-page-tl-doing { border-left-color: var(--accent, #7c6fff); }
@@ -68,7 +71,7 @@ button.deck-page-chip { cursor: pointer; align-self: start; }
 .deck-page-tl-answered { border-left-color: #3a8f6a; }
 .deck-page-tl-entry p { margin: 3px 0 0; color: #c8c8cf; overflow-wrap: anywhere; }
 .deck-page-question { margin-top: 6px; padding: 8px 12px; background: var(--surface, #202024); border: 1px solid var(--border, #333); border-radius: 8px; }
-.deck-page-question-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.deck-page-question-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--deck-tag-gap); }
 .deck-page-question-title { font-weight: 600; }
 .deck-page-question p { margin: 4px 0 0; overflow-wrap: anywhere; }
 

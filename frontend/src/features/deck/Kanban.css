@@ -13,7 +13,7 @@
 .deck-kanban { --deck-kanban-inset-left: 20px; --deck-kanban-inset-right: 18px; --deck-kanban-gap: 10px; }
 .deck-kanban-heads, .deck-kanban-cells { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--deck-kanban-gap); }
 .deck-kanban-heads { padding: 8px var(--deck-kanban-inset-right) 8px var(--deck-kanban-inset-left); }
-.deck-kanban-column-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; min-width: 0; padding: 6px 10px; background: var(--bg3, #26282d); border-radius: 8px; font-size: 13px; font-weight: 700; }
+.deck-kanban-column-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px var(--deck-tag-gap); min-width: 0; padding: 6px 10px; background: var(--bg3, #26282d); border-radius: 8px; font-size: 13px; font-weight: 700; }
 .deck-kanban-column-count, .deck-kanban-count {
   min-width: 18px; padding: 0 6px; box-sizing: border-box; border-radius: 9px; background: #3a3e48; font-size: 11px; font-weight: 600; line-height: 18px; text-align: center;
 }
@@ -34,7 +34,7 @@
 .deck-kanban-section-name.dim { color: var(--dim, #8a8f98); font-weight: 400; }
 .deck-kanban-section .deck-kanban-cells { margin-top: 4px; }
 /* A task under several labels is whole under the first and a line under the others. */
-.deck-kanban-folded { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; padding: 4px 8px; font-size: 12px; border: 1px dashed var(--border, #333); border-left: 3px solid var(--deck-level-task); border-radius: 6px; opacity: .8; }
+.deck-kanban-folded { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--deck-tag-gap); min-width: 0; padding: 4px 8px; font-size: 12px; border: 1px dashed var(--border, #333); border-left: 3px solid var(--deck-level-task); border-radius: 6px; opacity: .8; }
 .deck-kanban-folded-title { min-width: 0; padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: inherit; color: inherit; text-align: left; background: none; border: 0; cursor: pointer; }
 .deck-kanban-folded-note { font-size: 11px; white-space: nowrap; }
 
@@ -56,15 +56,15 @@
 .deck-kanban-note { margin: 0 0 6px; font-size: 12px; }
 /* The line that says the columns go on sideways stands only where the board is swiped (a narrow view). */
 .deck-kanban-swipe { display: none; margin: 0 0 6px; font-size: 12px; }
-.deck-kanban-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.deck-kanban-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--deck-tag-gap); }
 .deck-kanban-head .deck-tag { margin-left: auto; }
 .deck-kanban-label { font-size: 11px; color: var(--accent); overflow-wrap: anywhere; }
 .deck-kanban-provisional { font-size: 11px; color: var(--accent); }
 .deck-kanban-title { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
-.deck-kanban-facts, .deck-kanban-marks { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 12px; color: var(--dim, #8a8f98); }
+.deck-kanban-facts, .deck-kanban-marks { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--deck-tag-gap); font-size: 12px; color: var(--dim, #8a8f98); }
 /* The subtasks of a card are one line one level inside the card: the grey-violet line of their level at its left, a dashed outline round the rest. */
 .deck-kanban-subs {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 2px; padding: 3px 8px; font-size: 12px; color: #9aa0a8;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--deck-tag-gap); margin-top: 2px; padding: 3px 8px; font-size: 12px; color: #9aa0a8;
   border: 1px dashed var(--deck-level-subtask); border-left: 3px solid var(--deck-level-subtask); border-radius: 0 6px 6px 0;
 }
 

@@ -90,8 +90,7 @@
   }
 }
 .deck-gantt-row-goal .deck-gantt-title-text, .deck-gantt-row-project .deck-gantt-title-text, .deck-gantt-row-milestone .deck-gantt-title-text { font-weight: 700; }
-/* A milestone's mark at the head of its title is the diamond its day is drawn with; the projects tied to it follow the title, cut where they do not fit. */
-.deck-gantt-milestone-mark { flex: none; color: var(--deck-level-milestone); font-size: 11px; }
+/* The projects tied to a milestone follow its title, cut where they do not fit. */
 .deck-gantt-milestone-projects { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--dim, #8a8f98); font-size: 10px; }
 .deck-gantt-title .deck-tag-milestone { flex: 0 20 auto; min-width: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The title keeps its room over the tag of a milestone it works toward: the tag is what gives way, so that a project is always named. */
@@ -138,9 +137,8 @@
 /* A cancelled row (shown when done and cancelled rows are asked for) is the one pale bar. */
 .deck-gantt-bar-cancelled { opacity: .35; }
 .deck-gantt-bar-late { border-color: #e5534b; }
-.deck-gantt-bar-point { grid-column: calc(var(--from) + 1) / span 1; justify-self: center; width: max(3px, calc(12px * var(--deck-zoom, 1))); height: max(3px, calc(12px * var(--deck-zoom, 1))); border-radius: 50%; }
-/* A row with a due day and no start is a diamond on that day, as high as a bar; a late one has the red ring a bar has. */
-.deck-gantt-bar-diamond { grid-column: calc(var(--from) + 1) / span 1; justify-self: center; width: max(3px, calc(11px * var(--deck-zoom, 1))); height: max(3px, calc(11px * var(--deck-zoom, 1))); border-width: max(1px, calc(2px * var(--deck-zoom, 1))); border-radius: 2px; transform: rotate(45deg); }
+/* A row of one day is a dot, and so is a row with a due day and no start (on its due day, with the day written beside it): one shape for both, as high as a bar; a late one has the red ring a bar has. */
+.deck-gantt-bar-point, .deck-gantt-bar-due { grid-column: calc(var(--from) + 1) / span 1; justify-self: center; width: max(3px, calc(12px * var(--deck-zoom, 1))); height: max(3px, calc(12px * var(--deck-zoom, 1))); border-radius: 50%; }
 /* A row with a start and no due day is a bar that fades away to the right (its end is not decided): the first 3 px are solid, where it starts. */
 .deck-gantt-bar-open {
   height: max(2px, calc(10px * var(--deck-zoom, 1))); border: 0; border-radius: 3px 0 0 3px;
