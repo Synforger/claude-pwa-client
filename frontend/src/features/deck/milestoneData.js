@@ -4,6 +4,8 @@
 // milestones it works toward. No screen, no request.
 
 import { isClosed, isHiddenProvisional } from './boardData.js'
+import { daysBetween } from './ganttRange.js'
+import { dayText } from './listFormat.js'
 import { rowMatcher } from './rowScope.js'
 import { tierResolver } from './tierId.js'
 
@@ -50,4 +52,17 @@ export function milestoneRows(book, { scope, showClosed, showProvisional = false
     rows.push({ item, projects: matches ? projects.filter(matches) : projects, isWay: !own })
   }
   return rows.sort((a, b) => (a.item.due || '9999-12-31').localeCompare(b.item.due || '9999-12-31') || a.item.id - b.item.id)
+}
+
+/** The tag a project or a gantt row wears for a milestone it works toward: `→ ◆ 12/24` (the title stays in the tag's tooltip), or the title when the milestone has no day. */
+export function milestoneTagText(milestone, t, today) {
+  return milestone.due ? t('deck.milestone_to_day', { day: dayText(milestone.due, today) }) : t('deck.milestone_to', { title: milestone.title })
+}
+
+/** How far off the day of a milestone that is not closed is: `3 days left`, `Today`, `2 days late`; nothing for a closed one, one with no day, or when today is not known. */
+export function milestoneLeftText(milestone, t, today) {
+  if (!milestone.due || !today || isClosed(milestone)) return ''
+  const days = daysBetween(today, milestone.due)
+  if (days === 0) return t('deck.milestone_left_today')
+  return days > 0 ? t('deck.milestone_left', { days }) : t('deck.milestone_late', { days: -days })
 }

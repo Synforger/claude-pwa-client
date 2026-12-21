@@ -9,12 +9,13 @@ import { ProposalNotes } from './RowNotes.jsx'
 import RowTitle from './RowTitle.jsx'
 import { rowAttributes, rowClasses } from './rowClasses.js'
 import { progressOf } from './listStats.js'
+import { milestoneTagText } from './milestoneData.js'
 import { DerivedState, EstimateFigure, HiddenNote, ProgressFigure, SituationChip } from './TreeFacts.jsx'
 import { parseTierId, tierLabel } from './tierId.js'
 
 export default function ProjectCard({ node, children }) {
   const book = useListBook()
-  const { t, withAgent, facts, milestonesOf } = book
+  const { t, today, withAgent, facts, milestonesOf } = book
   const { item } = node
   const toward = milestonesOf?.get(item.id) || []
   const owner = parseTierId(item.owner)
@@ -29,7 +30,7 @@ export default function ProjectCard({ node, children }) {
         <LevelTag level="project" />
         <RowTitle item={item} />
         {owner && <span className="deck-tag" title={ownerLabel} data-testid="deck-list-owner">{t('deck.list_owner', { tier: ownerLabel })}</span>}
-        {toward.map((milestone) => <span key={milestone.id} className="deck-tag deck-tag-milestone" title={t('deck.milestone_toward', { title: milestone.title })} data-testid="deck-list-milestone-tag">{t('deck.milestone_to', { title: milestone.title })}</span>)}
+        {toward.map((milestone) => <span key={milestone.id} className="deck-tag deck-tag-milestone" title={t('deck.milestone_toward', { title: milestone.title })} data-testid="deck-list-milestone-tag">{milestoneTagText(milestone, t, today)}</span>)}
         <div className="deck-project-meta">
           {item.permanent_key
             ? <span className="deck-standing" data-testid="deck-list-standing">{t('deck.list_standing')}</span>
