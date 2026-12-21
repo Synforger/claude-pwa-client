@@ -2,12 +2,15 @@
 //
 // The gantt: the rows as the list's tree (goals down to subtasks, the folds the list's), a thin summary bar for a goal and a project, a
 // bar for a task whose form says its state, the width the operator picks, a line from a row to the rows that wait for it, a line for today,
-// a flag line for a deadline, an arrow where a bar runs past the edge, and the same bar of tiers as the list.
+// a flag line for a deadline, an arrow where a bar runs past the edge, and the same bar of tiers as the list. The gantt only looks: a press on a title
+// goes where the row lives (`pressRow`), and each goal stands in a box of its own.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, fireEvent, screen, act, within } from '@testing-library/react'
 
 const api = vi.hoisted(() => ({ fetchItems: vi.fn(), fetchOutlook: vi.fn() }))
 vi.mock('../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
+const press = vi.hoisted(() => ({ pressRow: vi.fn() }))
+vi.mock('../../../src/features/deck/openSheetPress.js', () => press)
 
 import GanttView from '../../../src/features/deck/GanttView.jsx'
 import ListView from '../../../src/features/deck/ListView.jsx'
@@ -270,12 +273,11 @@ describe('a row that has one end only, one day or none', () => {
     expect(tagOf('far right').className).toContain('deck-gantt-tag-before')
   })
 
-  it('writes the days of a row of one end over the chart when its title is pressed, and says "no days" for a row with none', async () => {
+  it('says the days of a row of one end in its tag and its title attribute, and "no days" for a row with none', async () => {
     await show()
-    fireEvent.click(within(rowOf('start only')).getByTestId('deck-gantt-pick'))
-    expect(screen.getByTestId('deck-gantt-picked').textContent).toContain('12/8')
-    fireEvent.click(within(rowOf('no days')).getByTestId('deck-gantt-pick'))
-    expect(screen.getByTestId('deck-gantt-picked').querySelector('.deck-gantt-picked-days').textContent).toBe(tagOf('no days').textContent)
+    expect(tagOf('start only').textContent).toContain('12/8')
+    expect(within(rowOf('start only')).getByTestId('deck-gantt-title').getAttribute('title')).toContain('12/8')
+    expect(within(rowOf('no days')).getByTestId('deck-gantt-title').getAttribute('title')).toContain('No days')
   })
 
   it('puts a tag on no row that lies wholly outside the days, where an arrow stands for it', async () => {
@@ -362,26 +364,73 @@ describe('the width', () => {
   })
 })
 
-describe('the title of a row that the column cuts', () => {
+describe('the title of a row', () => {
   const pick = (title) => fireEvent.click(within(rowOf(title)).getByTestId('deck-gantt-pick'))
 
-  it('is written whole, with the days of its bar, over the chart when the title is pressed, and goes when it is pressed again', async () => {
+  it('goes where the row lives when it is pressed: a goal, a project and a task alike are handed to `pressRow` with their row', async () => {
     await show()
-    expect(screen.queryByTestId('deck-gantt-picked')).toBeNull()
+    pick('Ship')
+    expect(press.pressRow).toHaveBeenLastCalledWith(expect.objectContaining({ id: 1, level: 'goal' }))
+    pick('Core')
+    expect(press.pressRow).toHaveBeenLastCalledWith(expect.objectContaining({ id: 2, level: 'project' }))
     pick('Write')
-    expect(screen.getByTestId('deck-gantt-picked').textContent).toBe('Write12/8 → 12/14')
-    expect(within(rowOf('Write')).getByTestId('deck-gantt-pick').getAttribute('aria-pressed')).toBe('true')
-    pick('Check')
-    expect(screen.getByTestId('deck-gantt-picked').textContent).toContain('Check')
-    pick('Check')
-    expect(screen.queryByTestId('deck-gantt-picked')).toBeNull()
+    expect(press.pressRow).toHaveBeenLastCalledWith(expect.objectContaining({ id: 3, level: 'task' }))
+    expect(press.pressRow).toHaveBeenCalledTimes(3)
   })
 
-  it('stands in the line of the width, and a row with no bar has its title alone', async () => {
+  it('writes nothing over the chart when it is pressed, there is no face for a chosen row, and no title stays marked as pressed', async () => {
     await show()
-    pick('Empty')
-    expect(screen.getByTestId('deck-gantt-picked').textContent).toBe('Empty')
-    expect(screen.getByTestId('deck-gantt-head').contains(screen.getByTestId('deck-gantt-picked'))).toBe(true)
+    pick('Write')
+    expect(screen.queryByTestId('deck-gantt-picked')).toBeNull()
+    expect(within(rowOf('Write')).getByTestId('deck-gantt-pick').getAttribute('aria-pressed')).toBeNull()
+    expect(document.querySelector('.deck-gantt-picked')).toBeNull()
+  })
+
+  it('says in a line over the chart that the gantt only looks and where a press goes', async () => {
+    await show()
+    expect(screen.getByTestId('deck-gantt-note').textContent).toContain('Look only')
+  })
+})
+
+describe('the boxes of the goals', () => {
+  const TWO_GOALS = [
+    row(1, 'goal', null, 1, 'Ship'), row(2, 'project', 1, 1, 'Core'), row(3, 'task', 2, 1, 'Write', { start_planned: '2026-12-08', due: '2026-12-14' }),
+    row(10, 'goal', null, 2, 'Rest'), row(11, 'project', 10, 1, 'Calm'), row(12, 'task', 11, 1, 'Breathe', { start_planned: '2026-12-10', due: '2026-12-12' }),
+    row(20, 'project', null, 3, 'Loose project'),
+  ]
+
+  it('stands each goal and its rows in a box of its own, a project with no goal in one too, with a gap between two boxes', async () => {
+    respondWith(TWO_GOALS, [])
+    await show()
+    const boxes = screen.getAllByTestId('deck-gantt-box')
+    expect(boxes.map((box) => [...box.querySelectorAll('[data-testid="deck-gantt-row"]')].map((node) => node.getAttribute('data-row-id')))).toEqual([['1', '2', '3'], ['10', '11', '12'], ['20']])
+    expect(screen.getAllByTestId('deck-gantt-gap')).toHaveLength(2)
+    expect(screen.getByTestId('deck-gantt-chart').style.getPropertyValue('--gantt-gap')).toMatch(/^\d+px$/)
+  })
+
+  it('has no gap over the first box, and none at all when one goal holds every row', async () => {
+    await show()
+    expect(screen.getAllByTestId('deck-gantt-box')).toHaveLength(1)
+    expect(screen.queryAllByTestId('deck-gantt-gap')).toHaveLength(0)
+  })
+
+  it('lowers a line of dependence by the gap of each box above the row it ends in', async () => {
+    respondWith(TWO_GOALS, [{ id: 1, kind: 'depends', item_id: 12, other_id: 3, external_db: null }])
+    await show()
+    const rowHeight = parseFloat(screen.getByTestId('deck-gantt-chart').style.getPropertyValue('--gantt-row'))
+    const gapHeight = parseFloat(screen.getByTestId('deck-gantt-chart').style.getPropertyValue('--gantt-gap'))
+    const points = screen.getByTestId('deck-gantt-link-line').getAttribute('points').split(' ').map((point) => point.split(',').map(Number))
+    // "Write" is the third row of box 0 and "Breathe" the sixth row, the third of box 1
+    expect(points[0][1]).toBe(2 * rowHeight + rowHeight / 2)
+    expect(points[points.length - 1][1]).toBe(5 * rowHeight + gapHeight + rowHeight / 2)
+  })
+
+  it('puts the milestones of the book in a box of their own over the goals', async () => {
+    respondWith([row(30, 'milestone', null, 1, 'Release', { due: '2026-12-24' }), ...TWO_GOALS], [])
+    await show()
+    const boxes = screen.getAllByTestId('deck-gantt-box')
+    expect(boxes[0].getAttribute('data-box-kind')).toBe('milestone')
+    expect(boxes).toHaveLength(4)
   })
 })
 
@@ -540,11 +589,11 @@ describe('a narrow view (the list 680 px wide or less)', () => {
     expect(screen.getByTestId('deck-gantt-chart').getAttribute('data-titles')).toBe('inline')
   })
 
-  it('opens the sheet of a row from its title beside the bar as it does from the column', async () => {
+  it('goes where the row lives from its title beside the bar as it does from the column', async () => {
     widthOfList(400)
     await show()
     fireEvent.click(within(inlineOf('Write')).getByTestId('deck-gantt-pick'))
-    expect(screen.getByTestId('deck-gantt-picked').textContent).toContain('Write')
+    expect(press.pressRow).toHaveBeenLastCalledWith(expect.objectContaining({ id: 3, level: 'task' }))
   })
 
   it('has the words of the switch in Japanese and English', () => {

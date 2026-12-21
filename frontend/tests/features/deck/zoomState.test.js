@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { ZOOM_KEY, ZOOM_MAX, ZOOM_MIN, ZOOM_SCREENS, clampZoom, detailOf, fitZoom, readZoom, stepZoom, writeZoom, zoomPercent } from '../../../src/features/deck/zoomState.js'
-import { ganttFitRatios, rowPxOf } from '../../../src/features/deck/ganttZoom.js'
+import { ganttFitRatios, gapPxOf, rowPxOf } from '../../../src/features/deck/ganttZoom.js'
 
 const makeStorage = () => {
   const kept = new Map()
@@ -85,6 +85,17 @@ describe('the gantt', () => {
     expect(rowPxOf(0.5)).toBe(14)
     expect(rowPxOf(0.05)).toBe(6)
     expect(rowPxOf(2)).toBe(56)
+  })
+
+  it('draws the gap between two boxes of rows 12 px high at 1, and never under 2 px', () => {
+    expect(gapPxOf(1)).toBe(12)
+    expect(gapPxOf(0.5)).toBe(6)
+    expect(gapPxOf(0.05)).toBe(2)
+  })
+
+  it('counts the gaps between boxes in the height the rows need', () => {
+    const [, down] = ganttFitRatios({ width: 500, height: 300, days: 91, dayPx: 8, titlePx: 268, rows: 9, gaps: 2 })
+    expect(down).toBeCloseTo(300 / (24 + 9 * 28 + 2 * 12), 5)
   })
 
   it('tells the room over the need along the days (the title column and the days) and down the rows (the axis and the rows)', () => {

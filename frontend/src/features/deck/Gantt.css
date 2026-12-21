@@ -34,7 +34,7 @@
   .deck-gantt-full .deck-gantt-controls .deck-gantt-width, .deck-gantt-full .deck-gantt-controls .deck-zoom { gap: 2px; }
   .deck-gantt-full .deck-gantt-full-toggle { min-width: 24px; }
 }
-.deck-gantt-full .deck-gantt-picked { order: 1; flex: 1 1 100%; }
+.deck-gantt-full .deck-gantt-note { display: none; }
 .deck-gantt-full .deck-gantt-scroll { flex: 1 1 0; min-height: 0; overflow: auto; }
 .deck-gantt-chart {
   --gantt-title: max(44px, calc(268px * var(--deck-zoom, 1)));
@@ -48,7 +48,15 @@
    in them, beside its bar. */
 .deck-gantt-chart.deck-gantt-chart-inline { --gantt-title: 0px; }
 .deck-gantt-chart-inline .deck-gantt-axis, .deck-gantt-chart-inline .deck-gantt-row { grid-template-columns: minmax(0, 1fr); }
-.deck-gantt-axis, .deck-gantt-row { display: grid; grid-template-columns: var(--gantt-title) minmax(0, 1fr); }
+.deck-gantt-axis, .deck-gantt-row, .deck-gantt-gap { display: grid; grid-template-columns: var(--gantt-title) minmax(0, 1fr); }
+.deck-gantt-chart-inline .deck-gantt-gap { grid-template-columns: minmax(0, 1fr); }
+/* The rows of a goal (and the milestones) stand in a box of their own, as high as its rows (the outline is drawn inside the box, so that it adds no height the lines of dependence
+   would have to know of); between two boxes stands a gap of `--gantt-gap`, which carries today's line on, as a row's track does. `overflow: clip` keeps the sticky titles working. */
+.deck-gantt-box { border-radius: 8px; outline: 1px solid var(--border, #333); outline-offset: -1px; overflow: clip; }
+.deck-gantt-gap { height: var(--gantt-gap); background: var(--bg2, #16171a); }
+.deck-gantt-gap .deck-gantt-title { background: var(--bg2, #16171a); }
+.deck-gantt-gap .deck-gantt-track { background-color: var(--bg2, #16171a); }
+.deck-gantt-note { margin: 0; font-size: 12px; }
 .deck-gantt-row { height: var(--gantt-row); box-sizing: border-box; border-top: 1px solid var(--border, #333); background: var(--surface, #202024); }
 .deck-gantt-row-goal { background: #2a2617; }
 .deck-gantt-row-project { background: var(--bg3, #26282d); }
@@ -74,7 +82,7 @@
   min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: 0; font: inherit; color: inherit; text-align: left; white-space: nowrap;
   background: none; border: 0; cursor: pointer;
 }
-.deck-gantt-title-text[aria-pressed="true"] { text-decoration: underline; text-underline-offset: 3px; }
+.deck-gantt-title-text:hover { text-decoration: underline; text-underline-offset: 3px; }
 /* On a narrow view the title column is 224 px (above) and a title that does not fit on a line goes on to a second (the row is as high as two lines of this size),
    so that the titles of rows that begin alike ("depends: B", "depends: C") can be told from each other. */
 @container (max-width: 680px) {
@@ -82,15 +90,13 @@
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; font-size: max(6px, calc(11px * var(--deck-zoom, 1))); line-height: max(7px, calc(13px * var(--deck-zoom, 1)));
   }
 }
-/* The whole title and the days of the row the operator pressed, in the line over the chart where the width is chosen. */
-.deck-gantt-picked { flex: 1 1 12em; min-width: 0; display: flex; flex-wrap: wrap; gap: 0 10px; font-size: 13px; }
-.deck-gantt-picked-title { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
-.deck-gantt-picked-days { color: var(--dim, #8a8f98); }
 .deck-gantt-row-goal .deck-gantt-title-text, .deck-gantt-row-project .deck-gantt-title-text, .deck-gantt-row-milestone .deck-gantt-title-text { font-weight: 700; }
 /* A milestone's mark at the head of its title is the diamond its day is drawn with; the projects tied to it follow the title, cut where they do not fit. */
 .deck-gantt-milestone-mark { flex: none; color: var(--deck-level-milestone); font-size: 11px; }
 .deck-gantt-milestone-projects { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--dim, #8a8f98); font-size: 10px; }
-.deck-gantt-title .deck-tag-milestone { flex: none; }
+.deck-gantt-title .deck-tag-milestone { flex: 0 20 auto; min-width: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The title keeps its room over the tag of a milestone it works toward: the tag is what gives way, so that a project is always named. */
+.deck-gantt-title-text { flex: 0 1 auto; }
 .deck-gantt-row-task .deck-gantt-title-text { font-weight: 600; }
 .deck-gantt-row-subs .deck-gantt-title { color: #9aa0a8; }
 .deck-gantt-title .deck-you { min-width: 0; overflow: hidden; text-overflow: ellipsis; }

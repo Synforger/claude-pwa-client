@@ -26,6 +26,7 @@ const SUMMARY_LEVELS = new Set(['goal', 'project'])
  * @property {{ count: number, first: string | null }} asked on the line of subtasks: how many wait for the operator
  * @property {import('./boardData.js').Item[]} milestones for a project: the milestones it works toward (the row's tag "→ <milestone>"); empty for any other row
  * @property {import('./boardData.js').Item[]} projects for a milestone: the projects tied to it; empty for any other row
+ * @property {number} group the box the row stands in, from 0: the milestones of the screen are one, and every row at the top of the tree (a goal, a project with no goal) starts the next with the rows under it
  */
 
 /** The span of every task and subtask under `node` (shown or folded), the rows left out by the view excepted; a project under a goal gives its rows, not its own days. */
@@ -64,6 +65,13 @@ function milestoneRow({ item, projects, isWay }, book, range, options) {
   }
 }
 
+/** Whether `row` opens a new box: a milestone after a row that is none, or a row at the top of the tree (its own level the only line at its left). */
+const startsGroup = (row, previous) => {
+  if (!previous) return true
+  if (row.kind === 'milestone') return previous.kind !== 'milestone'
+  return row.guides.length === 1
+}
+
 function walk(nodes, book, above, range, options, milestonesOf, out) {
   for (const node of nodes) {
     const guides = [...above, node.item.level]
@@ -82,7 +90,7 @@ function walk(nodes, book, above, range, options, milestonesOf, out) {
  * @param {{ scope: import('./tierId.js').Tier | null, showClosed: boolean, showProvisional?: boolean, pressed: Map<string, boolean> }} view as the list takes them
  * @param {ReturnType<typeof import('./ganttRange.js').rangeOf>} range
  * @returns {GanttRow[]} the rows from the top, the books one after the other (the milestones of a book first, in the order of their days); a standing row (one with a `permanent_key`) holds no day and has
- *   no bar, and the rows under it are drawn as under any other
+ *   no bar, and the rows under it are drawn as under any other; each carries its `group`
  */
 export function ganttRows(books, view, range) {
   const rows = []
@@ -91,5 +99,9 @@ export function ganttRows(books, view, range) {
     for (const entry of milestoneRows(book, view)) rows.push(milestoneRow(entry, book.name, range, options))
     walk(listTree(book.items, view), book.name, [], range, options, milestoneLines(book).milestonesOf, rows)
   }
-  return rows
+  let group = -1
+  return rows.map((row, at) => {
+    if (startsGroup(row, rows[at - 1])) group += 1
+    return { ...row, group }
+  })
 }
