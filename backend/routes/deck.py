@@ -435,7 +435,7 @@ async def post_log(request: Request, book: str, item: int, body: PostDeckItemsBo
     declaration, database = await _book(caller, book)
     kept = await _write(declaration, judged_text({}, body.what, body.decided, body.next),
                         lambda: work_door.add_log(database, declaration, caller.writer, item, what=body.what, decided=body.decided,
-                                                  next_step=body.next, name=body.name))
+                                                  next_step=body.next, name=body.name, at=body.at))
     return {"ok": True, "work_path": kept.work_path, "item": await _in_thread(_row, declaration, database, kept.id or item)}
 
 

@@ -407,12 +407,12 @@ def _work(rest: list[str], tab: str, session: str | None) -> Plan:
 
 
 def _log(rest: list[str], tab: str, session: str | None) -> Plan:
-    plain, given, _ = _options(rest, {"--book", "--what", "--decided", "--next", "--name"})
+    plain, given, _ = _options(rest, {"--book", "--what", "--decided", "--next", "--name", "--at"})
     if len(plain) != 1 or not given.get("--what", "").strip():
-        raise BadWords("使い方: tabs deck log <番号> --what <何が起きたか> [--decided <決め>] [--next <次の 1 手>] [--name <置き場の短い名前>] [--book <名>] "
+        raise BadWords("使い方: tabs deck log <番号> --what <何が起きたか> [--decided <決め>] [--next <次の 1 手>] [--name <置き場の短い名前>] [--at <起きた時刻>] [--book <名>] "
                        "(値は @file でも渡せます)")
     given, (item,) = _rows(given, plain[0])
-    return Plan("POST", _item_path(item, given, "/log"), {"tab": tab, **_given(given, what="--what", decided="--decided", next="--next", name="--name")})
+    return Plan("POST", _item_path(item, given, "/log"), {"tab": tab, **_given(given, what="--what", decided="--decided", next="--next", name="--name", at="--at")})
 
 
 def _link(rest: list[str], tab: str, session: str | None) -> Plan:

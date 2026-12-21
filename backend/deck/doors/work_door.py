@@ -55,10 +55,11 @@ def open_work(database: DeckDatabase, declaration: BookDeclaration, writer: Writ
 
 
 def add_log(database: DeckDatabase, declaration: BookDeclaration, writer: Writer, item_id: int, *, what: str, decided: str | None = None,
-            next_step: str | None = None, name: str | None = None) -> Item:
+            next_step: str | None = None, name: str | None = None, at: str | None = None) -> Item:
     """Write an entry of the work done on a row: always as a line of its record (`item_service.add_log_line`, which the sheet shows as "the work done", newest first), and also in the
     `log.md` of the row's folder when it has one (a subtask's goes to its task's, headed with the subtask's number) or when `name` is given (the folder is made first). A row that has no folder
-    and is given no name makes none: its entries live in the record, so that a row with a title no short name can be made from is not refused. → the row whose `log.md` it is, else the row.
+    and is given no name makes none: its entries live in the record, so that a row with a title no short name can be made from is not refused. `at` is the time of the entry (the
+    record's line and the heading in `log.md`), now when it is not given. → the row whose `log.md` it is, else the row.
     Only a tab of the tier that holds the row writes (`not_your_row`)."""
     rows = {row.id: row for row in read_service.list_items(database)}
     item = rows.get(item_id)
@@ -67,12 +68,12 @@ def add_log(database: DeckDatabase, declaration: BookDeclaration, writer: Writer
     holder = _folder_row_of(item, rows)
     if holder is not None and (holder.work_path or name is not None):
         opened = _ensure_folder(database, declaration, writer, holder, rows, name)
-        _append(database, declaration, opened.item, _headed(declaration, item, holder, what), decided, next_step)
+        _append(database, declaration, opened.item, _headed(declaration, item, holder, what), decided, next_step, at)
         kept = opened.item
     else:
         _require_note_holder(item, writer, rows)
         kept = item
-    item_service.add_log_line(database, writer, item_id, what=what, decided=decided, next_step=next_step)
+    item_service.add_log_line(database, writer, item_id, what=what, decided=decided, next_step=next_step, at=at)
     return kept
 
 
@@ -197,9 +198,10 @@ def _require_holder(item: Item, writer: Writer) -> str:
     return tier_id
 
 
-def _append(database: DeckDatabase, declaration: BookDeclaration, holder: Item, what: str, decided: str | None, next_step: str | None) -> None:
+def _append(database: DeckDatabase, declaration: BookDeclaration, holder: Item, what: str, decided: str | None, next_step: str | None,
+            at: str | None = None) -> None:
     place = _place_of(declaration, _holder_tier(holder))
-    moment = parse_time(database.stamp())
+    moment = parse_time(database.stamp(at))
     if place is None or not holder.work_path or moment is None:
         raise Refused(["work_holder_not_here"])
     place.append(holder.work_path, entry_text(moment, what=what, decided=decided, next_step=next_step))
