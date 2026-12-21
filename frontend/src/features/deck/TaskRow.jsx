@@ -9,6 +9,7 @@ import { Blockers, CancelReason, NextStep, ProposalNotes, SubtaskProgress } from
 import SubtaskSummary from './SubtaskSummary.jsx'
 import RowTitle from './RowTitle.jsx'
 import { rowAttributes, rowClasses } from './rowClasses.js'
+import './DoneRow.css'
 
 export default function TaskRow({ node, children }) {
   const book = useListBook()

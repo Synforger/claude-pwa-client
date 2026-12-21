@@ -1,4 +1,4 @@
-// The title of a row of the list: pressed, it opens the sheet of the row (`DeckSheet.jsx`). In a proposal's drawer it is also what presses the row: it opens and shuts the drawer of the row (the one
+// The title of a row of the list: pressed, it goes where the row is read (`OpenSheet.jsx`). In a proposal's drawer it is also what presses the row: it opens and shuts the drawer of the row (the one
 // "your turn" has), and a row the proposal puts forward, moves or cancels has its sign before it: + for a row put forward, → for a row that
 // moves, ✕ for a cancel.
 

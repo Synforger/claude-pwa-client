@@ -48,7 +48,8 @@ export class DeckApiError extends Error {
   }
 }
 
-async function call(path, options = {}) {
+/** The one call of every door below; `pages/pageApi.js` and `sheetSend.js` call their doors with it too. */
+export async function call(path, options = {}) {
   let response
   try {
     response = await apiFetch(path, options)
@@ -68,7 +69,7 @@ async function call(path, options = {}) {
   return body
 }
 
-const postJson = (body) => ({
+export const postJson = (body) => ({
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify(body),

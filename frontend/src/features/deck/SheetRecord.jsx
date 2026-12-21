@@ -3,7 +3,6 @@
 // written under its own heading, newest first. Used by `ItemSheet.jsx`.
 
 import { noteLines, recordLines } from './recordLines.js'
-import { useRecord } from './useRecord.js'
 
 /** What happened, what was decided and the next step of an entry of the work done, each with its word. */
 function LogParts({ parts }) {
@@ -37,9 +36,9 @@ function SheetNotes({ notes, t }) {
   )
 }
 
-/** @param {{ item: object, titleOf: (id: number | null) => string | null, t: Function }} props */
-export default function SheetRecord({ item, titleOf, t }) {
-  const { status, events, log, notes } = useRecord({ book: item.book, id: item.id }, item.updated_at)
+/** @param {{ item: object, record: ReturnType<typeof import('./useRecord.js').useRecord>, titleOf: (id: number | null) => string | null, t: Function }} props `record` is what `useRecord` read for the row (the sheet reads it once for this and for the deliverables) */
+export default function SheetRecord({ item, record, titleOf, t }) {
+  const { status, events, log, notes } = record
   const lines = recordLines(events, { t, titleOf, log })
   const worked = item.work_path ? [] : noteLines(notes, { t })
   return (

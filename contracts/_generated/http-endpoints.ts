@@ -5945,6 +5945,21 @@ export interface PostDeckOperatorItemsBookItemConversationResponse {
   taken_over: boolean
 }
 
+/** POST /deck/operator/items/{book}/{item}/message request body */
+export interface PostDeckOperatorItemsBookItemMessageRequest {
+  /** what the operator wrote; blank is refused as 400 deck_message_empty */
+  text: string
+}
+
+/** POST /deck/operator/items/{book}/{item}/message response */
+export interface PostDeckOperatorItemsBookItemMessageResponse {
+  ok: boolean
+  /** the tab the words were sent to */
+  tab: string
+  /** true when the tab was stopped by the account hold and the message waits for it; false when it was delivered */
+  kept: boolean
+}
+
 /** POST /deck/operator/proposals/{book}/{proposal}/conversation response */
 export interface PostDeckOperatorProposalsBookProposalConversationResponse {
   ok: boolean

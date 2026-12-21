@@ -15,6 +15,7 @@ import { resetDeck } from '../../../../src/features/deck/deckState.js'
 import { chooseDisplay } from '../../../../src/features/deck/displayState.js'
 import { resetSeats } from '../../../../src/features/deck/seatState.js'
 import { resetSort } from '../../../../src/features/deck/sortState.js'
+import { closePage, getSnapshot as getPage } from '../../../../src/features/deck/pages/pageState.js'
 import { closeSheet, getSnapshot as getSheet } from '../../../../src/features/deck/sheetState.js'
 import { getSnapshot as getSplit } from '../../../../src/features/deck/splitState.js'
 import RowsView from '../../../../src/features/deck/table/RowsView.jsx'
@@ -40,7 +41,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
-  act(() => { resetBoard(); resetDeck(); resetSeats(); resetSort(); closeSheet() })
+  act(() => { resetBoard(); resetDeck(); resetSeats(); resetSort(); closeSheet(); closePage() })
   vi.resetAllMocks()
   vi.unstubAllGlobals()
 })
@@ -70,10 +71,27 @@ describe('the table of a book', () => {
     )
   })
 
-  it('opens the sheet of a goal or a project that is pressed', async () => {
+  it('goes to the page of a goal or a project that is pressed, and opens the sheet of a task over the page of its project', async () => {
     await mount({ book: 'personal', rootId: null })
+    fireEvent.click(within(rowOf('Ship Deck')).getAllByTestId('deck-table-open')[0])
+    expect(getPage().page).toEqual({ kind: 'goal', book: 'personal', id: 1 })
     fireEvent.click(within(rowOf('Ship Deck')).getAllByTestId('deck-table-open')[1])
-    expect(getSheet().target).toEqual({ kind: 'row', book: 'personal', id: 2 })
+    expect(getPage().page).toEqual({ kind: 'project', book: 'personal', id: 2 })
+    expect(getSheet().target).toBeNull()
+    cleanup()
+    await mount({ book: 'personal', rootId: 2 })
+    fireEvent.click(within(rowOf('Doors for the tabs')).getAllByTestId('deck-table-open')[0])
+    expect(getPage().page).toEqual({ kind: 'project', book: 'personal', id: 2 })
+    expect(getSheet().target).toMatchObject({ kind: 'row', book: 'personal' })
+  })
+
+  it('names the book over the table of the book and leaves the name out on the page of a row, whose way names it', async () => {
+    await mount({ book: 'personal', rootId: null })
+    expect(screen.queryByTestId('deck-table-book-name')).not.toBeNull()
+    cleanup()
+    await mount({ book: 'personal', rootId: 2 })
+    expect(screen.queryByTestId('deck-table-book-name')).toBeNull()
+    expect(screen.getByTestId('deck-table-note')).toBeTruthy()
   })
 
   it('puts the rows in the order of a heading that is pressed, turns it round when it is pressed again, and says the way in the heading', async () => {

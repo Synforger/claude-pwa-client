@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// The sheet that comes over the screen when a row or an event is pressed: every field of the row with "none" for an empty one, its record, an "Edit" that writes a field
+// The sheet that comes over the screen when a row or an event is pressed: the fields the row holds (an empty one is left out), its record, an "Edit" that writes a field
 // through the door of changes (and the state through the door of states), and the three ways to shut it. A press opens it from the list, the kanban, the gantt and a day of the grid.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, fireEvent, screen, act, waitFor, within } from '@testing-library/react'
@@ -60,19 +60,19 @@ afterEach(() => {
 })
 
 describe('the sheet of a row', () => {
-  it('is opened by pressing the title of a row in the list, and shows the fields the row holds and "none" for the ones it does not', async () => {
+  it('is opened by pressing the title of a row in the list, and shows the fields the row holds and leaves out the ones it does not', async () => {
     render(<><ListView /><DeckSheet /></>)
     await screen.findByTestId('deck-list-book')
     fireEvent.click(screen.getAllByTestId('deck-sheet-open').find((node) => node.textContent === 'Doors for the tabs'))
     expect(within(sheet()).getByTestId('deck-sheet-title').textContent).toBe('Doors for the tabs')
-    expect(fieldOf('path').textContent).toContain('Ship Deck › Deck core')
+    expect(within(sheet()).getByTestId('deck-sheet-path').textContent).toContain('Ship Deck › Deck core')
     expect(fieldOf('description').textContent).toContain('The doors a tab writes through')
     expect(fieldOf('candidates').textContent).toContain('ship it')
     expect(fieldOf('wait').textContent).toContain('Sato')
     expect(fieldOf('labels').textContent).toContain('#backend')
     expect(fieldOf('due').textContent).toContain('12/20')
-    expect(fieldOf('deliverable').dataset.empty).toBe('1')
-    expect(fieldOf('purpose').dataset.empty).toBe('1')
+    expect(fieldOf('deliverable')).toBeNull()
+    expect(fieldOf('purpose')).toBeNull()
   })
 
   it('writes the record of the row, oldest first, one line for each thing that happened', async () => {
@@ -188,7 +188,7 @@ describe('the estimate of a row that has an estimate below it', () => {
     fireEvent.click(screen.getByTestId('deck-sheet-edit-open'))
     expect(screen.getByTestId('deck-sheet-edit-summed')).toBeTruthy()
     for (const key of ['estimate_head_pct', 'estimate_children_pct', 'estimate_hours']) expect(screen.queryByTestId(`deck-sheet-edit-${key}`)).toBeNull()
-    expect(screen.getByTestId('deck-sheet-edit-actual_hours')).toBeTruthy()
+    expect(screen.getByTestId('deck-sheet-edit-description')).toBeTruthy()
     act(() => openRowSheet('personal', 3))
     if (screen.queryByTestId('deck-sheet-edit-open')) fireEvent.click(screen.getByTestId('deck-sheet-edit-open'))
     expect(screen.getByTestId('deck-sheet-edit-estimate_hours')).toBeTruthy()
@@ -197,7 +197,7 @@ describe('the estimate of a row that has an estimate below it', () => {
 })
 
 describe('what presses the sheet open', () => {
-  it('is the card of the kanban and the title of a row of the gantt', async () => {
+  it('is the card of the kanban and the title of a task of the gantt (a goal and a project go to their page)', async () => {
     const view = render(<><KanbanView /><DeckSheet /></>)
     const card = (await screen.findAllByTestId('deck-kanban-card')).find((node) => node.textContent.includes('Doors for the tabs'))
     fireEvent.click(within(card).getByTestId('deck-kanban-open'))
@@ -205,9 +205,9 @@ describe('what presses the sheet open', () => {
     act(() => closeSheet())
     view.unmount()
     render(<><GanttView /><DeckSheet /></>)
-    const pick = (await screen.findAllByTestId('deck-gantt-pick')).find((node) => node.textContent === 'Deck core')
+    const pick = (await screen.findAllByTestId('deck-gantt-pick')).find((node) => node.textContent === 'Doors for the tabs')
     fireEvent.click(pick)
-    expect(within(sheet()).getByTestId('deck-sheet-title').textContent).toBe('Deck core')
+    expect(within(sheet()).getByTestId('deck-sheet-title').textContent).toBe('Doors for the tabs')
   })
 
   it('is a day of a row on the grid (the sheet of the row) and an event of a calendar (the sheet of the event, read only)', async () => {

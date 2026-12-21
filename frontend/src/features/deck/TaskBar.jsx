@@ -1,4 +1,4 @@
-// The bar at the top of the task seat, one bar for the four ways to see the rows: the switch of the view ([table | tree | kanban | gantt]), the "Display ▾" button, and the "?" that opens the help of
+// The bar at the top of the task seat and of the page of a goal or a project, one bar for the four ways to see the rows: the switch of the view ([table | tree | kanban | gantt]), the "Display ▾" button, and the "?" that opens the help of
 // the view. The button opens the face under the bar (table/ViewFace.jsx): the four filters every screen is split by, the order, the headings, the hidden columns, how done rows show, which kinds of
 // row are open at first, and "save this view for this page". The view is kept in seatState.js, the split in splitState.js. A narrow bar (an iPhone) is two lines (the view; "Display ▾" and the "?").
 
@@ -18,14 +18,15 @@ const VIEWS = [TABLE, LIST, KANBAN, GANTT]
 // From this width of the bar everything stands in one line; below it the bar is two lines.
 const ONE_LINE_PX = 640
 
-/** @param {{ t: Function }} props */
-export default function TaskBar({ t }) {
+/** @param {{ t: Function, pageKey?: string | null }} props `pageKey` is the page the view is saved for when the bar is not the task seat's (the page of a row) */
+export default function TaskBar({ t, pageKey: pageOf }) {
   const barRef = useRef(null)
   const oneLine = useIsWide(barRef, ONE_LINE_PX)
   const [helpOpen, setHelpOpen] = useState(false)
   const menu = useDisplayMenu()
   const { taskView, choose } = useSeats()
-  const pageKey = useSeatPageKey()
+  const seatKey = useSeatPageKey()
+  const pageKey = pageOf ?? seatKey
   // the table has no help of its own yet: it reads the tree's, which names the same columns and marks
   const helpScreen = taskView === TABLE ? LIST : taskView
 

@@ -3,7 +3,7 @@ import { editFieldsOf, editRequest, hasEstimateBelow, typedFrom } from '../../..
 import { row } from './sampleBoard.js'
 
 const task = row(3, 'task', 2, 1, 'Task', { description: 'was', estimate_hours: 2, deadline: '2026-12-25', deadline_with: 'the customer', candidates: ['a'], state: 'doing' })
-const goal = row(1, 'goal', null, 1, 'Goal', { health: 'on_track' })
+const goal = row(1, 'goal', null, 1, 'Goal')
 
 describe('what the typed form of the sheet changes', () => {
   it('changes nothing when nothing was typed', () => {
@@ -33,9 +33,9 @@ describe('what the typed form of the sheet changes', () => {
     expect(editRequest(task, { ...typedFrom(task), state: 'cancelled' }).problems).toEqual(['cancel_reason_required'])
   })
 
-  it('has the health only for a goal and a project', () => {
-    expect(editRequest(goal, { ...typedFrom(goal), health: 'late' }).changes).toEqual({ health: 'late' })
-    expect(editRequest(task, { ...typedFrom(task), health: 'late' }).changes).toEqual({})
+  it('does not offer the health, which Deck no longer shows or has written by hand', () => {
+    expect(editFieldsOf(goal).map(({ key }) => key)).not.toContain('health')
+    expect(editRequest(goal, { ...typedFrom(goal), health: 'late' }).changes).toEqual({})
   })
 })
 
@@ -65,5 +65,21 @@ describe('the estimate of a row that has an estimate below it', () => {
     const typed = { ...typedFrom(project), estimate_hours: '9', description: 'now' }
     expect(editRequest(project, typed, [project, below]).changes).toEqual({ description: 'now' })
     expect(editRequest(project, typed, [project, bare]).changes).toEqual({ estimate_hours: 9, description: 'now' })
+  })
+})
+
+describe('the due day, how sure it is, the next day to look and the overview of a goal', () => {
+  const due = row(4, 'task', 2, 2, 'Due', { due: '2026-12-20', due_kind: 'estimate' })
+
+  it('are fields of the form, written when they differ', () => {
+    expect(editFieldsOf(due).map(({ key }) => key)).toEqual(expect.arrayContaining(['due', 'due_kind', 'next_check']))
+    expect(editRequest(due, { ...typedFrom(due), due_kind: 'sure', next_check: '2026-12-22' }).changes).toEqual({ due_kind: 'sure', next_check: '2026-12-22' })
+    expect(editRequest(due, { ...typedFrom(due), due_kind: '' }).changes).toEqual({ due_kind: null })
+  })
+
+  it('offer the overview to a goal only', () => {
+    expect(editFieldsOf(goal).map(({ key }) => key)).toContain('overview')
+    expect(editFieldsOf(due).map(({ key }) => key)).not.toContain('overview')
+    expect(editRequest(goal, { ...typedFrom(goal), overview: '  what it is held up for ' }).changes).toEqual({ overview: 'what it is held up for' })
   })
 })

@@ -15,7 +15,8 @@ import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetDeck } from '../../../src/features/deck/deckState.js'
 import { resetFolds } from '../../../src/features/deck/foldState.js'
 import { chooseDisplay } from '../../../src/features/deck/displayState.js'
-import { closeSheet, getSnapshot } from '../../../src/features/deck/sheetState.js'
+import { closePage, getSnapshot as getPage } from '../../../src/features/deck/pages/pageState.js'
+import { closeSheet } from '../../../src/features/deck/sheetState.js'
 import { listTree } from '../../../src/features/deck/listTree.js'
 import { milestoneLeftText, milestoneLines, milestoneRows, milestoneTagText } from '../../../src/features/deck/milestoneData.js'
 import { resetSeats } from '../../../src/features/deck/seatState.js'
@@ -48,7 +49,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
-  act(() => closeSheet())
+  act(() => { closeSheet(); closePage() })
   act(() => { resetBoard(); resetDeck(); resetFolds(); resetSeats(); resetSplit(); setSessions([]) })
   vi.resetAllMocks()
 })
@@ -125,6 +126,17 @@ describe('the list', () => {
     expect(tags('Core')[0].title).toBe('Works toward the milestone Release day')
   })
 
+  it('goes to the page of the milestone from the title of its line and from the tag of a project that works toward it', async () => {
+    render(<ListView />)
+    const band = await screen.findByTestId('deck-milestones')
+    fireEvent.click(within(band).getByTestId('deck-sheet-open'))
+    expect(getPage().page).toEqual({ kind: 'milestone', book: 'personal', id: 30 })
+    act(() => closePage())
+    const core = screen.getAllByTestId('deck-list-row').find((node) => node.dataset.level === 'project' && node.querySelector('[data-testid="deck-list-title"]').textContent === 'Core')
+    fireEvent.click(within(core).getByTestId('deck-list-milestone-tag'))
+    expect(getPage().page).toEqual({ kind: 'milestone', book: 'personal', id: 30 })
+  })
+
   it('draws no row of the goals for a milestone, and nothing when the book has none', async () => {
     respondWith(ITEMS.filter((item) => item.level !== 'milestone'), [])
     render(<ListView />)
@@ -165,6 +177,13 @@ describe('the gantt', () => {
     expect(project('Deploy').querySelectorAll('[data-testid="deck-gantt-milestone-tag"]')).toHaveLength(1)
   })
 
+  it('goes to the page of the milestone from the tag of a project that works toward it', async () => {
+    render(<GanttView />)
+    const rows = await screen.findAllByTestId('deck-gantt-row')
+    fireEvent.click(within(rows.find((node) => node.dataset.kind === 'project' && titleOf(node) === 'Core')).getByTestId('deck-gantt-milestone-tag'))
+    expect(getPage().page).toEqual({ kind: 'milestone', book: 'personal', id: 30 })
+  })
+
   it('shows a done milestone when done rows are asked for, in the order of the days, and no tag toward it on the project', async () => {
     act(() => chooseDisplay({ closedMode: 'flow', showCancelled: true }))
     render(<GanttView />)
@@ -177,7 +196,7 @@ describe('the gantt', () => {
     render(<GanttView />)
     const rows = await screen.findAllByTestId('deck-gantt-row')
     fireEvent.click(within(rows[0]).getByTestId('deck-gantt-pick'))
-    expect(getSnapshot().target).toEqual({ kind: 'row', book: 'personal', id: 30 })
+    expect(getPage().page).toEqual({ kind: 'milestone', book: 'personal', id: 30 })
     expect(screen.queryByTestId('deck-gantt-picked')).toBeNull()
     expect(within(rows[0]).getByTestId('deck-gantt-milestone-projects').textContent).toBe('Core / Deploy')
   })

@@ -8,6 +8,7 @@ import RowColumns from './RowColumns.jsx'
 import { Blockers, CancelReason, ProposalNotes, WorkingChildren } from './RowNotes.jsx'
 import RowTitle from './RowTitle.jsx'
 import { rowAttributes, rowClasses } from './rowClasses.js'
+import './DoneRow.css'
 
 export default function SubtaskRow({ node }) {
   const book = useListBook()

@@ -1,0 +1,7 @@
+/* A done or cancelled row (`deck-list-closed`, from `rowClasses.js`): the name tag of its level and the line at its left keep their colour (the level is told at a glance), and only the
+   letters of its title and of what it does next are grey. Each selector names the row's own parts with `>`, so the rows folded inside it keep their colour. The day it was done follows
+   its state. */
+.deck-list-closed > .deck-task-main .deck-list-title, .deck-list-closed > .deck-task-main .deck-task-note, .deck-list-closed > .deck-task-main .deck-row-assignee,
+.deck-list-closed > .deck-goal-head .deck-list-title, .deck-list-closed > .deck-project-head .deck-list-title { color: var(--dim, #8a8f98); }
+.deck-list-closed > .deck-task-right .deck-row-state-done { color: var(--dim, #8a8f98); font-variant-numeric: tabular-nums; }
+.deck-row-done-day { margin-left: 2px; }
