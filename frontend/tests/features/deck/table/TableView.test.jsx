@@ -117,9 +117,10 @@ describe('the table of tasks of a book', () => {
     expect(getSheet().target).toMatchObject({ kind: 'row', book: 'personal' })
   })
 
-  it('names the book over the table of the book and leaves the name out on the page of a row, whose way names it', async () => {
+  it('does not name the book over the table, on the page of a book or of a row: the rows of the books stand in one table', async () => {
     await mount()
-    expect(screen.queryByTestId('deck-table-book-name')).not.toBeNull()
+    expect(screen.queryByTestId('deck-table-book-name')).toBeNull()
+    expect(screen.getAllByTestId('deck-table-section')).toHaveLength(1)
     cleanup()
     await mount({ book: 'personal', rootId: UPKEEP })
     expect(screen.queryByTestId('deck-table-book-name')).toBeNull()
@@ -262,9 +263,11 @@ describe('the headings of the rows', () => {
     expect(within(screen.getAllByTestId('deck-table-group')[1]).getByTestId('deck-table-fold').getAttribute('aria-expanded')).toBe('false')
   })
 
-  it('draw a milestone heading in the colour of milestones with its day, nest a milestone in its upper one, and put the PJs of none last under "No milestone"', async () => {
+  it('draw a milestone heading in the colour of milestones with its day, nest a milestone in its upper one, and put the PJs of none after them with no heading', async () => {
     await mount(undefined, { rowKind: 'project', tableGroup: ['milestone'] })
-    expect(groups()).toEqual(['milestone:Release 1.0', '  milestone:Beta', 'milestone:No milestone'])
+    expect(groups()).toEqual(['milestone:Release 1.0', '  milestone:Beta'])
+    expect(titles()).toEqual(expect.arrayContaining(['Client app', 'Lonely']))
+    expect(screen.queryByText('No milestone')).toBeNull()
     const beta = screen.getAllByTestId('deck-table-group')[1]
     expect(beta.className).toContain('deck-table-group-milestone')
     expect(within(beta).getByTestId('deck-table-group-due').textContent).toBe('12/20')
@@ -275,7 +278,7 @@ describe('the headings of the rows', () => {
   it('stack: the second kind goes inside each heading of the first', async () => {
     await mount(undefined, { tableGroup: ['milestone', 'state'] })
     expect(groups()).toEqual([
-      'milestone:Release 1.0', '  milestone:Beta', '    state:Doing', '    state:To do', 'milestone:No milestone', '  state:To do',
+      'milestone:Release 1.0', '  milestone:Beta', '    state:Doing', '    state:To do', 'state:To do',
     ])
   })
 

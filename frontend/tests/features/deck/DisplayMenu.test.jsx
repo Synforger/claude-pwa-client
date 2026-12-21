@@ -50,7 +50,7 @@ const ganttTitles = () => screen.queryAllByTestId('deck-gantt-row').map((node) =
 
 async function show(view = 'table') {
   render(<TaskSeat />)
-  await screen.findByTestId('deck-table-book')
+  await screen.findByTestId('deck-table-section')
   if (view !== 'table') {
     press(`deck-task-view-${view}`)
     await screen.findByTestId({ kanban: 'deck-kanban', gantt: 'deck-gantt' }[view])

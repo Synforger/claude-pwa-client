@@ -44,7 +44,7 @@ async function show() {
   await act(async () => { await vi.advanceTimersByTimeAsync(0) })
 }
 
-const books = () => screen.getAllByTestId('deck-table-book')
+const books = () => screen.getAllByTestId('deck-table-section')
 const peerBook = () => books().find((book) => book.dataset.machine === 'home')
 const titleOf = (node) => node.querySelector('[data-testid="deck-table-open"]').textContent
 
@@ -53,7 +53,7 @@ describe('the machine headings of the table', () => {
     await show()
     const heads = screen.getAllByTestId('deck-machine-heading')
     expect(heads.map((node) => node.textContent)).toEqual(['work', 'home'])
-    const order = [...screen.getByTestId('deck-table-pane').querySelectorAll('[data-testid="deck-machine-heading"], [data-testid="deck-table-book"]')]
+    const order = [...screen.getByTestId('deck-table-pane').querySelectorAll('[data-testid="deck-machine-heading"], [data-testid="deck-table-section"]')]
     expect(order.map((node) => (node.dataset.testid === 'deck-machine-heading' ? `heading:${node.textContent}` : `book:${node.dataset.machine || 'work'}`))).toEqual(['heading:work', 'book:work', 'heading:home', 'book:home'])
   })
 

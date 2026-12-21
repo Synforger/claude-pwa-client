@@ -55,12 +55,12 @@ afterEach(() => {
 async function show() {
   act(() => chooseSeat({ taskView: 'table' }))
   render(<TaskSeat />)
-  await screen.findAllByTestId('deck-table-book')
+  await screen.findAllByTestId('deck-table-section')
 }
 
 const openFace = () => fireEvent.click(screen.getByTestId('deck-task-display'))
 
-const peerBook = () => screen.getAllByTestId('deck-table-book').find((book) => book.dataset.machine === MACHINE)
+const peerBook = () => screen.getAllByTestId('deck-table-section').find((book) => book.dataset.machine === MACHINE)
 const tagOf = (title) => {
   const node = within(peerBook()).getAllByTestId('deck-table-row').find((each) => each.querySelector('[data-testid="deck-table-open"]').textContent === title)
   return node.querySelector('[data-testid="deck-table-tier"]').textContent

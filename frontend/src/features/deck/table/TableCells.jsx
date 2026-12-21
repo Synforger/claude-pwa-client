@@ -20,7 +20,8 @@ import { ROW_MARK, STATE_MARK } from '../stateMarks.js'
 import { hasPage, openRowTarget } from './openRowTarget.js'
 import { CancelReason, LateTasks, WorkingChildren } from './NameNotes.jsx'
 import PathText from './PathText.jsx'
-import { useTableBook } from './TableContext.js'
+import { parentKeyOf } from './dragParent.js'
+import { useBookReads, useTableBook } from './TableContext.js'
 import '../RowWrite.css'
 
 const LEVEL_OF_KIND = { theme: 'goal', milestone: 'milestone', project: 'project', task: 'task', request: 'subtask' }
@@ -31,7 +32,7 @@ export function MarkCell({ row, draggable }) {
   const { t, handlers, drag } = useTableBook()
   if (draggable) {
     return (
-      <button type="button" className={`deck-table-handle${drag?.id === row.item.id ? ' deck-table-handle-dragging' : ''}`} aria-label={t('deck.table_handle')} title={t('deck.table_handle')} {...handlers} data-testid="deck-table-handle">⠿</button>
+      <button type="button" className={`deck-table-handle${drag?.id === row.item.id && drag.parent === parentKeyOf(row.item) ? ' deck-table-handle-dragging' : ''}`} aria-label={t('deck.table_handle')} title={t('deck.table_handle')} {...handlers} data-testid="deck-table-handle">⠿</button>
     )
   }
   return <div className={`deck-table-mark deck-table-mark-${row.state ?? 'none'}`} aria-hidden="true">{row.state ? ROW_MARK[row.state] || '○' : ''}</div>
@@ -56,17 +57,19 @@ function NextStep({ text }) {
 
 /** The "⋯" that closes a theme or a milestone, drawn only for the operator on this machine's own book (a row that is closed, and the standing theme, are not closed). */
 export function CloseButton({ item }) {
-  const { t, ask } = useTableBook()
+  const { t } = useTableBook()
+  const ask = useBookReads(item)?.ask
   if (!ask || (item.level !== 'goal' && item.level !== 'milestone') || item.permanent_key || isClosed(item)) return null
   return <button type="button" className="deck-goal-close" aria-label={t('deck.goal_close_open', { title: item.title })} title={t('deck.goal_close_hint')} onClick={() => ask.closeGoal(item)} data-testid="deck-goal-close-open">⋯</button>
 }
 
 /** The rows and books a task waits for, one line each: "Waiting for: <row> (<who holds it>)". What it waits for in words is in its state. */
 function Blockers({ item }) {
-  const book = useTableBook()
-  if (!book.facts || isClosed(item)) return null
-  return blockersOf(item, book.facts).filter((blocker) => blocker.kind !== 'wait').map((blocker) => (
-    <small key={`${blocker.kind}:${blocker.title || blocker.book}`} className="deck-table-blocker" data-testid="deck-table-blocker">{blockerText(blocker, book)}</small>
+  const table = useTableBook()
+  const facts = useBookReads(item)?.facts
+  if (!facts || isClosed(item)) return null
+  return blockersOf(item, facts).filter((blocker) => blocker.kind !== 'wait').map((blocker) => (
+    <small key={`${blocker.kind}:${blocker.title || blocker.book}`} className="deck-table-blocker" data-testid="deck-table-blocker">{blockerText(blocker, table)}</small>
   ))
 }
 
@@ -112,7 +115,8 @@ export function HolderCell({ row }) {
 
 /** The due day, pale when it is only an estimate and red when it has passed. A row that is closed has none to come. */
 export function DueCell({ row }) {
-  const { t, today, ask } = useTableBook()
+  const { t, today } = useTableBook()
+  const ask = useBookReads(row.item)?.ask
   const info = describeRow(row.item)
   const day = row.item.deadline || info.due
   const moveable = ask && row.item.deadline && !isClosed(row.item)

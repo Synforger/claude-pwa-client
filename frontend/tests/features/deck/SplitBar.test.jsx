@@ -70,7 +70,8 @@ const labels = (testId) => [...screen.getByTestId(testId).querySelectorAll('opti
 const values = (testId) => [...screen.getByTestId(testId).querySelectorAll('option')].map((node) => node.value)
 
 const shown = {
-  books: () => screen.queryAllByTestId('deck-table-book').map((node) => (node.dataset.machine ? `${node.dataset.machine}/` : '') + node.dataset.book),
+  // the books the rows of the table are of, each once, in the order of the rows (the table does not name them: a book is not a division the operator reads)
+  books: () => [...new Set(screen.queryAllByTestId('deck-table-row').map((node) => node.dataset.book))],
   kanban: () => screen.queryAllByTestId('deck-kanban-title').map((node) => node.textContent),
   gantt: () => screen.queryAllByTestId('deck-gantt-row').filter((node) => node.getAttribute('data-kind') === 'task').map((node) => node.querySelector('.deck-gantt-title-text').textContent),
 }
@@ -78,7 +79,7 @@ const shown = {
 // The four choices stand in the face of the "Display ▾" button of the task seat, which is opened here; the seat is put on the table, which the rows below are read from.
 async function showAgain() {
   render(<TaskSeat />)
-  await screen.findAllByTestId('deck-table-book')
+  await screen.findAllByTestId('deck-table-section')
   fireEvent.click(screen.getByTestId('deck-task-display'))
 }
 
@@ -112,7 +113,7 @@ describe('what the bar offers', () => {
     pick(AGENT, 'company_agent')
     expect(values(TIER)).toEqual(['all', `below:${COMPANY_TIER.replace(/tiers\/Guard$/, 'normal')}`, `only:${COMPANY_TIER.replace(/tiers\/Guard$/, 'normal')}`, `below:${COMPANY_TIER}`])
     expect(shown.books()).toEqual(['company'])
-    expect(screen.getByTestId('deck-table-book').textContent).toContain('Guard task')
+    expect(screen.getByTestId('deck-table-section').textContent).toContain('Guard task')
     // with an agent chosen, its tiers are named without it (it is said by the choice)
     expect(labels(TIER)).toContain('Guard and below')
     pick(AGENT, 'all')

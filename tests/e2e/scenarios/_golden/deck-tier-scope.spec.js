@@ -41,7 +41,7 @@ test.describe('golden: the tiers of the bar and the theme that holds only propos
       // the seat opens on the table of tasks; the themes are what this scenario reads, and the filters and the kind of row stand in the face of the Display button
       await byId(page, 'deck-task-display').click()
       await byId(page, 'deck-view-row-kind-theme').check()
-      await byId(page, 'deck-table-book').first().waitFor({ state: 'visible' })
+      await byId(page, 'deck-table-section').first().waitFor({ state: 'visible' })
 
       // the choices: all, then a tier's name with 以下 (and のみ for a tier with tiers below it), and nothing else
       const scope = byId(page, 'deck-task-split-tier')
@@ -56,9 +56,9 @@ test.describe('golden: the tiers of the bar and the theme that holds only propos
       await look(page, testInfo, 'choices-open', width)
       await scope.evaluate((select) => { select.size = 0 })
 
-      // "all": the themes of both notebooks, each as its own table
-      await expect(byId(page, 'deck-table-book')).toHaveCount(BOOKS.length)
-      expect(await byId(page, 'deck-table-book').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-book')))).toEqual(expect.arrayContaining(BOOKS))
+      // "all": the themes of both notebooks, in one table (a notebook is not a division the screen shows)
+      await expect(byId(page, 'deck-table-section')).toHaveCount(1)
+      expect(await byId(page, 'deck-table-row').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-book')))).toEqual(expect.arrayContaining(BOOKS))
       await expect(rowWithTitle(page, 'Ship Deck')).toHaveCount(1)
       await expect(rowWithTitle(page, 'Company goal with its rows')).toHaveCount(1)
       await look(page, testInfo, 'all-two-notebooks', width)
@@ -72,14 +72,14 @@ test.describe('golden: the tiers of the bar and the theme that holds only propos
 
       // a tier narrows the table to its rows and the rows above them; the other notebook has none of them
       await scope.selectOption({ label: options.find((text) => text.includes('Guard')) })
-      await expect(byId(page, 'deck-table-book')).toHaveCount(1)
+      await expect(byId(page, 'deck-table-section')).toHaveCount(1)
       await expect(rowWithTitle(page, 'Ship Deck')).toHaveCount(0)
       await expect(rowWithTitle(page, 'Company goal with its rows')).toHaveCount(1)
       await byId(page, 'deck-view-row-kind-project').check()
       await expect(rowWithTitle(page, 'Guard project')).toHaveCount(1)
       await byId(page, 'deck-view-row-kind-theme').check()
       await scope.selectOption('all')
-      await expect(byId(page, 'deck-table-book')).toHaveCount(BOOKS.length)
+      expect(await byId(page, 'deck-table-row').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-book')))).toEqual(expect.arrayContaining(BOOKS))
 
       // pressing the line goes to the proposals of "your turn"
       await line.click()

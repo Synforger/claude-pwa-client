@@ -6,7 +6,7 @@ import { BETA, DECK_TABLE, ENRICH, KINDS_BOOK, KINDS_ITEMS, LONELY, PLATFORM, RE
 
 const FLAGS = { closedMode: 'hide', showCancelled: false, showProvisional: false, showRequests: true }
 const BY_NAME = [{ column: 'name', direction: 'asc' }]
-const build = (extra = {}) => buildTable({ book: KINDS_BOOK, rootId: null, rowKind: 'task', groups: [], sort: BY_NAME, columns: null, scope: null, flags: FLAGS, labelSplit: true, today: TODAY, ...extra })
+const build = (extra = {}) => buildTable({ books: [KINDS_BOOK], rootId: null, rowKind: 'task', groups: [], sort: BY_NAME, columns: null, scope: null, flags: FLAGS, labelSplit: true, today: TODAY, ...extra })
 
 /** The tree as one line of words for each node, indented by depth: `# title (count)` for a heading, the title for a line, `> title (also N)` for a folded line. */
 function outline(nodes, depth = 0) {
@@ -100,16 +100,16 @@ describe('the headings of a table', () => {
     ])
   })
 
-  it('nest a milestone in its upper milestone and put the rows tied to none under a last heading', () => {
+  it('nest a milestone in its upper milestone and stand the rows tied to none after the headings, under no heading', () => {
     const lines = outline(build({ rowKind: 'project', groups: ['milestone'] }).nodes)
-    expect(lines).toEqual(['# Release 1.0 (1)', '  # Beta (1)', '    Deck table', '# none (2)', '  Client app', '  Lonely'])
+    expect(lines).toEqual(['# Release 1.0 (1)', '  # Beta (1)', '    Deck table', 'Client app', 'Lonely'])
   })
 
   it('stack: the second kind of heading goes inside each heading of the first', () => {
     const lines = outline(build({ groups: ['milestone', 'state'] }).nodes)
     expect(lines).toEqual([
       '# Release 1.0 (3)', '  # Beta (3)', '    # doing (1)', '      Doors for the presets', '    # todo (2)', '      Plain task', '      Write the table', '        - Write the migration',
-      '# none (1)', '  # todo (1)', '    Keep the servers',
+      '# todo (1)', '  Keep the servers',
     ])
   })
 
@@ -145,8 +145,8 @@ describe('the headings of a table', () => {
   it('give each folded line the headings above its row\'s own place', () => {
     const folded = build({ rowKind: 'project', groups: ['theme'] }).nodes.find((node) => node.value?.id === UPKEEP).nodes[0]
     expect(folded.type).toBe('folded')
-    expect(folded.homePath).toEqual(['h>theme:11', 'h>theme:11>theme:12'])
-    expect(folded.homeId).toBe(`row:${DECK_TABLE}`)
+    expect(folded.homePath).toEqual(['h>theme:personal:11', 'h>theme:personal:11>theme:personal:12'])
+    expect(folded.homeId).toBe(`row:personal:${DECK_TABLE}`)
   })
 
   it('leave out a heading that does not fit the kind of row (a task is never one, a PJ is not headed by a PJ)', () => {
@@ -158,7 +158,7 @@ describe('a theme that holds only proposals', () => {
   // the theme holds one PJ that is still a proposal, and a confirmed task under that PJ (which the proposal holds)
   const kinds = { theme_ids: [], milestone_ids: [] }
   const items = [...KINDS_ITEMS, itemRow(61, 'goal', null, 9, 'Only proposals', kinds), itemRow(62, 'project', 61, 1, 'Proposed PJ', { ...kinds, state: 'provisional', theme_ids: [61] }), itemRow(63, 'task', 62, 1, 'Under the proposal', kinds)]
-  const countsOf = (extra = {}) => Object.fromEntries(build({ book: { ...KINDS_BOOK, items }, rowKind: 'theme', ...extra }).nodes.map((node) => [node.row.item.title, node.row.proposalCount]))
+  const countsOf = (extra = {}) => Object.fromEntries(build({ books: [{ ...KINDS_BOOK, items }], rowKind: 'theme', ...extra }).nodes.map((node) => [node.row.item.title, node.row.proposalCount]))
 
   it('counts the provisional rows under it when it shows nothing else, and none for a theme that shows a confirmed row', () => {
     expect(countsOf()).toMatchObject({ 'Only proposals': 1, 'Enrich life': 0, Platform: 0, Upkeep: 0 })
@@ -167,11 +167,11 @@ describe('a theme that holds only proposals', () => {
   it('counts none when the table shows the provisional rows, or when a done row it leaves out is all that is under it', () => {
     expect(countsOf({ flags: { ...FLAGS, showProvisional: true } })['Only proposals']).toBe(0)
     const done = items.map((item) => (item.id === 62 ? { ...item, state: 'done' } : item))
-    expect(Object.fromEntries(build({ book: { ...KINDS_BOOK, items: done }, rowKind: 'theme' }).nodes.map((node) => [node.row.item.title, node.row.proposalCount]))['Only proposals']).toBe(0)
+    expect(Object.fromEntries(build({ books: [{ ...KINDS_BOOK, items: done }], rowKind: 'theme' }).nodes.map((node) => [node.row.item.title, node.row.proposalCount]))['Only proposals']).toBe(0)
   })
 
   it('has none for a row that is not a theme', () => {
-    expect(build({ book: { ...KINDS_BOOK, items }, rowKind: 'project' }).nodes.every((node) => node.row.proposalCount === 0)).toBe(true)
+    expect(build({ books: [{ ...KINDS_BOOK, items }], rowKind: 'project' }).nodes.every((node) => node.row.proposalCount === 0)).toBe(true)
   })
 })
 

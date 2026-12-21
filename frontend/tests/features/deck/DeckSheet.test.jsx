@@ -67,7 +67,7 @@ afterEach(() => {
 describe('the sheet of a row', () => {
   it('is opened by pressing the title of a row in the table, and shows the fields the row holds and leaves out the ones it does not', async () => {
     render(<><Rows /><DeckSheet /></>)
-    await screen.findByTestId('deck-table-book')
+    await screen.findByTestId('deck-table-section')
     fireEvent.click(screen.getAllByTestId('deck-table-open').find((node) => node.textContent === 'Doors for the tabs'))
     expect(within(sheet()).getByTestId('deck-sheet-title').textContent).toBe('Doors for the tabs')
     expect(within(sheet()).getByTestId('deck-sheet-path').textContent).toContain('Ship Deck › Deck core')

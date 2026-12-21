@@ -48,13 +48,13 @@ const shown = {
   kanban: () => screen.queryAllByTestId('deck-kanban-title').map((node) => node.textContent),
   gantt: () => screen.queryAllByTestId('deck-gantt-row').filter((node) => node.getAttribute('data-kind') === 'task').map((node) => node.querySelector('.deck-gantt-title-text').textContent),
 }
-const READY = { table: 'deck-table-book', kanban: 'deck-kanban-board', gantt: 'deck-gantt-chart' }
+const READY = { table: 'deck-table-section', kanban: 'deck-kanban-board', gantt: 'deck-gantt-chart' }
 
 /** The seat on `view` (the table at first) with the face of the "Display ▾" button open, unless `face` is false. */
 async function show(view = 'table', { face = true } = {}) {
   act(() => chooseSeat({ taskView: 'table' }))
   render(<TaskSeat />)
-  await screen.findByTestId('deck-table-book')
+  await screen.findByTestId('deck-table-section')
   if (view !== 'table') {
     pickView(view)
     await screen.findByTestId(READY[view])

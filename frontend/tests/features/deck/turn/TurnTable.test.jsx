@@ -93,11 +93,12 @@ describe('the headings of the places', () => {
     await waitFor(() => expect(screen.getAllByTestId('deck-row').map((row) => row.dataset.item)).toContain(String(WRITE_TABLE)))
   })
 
-  it('stand under "no milestone" when a row has none, and the rows of a heading shut with it', async () => {
+  it('stand after the headings with no heading of their own when a row has no milestone, and the rows of a heading shut with it', async () => {
     act(() => chooseDisplay({ turnGroup: ['milestone'] }))
     await show()
     const words = screen.getAllByTestId('deck-table-group').map((head) => head.querySelector('.deck-table-group-title').textContent)
-    expect(words).toEqual(['◆MilestoneRelease 1.0', '◆MilestoneBeta', 'No milestone'])
+    expect(words).toEqual(['◆MilestoneRelease 1.0', '◆MilestoneBeta'])
+    expect(screen.queryByText('No milestone')).toBeNull()
   })
 })
 
