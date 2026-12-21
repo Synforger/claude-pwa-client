@@ -26,7 +26,7 @@ describe('what is read from the device', () => {
 
 describe('the columns drawn', () => {
   it('are the first ones, with the way to the conversation last', () => {
-    expect(shownTurnColumns({ columns: null, groups: [] })).toEqual(['project', 'task', 'state', 'due', 'deadline', 'tab', 'assignee', 'go'])
+    expect(shownTurnColumns({ columns: null, groups: [] })).toEqual(['project', 'state', 'due', 'deadline', 'tab', 'assignee', 'go'])
   })
 
   it('leave out the ones a heading says, and keep the order of the columns whatever the order they were chosen in', () => {

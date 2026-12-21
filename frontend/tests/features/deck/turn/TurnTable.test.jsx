@@ -104,6 +104,7 @@ describe('the headings of the places', () => {
 describe('the cells of the places', () => {
   it('say the PJ and the task of a row as tags in their columns, and leave the columns a heading says out', async () => {
     api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, open: [entryOf(MIGRATION)], answered: [], proposals: [] })
+    act(() => chooseDisplay({ turnColumns: ['project', 'task'] }))
     await show()
     expect(chipsOf(rowOf('Write the migration'), 'task')).toEqual(['Write the table'])
     expect(chipsOf(rowOf('Write the migration'), 'project')).toEqual(['Deck table'])

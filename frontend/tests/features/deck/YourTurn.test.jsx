@@ -46,8 +46,8 @@ beforeEach(() => {
   setSessions([{ id: 'tab-deck', title: 'Deck tab', created_at: 1 }, { id: 'tab-other', title: 'Other', created_at: 2 }])
   setActiveId('tab-other')
   act(() => applyDeckFrame({ revisions: { personal: 1 }, your_turn: 2 }))
-  // The questions start under the bands of days; what is tried here is about the questions themselves, so the headings are left off.
-  act(() => chooseDisplay({ turnGroup: [] }))
+  // The questions start under the bands of days and without the task column; what is tried here is about the questions themselves, so the headings are left off and the task is a column.
+  act(() => chooseDisplay({ turnGroup: [], turnColumns: ['project', 'task', 'state', 'due', 'deadline', 'tab', 'assignee'] }))
 })
 
 afterEach(() => {

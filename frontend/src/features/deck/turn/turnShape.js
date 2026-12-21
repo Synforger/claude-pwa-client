@@ -12,8 +12,8 @@ export const TURN_KIND = 'turn'
 /** The columns after the title a row can have, in their order. The way to the conversation (`go`) is always the last and is not a choice. */
 export const TURN_COLUMNS = [THEME, MILESTONE, PROJECT, 'task', 'state', 'due', 'deadline', 'tab', 'assignee']
 export const GO_COLUMN = 'go'
-/** The columns shown when the choice is not made: where the row belongs (the PJ and the task), its state and days, the tab that asks and who holds it. */
-export const DEFAULT_TURN_COLUMNS = [PROJECT, 'task', 'state', 'due', 'deadline', 'tab', 'assignee']
+/** The columns shown when the choice is not made: the PJ the row belongs to, its state and days, the tab that asks and who holds it (the task above a request, the theme and the milestone can be chosen). */
+export const DEFAULT_TURN_COLUMNS = [PROJECT, 'state', 'due', 'deadline', 'tab', 'assignee']
 /** What an order can be made of: the title, the places above the row, the state, the days, the one order of what to do, how long it has waited, when it was made and moved, the tab and the holder. */
 export const TURN_SORT_COLUMNS = ['name', THEME, MILESTONE, PROJECT, 'state', 'due', 'rank', 'waiting', 'created', 'moved', 'tab', 'assignee']
 /** The columns whose heading is pressed to put the rows in order (the ones that are an order). */

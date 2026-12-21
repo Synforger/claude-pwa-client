@@ -132,7 +132,7 @@ describe('the questions', () => {
     press('deck-turn-display')
     expect(screen.getByTestId('deck-turn-column-project').disabled).toBe(true)
     fireEvent.click(screen.getByTestId('deck-turn-column-theme'))
-    expect(getDisplay().turnColumns).toEqual(['theme', 'project', 'task', 'state', 'due', 'deadline', 'tab', 'assignee'])
+    expect(getDisplay().turnColumns).toEqual(['theme', 'project', 'state', 'due', 'deadline', 'tab', 'assignee'])
     expect(screen.getAllByTestId('deck-row')[0].querySelector('[data-column="theme"]')).not.toBeNull()
     fireEvent.click(screen.getByTestId('deck-turn-columns-first'))
     expect(getDisplay().turnColumns).toBeNull()

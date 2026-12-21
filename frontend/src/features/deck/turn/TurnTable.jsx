@@ -9,7 +9,7 @@ import TableBody from '../table/TableBody.jsx'
 import { TableContext } from '../table/TableContext.js'
 import TableHead from '../table/TableHead.jsx'
 import { pressHeading } from '../table/tableSort.js'
-import { templateOf } from '../table/tableWidth.js'
+import { TURN_COLUMN_WIDTH, templateOf } from '../table/tableWidth.js'
 import { useHeadingFolds } from '../table/useHeadingFolds.js'
 import '../table/Table.css'
 import { buildTurnNodes } from './turnRows.js'
@@ -39,7 +39,7 @@ export default function TurnTable({ name, title, sources, display, columns, reso
     <section className="deck-group" ref={containerRef} data-testid={`deck-group-${name}`}>
       <div className="deck-group-title">{title} ({sources.length})</div>
       <TableContext.Provider value={context}>
-        <div className={`deck-table deck-turn-table${wide ? '' : ' deck-table-narrow'}`} style={{ '--deck-table-template': templateOf(columns) }} data-testid="deck-turn-table">
+        <div className={`deck-table deck-turn-table${wide ? '' : ' deck-table-narrow'}`} style={{ '--deck-table-template': templateOf(columns, TURN_COLUMN_WIDTH) }} data-testid="deck-turn-table">
           {wide && head && <TableHead columns={columns} rowKind="turn" sort={display.turnSort} sortable={TURN_PRESSABLE} onPress={(column) => chooseDisplay({ turnSort: pressHeading(display.turnSort, column) })} t={t} />}
           {built.map(({ machine, nodes }) => [
             headings.show && <MachineHeading key={`heading-${machine ?? ''}`} machine={machine} t={t} />,

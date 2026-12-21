@@ -34,7 +34,7 @@ import { useMachineHeadings } from './MachineHeading.jsx'
 import SortMenu from './SortMenu.jsx'
 import { PROPOSALS } from './sortData.js'
 import { useSort } from './sortState.js'
-import { columnsFromPx } from './table/tableWidth.js'
+import { TURN_COLUMN_WIDTH, columnsFromPx } from './table/tableWidth.js'
 import { useBoard } from './useBoard.js'
 import { useDisplay } from './displayState.js'
 import { useDisplayMenu } from './useDisplayMenu.js'
@@ -103,7 +103,7 @@ function TurnPane() {
   const waitingColumns = useMemo(() => shownTurnColumns({ columns: display.turnColumns, groups: display.turnGroup }), [display.turnColumns, display.turnGroup])
   const plainColumns = useMemo(() => shownTurnColumns({ columns: display.turnColumns, groups: [] }), [display.turnColumns])
   // the table is laid in columns when the pane has the room for them (at the zoom the pane is drawn at), else each row is a card
-  const wideFor = (columns) => columnsFromPx(columns) * Math.max(zoom, 1)
+  const wideFor = (columns) => columnsFromPx(columns, TURN_COLUMN_WIDTH) * Math.max(zoom, 1)
   const tableWide = useIsWide(paneRef, wideFor(waitingColumns))
   const plainWide = useIsWide(paneRef, wideFor(plainColumns))
   const renderRow = useCallback((turnRow) => {
