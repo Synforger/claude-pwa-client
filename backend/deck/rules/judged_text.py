@@ -14,7 +14,7 @@ from backend.deck.rules.party_form import IDENTITY, PartyForm
 # The fields of a row that are text anyone reads.
 TEXT_FIELDS = (
     "title", "description", "purpose", "owner", "assignee", "counterpart_tab", "waiting_on", "wait_condition", "deliverable",
-    "done_condition", "done_evidence", "deadline_with", "conclusion", "since_last", "now_state", "recommendation", "answer", "cancel_reason", "request_text", "next_step", "origin", "for_whom", "due_follows",
+    "done_condition", "done_evidence", "deadline_with", "conclusion", "since_last", "now_state", "recommendation", "answer", "cancel_reason", "request_text", "next_step", "origin", "for_whom", "due_follows", "overview",
 )
 # The fields that hold a tier id, which the book keeps in its own form.
 TIER_FIELDS = ("owner", "assignee")

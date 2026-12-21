@@ -9,7 +9,7 @@ from typing import Any
 MARK_WORDS = {
     "late_start": "開始が遅れている", "overdue": "期限を過ぎた", "due_passed": "due を過ぎた", "date_soon": "期限が 3 日以内",
     "deadline_soon": "締切が 3 日以内", "due_after_deadline": "due が deadline より後", "due_after_parent_due": "due が親の due より後", "due_slipping": "due が延び続け",
-    "too_many_goals": "開いている目標が 7 つを超えた", "open_too_long": "開いて 3 日を超えた", "size_off_guide": "大きさが目安の外",
+    "too_many_goals": "開いているテーマが 7 つを超えた", "open_too_long": "開いて 3 日を超えた", "size_off_guide": "大きさが目安の外",
     "wait_has_condition": "待ちの条件が書いてある", "next_check_passed": "次に当てる日を過ぎた", "wait_stale": "待ちが 5 日動いていない", "someday_stale": "「いつか」が 14 日動いていない",
 }
 HOLDING_WORDS = {"assignee": "担当", "owner": "持ち主"}
@@ -25,7 +25,7 @@ FROM_ABOVE = " (上の行から)"
 OPERATOR_WORD = "操作者"
 # What a due day is fitted to, said in a line of `show`.
 FOLLOW_WORDS = {"deadline": "締切", "event": "予定の時刻", "after": "先の行の期日", "operator": "操作者の言葉"}
-LEVEL_WORDS = {"goal": "目標", "project": "プロジェクト", "task": "タスク", "subtask": "依頼"}
+LEVEL_WORDS = {"goal": "テーマ", "project": "プロジェクト", "task": "タスク", "subtask": "依頼"}
 
 
 def row_line(row: dict[str, Any]) -> str:

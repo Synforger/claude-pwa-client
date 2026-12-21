@@ -227,7 +227,7 @@ def _add(rest: list[str], tab: str, session: str | None) -> Plan:
     valued, switches = _field_flags(creating=True)
     plain, given, on = _options(rest, {"--book", "--source", "--at", "--parent", REQUEST_OPTION, QUOTE_OPTION, PROPOSAL_OPTION, *PROPOSAL_WORDS, *valued}, {*switches, SAID_OPTION})
     if len(plain) != 2 or plain[0] not in ("goal", "project", "task", "subtask", "milestone"):
-        raise BadWords("使い方: tabs deck add <goal|project|task|subtask|milestone> <題> [--parent <番号>] [--request <頼みの原文>] [--book <名>] "
+        raise BadWords("使い方: tabs deck add <goal|project|task|subtask|milestone> <題> [--parent <番号>] [--request <頼みの原文>] [--book <名>] [--overview <テーマの概要>] "
                        "[--proposal <束の名> --summary <何をする提案か> --reason <なぜ> --context <会話の要点> --since-last <その後の流れ> --now <今どうなっているか> --if-passed <通すと何が起きるか>] ...")
     _proposal_only(given, *PROPOSAL_WORDS)
     parent = {}
@@ -247,7 +247,7 @@ def _set(rest: list[str], tab: str, session: str | None) -> Plan:
     valued, switches = _field_flags(creating=False)
     plain, given, on = _options(rest, {"--book", "--at", QUOTE_OPTION, PROPOSAL_OPTION, *PROPOSAL_WORDS, "--parent", *valued}, {*switches, SAID_OPTION})
     if len(plain) != 1:
-        raise BadWords("使い方: tabs deck set <番号> [--book <名>] --<欄> <値> ... "
+        raise BadWords("使い方: tabs deck set <番号> [--book <名>] --<欄> <値> ... (--overview <テーマの概要>) "
                        "[--proposal <束の名> --summary <何をする提案か> --reason <なぜ> --context <会話の要点> --since-last <その後の流れ> --now <今どうなっているか> --if-passed <通すと何が起きるか>]")
     changes = _field_values(given, on)
     if PROPOSAL_OPTION not in given and "--parent" in given:
@@ -387,7 +387,7 @@ def _ask(rest: list[str], tab: str, session: str | None) -> Plan:
                        "[--rewrite] [--box3] [--book <名>]")
     if "--under" not in given:
         raise BadWords(f"{ASK_UNDER_MISSING}: この問いがどのタスクの判断かを --under <タスクの番号> で指してください。 問いはそのタスクの「操作者待ち」"
-                       "になります。 どのタスクにも属さない問いは、先にそのタスクを `tabs deck add task <題>` で作り (目標か PJ が無ければ親なしで置けます)、その番号を --under で名指します")
+                       "になります。 どのタスクにも属さない問いは、先にそのタスクを `tabs deck add task <題>` で作り (テーマか PJ が無ければ親なしで置けます)、その番号を --under で名指します")
     given, (task,) = _rows(given, given["--under"], name="--under")
     candidates = _field_values(given, on).get("candidates", [])
     # What the question lacks is refused by the backend (`missing_field:<name>`), as for every other write.
