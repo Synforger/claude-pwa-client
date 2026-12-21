@@ -86,6 +86,7 @@
 .deck-cal-row { padding: 6px 8px 6px 6px; background: var(--surface, #202024); border: 1px solid var(--border, #333); border-left: 3px solid var(--deck-level-task); border-radius: 6px; }
 .deck-cal-row:first-child { border-top: 1px solid var(--border, #333); }
 .deck-cal-row[data-level="goal"] { border-left-color: var(--deck-level-goal); }
+.deck-cal-row[data-level="milestone"] { border-left-color: var(--deck-level-milestone); }
 .deck-cal-row[data-level="project"] { border-left-color: var(--deck-level-project); }
 .deck-cal-row[data-level="subtask"] { border-left-color: var(--deck-level-subtask); }
 .deck-cal-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

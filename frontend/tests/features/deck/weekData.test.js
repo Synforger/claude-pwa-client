@@ -108,10 +108,23 @@ describe('the events of the grid', () => {
 describe('the colours of the days of the tasks', () => {
   const byTitle = (title, today = TODAY) => toTaskEvents(BOOKS, today, { deadlinePrefix: '⚑ ' }).find((event) => event.title === title)
 
-  it('are the colours of the four levels, the ones Board.css sets for the name tags', () => {
+  it('are the colours of the five levels, the ones Board.css sets for the name tags', () => {
     const css = readFileSync(resolve(import.meta.dirname, '../../../src/features/deck/Board.css'), 'utf-8')
     for (const [level, color] of Object.entries(LEVEL_COLORS)) expect(css).toContain(`--deck-level-${level}: ${color};`)
-    expect(new Set(Object.values(LEVEL_COLORS)).size).toBe(4)
+    expect(Object.keys(LEVEL_COLORS).sort()).toEqual(['goal', 'milestone', 'project', 'subtask', 'task'])
+    expect(new Set(Object.values(LEVEL_COLORS)).size).toBe(5)
+  })
+
+  it('draw a milestone with a due day (and one awaiting confirmation) in its own colour, as any level that has a day must be drawn rather than stop the screen', () => {
+    const books = [{ name: 'personal', items: [
+      row(1, 'milestone', null, 1, 'A milestone', { due: '2026-12-28' }),
+      row(2, 'milestone', null, 2, 'A proposed milestone', { state: 'provisional', due: '2026-12-29' }),
+    ] }]
+    const [held, proposed] = toTaskEvents(books, TODAY, { deadlinePrefix: '⚑ ', showProvisional: true })
+    expect([held.backgroundColor, held.borderColor]).toEqual([LEVEL_COLORS.milestone, LEVEL_COLORS.milestone])
+    expect(held.textColor).toMatch(/^#(111111|ffffff)$/)
+    expect([proposed.backgroundColor, proposed.borderColor, proposed.textColor]).toEqual(['transparent', LEVEL_COLORS.milestone, LEVEL_COLORS.milestone])
+    expect(held.classNames).toContain('deck-week-task-milestone')
   })
 
   it('draw a goal, a project, a task and a subtask each in the colour of its level, and no row in orange', () => {

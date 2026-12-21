@@ -15,9 +15,9 @@ const MONDAY = 1
 const NO_COLOR = '#3a4254'
 // Above this lightness (0 to 1) a color takes black text, at or below it white.
 const LIGHT_FROM = 0.6
-// The colours of the four levels, the same as the ones Board.css sets for the name tags and the lines of the list (FullCalendar takes a colour as a
+// The colours of the five levels (every level a row can have: a row of a level that is missing here has no colour for its day and stops the screen), the same as the ones Board.css sets for the name tags and the lines of the list (FullCalendar takes a colour as a
 // value, not as a variable). Red is only for a day that has passed and a deadline.
-export const LEVEL_COLORS = { goal: '#e0b341', project: '#4fa3e0', task: '#3fb27f', subtask: '#a79ccf' }
+export const LEVEL_COLORS = { goal: '#e0b341', milestone: '#e0679d', project: '#4fa3e0', task: '#3fb27f', subtask: '#a79ccf' }
 const COLOR_RED = '#e5534b'
 const DONE_STATES = new Set(['done', 'cancelled'])
 const STATE_SIGNS = { doing: '▶ ', waiting: '\u23F8\uFE0E ', done: '✓ ', provisional: '仮 ' }
