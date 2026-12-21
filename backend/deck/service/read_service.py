@@ -1,4 +1,5 @@
-"""Reading Deck: one row, the rows under a parent, the rows of one assignee that are not done, the one order of what to do, the marks, the totals, the record and the lines of a row. Reads
+"""Reading Deck: one row, the rows under a parent, the rows of one assignee that are not done, the one order of what to do, the marks, the totals, what a goal and a project come to from the rows under them
+(the derived state, the progress and the situation), the timeline of a page, the record and the lines of a row. Reads
 only; writes none. Called by the HTTP and command mouths and by the screens.
 """
 from __future__ import annotations
@@ -11,9 +12,13 @@ from backend.deck.item import Item
 from backend.deck.link import Link
 from backend.deck.rules import marks as marks_rules
 from backend.deck.rules.dates import parse_time
+from backend.deck.rules.derived_progress import Derived, derive_all
 from backend.deck.rules.due_slips import due_slips
 from backend.deck.rules.health_advice import advised_health, late_tasks
 from backend.deck.rules.priority_order import RANKED_LEVELS, priority_order
+from backend.deck.rules.rows_under import rows_under
+from backend.deck.rules.situation import Situation, situation_all
+from backend.deck.rules.timeline_entries import TimelineEntry, timeline_of
 from backend.deck.rules.totals import Totals, totals_of
 from backend.deck.rules.working_children import working_children
 from backend.deck.store import calendar_rows, event_log, item_rows, label_rows, link_rows, proposal_rows
@@ -177,6 +182,34 @@ def late_task_titles(database: DeckDatabase, *, today: date | None = None) -> di
 def working_children_of_subtasks(database: DeckDatabase, is_working_child: Callable[[str], bool]) -> dict[int, int]:
     """For each open subtask, how many child tabs that took it up are working now (`is_working_child` says it of a conversation)."""
     return working_children(list_items(database), events_of(database), is_working_child)
+
+
+def derived_of_all(database: DeckDatabase) -> dict[int, Derived]:
+    """The derived state and the progress of every goal and project, by id (worked out from the rows under them; none is kept)."""
+    return derive_all(list_items(database))
+
+
+def situations_of_all(database: DeckDatabase, *, today: date | None = None) -> dict[int, Situation]:
+    """How every project and milestone is going (on track, at risk, late) with the reasons, by id."""
+    with database.reading() as connection:
+        everything = item_rows.list_all(connection)
+        links = link_rows.list_all(connection)
+    return situation_all(everything, links, today or database.today())
+
+
+def timeline_under(database: DeckDatabase, item_id: int) -> list[TimelineEntry] | None:
+    """The timeline of the page of a row, newest first: what was done, decided and answered in the row and under it (under a milestone: in the projects tied to it and under them). None for a row that is not there."""
+    with database.reading() as connection:
+        everything = item_rows.list_all(connection)
+        links = link_rows.list_all(connection)
+        record = event_log.read(connection)
+        done_times = event_log.done_times(connection)
+    subject = next((item for item in everything if item.id == item_id), None)
+    if subject is None:
+        return None
+    scope = [subject, *rows_under(subject, everything, links)]
+    kept = {row.id for row in scope}
+    return timeline_of(scope, [event for event in record if event.item_id in kept], done_times)
 
 
 def totals_under(database: DeckDatabase, item_id: int) -> Totals:
