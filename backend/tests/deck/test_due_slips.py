@@ -46,6 +46,7 @@ def test_a_row_whose_due_day_slips_again_and_again_is_marked_and_the_mark_goes_w
     marks = read_service.marks_of_all(database)
     assert Mark.DUE_SLIPPING in marks[ids_by_name["slow"]] and Mark.DUE_SLIPPING in marks[ids_by_name["far"]]
     assert Mark.DUE_SLIPPING not in marks.get(ids_by_name["few"], [])
+    item_service.update_item(database, ALPHA, ids_by_name["slow"], {"next_check": "2026-12-23"})
     item_service.move_state(database, ALPHA, ids_by_name["slow"], State.WAITING)
     assert Mark.DUE_SLIPPING in read_service.marks_of_all(database)[ids_by_name["slow"]]
     item_service.move_state(database, ALPHA.with_operator_said("drop it"), ids_by_name["slow"], State.CANCELLED, reason="not needed")

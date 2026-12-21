@@ -4,7 +4,7 @@ only; writes none. Called by the HTTP and command mouths and by the screens.
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Callable
+from typing import Callable, Sequence
 
 from backend.deck.event import Event
 from backend.deck.item import Item
@@ -16,9 +16,9 @@ from backend.deck.rules.health_advice import advised_health, late_tasks
 from backend.deck.rules.priority_order import RANKED_LEVELS, priority_order
 from backend.deck.rules.totals import Totals, totals_of
 from backend.deck.rules.working_children import working_children
-from backend.deck.store import event_log, item_rows, label_rows, link_rows, proposal_rows
+from backend.deck.store import calendar_rows, event_log, item_rows, label_rows, link_rows, proposal_rows
 from backend.deck.store.deck_database import DeckDatabase
-from backend.deck.vocabulary import CLOSED_STATES, Health, Holding, Mark, State
+from backend.deck.vocabulary import CLOSED_STATES, EventKind, Health, Holding, Mark, State
 
 
 def get_item(database: DeckDatabase, item_id: int) -> Item | None:
@@ -122,6 +122,19 @@ def done_times_of_all(database: DeckDatabase) -> dict[int, str]:
         return event_log.done_times(connection)
 
 
+def event_titles(database: DeckDatabase, entry_ids: Sequence[str]) -> dict[str, str]:
+    """The title of each event of the book named in `entry_ids` that a calendar of the book holds, by id."""
+    with database.reading() as connection:
+        found = {entry_id: calendar_rows.entry_title_of(connection, entry_id) for entry_id in dict.fromkeys(entry_ids)}
+    return {entry_id: title for entry_id, title in found.items() if title is not None}
+
+
+def state_times_of_all(database: DeckDatabase) -> dict[int, str]:
+    """The time of the last line of the record that wrote the state of each row (made it or moved it), by id."""
+    with database.reading() as connection:
+        return event_log.state_times(connection)
+
+
 def marks_of_all(database: DeckDatabase, *, today: date | None = None, now: datetime | None = None) -> dict[int, list[Mark]]:
     """The marks of every row that has any, by id. The days a row has been quiet are counted from the last line of its
     record, and the pushes of its due day from the lines that moved it."""
@@ -169,6 +182,11 @@ def working_children_of_subtasks(database: DeckDatabase, is_working_child: Calla
 def totals_under(database: DeckDatabase, item_id: int) -> Totals:
     """The estimates and the actuals added up from the leaves under (and in) the row."""
     return totals_of(item_id, list_items(database))
+
+
+def notes_of(database: DeckDatabase, item_id: int) -> list[Event]:
+    """The entries of the work done on a row (the `logged` lines of its record), newest first."""
+    return [event for event in reversed(events_of(database, item_id)) if event.kind is EventKind.LOGGED]
 
 
 def events_of(database: DeckDatabase, item_id: int | None = None) -> list[Event]:

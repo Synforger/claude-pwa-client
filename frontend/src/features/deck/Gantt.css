@@ -216,3 +216,5 @@
 .deck-gantt[data-zoom-detail="compact"] .deck-gantt-title .deck-you { display: none; }
 /* The name tag of a level in a row's title is drawn at the zoom as well, so that it stays inside its row. */
 .deck-gantt-title .deck-level { font-size: max(5px, calc(10px * var(--deck-zoom, 1))); padding: 0 max(2px, calc(6px * var(--deck-zoom, 1))); line-height: 1.3; }
+/* The estimate is drawn hatched, so that it reads as unsure at a glance whatever the colour of its level. */
+.deck-gantt-bar-estimate { background-image: repeating-linear-gradient(135deg, transparent 0 3px, rgba(0, 0, 0, .35) 3px 5px); opacity: .85; }

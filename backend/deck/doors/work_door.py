@@ -3,7 +3,7 @@ entry to the `log.md` (`add_log`, `note_done`) and read the entries (`read_log`)
 row (the task's assignee, the project's owner), or inside the folder of its project when the project has one of the same agent, and its path is kept in
 the row (`work_path`, from the agent's folder). Only the tier that holds the row (`not_your_row` for another) makes the folder, and it can give it another short name
 (`open_work` with a name for a row that has one: the folder is moved, with the folders inside it, and the paths are written again). A subtask writes in the `log.md`
-of its task, its entries headed with `<book>#<number>`. Called by
+of its task, its entries headed with `<book>#<number>`. The work written on a row while it had no folder (lines of its record) is written into the `log.md` when the folder is made. Called by
 `routes/deck.py` (the writes) and `routes/deck_operator.py` (the read for the sheet).
 """
 from __future__ import annotations
@@ -56,16 +56,24 @@ def open_work(database: DeckDatabase, declaration: BookDeclaration, writer: Writ
 
 def add_log(database: DeckDatabase, declaration: BookDeclaration, writer: Writer, item_id: int, *, what: str, decided: str | None = None,
             next_step: str | None = None, name: str | None = None) -> Item:
-    """Add an entry to the `log.md` of the row's folder (a subtask's goes to its task's, headed with the subtask's number), making the folder
-    first when the row has none. → the row whose `log.md` it is."""
+    """Write an entry of the work done on a row: always as a line of its record (`item_service.add_log_line`, which the sheet shows as "the work done", newest first), and also in the
+    `log.md` of the row's folder when it has one (a subtask's goes to its task's, headed with the subtask's number) or when `name` is given (the folder is made first). A row that has no folder
+    and is given no name makes none: its entries live in the record, so that a row with a title no short name can be made from is not refused. → the row whose `log.md` it is, else the row.
+    Only a tab of the tier that holds the row writes (`not_your_row`)."""
     rows = {row.id: row for row in read_service.list_items(database)}
     item = rows.get(item_id)
     if item is None:
         raise Refused(["not_found"])
-    holder = row_with_folder(item, rows.get(item.parent_id))
-    opened = _ensure_folder(database, declaration, writer, holder, rows, name)
-    _append(database, declaration, opened.item, _headed(declaration, item, holder, what), decided, next_step)
-    return opened.item
+    holder = _folder_row_of(item, rows)
+    if holder is not None and (holder.work_path or name is not None):
+        opened = _ensure_folder(database, declaration, writer, holder, rows, name)
+        _append(database, declaration, opened.item, _headed(declaration, item, holder, what), decided, next_step)
+        kept = opened.item
+    else:
+        _require_note_holder(item, writer, rows)
+        kept = item
+    item_service.add_log_line(database, writer, item_id, what=what, decided=decided, next_step=next_step)
+    return kept
 
 
 def note_done(database: DeckDatabase, declaration: BookDeclaration, item_id: int, evidence: str | None) -> bool:
@@ -113,8 +121,19 @@ def _ensure_folder(database: DeckDatabase, declaration: BookDeclaration, writer:
         raise Refused(["work_holder_not_here"])
     _agent, tier = split_tier_id(tier_id) or ("", "")
     path = work_path_of(tier_folder="" if tier == DEFAULT_TIER else tier, parent_path=_projects_path(item, rows, tier_id), item_id=item.id or 0, name=short_name(name, item.title))
-    _place(declaration, folders).make(path)
+    place = _place(declaration, folders)
+    place.make(path)
+    _carry_notes(database, place, path, item.id or 0)
     return OpenedWork(item_service.set_work_path(database, writer, item.id or 0, path).item, True)
+
+
+def _carry_notes(database: DeckDatabase, place: WorkPlace, path: str, item_id: int) -> None:
+    """Write into the new `log.md` the work already written on the row while it had no folder (the lines of its record), oldest first and in the form of an entry, each with its own time, so that
+    it is read in the `log.md` from now on as an entry written there. The path is written into the row only after this, so that a failure leaves the row as it was and the call can be made again."""
+    for note in reversed(read_service.notes_of(database, item_id)):
+        moment = parse_time(note.at)
+        if moment is not None:
+            place.append(path, entry_text(moment, what=note.payload.get("what", ""), decided=note.payload.get("decided"), next_step=note.payload.get("next")))
 
 
 def _rename_folder(database: DeckDatabase, declaration: BookDeclaration, writer: Writer, item: Item, rows: dict[int | None, Item], name: str) -> OpenedWork:
@@ -141,6 +160,30 @@ def _rename_folder(database: DeckDatabase, declaration: BookDeclaration, writer:
         place.move(new, old)
         raise
     return OpenedWork(renamed, False, old)
+
+
+def _folder_row_of(item: Item, rows: dict[int | None, Item]) -> Item | None:
+    """The row whose folder `item` writes in (`row_with_folder`), or None for a row that has no folder to write in (a goal, a milestone)."""
+    try:
+        return row_with_folder(item, rows.get(item.parent_id))
+    except Refused:
+        return None
+
+
+def _require_note_holder(item: Item, writer: Writer, rows: dict[int | None, Item]) -> None:
+    """Raise `Refused(["not_your_row"])` unless `writer` is of a tier that holds the row (the assignee of a task or a request, the owner of a project or a milestone) or of the task a
+    request is under, or is the tab that holds the request made for the operator (`counterpart_tab`)."""
+    parent = rows.get(item.parent_id)
+    holders = {_note_tier(item), _note_tier(parent) if parent is not None and item.level is Level.SUBTASK else None} - {None}
+    if writer.tier in holders or (item.counterpart_tab and writer.id == item.counterpart_tab):
+        return
+    raise Refused(["not_your_row"])
+
+
+def _note_tier(item: Item) -> str | None:
+    """The tier id that holds the row for writing about it: the assignee of a task or a request, the owner of a project or a milestone; None when it names none."""
+    text = item.assignee if item.level in (Level.TASK, Level.SUBTASK) else item.owner if item.level in (Level.PROJECT, Level.MILESTONE) else None
+    return text if text and split_tier_id(text) is not None else None
 
 
 def _require_holder(item: Item, writer: Writer) -> str:

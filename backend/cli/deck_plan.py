@@ -25,6 +25,8 @@ NUMBER_FIELDS = {*ESTIMATE_FIELDS, *ACTUAL_FIELDS}
 # key is the one the call writes them under (an actual goes to the door of the actuals, which names it without `actual_`).
 ESTIMATE_OPTIONS = {f"--{name.replace('_', '-')}": name for name in ESTIMATE_FIELDS}
 ACTUAL_OPTIONS = {f"--{name.replace('_', '-')}": name.removeprefix("actual_") for name in ACTUAL_FIELDS}
+# What `wait` writes before it moves the row: the day the row is looked at next, whom it waits on and the condition (the key of each is the field's).
+WAIT_OPTIONS = {"--next-check": "next_check", "--waiting-on": "waiting_on", "--wait-condition": "wait_condition"}
 # `actual` takes its two amounts in % of the 7-day window under these names.
 ACTUAL_NOW_OPTIONS = ("--head-pct", "--children-pct")
 # What an option that counted dollars (before the amounts became %) is told to write instead: the option that takes its place.
@@ -266,11 +268,12 @@ def _set(rest: list[str], tab: str, session: str | None) -> Plan:
 
 
 def _state(word: str, rest: list[str], tab: str, session: str | None) -> Plan:
-    values = set(ACTUAL_OPTIONS) if word == "done" else set()
+    values = set(ACTUAL_OPTIONS) if word == "done" else set(WAIT_OPTIONS) if word == "wait" else set()
     proposable = {PROPOSAL_OPTION, "--summary", "--context", "--since-last", "--now", "--if-passed"} if word == "cancel" else set()
     plain, given, on = _options(rest, {"--book", "--at", "--reason", "--evidence", "--due", QUOTE_OPTION, *proposable, *values}, {SAID_OPTION})
     if len(plain) != 1:
         raise BadWords(f"使い方: tabs deck {word} <番号> [--book <名>] [--due <日>]"
+                       + (" --next-check <次に当てる日> [--waiting-on <待つ相手>] [--wait-condition <待ちの条件>]" if word == "wait" else "")
                        + (" [--reason <取りやめの理由> --proposal <束の名> --summary <何をする提案か> --context <会話の要点> --since-last <その後の流れ> --now <今どうなっているか> --if-passed <通すと何が起きるか>]" if word == "cancel" else "")
                        + (" --evidence <文か @file> [--actual-head-pct <%>] [--actual-children-pct <%>] [--actual-hours <時間>]"
                           if word == "done" else ""))
@@ -286,6 +289,9 @@ def _state(word: str, rest: list[str], tab: str, session: str | None) -> Plan:
     body = {"tab": tab, "to": STATE_WORDS[word], **_given(given, reason="--reason", evidence="--evidence", due="--due", at="--at"), **_words(given, on)}
     actuals = {key: _real(given[option], option) for option, key in ACTUAL_OPTIONS.items() if option in given}
     first = Plan("POST", _item_path(item, given, "/actual"), {"tab": tab, **actuals, **_given(given, at="--at")}) if actuals else None
+    waits = {WAIT_OPTIONS[option]: given[option] for option in WAIT_OPTIONS if option in given}
+    if waits:
+        first = Plan("PATCH", _item_path(item, given), {"tab": tab, "changes": waits, **_given(given, at="--at"), **_words(given, on)})
     return Plan("POST", _item_path(item, given, "/state"), body, first)
 
 

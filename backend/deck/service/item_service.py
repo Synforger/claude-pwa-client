@@ -22,12 +22,14 @@ from backend.deck.rules.deadline_rules import BROUGHT_BACK_STATES, parent_date_p
 from backend.deck.rules.edit_rules import edit_problems, unknown_or_fixed_fields
 from backend.deck.rules.notices import answer_notice, assigned_notice, dependents_of, did_notice, unblocked_notices
 from backend.deck.rules.confirm_rules import CLOSED_WITH_ROWS_BELOW, confirm_problems, open_below_problems
-from backend.deck.rules.required_fields import given_parent_problems, item_problems
+from backend.deck.rules.required_fields import given_parent_problems, is_blank, item_problems
 from backend.deck.rules.said_evidence import evidence_with_said
 from backend.deck.rules.state_moves import back_problems, move_problems
+from backend.deck.rules.wait_rules import wait_problems
 from backend.deck.rules.why_end_rules import done_problems, write_problems
 from backend.deck.service.change_result import ChangeResult
 from backend.deck.service.estimate_rollup_service import roll_up_from
+from backend.deck.service.follow_targets import follow_target_problems
 from backend.deck.service.item_insert import checked_insert
 from backend.deck.service.proposal_attach import attach_row
 from backend.deck.store import event_log, item_rows, link_rows, proposal_rows
@@ -132,6 +134,22 @@ def set_work_path(database: DeckDatabase, writer: Writer, item_id: int, work_pat
         item_rows.replace(connection, after)
         event_log.append(connection, item_id, now, writer, EventKind.FIELDS_CHANGED, {"work_path": {"from": before.work_path, "to": work_path}})
         return ChangeResult(after)
+
+
+def add_log_line(database: DeckDatabase, writer: Writer, item_id: int, *, what: str, decided: str | None = None, next_step: str | None = None,
+                 at: str | None = None) -> Item:
+    """Write one entry of the work done on a row into the row's record (a `logged` line: what happened, what was decided, the next step), whether the row has a folder or not. The row is
+    touched (`updated_at`) so that a screen that has it open reads its record again. Raises `Refused` (`not_found`, `missing_field:what`). → the row."""
+    if is_blank(what):
+        raise Refused(["missing_field:what"])
+    now = database.stamp(at)
+    with database.transaction() as connection:
+        before, _ = _load(connection, item_id)
+        payload = {name: value.strip() for name, value in (("what", what), ("decided", decided), ("next", next_step)) if value is not None and value.strip()}
+        touched = before.with_changes(updated_at=now)
+        item_rows.replace(connection, touched)
+        event_log.append(connection, item_id, now, writer, EventKind.LOGGED, payload)
+        return touched
 
 
 def record_actual(database: DeckDatabase, writer: Writer, item_id: int, *, head_pct: float | None = None,
@@ -319,7 +337,8 @@ def _update(connection: sqlite3.Connection, now: str, writer: Writer, item_id: i
         return ChangeResult(before)
     requester = _requester_for_words(connection, before, after, writer)
     _refuse([*edit_problems(before, after, above, writer, requester, item_rows.list_children(connection, item_id), from_outside_list=from_outside_list),
-             *([] if from_outside_list or writer.is_human else write_problems(before, after, company_book=company_of(connection)))])
+             *([] if from_outside_list or writer.is_human else write_problems(before, after, company_book=company_of(connection))),
+             *follow_target_problems(connection, before, after)])
     told = frozenset() if from_outside_list else reviewed_fields(before, after, requester, writer)
     if after.state is State.PROVISIONAL and not writer.is_human and not from_outside_list and _back_mark_of(connection, before) is None:
         _refuse(confirm_problems(after, parent))
@@ -363,6 +382,8 @@ def _move(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int
         changes["due"] = due
     elif to_state is State.SOMEDAY and not before.deadline:
         changes["due"] = None
+    if before.state is State.WAITING and to_state is not State.WAITING:
+        changes["next_check"] = None
     if to_state is State.DOING and before.start_actual is None:
         changes["start_actual"] = parse_time(now).astimezone().date().isoformat()
     after = before.with_changes(**changes)
@@ -372,6 +393,7 @@ def _move(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int
     _refuse(move_problems(before, after, parent, writer, _prerequisites_of(connection, before), _open_below_standing(connection, before, to_state), back)
             or (confirm_problems(before, parent) if confirming else [])
             or (done_problems(after, evidence) if to_state is State.DONE and not writer.is_human else [])
+            or (wait_problems(before, after) if to_state is State.WAITING and not writer.is_human else [])
             or parent_date_problems(None if brought_back else judged, after, above)
             or _cancel_problems(connection, judged, above, writer, to_state, from_outside_list)
             or _open_below_closed(connection, before, to_state))
@@ -385,7 +407,7 @@ def _move(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int
         state_details[KEPT_PROVISIONAL_KEY] = True
         proposal_rows.settle_adds_of(connection, item_id, now)
     event_log.append(connection, item_id, now, writer, EventKind.STATE_CHANGED, state_details)
-    for kind, details in change_events.field_events(before, after, {"done_evidence", "start_actual", "due"}):
+    for kind, details in change_events.field_events(before, after, {"done_evidence", "start_actual", "due", "next_check"}):
         event_log.append(connection, item_id, now, writer, kind, details)
     if session_id is not None:
         event_log.append(connection, item_id, now, writer, EventKind.STARTED, {"session_id": session_id})

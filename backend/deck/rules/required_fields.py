@@ -11,6 +11,7 @@ from __future__ import annotations
 from backend.deck.item import ACTUAL_FIELDS, DATE_FIELDS, ESTIMATE_FIELDS, Item
 from backend.deck.rules.dates import is_valid_date
 from backend.deck.rules.done_check_rules import check_problems
+from backend.deck.rules.due_follows import follow_problems
 from backend.deck.vocabulary import OPERATOR, Level, State
 
 # The levels a row of each level may sit under while it stays where it is (a goal sits under nothing). A task made before the
@@ -51,6 +52,7 @@ def item_problems(item: Item, parent: Item | None) -> list[str]:
                  if (getattr(item, name) or 0) < 0]
     problems += _level_only_problems(item)
     problems += check_problems(item)
+    problems += follow_problems(item)
     if item.state is State.CANCELLED and is_blank(item.cancel_reason):
         problems.append("cancel_reason_required")
     if item.state is State.SOMEDAY and (item.due or item.deadline):

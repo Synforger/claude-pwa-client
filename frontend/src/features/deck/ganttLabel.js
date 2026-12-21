@@ -1,6 +1,7 @@
 // The words that tell one row of the gantt apart whatever the width of its title column: its title and the days of its bar, and the tag a row of one end
-// (a due day only, a start day only), of one day or of no day carries beside its shape. No screen, no request.
+// (a due day only, a start day only), of one day or of no day carries beside its shape, and how sure the due day of a bar is. No screen, no request.
 
+import { dueKindText } from './dueKind.js'
 import { dayText } from './listFormat.js'
 
 /**
@@ -24,8 +25,10 @@ export function barDaysText(row, today, t) {
   return span.isPoint ? dayText(span.start, today) : `${dayText(span.start, today)} → ${dayText(span.end, today)}`
 }
 
-/** `title: days` for the tooltip and the screen reader, the title alone for a row with no bar and no tag. */
+/** `title: days` for the tooltip and the screen reader, the title alone for a row with no bar and no tag; a row whose bar ends on its due day adds how sure that day is (`(Estimated due day)`). */
 export function rowLabel(row, today, t) {
   const days = barDaysText(row, today, t)
-  return days ? `${row.item.title}: ${days}` : row.item.title
+  const sure = row.span?.endIsDue && !row.isSummary ? dueKindText(row.item, t) : ''
+  const label = days ? `${row.item.title}: ${days}` : row.item.title
+  return sure ? `${label} (${sure})` : label
 }

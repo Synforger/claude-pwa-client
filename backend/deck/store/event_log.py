@@ -54,8 +54,14 @@ def _turned(payload: dict[str, Any], turn: Callable[[str | None], str | None]) -
 
 
 def last_times(connection: sqlite3.Connection) -> dict[int, str]:
-    """The time of the last line of the record of each row, by row id."""
-    return {row[0]: row[1] for row in connection.execute("SELECT item_id, MAX(at) FROM events GROUP BY item_id")}
+    """The time of the last line of the record of each row, by row id. A line Deck's own look wrote (`patrolled`: that a day was told, what a due day was fitted to) is no touch of the row."""
+    return {row[0]: row[1] for row in connection.execute("SELECT item_id, MAX(at) FROM events WHERE kind != ? GROUP BY item_id", (EventKind.PATROLLED.value,))}
+
+
+def state_times(connection: sqlite3.Connection) -> dict[int, str]:
+    """The time of the last line that wrote the state of each row, by row id: the line that made it, or the last that moved it (`state_changed`)."""
+    return {row[0]: row[1] for row in connection.execute(
+        "SELECT item_id, MAX(at) FROM events WHERE kind IN (?, ?) GROUP BY item_id", (EventKind.CREATED.value, EventKind.STATE_CHANGED.value))}
 
 
 def done_times(connection: sqlite3.Connection) -> dict[int, str]:

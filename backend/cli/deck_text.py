@@ -10,7 +10,7 @@ MARK_WORDS = {
     "late_start": "開始が遅れている", "overdue": "期限を過ぎた", "due_passed": "due を過ぎた", "date_soon": "期限が 3 日以内",
     "deadline_soon": "締切が 3 日以内", "due_after_deadline": "due が deadline より後", "due_after_parent_due": "due が親の due より後", "due_slipping": "due が延び続け",
     "too_many_goals": "開いている目標が 7 つを超えた", "open_too_long": "開いて 3 日を超えた", "size_off_guide": "大きさが目安の外",
-    "wait_has_condition": "待ちの条件が書いてある", "wait_stale": "待ちが 5 日動いていない", "someday_stale": "「いつか」が 14 日動いていない",
+    "wait_has_condition": "待ちの条件が書いてある", "next_check_passed": "次に当てる日を過ぎた", "wait_stale": "待ちが 5 日動いていない", "someday_stale": "「いつか」が 14 日動いていない",
 }
 HOLDING_WORDS = {"assignee": "担当", "owner": "持ち主"}
 STATE_WORDS = {"provisional": "仮", "todo": "未着手", "doing": "進行中", "waiting": "待ち", "someday": "いつか", "done": "済", "cancelled": "取りやめ"}
@@ -23,12 +23,16 @@ BACK_MARK = f"  [{BACK_MARK_WORD}: 形の確定待ち]"
 WHY_LABELS = {"origin": "出どころ", "purpose": "目的", "for_whom": "誰のため"}
 FROM_ABOVE = " (上の行から)"
 OPERATOR_WORD = "操作者"
+# What a due day is fitted to, said in a line of `show`.
+FOLLOW_WORDS = {"deadline": "締切", "event": "予定の時刻", "after": "先の行の期日", "operator": "操作者の言葉"}
 LEVEL_WORDS = {"goal": "目標", "project": "プロジェクト", "task": "タスク", "subtask": "依頼"}
 
 
 def row_line(row: dict[str, Any]) -> str:
     """`book#id  level  state  holder  title  [due ...]  (marks)` for a row as the doors answer it."""
     due = f"  期限 {row['deadline']}" if row.get("deadline") else (f"  due {row['due']}" if row.get("due") else "")
+    due += f"  次に当てる日 {row['next_check']}" if row.get("next_check") and row.get("state") == "waiting" else ""
+    due += "  (目安)" if row.get("due_kind") == "estimate" and not row.get("deadline") else ""
     marks = f"  ({', '.join(MARK_WORDS.get(mark, mark) for mark in row.get('marks') or [])})" if row.get("marks") else ""
     holder = row.get("assignee") or row.get("owner") or "-"
     held = f"  [{'・'.join(HOLDING_WORDS.get(kind, kind) for kind in row['held_by'])}]" if row.get("held_by") else ""
@@ -80,10 +84,11 @@ def one_text(body: dict[str, Any]) -> str:
     way = " › ".join(step["title"] for step in body.get("path") or [])
     lines = [row_line(row), *([f"道筋: {way}"] if way else [])]
     for name, value in row.items():
-        if name in ("id", "book", "level", "title", "marks", "labels", "rank", "created_at", "updated_at", "why", *WHY_LABELS) or value in (None, "", [], False):
+        if name in ("id", "book", "level", "title", "marks", "labels", "rank", "created_at", "updated_at", "why", "state_at", "due_kind", "due_follow", *WHY_LABELS) or value in (None, "", [], False):
             continue
         lines.append(f"  {name}: {', '.join(value) if isinstance(value, list) else value}")
     lines += _why_lines(row.get("why") or {})
+    lines += _day_lines(row)
     if row.get("labels"):
         lines.append(f"  labels: {', '.join(row['labels'])}")
     for link in body.get("links") or []:
@@ -91,6 +96,20 @@ def one_text(body: dict[str, Any]) -> str:
         lines.append(f"  線 {link['id']}: #{link['item_id']} {link['kind']} {other}")
     lines += _totals_lines(body.get("totals") or {})
     return "\n".join(lines)
+
+
+def _day_lines(row: dict[str, Any]) -> list[str]:
+    """The lines that say when the state of the row was last written and whether its due day is sure (fitted to something: what) or an estimate."""
+    lines = [f"  状態の時刻: {row['state_at']}"] if row.get("state_at") else []
+    if row.get("due_kind") == "sure":
+        follow = row.get("due_follow") or {}
+        target = FOLLOW_WORDS.get(follow.get("kind"), follow.get("kind") or "")
+        titled = f" 『{follow['title']}』" if follow.get("title") else ""
+        number = f" ({follow['target']})" if follow.get("target") else ""
+        lines.append(f"  期日の種類: 確か (合わせた先: {target}{titled}{number})")
+    elif row.get("due_kind") == "estimate":
+        lines.append("  期日の種類: 目安")
+    return lines
 
 
 def _why_lines(why: dict[str, Any]) -> list[str]:
@@ -118,7 +137,10 @@ def totals_text(body: dict[str, Any]) -> str:
 
 
 def record_text(body: dict[str, Any]) -> str:
-    lines = [f"{event['at']}  {event['writer_kind']}:{event['writer_id']}  {event['kind']}  {event['payload']}" for event in body.get("events") or []]
+    lines = [f"{event['at']}  {event['writer_kind']}:{event['writer_id']}  {event['kind']}  {event['payload']}" for event in body.get("events") or [] if event["kind"] != "logged"]
+    for note in body.get("notes") or []:
+        said = [f"{label}: {note[name]}" for name, label in (("what", "起きた事"), ("decided", "決め"), ("next", "次の 1 手")) if note.get(name)]
+        lines.append(f"{note['at']}  作業の記録  {note['writer_id']}  {' / '.join(said)}")
     for entry in body.get("work_log") or []:
         said = [f"{label}: {entry[name]}" for name, label in (("what", "起きた事"), ("decided", "決め"), ("next", "次の 1 手"), ("body", "本文")) if entry.get(name)]
         lines.append(f"{entry['at'] or '(時刻なし)'}  log.md  {' / '.join(said)}")

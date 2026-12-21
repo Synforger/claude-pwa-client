@@ -253,6 +253,7 @@ def test_no_write_sets_the_path_of_a_folder(deck_env, agent_folder) -> None:
 
 def test_an_entry_is_added_at_the_end_with_the_lines_it_has(deck_env, agent_folder) -> None:
     task = _task(deck_env, _project(deck_env))
+    _work(deck_env, task)
     first = _log(deck_env, task, what="made the door", decided="one file", next="test it")
     assert first.status_code == 200
     path = first.json()["work_path"]
@@ -265,27 +266,34 @@ def test_an_entry_is_added_at_the_end_with_the_lines_it_has(deck_env, agent_fold
     assert all(entry["at"].endswith("+09:00") for entry in entries)
 
 
-def test_an_entry_of_a_row_with_no_folder_makes_the_folder_first(deck_env, agent_folder) -> None:
+def test_an_entry_of_a_row_with_no_folder_is_a_line_of_its_record_and_makes_no_folder_unless_it_is_given_a_name(deck_env, agent_folder) -> None:
     task = _task(deck_env, _project(deck_env))
-    assert _record(deck_env, task)["work_log"] == []
-    _log(deck_env, task, what="first words")
-    assert (agent_folder / DECK_TIER / "work" / f"{task}-build-the-log" / "log.md").is_file()
+    assert _record(deck_env, task)["work_log"] == [] and _record(deck_env, task)["notes"] == []
+    written = _log(deck_env, task, what="first words", decided="plain", next="go on")
+    assert written.status_code == 200 and written.json()["work_path"] is None
+    assert not (agent_folder / DECK_TIER / "work").exists()
+    assert [(note["what"], note["decided"], note["next"]) for note in _record(deck_env, task)["notes"]] == [("first words", "plain", "go on")]
     japanese = _task(deck_env, _project(deck_env, "Other"), title="日本語の題")
-    assert _codes(_log(deck_env, japanese, what="x")) == ["work_name_required"]
-    assert _log(deck_env, japanese, what="x", name="jp").status_code == 200
+    assert _log(deck_env, japanese, what="x").status_code == 200
+    named = _log(deck_env, japanese, what="y", name="jp")
+    assert named.status_code == 200 and named.json()["work_path"] is not None
+    assert [note["what"] for note in _record(deck_env, japanese)["notes"]] == ["y", "x"]
+    assert [entry["what"] for entry in _record(deck_env, japanese)["work_log"]] == ["x", "y"]
 
 
-def test_the_entry_of_a_subtask_goes_to_its_task_headed_with_its_number(deck_env, agent_folder) -> None:
+def test_the_entry_of_a_subtask_goes_to_its_task_headed_with_its_number_and_is_a_line_of_its_own_record(deck_env, agent_folder) -> None:
     task = _task(deck_env, _project(deck_env))
     subtask = _subtask(deck_env, task)
+    _work(deck_env, task)
     _log(deck_env, subtask, what="part is going")
     entries = _record(deck_env, task)["work_log"]
     assert [entry["what"] for entry in entries] == [f"personal#{subtask}: part is going"]
     assert _record(deck_env, subtask)["work_log"] == []
+    assert [note["what"] for note in _record(deck_env, subtask)["notes"]] == ["part is going"]
 
 
-def test_an_entry_of_a_goal_is_refused(deck_env, agent_folder) -> None:
-    assert _codes(_log(deck_env, _goal(deck_env), what="x")) == ["work_not_for_level"]
+def test_an_entry_of_a_goal_is_refused_because_it_is_the_operators_and_no_tab_holds_it(deck_env, agent_folder) -> None:
+    assert _codes(_log(deck_env, _goal(deck_env), what="x")) == ["not_your_row"]
 
 
 def test_an_entry_needs_what_happened(deck_env, agent_folder) -> None:
@@ -335,9 +343,11 @@ def test_a_log_that_is_a_link_to_the_outside_is_neither_read_nor_written(deck_en
 
 def test_the_screen_reads_the_same_entries(deck_env, agent_folder) -> None:
     task = _task(deck_env, _project(deck_env))
+    _work(deck_env, task)
     _log(deck_env, task, what="seen on the screen")
     shown = deck_env.screen.get(f"/deck/operator/items/personal/{task}/record").json()
     assert [entry["what"] for entry in shown["work_log"]] == ["seen on the screen"]
+    assert [note["what"] for note in shown["notes"]] == ["seen on the screen"]
 
 
 def test_a_path_is_used_only_inside_the_agent_s_folder_and_the_boundary(tmp_path) -> None:

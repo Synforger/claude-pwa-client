@@ -43,6 +43,7 @@ def question(database: DeckDatabase, ids: dict, **more) -> int:
 
 def test_a_move_changes_the_state_and_adds_a_line_with_the_old_and_the_new(database: DeckDatabase) -> None:
     ids = build_tree(database)
+    item_service.update_item(database, ALPHA, ids["task"], {"next_check": "2026-12-23"})
     result = item_service.move_state(database, ALPHA, ids["task"], State.WAITING)
     assert result.item.state is State.WAITING and read_service.get_item(database, ids["task"]).state is State.WAITING
     assert lines(database, ids["task"], EventKind.STATE_CHANGED)[0].payload == {"from": "todo", "to": "waiting"}
@@ -127,6 +128,7 @@ def test_a_session_that_takes_over_a_row_already_taken_up_leaves_a_line_and_move
 def test_a_row_taken_up_again_after_a_wait_keeps_the_first_day_it_began(database: DeckDatabase) -> None:
     ids = build_tree(database)
     item_service.start_item(database, ALPHA, ids["task"], "s1")
+    item_service.update_item(database, ALPHA, ids["task"], {"next_check": "2026-12-23"})
     item_service.move_state(database, ALPHA, ids["task"], State.WAITING)
     assert item_service.start_item(database, ALPHA, ids["task"], "s2").item.start_actual == "2026-12-01"
 
@@ -369,6 +371,7 @@ def test_a_dependency_on_another_file_does_not_stop_a_row(database: DeckDatabase
 def test_a_row_whose_dependency_is_open_may_still_be_put_to_wait(database: DeckDatabase) -> None:
     ids = build_tree(database)
     second = task_that_needs(database, ids, ids["task"])
+    item_service.update_item(database, ALPHA, second, {"next_check": "2026-12-23"})
     assert item_service.move_state(database, ALPHA, second, State.WAITING).item.state is State.WAITING
 
 

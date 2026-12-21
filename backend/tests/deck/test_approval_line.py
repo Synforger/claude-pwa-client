@@ -178,7 +178,7 @@ def test_the_order_of_the_goals_waits_for_the_operators_word_and_the_order_of_a_
 
 def test_what_the_line_leaves_to_a_tab_goes_through_with_nothing_said_and_no_mark(database: DeckDatabase) -> None:
     ids = build_tree(database)
-    item_service.update_item(database, ALPHA, ids["task"], {"next_step": "write it", "waiting_on": "the client", **ESTIMATES})
+    item_service.update_item(database, ALPHA, ids["task"], {"next_step": "write it", "waiting_on": "the client", "next_check": "2026-12-23", **ESTIMATES})
     item_service.update_item(database, ALPHA, ids["task"], {"due": "2026-12-21"})
     item_service.update_item(database, ALPHA, ids["task"], {"assignee": "beta"})
     label_service.add_label(database, ALPHA, ids["task"], "backend")

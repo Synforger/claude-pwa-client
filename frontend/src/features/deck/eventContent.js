@@ -23,3 +23,12 @@ export function eventContent({ event, timeText }) {
   nodes.push(textNode('fc-event-title', event.title))
   return { domNodes: nodes }
 }
+
+/**
+ * Writes the words of how sure a day is (`extendedProps.dueNote` of the event of a due day) as the tooltip of the event, for FullCalendar's `eventDidMount`.
+ * @param {{ event: { extendedProps: { dueNote?: string } }, el: HTMLElement }} arg
+ */
+export function noteOnEvent({ event, el }) {
+  const note = event.extendedProps?.dueNote
+  if (note) el.title = note
+}

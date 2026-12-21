@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, it, expect, vi } from 'vitest'
-import { recordLines } from '../../../src/features/deck/recordLines.js'
+import { noteLines, recordLines } from '../../../src/features/deck/recordLines.js'
 
 // The time of this machine is Japan's, so that a time the backend gives in UTC is read as it would be on the operator's.
 beforeAll(() => vi.stubEnv('TZ', 'Asia/Tokyo'))
@@ -48,6 +48,22 @@ describe('the lines of a record', () => {
     ], { t, titleOf })
     expect(due.what).toBe('deck.sheet_record_change{"field":"«deck.sheet_f_due»","from":"«deck.proposal_none»","to":"2026-12-20"}')
     expect(estimate.what).toBe('deck.sheet_record_change{"field":"«deck.sheet_f_estimate_hours»","from":"1","to":"2"}')
+  })
+
+  it('leave the work done on the row and Deck\'s own look at a day out of the history, which the work of a row with no folder is written apart from', () => {
+    const lines = recordLines([line(1, 'logged', { what: 'read it' }), line(2, 'patrolled', { next_check: '2026-12-19' }, ['tab', 'deck']), line(3, 'started', {})], { t, titleOf, now: NOW })
+    expect(lines.map(({ what }) => what)).toEqual(['«deck.sheet_record_started»'])
+  })
+
+  it('write the work done on a row as its notes come (newest first) with the three words of an entry, and leave out the word that is empty', () => {
+    const notes = [
+      { at: '2026-12-19T09:05:00+09:00', writer_id: 'agent_a:tiers/AP/tiers/Deck', what: 'wrote the test', decided: 'keep it small', next: 'run it' },
+      { at: '2026-12-18T09:05:00+09:00', writer_id: 'operator', what: 'read the code', decided: null, next: null },
+    ]
+    const written = noteLines(notes, { t, now: NOW })
+    expect(written.map(({ time, who }) => [time, who])).toEqual([['12/19 09:05', 'AP / Deck'], ['12/18 09:05', '«deck.sheet_writer_human»']])
+    expect(written[0].parts.map(({ name, text }) => [name, text])).toEqual([['what', 'wrote the test'], ['decided', 'keep it small'], ['next', 'run it']])
+    expect(written[1].parts.map(({ name }) => name)).toEqual(['what'])
   })
 
   it('name the row a link or a dependency is about, a position as a place from 1, and leave out the marks that a change was seen', () => {

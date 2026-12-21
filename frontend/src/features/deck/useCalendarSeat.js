@@ -12,6 +12,7 @@ import { ALL, HERE, agentChoices, flatBooks, machineChoice, machineNames, resolv
 import { useSplit } from './splitState.js'
 import { hasSeveralAgents } from './tierId.js'
 import { useBoard } from './useBoard.js'
+import { dueKindText } from './dueKind.js'
 import { toGridEvents, toTaskEvents } from './weekData.js'
 import { useWeekEvents } from './useWeekEvents.js'
 
@@ -68,7 +69,7 @@ export function useCalendarSeat(seat, range) {
   const bookTag = useCallback((book) => (severalBooks ? labelOr(t, `deck.book_${book}`, book) : null), [severalBooks, t])
   const events = useMemo(() => [
     ...toGridEvents(shownEvents, t('deck.week_no_title'), bookTag),
-    ...(today ? toTaskEvents(books, today, { deadlinePrefix: DEADLINE_PREFIX, tier, showProvisional }) : []),
+    ...(today ? toTaskEvents(books, today, { deadlinePrefix: DEADLINE_PREFIX, tier, showProvisional, dueNote: (item) => dueKindText(item, t) }) : []),
   ], [shownEvents, bookTag, books, today, tier, showProvisional, t])
   const scopeKey = scopeKeyOf(seat, lateOn)
   return { ...board, withAgent, calendar, events, rows, shown, showDay, scopeKey, note: calendarNote(calendar.status) }

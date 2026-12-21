@@ -206,3 +206,6 @@
 .deck-flat-row { margin-top: 4px; }
 .deck-flat-way { padding-left: 6px; font-size: 11px; color: var(--dim, #8a8f98); overflow-wrap: anywhere; }
 .deck-sort-heading { margin-top: 10px; }
+/* A due day that follows nothing is an estimate: pale and dashed under; one that follows something says what, under the day. */
+.deck-row-due-estimate { opacity: .6; border-bottom: 1px dashed currentColor; }
+.deck-row-due-follows { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; font-weight: 400; color: var(--dim, #8a8f98); }

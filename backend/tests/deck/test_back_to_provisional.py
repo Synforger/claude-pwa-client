@@ -36,7 +36,7 @@ def same_but_state(left: Item, right: Item) -> bool:
 
 def made(database: DeckDatabase, ids: dict, state: State, **fields) -> int:
     """A task of alpha in `state` (a row that waits names whom it waits on), made through the service and moved there."""
-    fields = {"waiting_on": "someone"} if state is State.WAITING else {}
+    fields = {"waiting_on": "someone", "next_check": "2026-12-23"} if state is State.WAITING else {}
     base = item_service.create_item(database, ALPHA, task(parent_id=ids["project"], title=f"in {state.value}", **ESTIMATES, **fields)).id or 0
     if state is not State.TODO:
         item_service.move_state(database, ALPHA, base, state)
@@ -252,7 +252,7 @@ def test_only_a_task_asked_with_ask_stays_on_the_operators_turn_and_a_row_that_o
     dated = item_service.create_item(database, ALPHA, task(parent_id=ids["project"], title="dated", **ESTIMATES)).id or 0
     question_service.ask_item(database, ALPHA, dated, question="When?", recommendation="A", candidates=["A"], due="2026-12-24", **asked_form(["A"]))
     bare = item_service.create_item(database, ALPHA, task(parent_id=ids["project"], title="bare", waiting_on="operator", state=State.WAITING,
-                                                         wait_condition="the operator's hand", **ESTIMATES)).id or 0
+                                                         wait_condition="the operator's hand", next_check="2026-12-23", **ESTIMATES)).id or 0
     done = back(database, [asked, dated, bare])
     assert (done.moved, done.kept) == ((bare,), (asked, dated))
     assert (row(database, bare).state, row(database, asked).state) == (State.PROVISIONAL, State.WAITING)

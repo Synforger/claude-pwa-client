@@ -27,7 +27,7 @@ from backend.deck.doors.outlook import read_outlook
 from backend.deck.doors.party import parties_of_a_write, with_parties_resolved
 from backend.deck.doors.proposal_view import proposals_json, proposals_of_caller
 from backend.deck.doors.refusal import raise_refused
-from backend.deck.doors.row_view import event_json, link_json, log_entry_json, row_json, totals_json
+from backend.deck.doors.row_view import event_json, link_json, log_entry_json, note_json, row_json, totals_json
 from backend.deck.doors.write_check import check_write
 from backend.deck.item import Item
 from backend.deck.proposal import ProposalWords
@@ -35,6 +35,7 @@ from backend.deck.writer import Writer
 from backend.deck.refused import Refused
 from backend.deck.rules.judged_text import judged_text
 from backend.deck.rules.operator_do import DoSpec, made_do_problems
+from backend.deck.rules.due_follows import with_operator_follow
 from backend.deck.rules.origin_link import with_conversation_origin
 from backend.deck.rules.required_fields import is_blank
 from backend.deck.rules.source_key import split_source_key
@@ -176,7 +177,8 @@ async def get_record(request: Request, book: str, item: int, tab: str) -> dict:
     await _in_thread(_known, database, item)
     row = await _in_thread(read_service.get_item, database, item)
     return {"ok": True, "events": [event_json(event) for event in await _in_thread(read_service.events_of, database, item)],
-            "work_log": [log_entry_json(entry) for entry in await asyncio.to_thread(work_door.read_log, declaration, row)]}
+            "work_log": [log_entry_json(entry) for entry in await asyncio.to_thread(work_door.read_log, declaration, row)],
+            "notes": [note_json(event) for event in await _in_thread(read_service.notes_of, database, item)]}
 
 
 @router.get("/deck/items/{book}/{item}/totals")
@@ -343,6 +345,7 @@ async def post_item(request: Request, body: PostDeckItemsRequest) -> dict:
     writer, said = await _writer_on_words(caller, body.operator_said, body.operator_quote)
     if not body.source:
         fields = with_conversation_origin(fields, caller.tab_id, database.stamp(body.at), operator_words=said is not None)
+        fields = with_operator_follow(fields, said_by_operator=said is not None)
 
     def work() -> ChangeResult:
         if body.source:
@@ -363,6 +366,7 @@ async def patch_item(request: Request, book: str, item: int, body: PatchDeckItem
     declaration, database = await _book(caller, book)
     changes = await _fields_of(body.changes, caller, declaration)
     writer, said = await _writer_on_words(caller, body.operator_said, body.operator_quote)
+    changes = with_operator_follow(changes, said_by_operator=said is not None)
     result = await _write(declaration, judged_text(changes, said, parties=database.parties),
                           lambda: item_service.update_item(database, writer, item, changes, at=body.at))
     _tell(caller, declaration, database, result)

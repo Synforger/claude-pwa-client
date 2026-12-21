@@ -77,6 +77,8 @@
 .deck-week .fc .deck-week-task-done { opacity: .6; }
 .deck-week .fc .deck-week-task-provisional { border-style: dashed; }
 .deck-week .fc .deck-week-task-deadline { border-style: solid; }
+/* A due day that follows nothing (an estimate) is dashed and hatched; a firm one says what it follows in its tooltip. */
+.deck-week .fc .deck-week-task-estimate { border-style: dashed; background-image: repeating-linear-gradient(135deg, transparent 0 3px, rgba(0, 0, 0, .3) 3px 5px); }
 .deck-week-notes { display: flex; flex-wrap: wrap; gap: 2px 12px; }
 /* The tasks beside the grid: one line of the list's task rows in the order of what to do first, read only. A row stands in its own level's colour and has the
    titles of the rows above it under its title. */

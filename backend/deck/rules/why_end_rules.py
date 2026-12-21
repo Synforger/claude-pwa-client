@@ -1,6 +1,6 @@
 """What a write may not leave unsaid about why a row is made and when it is done, and what a row that stands now still lacks of it. Three questions, all pure:
 `write_problems` (a row made, or fields of it changed: the purpose says again what the row says, the done condition names no place and no receiver, a
-project has no origin or, in a book of a company, no one it is for), `done_problems` (a task done with a proof that names no place) and `standing_problems` (every one of those a row
+project has no origin or, in a book of a company, no one it is for, a row is put into a wait with no day to look at it again), `done_problems` (a task done with a proof that names no place) and `standing_problems` (every one of those a row
 that was made before them still holds, listed to its holder as off the rules and never refused, since nothing of it was written now). A row is judged only for the
 fields it is writing: a row made before these rules is mended when its holder writes the field, not stopped when it writes another. The refusals are for the writes of a tab, which
 would fill what it does not know with words; the callers do not ask them of the operator's own writes (a person on the screen). Used by `service/item_insert.py`,
@@ -13,6 +13,7 @@ from backend.deck.rules.evidence_place import names_a_place
 from backend.deck.rules.formal_done_condition import is_formal
 from backend.deck.rules.required_fields import is_blank
 from backend.deck.rules.restated_purpose import restated_by
+from backend.deck.rules.wait_rules import standing_wait_problems, wait_problems
 from backend.deck.vocabulary import Level, State
 
 # The fields a purpose is compared with, so that a change of one of them judges the purpose again.
@@ -41,7 +42,7 @@ def write_problems(before: Item | None, after: Item, *, company_book: bool) -> l
             problems.append("missing_field:for_whom")
     if after.level in END_LEVELS and changed("done_condition") and is_formal(after.done_condition):
         problems.append("done_condition_formal")
-    return problems
+    return problems + wait_problems(before, after)
 
 
 def done_problems(after: Item, evidence: str | None) -> list[str]:
@@ -54,7 +55,7 @@ def done_problems(after: Item, evidence: str | None) -> list[str]:
 
 def standing_problems(item: Item, *, company_book: bool) -> list[str]:
     """The codes of what `item`, as it stands, would be refused for if it were written now (`write_problems` of a row that is made): what its holder is to mend."""
-    return write_problems(None, item, company_book=company_book)
+    return [*write_problems(None, item, company_book=company_book), *standing_wait_problems(item)]
 
 
 def _restating_problems(item: Item) -> list[str]:

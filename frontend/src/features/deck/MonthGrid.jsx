@@ -9,7 +9,7 @@ import dayGridPlugin from '@fullcalendar/daygrid'
 import { useT } from '../../i18n/t.js'
 import { subscribe, getSnapshot } from '../../state/locale.js'
 import { dayKey } from './calendarRows.js'
-import { eventContent } from './eventContent.js'
+import { eventContent, noteOnEvent } from './eventContent.js'
 import { pressEvent } from './eventPress.js'
 
 const MONDAY = 1
@@ -47,6 +47,7 @@ export default function MonthGrid({ events, zoom = 1, onRange, onDay, onReload }
       dayMaxEvents: true,
       moreLinkContent: ({ num }) => `+${num}`,
       eventContent,
+      eventDidMount: noteOnEvent,
       eventClick: pressEvent,
       datesSet: ({ start, end, view }) => {
         rangeRef.current({ start, end })

@@ -26,7 +26,8 @@ from backend.deck.doors.open_books import database_of
 from backend.deck.doors.outlook import read_outlook
 from backend.deck.doors.refusal import raise_refused
 from backend.deck.doors import work_door
-from backend.deck.doors.row_view import event_json, link_json, log_entry_json
+from backend.deck.rules.due_follows import with_operator_follow
+from backend.deck.doors.row_view import event_json, link_json, log_entry_json, note_json
 from backend.deck.doors.your_turn import read_your_turn
 from backend.deck.refused import Refused
 from backend.deck.rules.question_rules import waits_on_operator
@@ -171,7 +172,8 @@ async def get_record(request: Request, book: str, item: int) -> dict:
     if row is None:
         raise_error(404, "deck_not_found", "その行はありません", item=item)
     return {"ok": True, "events": [event_json(event) for event in await _in_thread(read_service.events_of, database, item)],
-            "work_log": [log_entry_json(entry) for entry in await asyncio.to_thread(work_door.read_log, declaration, row)]}
+            "work_log": [log_entry_json(entry) for entry in await asyncio.to_thread(work_door.read_log, declaration, row)],
+            "notes": [note_json(event) for event in await _in_thread(read_service.notes_of, database, item)]}
 
 
 @router.post("/deck/operator/tabs/{tab}/open")
@@ -309,7 +311,7 @@ async def post_item(request: Request, body: PostDeckOperatorItemsRequest) -> dic
         if body.source:
             name, source_id = split_source_key(body.source)
             return item_service.upsert_by_source(database, OPERATOR_WRITER, name, source_id, body.fields, at=body.at)
-        return item_service.make_item(database, OPERATOR_WRITER, item_service.item_from_fields(body.fields), at=body.at)
+        return item_service.make_item(database, OPERATOR_WRITER, item_service.item_from_fields(with_operator_follow(body.fields, said_by_operator=True)), at=body.at)
 
     result = await _write(declaration, work)
     notice_sender.tell(declaration.name, database, result.notices)
@@ -321,7 +323,7 @@ async def patch_item(request: Request, book: str, item: int, body: PatchDeckOper
     """The operator changes fields of a row."""
     _from_the_operators_screen(request)
     declaration, database = await asyncio.to_thread(_written_book, book)
-    result = await _write(declaration, lambda: item_service.update_item(database, OPERATOR_WRITER, item, body.changes, at=body.at))
+    result = await _write(declaration, lambda: item_service.update_item(database, OPERATOR_WRITER, item, with_operator_follow(body.changes, said_by_operator=True), at=body.at))
     notice_sender.tell(declaration.name, database, result.notices)
     return {"ok": True, "item": await _in_thread(_row, declaration, database, item)}
 

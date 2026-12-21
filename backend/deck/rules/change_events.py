@@ -9,7 +9,7 @@ from typing import Any
 from backend.deck.item import ACTUAL_FIELDS, ESTIMATE_FIELDS, Item
 from backend.deck.vocabulary import EventKind
 
-_DATES = ("start_planned", "start_actual", "due", "deadline", "deadline_with")
+_DATES = ("start_planned", "start_actual", "due", "deadline", "deadline_with", "next_check")
 # Fields the writer does not set by hand: a write that changes only these says nothing.
 _SKIPPED = ("updated_at",)
 _KIND_OF_FIELD: dict[str, EventKind] = {

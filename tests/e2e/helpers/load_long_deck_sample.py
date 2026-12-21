@@ -75,7 +75,7 @@ def build_long_sample(database: DeckDatabase) -> None:
                    deadline=_day(4), deadline_with="the operator")
     link_service.add_link(database, TAB, blocked, LinkKind.DEPENDS, todo)
     waiting = make(TAB, level=Level.TASK, parent_id=project, title=LONG_TITLE, assignee=TIER, done_condition=LONG_TEXT, due=_day(3),
-                   waiting_on=LONG_TEXT)
+                   waiting_on=LONG_TEXT, next_check=_day(5))
     item_service.move_state(database, TAB, waiting, State.WAITING)
     item_service.update_item(database, TAB, waiting, {"wait_condition": LONG_TEXT})
     doing = make(TAB, level=Level.TASK, parent_id=other, title=LONG_TITLE, assignee=TIER, done_condition=LONG_TEXT, due=_day(4),

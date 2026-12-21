@@ -731,3 +731,12 @@ def test_origin_and_for_whom_are_options_of_a_row_and_show_says_why_with_the_row
     assert "  目的: so the team can look it up (上の行から)" in lines
     assert "  誰のため: 操作者" in lines
     assert not any(line.startswith(("  origin", "  purpose", "  for_whom", "  why")) for line in lines)
+
+
+def test_wait_writes_the_day_it_is_looked_at_next_before_it_moves_the_row() -> None:
+    made = plan_of("wait", ["5", "--next-check", "2026-12-23", "--waiting-on", "beta"], "ses_a", "conv-1")
+    assert (made.method, made.path, made.body["to"]) == ("POST", "/deck/items/{book}/5/state", "waiting")
+    assert made.first is not None and (made.first.method, made.first.body["changes"]) == ("PATCH", {"next_check": "2026-12-23", "waiting_on": "beta"})
+    assert plan_of("wait", ["5"], "ses_a", "conv-1").first is None
+    changed = plan_of("add", ["task", "T", "--parent", "3", "--due", "2026-12-20", "--due-follows", "deadline:3"], "ses_a", "conv-1")
+    assert changed.body["fields"]["due_follows"] == "deadline:3"

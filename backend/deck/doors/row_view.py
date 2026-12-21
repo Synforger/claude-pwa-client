@@ -9,6 +9,7 @@ from typing import Any, Sequence
 from backend.deck.event import Event
 from backend.deck.item import FIELD_NAMES, Item
 from backend.deck.link import Link
+from backend.deck.rules.due_follows import EVENT_KIND, OPERATOR_FOLLOW, Follow, parse_follow
 from backend.deck.rules.totals import Amounts, Totals
 from backend.deck.rules.why_of import why_of
 from backend.deck.rules.work_log import LogEntry
@@ -40,6 +41,21 @@ def why_json(item: Item, by_id: dict[int | None, Item], *, company_book: bool) -
             "for_whom_is_operator": why.for_whom_is_operator}
 
 
+def follow_json(item: Item, by_id: dict[int | None, Item], event_titles: dict[str, str]) -> dict[str, Any] | None:
+    """What the due day of the row is fitted to, as the screens show it: `{kind, target, title}` (`title` is the title of the row or the event the day follows, None for the operator's word or a target that is gone); None for a due day that is only an estimate."""
+    found = parse_follow(item.due_follows)
+    if not isinstance(found, Follow):
+        return None
+    if found.kind == EVENT_KIND:
+        title = event_titles.get(found.target)
+    elif found.kind == OPERATOR_FOLLOW:
+        title = None
+    else:
+        row = by_id.get(int(found.target))
+        title = row.title if row is not None else None
+    return {"kind": found.kind, "target": found.target or None, "title": title}
+
+
 def amounts_json(amounts: Amounts | None) -> dict[str, float] | None:
     return None if amounts is None else {"head_pct": amounts.head_pct, "children_pct": amounts.children_pct, "hours": amounts.hours}
 
@@ -56,6 +72,11 @@ def link_json(link: Link) -> dict[str, Any]:
 def event_json(event: Event) -> dict[str, Any]:
     return {"id": event.id, "at": event.at, "writer_kind": event.writer_kind.value, "writer_id": event.writer_id,
             "kind": event.kind.value, "payload": event.payload}
+
+
+def note_json(event: Event) -> dict[str, Any]:
+    """An entry of the work done on a row, as the record gives it (a `logged` line): when, who wrote it, what happened, what was decided, the next step."""
+    return {"at": event.at, "writer_id": event.writer_id, "what": event.payload.get("what"), "decided": event.payload.get("decided"), "next": event.payload.get("next")}
 
 
 def log_entry_json(entry: LogEntry) -> dict[str, Any]:

@@ -87,9 +87,9 @@ def test_changing_a_field_writes_it_and_adds_one_line_for_it_with_the_old_and_th
 def test_each_changed_field_is_a_line_of_the_kind_that_belongs_to_it(database: DeckDatabase) -> None:
     ids = build_tree(database)
     item_service.update_item(database, ALPHA, ids["task"], {
-        "assignee": "beta", "estimate_hours": 4.0, "actual_hours": 2.0, "due": "2026-12-19", "done_evidence": "pr 1", "waiting_on": "x"})
+        "assignee": "beta", "estimate_hours": 4.0, "actual_hours": 2.0, "due": "2026-12-19", "done_evidence": "pr 1", "waiting_on": "x", "next_check": "2026-12-23"})
     kinds = sorted(kind.value for kind, _ in record(database, ids["task"])[1:])
-    assert kinds == sorted(["assignee_changed", "estimate_changed", "actual_changed", "dates_changed", "evidence_changed",
+    assert kinds == sorted(["assignee_changed", "estimate_changed", "actual_changed", "dates_changed", "dates_changed", "evidence_changed",
                             "fields_changed"])
 
 
@@ -352,7 +352,7 @@ def test_a_row_made_before_the_rule_with_a_deadline_and_nobody_named_is_mended_u
 def test_a_row_that_waits_on_someone_is_done_only_after_the_wait_is_emptied(database: DeckDatabase) -> None:
     ids = build_tree(database)
     item_service.start_item(database, ALPHA, ids["task"], "session-a")
-    item_service.update_item(database, ALPHA, ids["task"], {"waiting_on": "the operator's unlock", **ACTUALS})
+    item_service.update_item(database, ALPHA, ids["task"], {"waiting_on": "the operator's unlock", "next_check": "2026-12-23", **ACTUALS})
     item_service.move_state(database, ALPHA, ids["task"], State.WAITING)
     assert codes(lambda: item_service.move_state(database, ALPHA, ids["task"], State.DONE, evidence="x https://example.test/proof")) == ["waiting_on_left"]
     assert read_service.get_item(database, ids["task"]).state is State.WAITING

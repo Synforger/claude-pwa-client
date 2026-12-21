@@ -89,7 +89,7 @@ def build_sample(database: DeckDatabase) -> SampleRows:
                           assignee=TIER_DECK, done_condition="A widget exists", start_planned="2026-12-12", due="2026-12-18")
     item_service.move_state(database, OPERATOR_WRITER, task_cancelled, State.CANCELLED, reason="FullCalendar is used instead")
     task_waiting = make(CLIENT_TAB, level=Level.TASK, parent_id=project_client, title="Phone signing", assignee=TIER_CLIENT,
-                        done_condition="The app is installed", start_planned="2026-12-12", due="2026-12-22", waiting_on="the operator's unlock")
+                        done_condition="The app is installed", start_planned="2026-12-12", due="2026-12-22", waiting_on="the operator's unlock", next_check="2026-12-24")
     item_service.move_state(database, CLIENT_TAB, task_waiting, State.WAITING)
     item_service.update_item(database, CLIENT_TAB, task_waiting, {"wait_condition": "the phone is on the desk"})
     task_someday = make(CLIENT_TAB, level=Level.TASK, parent_id=project_client, title="Widget on the lock screen",

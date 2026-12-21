@@ -74,6 +74,26 @@ def test_a_tab_makes_the_folder_of_a_task_writes_in_its_log_and_closes_it_with_t
     assert "起きた事: 済: commit abc" in _run(call, capsys, "record", str(task))[1]
 
 
+def test_the_work_written_before_the_folder_is_written_into_its_log_oldest_first_and_is_read_in_the_history(deck_env, monkeypatch, capsys) -> None:
+    folder = deck_env.root / "agents" / AGENT
+    (folder / DECK_TIER).mkdir(parents=True)
+    monkeypatch.setattr(tier_folders, "tier_agents", lambda: {AGENT: {"cwd": str(folder)}})
+    task = make_tree(deck_env)["task"]
+    call = _through(deck_env, monkeypatch)
+    assert _run(call, capsys, "log", str(task), "--what", "read the code", "--next", "write the test")[0] == 0
+    assert _run(call, capsys, "log", str(task), "--what", "wrote the test", "--decided", "keep it small")[0] == 0
+    assert not (folder / DECK_TIER / "work").exists()
+    assert _run(call, capsys, "work", str(task))[0] == 0
+    written = (folder / DECK_TIER / "work" / f"{task}-task" / "log.md").read_text()
+    assert written.count("## ") == 2
+    assert written.index("- 起きた事: read the code") < written.index("- 起きた事: wrote the test")
+    assert "- 次の 1 手: write the test" in written and "- 決め: keep it small" in written
+    record = _run(call, capsys, "record", str(task))[1]
+    assert "log.md  起きた事: read the code / 次の 1 手: write the test" in record and "log.md  起きた事: wrote the test / 決め: keep it small" in record
+    _run(call, capsys, "work", str(task), "--name", "renamed")
+    assert (folder / DECK_TIER / "work" / f"{task}-renamed" / "log.md").read_text().count("## ") == 2
+
+
 def test_a_name_given_again_moves_the_folder_and_says_so(deck_env, monkeypatch, capsys) -> None:
     folder = deck_env.root / "agents" / AGENT
     (folder / DECK_TIER).mkdir(parents=True)

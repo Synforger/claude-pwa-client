@@ -27,7 +27,10 @@
                                              Deck: the link to this conversation and the time. A row made from a meeting or a thread takes --origin <URL>, and so does a row that is
                                              there already (set gives none, even on the operator's words); a project is refused
                                              without an origin (`missing_field:origin`) and, in a book of a company, without --for-whom <who receives it> (`missing_field:for_whom`).
-                                             A task and a request show the origin, purpose and for-whom of the row above, and write their own only when they differ. A project's
+                                             A row with a due day says whether it is sure or an estimate (`show`: 期日の種類): a due day written on the operator's words is sure (`--due-follows operator`
+                                             is put by Deck), a day fitted to something names it: --due-follows deadline:<row> | event:<id of an event> | after:<row> | operator. A due day with none is an estimate,
+                                             drawn dotted or faint on the screens; when what a sure day follows moves, the tier that holds the row is told. `show` also says when the state was last written
+                                             (状態の時刻). A task and a request show the origin, purpose and for-whom of the row above, and write their own only when they differ. A project's
                                              purpose that only says its title, deliverable or done condition again is refused (these refusals are for a tab's writes only: what the operator writes on the screen is not refused) (`purpose_restates:<fields>`), and so is a done
                                              condition that is only a form ("the operator says it is done", "everything below is done": `done_condition_formal`; say what is put where
                                              and who receives it). Rows made before these rules are never refused for them: `mine` lists them under 決まりに合わない行
@@ -67,7 +70,11 @@
                                              `evidence_without_place`), only with its three actuals: written before with `actual`, given here, or left out, when
                                              they are counted from the cost records of the tab that took the row up; a row (a request: its task) that has a
                                              folder gets the entry `済: <the first line of the proof>` in its `log.md`
-    tabs deck wait <id> | todo <id> | someday <id> | cancel <id> --reason <text>   move the state
+    tabs deck wait <id> --next-check D [--waiting-on W] [--wait-condition C]
+                                             put a project, task or request to wait: it says on which day it is looked at again (`missing_field:next_check` without it; a question put to the operator
+                                             with `ask` has its own day). When the day has passed and the row still waits, its holder is told once for that day and `mine` and `review` mark it
+                                             (`next_check_passed`); the day is emptied when the row leaves `waiting`. A row that waits made before the rule is listed under 決まりに合わない行
+    tabs deck todo <id> | someday <id> | cancel <id> --reason <text>   move the state
     tabs deck work <id> [--name <short name>]
                                              make the folder of a project or a task (`work/<number>-<short name>/` in the folder of the tier that
                                              holds it, or inside its project's folder) with its `log.md`, and keep the path in the row (`work_path`);
@@ -77,8 +84,9 @@
                                              short name (lower case letters and digits joined with `-`) is made from a title that is plain ASCII; a title
                                              with Japanese words asks for --name
     tabs deck log <id> --what <what happened> [--decided <decision>] [--next <next step>] [--name <short name>]
-                                             add one entry (the time, then the lines of what happened, decided and the next step) at the end of the row's
-                                             `log.md`; a request's goes to its task's, headed with its number; the folder is made first when there is none
+                                             write one entry of the work done (what happened, what was decided, the next step): always as a line of the row's record, which the sheet shows
+                                             as 作業の記録, newest first, whether the row has a folder or not; a row that has a folder (or is given --name, which makes it) also gets it at the end
+                                             of its `log.md`, a request's in its task's, headed with its number. A row with no folder and no --name makes none (no short name is asked of a title)
     tabs deck ask <title> --under <task id> --due D --since-last S --now N --outcome "<candidate>: <what happens>" (once for each candidate)
                     --recommendation R --conclusion C --candidates a,b [--rewrite] [--box3]
                                              put a decision in front of the operator (it shows on their `your turn`) under the task it is a

@@ -3,6 +3,7 @@
 
 import { dayText, hoursText, pctText } from './listFormat.js'
 import { timeText } from './recordLines.js'
+import { dueKindText } from './dueKind.js'
 import { originOf } from './originView.js'
 import { hasEstimateBelow } from './sheetEdit.js'
 import { parseTierId, tierLabel } from './tierId.js'
@@ -81,6 +82,7 @@ export function sheetFields(item, { t, today, byId, links, advice, withAgent }) 
     { key: 'deliverable', lines: lines(item.deliverable) },
     { key: 'done_evidence', lines: lines(item.done_evidence) },
     { key: 'wait', lines: [...lines(item.waiting_on), ...lines(item.wait_condition)] },
+    { key: 'next_check', lines: lines(dayText(item.next_check, today)) },
     { key: 'next_step', lines: lines(item.next_step) },
     { key: 'conclusion', lines: lines(item.conclusion) },
     { key: 'recommendation', lines: lines(item.recommendation) },
@@ -91,6 +93,7 @@ export function sheetFields(item, { t, today, byId, links, advice, withAgent }) 
     { key: 'start_planned', lines: lines(dayText(item.start_planned, today)) },
     { key: 'start_actual', lines: lines(dayText(item.start_actual, today)) },
     { key: 'due', lines: lines(dayText(item.due, today)) },
+    { key: 'due_kind', lines: lines(dueKindText(item, t)) },
     { key: 'deadline', lines: item.deadline ? [item.deadline_with ? t('deck.sheet_deadline_with', { date: dayText(item.deadline, today), who: item.deadline_with }) : dayText(item.deadline, today)] : [] },
     { key: 'dependency', lines: dependencyLines(item, links, byId, t) },
     { key: 'labels', lines: (item.labels ?? []).map((label) => `#${label}`) },
@@ -102,6 +105,7 @@ export function sheetFields(item, { t, today, byId, links, advice, withAgent }) 
     { key: 'request_text', lines: lines(item.request_text) },
     { key: 'work_path', lines: lines(item.work_path) },
     { key: 'question_due', lines: lines(dayText(item.question_due, today)) },
+    { key: 'state_at', lines: lines(item.state_at && timeText(item.state_at)) },
     { key: 'marks', lines: (item.marks ?? []).map((mark) => t(`deck.mark_${mark}`)) },
     { key: 'done_at', lines: lines(item.done_at && timeText(item.done_at)) },
     { key: 'created_at', lines: lines(item.created_at && timeText(item.created_at)) },

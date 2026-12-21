@@ -107,3 +107,36 @@ def test_a_question_stood_as_box3_is_answered_only_by_a_human(deck_env):
     assert _error(refused)[1] == "deck_refused" and "human_answer_required" in _codes(refused)
     answered = deck_env.screen.post("/deck/operator/answer", json={"book": "personal", "item_id": row, "recommend": True})
     assert answered.status_code == 200 and answered.json()["item"]["state"] == "done"
+
+
+def test_a_due_day_the_operator_writes_follows_the_operator_and_one_a_tab_writes_is_an_estimate(deck_env):
+    ids = make_tree(deck_env)
+    row = _task(deck_env, ids).json()["item"]["id"]
+    read = lambda: deck_env.client.get(f"/deck/items/personal/{row}", params={"tab": "ses_deck"}).json()["item"]
+    assert (read()["due_kind"], read()["due_follow"]) == ("estimate", None)
+    deck_env.screen.patch(f"/deck/operator/items/personal/{row}", json={"changes": {"due": "2099-12-18"}})
+    assert read()["due_kind"] == "sure" and read()["due_follow"] == {"kind": "operator", "target": None, "title": None}
+    followed = _task(deck_env, ids, due_follows=f"after:{ids['task']}").json()["item"]
+    assert deck_env.client.get(f"/deck/items/personal/{followed['id']}", params={"tab": "ses_deck"}).json()["item"]["due_follow"] == {
+        "kind": "after", "target": str(ids["task"]), "title": "Task"}
+
+
+def test_a_tab_is_asked_the_day_a_row_is_looked_at_next_when_it_puts_the_row_to_wait_and_the_operator_is_not(deck_env):
+    ids = make_tree(deck_env)
+    wait = lambda **body: deck_env.client.post(f"/deck/items/personal/{ids['task']}/state", json={"tab": "ses_deck", "to": "waiting", **body})
+    assert _codes(wait()) == ["missing_field:next_check"]
+    deck_env.client.patch(f"/deck/items/personal/{ids['task']}", json={"tab": "ses_deck", "changes": {"next_check": "2099-12-10"}})
+    waiting = wait().json()["item"]
+    assert (waiting["state"], waiting["next_check"]) == ("waiting", "2099-12-10") and waiting["state_at"]
+    other = _task(deck_env, ids).json()["item"]["id"]
+    assert deck_env.screen.post(f"/deck/operator/items/personal/{other}/state", json={"to": "waiting"}).status_code == 200
+
+
+def test_the_work_done_on_a_row_with_no_folder_is_kept_in_its_record_and_read_newest_first(deck_env):
+    ids = make_tree(deck_env)
+    log = lambda what: deck_env.client.post(f"/deck/items/personal/{ids['task']}/log", json={"tab": "ses_deck", "what": what, "next": "go on"})
+    first = log("read the code")
+    assert first.status_code == 200 and first.json()["work_path"] is None
+    log("wrote the test")
+    notes = deck_env.client.get(f"/deck/items/personal/{ids['task']}/record", params={"tab": "ses_deck"}).json()["notes"]
+    assert [note["what"] for note in notes] == ["wrote the test", "read the code"] and notes[0]["next"] == "go on"

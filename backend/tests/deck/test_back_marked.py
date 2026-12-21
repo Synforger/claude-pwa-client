@@ -53,6 +53,7 @@ def test_the_holder_starts_a_row_that_went_back_and_the_mark_stays_until_the_ope
 def test_the_holder_makes_it_wait_closes_it_and_cancels_it_as_the_row_it_was(database: DeckDatabase) -> None:
     ids = build_tree(database)
     waiting, done, cancelled = (marked_task(database, ids) for _ in range(3))
+    item_service.update_item(database, ALPHA, waiting, {"next_check": "2026-12-23"})
     assert item_service.move_state(database, ALPHA, waiting, State.WAITING).item.state is State.WAITING
     assert item_service.move_state(database, ALPHA, done, State.DONE, evidence="commit abc https://example.test/proof").item.state is State.DONE
     assert item_service.move_state(database, ALPHA, cancelled, State.CANCELLED, reason="not needed").item.state is State.CANCELLED
