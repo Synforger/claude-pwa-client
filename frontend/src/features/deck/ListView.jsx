@@ -43,6 +43,11 @@ export default function ListView({ scope: page = EVERY_BOOK }) {
     () => (page.rootId === null ? theirMachines.flatMap(({ books: theirs }) => theirs.filter((book) => page.book === null || book.name === page.book).map(section)) : []),
     [theirMachines, section, page.book, page.rootId],
   )
+  // what the tree is made of, and that it keeps done or cancelled rows out when the book has some
+  const noteOf = useCallback((book) => {
+    const keepsOut = book.items.some((item) => (item.state === 'done' && closedMode === 'hide') || (item.state === 'cancelled' && !showCancelled))
+    return keepsOut ? `${t('deck.tree_note')} · ${t('deck.tree_hidden_note')}` : t('deck.tree_note')
+  }, [closedMode, showCancelled, t])
   const hasRows = allBooks.some((book) => book.items.length > 0) || machines.some(({ books: theirs }) => theirs.some((book) => book.items.length > 0))
   const hasShown = [...sections, ...peerSections].some(({ nodes, milestones }) => nodes.length > 0 || milestones.length > 0)
 
@@ -72,6 +77,7 @@ export default function ListView({ scope: page = EVERY_BOOK }) {
           facts={facts}
           nodes={nodes}
           milestones={milestones}
+          note={noteOf(book)}
           today={today}
           withAgent={withAgent}
           canDrag={canDrag}
@@ -89,6 +95,7 @@ export default function ListView({ scope: page = EVERY_BOOK }) {
           facts={facts}
           nodes={nodes}
           milestones={milestones}
+          note={noteOf(book)}
           today={today}
           withAgent={withAgent}
           canDrag={false}

@@ -151,7 +151,7 @@ describe('what is chosen', () => {
     turn('project')
     press('deck-view-closed-flow')
     expect(JSON.parse(localStorage.getItem(LS_DECK_DISPLAY))).toEqual({
-      closedMode: 'flow', showCancelled: false, showProvisional: false, showRequests: true, hiddenColumns: ['estimate'], tableSort: [{ column: 'due', direction: 'asc' }], tableGroup: 'none',
+      closedMode: 'flow', showCancelled: false, showProvisional: false, showRequests: true, hiddenColumns: ['estimate'], tableSort: [{ column: 'state', direction: 'asc' }, { column: 'due', direction: 'asc' }], tableGroup: 'none',
       showSubtasks: false, openLevels: { goal: true, project: false, task: false },
     })
     vi.resetModules()
@@ -163,7 +163,7 @@ describe('what is chosen', () => {
   it('starts from the first values when what the device holds is broken or of another shape', async () => {
     localStorage.setItem(LS_DECK_DISPLAY, JSON.stringify({ showClosed: 'yes', order: 'due', openLevels: { goal: false, project: 3 } }))
     vi.resetModules()
-    const first = { closedMode: 'hide', showCancelled: false, showProvisional: false, showRequests: true, hiddenColumns: ['estimate'], tableSort: [{ column: 'due', direction: 'asc' }], tableGroup: 'none', showSubtasks: false }
+    const first = { closedMode: 'hide', showCancelled: false, showProvisional: false, showRequests: true, hiddenColumns: ['estimate'], tableSort: [{ column: 'state', direction: 'asc' }, { column: 'due', direction: 'asc' }], tableGroup: 'none', showSubtasks: false }
     const again = await import('../../../src/features/deck/displayState.js')
     expect(again.getSnapshot()).toEqual({ ...first, openLevels: { goal: false, project: true, task: false } })
     localStorage.setItem(LS_DECK_DISPLAY, '{broken')

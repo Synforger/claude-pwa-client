@@ -1,6 +1,6 @@
 // The shape of how a page shows its rows: the kind (table, tree, kanban, gantt), the filters, the order of the table's columns (up to two), the headings, the hidden columns,
 // how done rows show, and whether requests, provisional and cancelled rows show. Two forms: the choices the face keeps on the device (`DEFAULT_TABLE_VIEW`, read by the views) and
-// the view a page saves (`GET`/`PUT /deck/views/{page_key}`, snake_case). Each value is taken only when it has the right shape. No screen, no request.
+// the view a page saves (`GET`/`PUT /deck/operator/views/{page_key}`, snake_case). Each value is taken only when it has the right shape. No screen, no request.
 
 export const TABLE = 'table'
 export const TREE = 'list'
@@ -31,7 +31,7 @@ export const DEFAULT_TABLE_VIEW = Object.freeze({
   showProvisional: false,
   showRequests: true,
   hiddenColumns: Object.freeze(['estimate']),
-  tableSort: Object.freeze([Object.freeze({ column: 'due', direction: ASC })]),
+  tableSort: Object.freeze([Object.freeze({ column: 'state', direction: ASC }), Object.freeze({ column: 'due', direction: ASC })]),
   tableGroup: 'none',
 })
 

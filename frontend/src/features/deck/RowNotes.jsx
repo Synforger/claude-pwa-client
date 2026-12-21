@@ -54,18 +54,6 @@ export function CancelReason({ item }) {
   return <div className="deck-task-note" data-testid="deck-list-cancel-reason">{t('deck.list_cancel_reason', { text: item.cancel_reason })}</div>
 }
 
-/** "Obstacle: late — <the late tasks>" under a goal or a project. */
-export function Obstacle({ item }) {
-  const { t, obstacles } = useListBook()
-  const titles = obstacles[String(item.id)] || []
-  if (titles.length === 0) return null
-  return (
-    <div className="deck-obstacle" data-testid="deck-list-obstacle">
-      {t('deck.list_obstacle')} <span className="deck-late">{t('deck.list_late')}</span> — {titles.join(' / ')}
-    </div>
-  )
-}
-
 /** In a proposal's drawer: what the proposal says about the row (`ProposalEntry`), and the row's own drawer when it was pressed. Draws nothing in the list. */
 export function ProposalNotes({ item }) {
   const { t, today, proposal } = useListBook()

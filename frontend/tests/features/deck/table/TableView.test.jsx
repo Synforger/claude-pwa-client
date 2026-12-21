@@ -56,6 +56,8 @@ const heading = (column) => screen.getByTestId(`deck-table-heading-${column}`)
 
 describe('the table of a book', () => {
   it('lists the goals, each with the chips of its projects, the state and progress Deck derives and the heading line', async () => {
+    api.fetchItems.mockResolvedValue({ ...ITEMS_RESPONSE, books: [{ ...ITEMS_RESPONSE.books[0], items: ITEMS_RESPONSE.books[0].items.map((item) => (item.id === 1
+      ? { ...item, derived_state: 'todo', progress: { done: 0, total: 2, doing: 0, waiting: 0, todo: 2, estimate_pct: null, actual_pct: null } } : item)) }] })
     await mount({ book: 'personal', rootId: null })
     expect(titles()).toEqual(['Ship Deck', 'Standing: deck tab'])
     const ship = rowOf('Ship Deck')

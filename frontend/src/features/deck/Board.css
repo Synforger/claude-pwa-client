@@ -89,7 +89,6 @@
 .deck-goal-body > .deck-project { margin-left: 0; }
 .deck-goal .deck-list-title { font-size: 15px; font-weight: 700; }
 /* The obstacle of a goal or a project: the late tasks under it, on a line of their own. */
-.deck-obstacle { flex: 1 0 100%; padding-left: 32px; font-size: 12px; color: var(--dim, #8a8f98); }
 .deck-late { color: #e5534b; }
 .deck-goal-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin-left: auto; font-size: 12px; color: #cdbb85; }
 
@@ -170,10 +169,6 @@
 .deck-subtask .deck-list-title { font-size: 13px; font-weight: 500; }
 .deck-mark { padding: 0 6px; font-size: 11px; color: var(--text); border: 1px solid currentColor; border-radius: 8px; }
 .deck-mark-late { color: #e5534b; }
-.deck-health { padding: 0 6px; font-size: 11px; border-radius: 8px; border: 1px solid var(--border, #333); }
-.deck-health-at_risk::before, .deck-health-late::before { content: '▲ '; font-size: 9px; }
-.deck-health-late { color: #e5534b; border-color: #e5534b; }
-.deck-health-advice { border-style: dashed; }
 
 /* A tier's name over its rows, today and beside the week. */
 .deck-tier-title { font-size: 13px; font-weight: 600; padding-top: 6px; }
@@ -207,3 +202,13 @@
 /* A due day that follows nothing is an estimate: pale and dashed under; one that follows something says what, under the day. */
 .deck-row-due-estimate { opacity: .6; border-bottom: 1px dashed currentColor; }
 .deck-row-due-follows { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; font-weight: 400; color: var(--dim, #8a8f98); }
+
+/* A done or cancelled row: the title goes grey, the name tag and the line at the left stay in the colour of the level. */
+.deck-list-closed > .deck-task-main .deck-list-title, .deck-list-closed > .deck-goal-head .deck-list-title, .deck-list-closed > .deck-project-head .deck-list-title { color: var(--dim, #8a8f98); }
+/* How a project is going, when it is at risk or late; the note of the rows a goal or a project keeps out; the note beside the name of a book. */
+.deck-situation { padding: 0 6px; font-size: 11px; border-radius: 8px; border: 1px solid var(--border, #333); cursor: help; }
+.deck-situation::before { content: '▲ '; font-size: 9px; }
+.deck-situation-late { color: #e5534b; border-color: #e5534b; }
+.deck-situation-at_risk { color: #e0b341; border-color: #e0b341; }
+.deck-tree-hidden { margin: 4px 0 0; padding-left: 12px; font-size: 12px; }
+.deck-book-note { margin-left: 12px; font-size: 12px; font-weight: 400; color: var(--dim, #8a8f98); }

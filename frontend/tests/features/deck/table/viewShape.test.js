@@ -2,9 +2,9 @@ import { describe, it, expect } from 'vitest'
 import { DEFAULT_TABLE_VIEW, appliedOfSaved, readTableView, savedViewOf } from '../../../../src/features/deck/table/viewShape.js'
 
 describe('the choices of the table', () => {
-  it('start from a table that hides done rows, shows requests and hides the estimate', () => {
+  it('start from a table that orders by state and then day, hides done rows, shows requests and hides the estimate', () => {
     expect(readTableView(null)).toEqual(DEFAULT_TABLE_VIEW)
-    expect(DEFAULT_TABLE_VIEW).toMatchObject({ closedMode: 'hide', showRequests: true, hiddenColumns: ['estimate'], tableGroup: 'none' })
+    expect(DEFAULT_TABLE_VIEW).toMatchObject({ closedMode: 'hide', showRequests: true, hiddenColumns: ['estimate'], tableGroup: 'none', tableSort: [{ column: 'state', direction: 'asc' }, { column: 'due', direction: 'asc' }] })
   })
 
   it('take an older choice that showed done and cancelled rows together as both shown in the flow', () => {

@@ -57,8 +57,8 @@ describe('the face of the table', () => {
       'deck-view-closed-hide', 'deck-view-requests', 'deck-task-provisional', 'deck-view-cancelled', 'deck-open-goal', 'deck-task-subtasks', 'deck-view-save', 'deck-view-reset']) {
       expect(face.querySelector(`[data-testid="${id}"]`), id).toBeTruthy()
     }
-    expect(screen.getByTestId('deck-view-sort-1').value).toBe('due')
-    expect(screen.getByTestId('deck-view-sort-2').disabled).toBe(false)
+    expect(screen.getByTestId('deck-view-sort-1').value).toBe('state')
+    expect(screen.getByTestId('deck-view-sort-2').value).toBe('due')
     expect(screen.getByTestId('deck-view-hide-estimate').checked).toBe(true)
     expect(screen.queryByTestId('deck-open-standing')).toBeNull()
   })
@@ -103,12 +103,12 @@ describe('the view of the page', () => {
     press('deck-view-save')
     expect(screen.getByTestId('deck-view-save-note').textContent).toContain('Saved')
     const saved = JSON.parse(localStorage.getItem(LS_DECK_VIEWS))['book:all']
-    expect(saved).toMatchObject({ kind: 'table', closed_mode: 'bottom', sort: [{ column: 'name', direction: 'asc' }], filters: getSplit() })
+    expect(saved).toMatchObject({ kind: 'table', closed_mode: 'bottom', sort: [{ column: 'name', direction: 'asc' }, { column: 'due', direction: 'asc' }], filters: getSplit() })
     cleanup()
     act(() => { resetSeats(); resetSort() })
     render(<TaskSeat />)
     await screen.findByTestId('deck-table')
-    expect(getDisplay()).toMatchObject({ closedMode: 'bottom', tableSort: [{ column: 'name', direction: 'asc' }] })
+    expect(getDisplay()).toMatchObject({ closedMode: 'bottom', tableSort: [{ column: 'name', direction: 'asc' }, { column: 'due', direction: 'asc' }] })
   })
 
   it('goes back to the first form: the table, no filter, the choices the face starts from', async () => {

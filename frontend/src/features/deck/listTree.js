@@ -16,6 +16,7 @@ export const ROOT = 'root'
  * @property {import('./tierId.js').Tier | null} tier the tier the row stands in (its own, else that of the row above)
  * @property {boolean} isWay the row stands only for the way to the rows of the tier the list is narrowed to
  * @property {boolean} open the children are drawn under the row
+ * @property {{ done: number, cancelled: number }} hiddenClosed how many done and cancelled rows just under the row the tree leaves out (for the note under its rows)
  * @property {number} proposalCount for a goal that holds no confirmed row, only provisional ones the list leaves out: how many of them (else 0)
  * @property {ListNode[]} children every child that is shown, drawn or folded
  */
@@ -72,6 +73,11 @@ export function listTree(items, { scope, showClosed, showCancelled = showClosed,
   // A milestone is on an axis of its own (milestoneData.js): it is no root of this tree.
   const shown = (item) => !isMilestone(item) && !closedHidden(item) && !isHiddenProvisional(item, showProvisional) && (!kept || kept.has(item.id))
   const footed = (rows) => (closedAtFoot ? [...rows.filter((item) => !isClosed(item)), ...rows.filter(isClosed)] : rows)
+  // the done and cancelled rows just under a row that the tree leaves out (a row that the tier leaves out is not counted)
+  const hiddenClosedUnder = (parentId) => {
+    const left = (groups.get(parentId) || []).filter((child) => !isMilestone(child) && closedHidden(child) && (!kept || kept.has(child.id)))
+    return { done: left.filter((child) => child.state === 'done').length, cancelled: left.filter((child) => child.state === 'cancelled').length }
+  }
   const grow = (parentId) => footed((groups.get(parentId) || []).filter(shown)).map((item) => {
     const tier = tierOf(item)
     return {
@@ -80,6 +86,7 @@ export function listTree(items, { scope, showClosed, showCancelled = showClosed,
       tier,
       isWay: !!matches && !matches(item),
       open: isOpen(item, pressed, openLevels),
+      hiddenClosed: hiddenClosedUnder(item.id),
       proposalCount: item.level === 'goal' ? proposalCountOf(item, groups, { matches, closedHidden, showProvisional }) : 0,
       children: grow(item.id),
     }

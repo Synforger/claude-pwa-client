@@ -83,7 +83,7 @@ export function buildTable({ items, rootId, group, sort, scope, flags, hidden })
       item,
       tier,
       holder: holderKeyOf(item, tier),
-      state: shownStateOf(item, children),
+      state: shownStateOf(item),
       progress: progressOf(item, children),
       goal: ancestor(item, 'goal'),
       pj: ancestor(item, 'project'),

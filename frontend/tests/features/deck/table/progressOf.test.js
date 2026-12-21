@@ -3,50 +3,38 @@ import { childrenByParent } from '../../../../src/features/deck/boardData.js'
 import { progressOf, shownStateOf } from '../../../../src/features/deck/table/progressOf.js'
 import { row } from '../sampleBoard.js'
 
-const groupsOf = (items) => childrenByParent(items)
+const GIVEN = { done: 1, total: 2, doing: 1, waiting: 0, todo: 0, estimate_pct: 0.5, actual_pct: 0.1 }
 
 describe('the progress of a goal, a project and a task', () => {
   const items = [
-    row(1, 'goal', null, 1, 'G'),
-    row(2, 'project', 1, 1, 'P1', { state: 'doing', estimate_head_pct: 0.2, estimate_children_pct: 0.3, actual_head_pct: 0.1 }),
-    row(3, 'project', 1, 2, 'P2', { state: 'done' }),
-    row(4, 'project', 1, 3, 'P3', { state: 'cancelled' }),
-    row(5, 'task', 2, 1, 'T1', { state: 'done' }),
-    row(6, 'task', 2, 2, 'T2', { state: 'waiting' }),
-    row(7, 'task', 2, 3, 'T3', { state: 'cancelled' }),
-    row(8, 'subtask', 6, 1, 'S1', { state: 'doing' }),
+    row(1, 'goal', null, 1, 'G', { progress: GIVEN, derived_state: 'doing' }),
+    row(2, 'project', 1, 1, 'P1', { progress: GIVEN }),
+    row(3, 'project', 1, 2, 'P2'),
+    row(5, 'task', 2, 1, 'T1'),
+    row(8, 'subtask', 5, 1, 'S1', { state: 'doing' }),
+    row(9, 'subtask', 5, 2, 'S2', { state: 'done' }),
+    row(10, 'subtask', 5, 3, 'S3', { state: 'cancelled' }),
+    row(11, 'subtask', 5, 4, 'S4', { state: 'waiting' }),
   ]
-  const groups = groupsOf(items)
+  const groups = childrenByParent(items)
 
-  it('counts what is under the row by its state and leaves the cancelled ones out of the whole', () => {
-    expect(progressOf(items[0], groups)).toMatchObject({ done: 1, total: 2, doing: 1, waiting: 0, todo: 0 })
-    expect(progressOf(items[1], groups)).toMatchObject({ done: 1, total: 2, waiting: 1, estimate_pct: 0.5, actual_pct: 0.1 })
-    expect(progressOf(items[5], groups)).toMatchObject({ done: 0, total: 1, doing: 1 })
-    expect(progressOf(items[7], groups)).toBeNull()
+  it('is what Deck gave a goal or a project, none for one that was given nothing', () => {
+    expect(progressOf(items[0], groups)).toBe(GIVEN)
+    expect(progressOf(items[1], groups)).toBe(GIVEN)
+    expect(progressOf(items[2], groups)).toBeNull()
   })
 
-  it('keeps the progress Deck gave the row', () => {
-    const given = { done: 9, total: 10, doing: 0, waiting: 0, todo: 1, estimate_pct: null, actual_pct: null }
-    expect(progressOf({ ...items[0], progress: given }, groups)).toBe(given)
+  it('counts the requests of a task by their state, a cancelled one out of the whole, and is none for a request', () => {
+    expect(progressOf(items[3], groups)).toMatchObject({ done: 1, total: 3, doing: 1, waiting: 1, todo: 0 })
+    expect(progressOf(items[4], groups)).toBeNull()
   })
 })
 
 describe('the state a goal or a project shows', () => {
-  const under = (...states) => [row(1, 'project', null, 1, 'P', { state: 'todo' }), ...states.map((state, at) => row(10 + at, 'task', 1, at + 1, `T${at}`, { state }))]
-  const stateOf = (items) => shownStateOf(items[0], groupsOf(items))
-
-  it('is not started when everything under it is, in progress when one thing moves or is done, and can be closed when everything is done', () => {
-    expect(stateOf(under('todo', 'todo'))).toBe('todo')
-    expect(stateOf(under('todo', 'doing'))).toBe('doing')
-    expect(stateOf(under('todo', 'done'))).toBe('doing')
-    expect(stateOf(under('done', 'done', 'cancelled'))).toBe('done_ready')
-    expect(stateOf(under())).toBe('todo')
-  })
-
-  it('takes what Deck derived, keeps its own state when it is closed, and does not derive for a task', () => {
-    const [project, ...tasks] = under('doing')
-    expect(shownStateOf({ ...project, derived_state: 'done_ready' }, groupsOf([project, ...tasks]))).toBe('done_ready')
-    expect(shownStateOf({ ...project, state: 'cancelled' }, groupsOf([project, ...tasks]))).toBe('cancelled')
-    expect(shownStateOf(tasks[0], groupsOf([project, ...tasks]))).toBe('doing')
+  it('is the state Deck derived for an open goal or project, and the row\'s own for any other row or one that is closed', () => {
+    expect(shownStateOf(row(1, 'project', null, 1, 'P', { state: 'todo', derived_state: 'done_ready' }))).toBe('done_ready')
+    expect(shownStateOf(row(1, 'project', null, 1, 'P', { state: 'cancelled', derived_state: 'todo' }))).toBe('cancelled')
+    expect(shownStateOf(row(1, 'goal', null, 1, 'G', { state: 'doing' }))).toBe('doing')
+    expect(shownStateOf(row(2, 'task', 1, 1, 'T', { state: 'waiting', derived_state: 'doing' }))).toBe('waiting')
   })
 })

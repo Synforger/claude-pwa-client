@@ -9,13 +9,11 @@ import { isEstimateDue } from '../dueKind.js'
 import { dayText, pctText } from '../listFormat.js'
 import { chooseSplit } from '../splitState.js'
 import { BELOW, tierChoiceOf } from '../splitScope.js'
+import { ROW_MARK, STATE_MARK } from '../stateMarks.js'
 import { hasPage, openRowTarget } from './openRowTarget.js'
 
 /** The projects of a goal shown as chips before "N more". */
 const CHIPS_SHOWN = 2
-
-const STATE_MARK = { doing: '▶', done_ready: '◉', waiting: '⏸', todo: '○', someday: '◌', provisional: '◇', done: '✓', cancelled: '✕' }
-const ROW_MARK = { doing: '◐', done_ready: '◉', waiting: '⏸', todo: '○', someday: '◌', provisional: '◇', done: '✓', cancelled: '✕' }
 
 /** The mark at the head of a row, which says its state by a shape and is not pressed. */
 export function MarkCell({ state }) {

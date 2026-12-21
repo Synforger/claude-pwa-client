@@ -252,7 +252,7 @@ describe('the order', () => {
     pickView('table')
     await screen.findByTestId('deck-table-pane')
     expect(screen.queryByTestId(ORDER)).toBeNull()
-    expect(screen.getByTestId('deck-view-sort-1').value).toBe('due')
+    expect(screen.getByTestId('deck-view-sort-1').value).toBe('state')
   })
 
   it('reaches the list, the kanban and the gantt', async () => {
