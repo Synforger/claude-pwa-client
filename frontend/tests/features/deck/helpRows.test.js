@@ -31,7 +31,7 @@ describe('the rows of the help', () => {
     for (const screen of ['turn', 'list', 'kanban', 'gantt', 'calendar']) {
       const levels = helpRows(words(en), screen).find((row) => row.id === 'levels')
       expect(levels.tags).toBe(true)
-      expect(levels.body).toContain('goal yellow, project blue, task green, request grey-violet')
+      expect(levels.body).toContain('theme yellow, project blue, task green, request grey-violet')
     }
   })
 
