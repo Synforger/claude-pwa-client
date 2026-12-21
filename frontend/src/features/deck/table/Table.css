@@ -58,14 +58,14 @@
 
 /* The zoom (ZoomPane.jsx; `data-zoom-detail` is what it draws): where the words are too small the second lines and the meters are left out (`compact`), and a row is its mark and its title, cut to one line, over no
    headings (`dots`). The columns of the rows are one column then; `!important` is what puts the one column over the columns the table says in its own style. */
-.deck-zoom-pane[data-zoom-detail="compact"] .deck-table-title small,
-.deck-zoom-pane[data-zoom-detail="compact"] .deck-table-meter,
-.deck-zoom-pane[data-zoom-detail="compact"] .deck-table-estimate-tag,
-.deck-zoom-pane[data-zoom-detail="dots"] .deck-table-title small,
-.deck-zoom-pane[data-zoom-detail="dots"] .deck-table-meter,
-.deck-zoom-pane[data-zoom-detail="dots"] .deck-table-estimate-tag,
-.deck-zoom-pane[data-zoom-detail="dots"] .deck-table-head,
-.deck-zoom-pane[data-zoom-detail="dots"] .deck-table-group-facts,
-.deck-zoom-pane[data-zoom-detail="dots"] .deck-table-cell:not([data-column="name"]) { display: none; }
-.deck-zoom-pane[data-zoom-detail="dots"] .deck-table { --deck-table-columns: minmax(0, 1fr) !important; }
-.deck-zoom-pane[data-zoom-detail="dots"] .deck-table-title-button { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="compact"] .deck-table-title small,
+.deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="compact"] .deck-table-meter,
+.deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="compact"] .deck-table-estimate-tag,
+.deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="dots"] .deck-table-title small,
+.deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="dots"] .deck-table-meter,
+.deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="dots"] .deck-table-estimate-tag,
+.deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="dots"] .deck-table-head,
+.deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="dots"] .deck-table-group-facts,
+.deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="dots"] .deck-table-cell:not([data-column="name"]) { display: none; }
+.deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="dots"] .deck-table { --deck-table-columns: minmax(0, 1fr) !important; }
+.deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="dots"] .deck-table-title-button { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

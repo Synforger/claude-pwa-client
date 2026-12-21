@@ -253,11 +253,17 @@ describe('the stylesheets', () => {
 
   it('draw the part of a screen of words under its heading with CSS zoom, and keep the title of a row where the words are too small for the rest', () => {
     expect(css('Zoom.css')).toContain('.deck-zoom-body { zoom: var(--deck-zoom, 1);')
-    expect(css('table/Table.css')).toContain('.deck-zoom-pane[data-zoom-detail="dots"] .deck-table-cell:not([data-column="name"])')
+    expect(css('table/Table.css')).toContain('.deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="dots"] .deck-table-cell:not([data-column="name"])')
     expect(css('table/Table.css')).toContain('--deck-table-columns: minmax(0, 1fr) !important')
-    expect(css('Board.css')).toContain('.deck-zoom-pane[data-zoom-detail="dots"] .deck-task-right')
-    expect(css('YourTurn.css')).toContain('.deck-zoom-pane[data-zoom-detail="dots"] .deck-turn-cell')
-    expect(css('pages/Page.css')).toContain('.deck-zoom-pane[data-zoom-detail="dots"] .deck-page-facts')
+    expect(css('Board.css')).toContain('.deck-zoom-pane[data-zoom-screen="tree"][data-zoom-detail="dots"] .deck-task-right')
+    expect(css('YourTurn.css')).toContain('.deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="dots"] .deck-turn-cell')
+    expect(css('pages/Page.css')).toContain('.deck-zoom-pane[data-zoom-screen="page"][data-zoom-detail="dots"] .deck-page-facts')
+  })
+
+  it('leave the words out only by the zoom of the screen they stand in, not by the zoom of a page round it (the table and the tree under a page keep their own)', () => {
+    for (const name of ['table/Table.css', 'Board.css', 'YourTurn.css', 'pages/Page.css']) {
+      expect(css(name)).not.toMatch(/\.deck-zoom-pane\[data-zoom-detail=/)
+    }
   })
 
   it('take the pinch from the browser (so that it does not zoom the page) and leave one finger to scroll', () => {

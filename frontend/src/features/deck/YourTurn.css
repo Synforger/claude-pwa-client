@@ -118,16 +118,16 @@ a.deck-turn-link { text-decoration: none; }
 .deck-turn-body { display: flex; flex-direction: column; gap: 14px; }
 
 /* Where the words are too small (the zoom's `data-zoom-detail`): the lines under a title and the notes are left out (`compact`), and a row is its mark and its title, cut to one line (`dots`). */
-.deck-zoom-pane[data-zoom-detail="compact"] .deck-turn-line,
-.deck-zoom-pane[data-zoom-detail="compact"] .deck-turn-tab-note,
-.deck-zoom-pane[data-zoom-detail="dots"] .deck-turn-line,
-.deck-zoom-pane[data-zoom-detail="dots"] .deck-turn-tab-note,
-.deck-zoom-pane[data-zoom-detail="dots"] .deck-turn-cell,
-.deck-zoom-pane[data-zoom-detail="dots"] .deck-turn-heads,
-.deck-zoom-pane[data-zoom-detail="dots"] .deck-turn-step,
-.deck-zoom-pane[data-zoom-detail="dots"] .deck-proposal-meta,
-.deck-zoom-pane[data-zoom-detail="dots"] .deck-proposal-reason,
-.deck-zoom-pane[data-zoom-detail="dots"] .deck-proposal-context,
-.deck-zoom-pane[data-zoom-detail="dots"] .deck-proposal-touch { display: none; }
-.deck-zoom-pane[data-zoom-detail="dots"] .deck-your-turn { --turn-cols: 26px minmax(0, 1fr); }
-.deck-zoom-pane[data-zoom-detail="dots"] .deck-turn-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="compact"] .deck-turn-line,
+.deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="compact"] .deck-turn-tab-note,
+.deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="dots"] .deck-turn-line,
+.deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="dots"] .deck-turn-tab-note,
+.deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="dots"] .deck-turn-cell,
+.deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="dots"] .deck-turn-heads,
+.deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="dots"] .deck-turn-step,
+.deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="dots"] .deck-proposal-meta,
+.deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="dots"] .deck-proposal-reason,
+.deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="dots"] .deck-proposal-context,
+.deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="dots"] .deck-proposal-touch { display: none; }
+.deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="dots"] .deck-your-turn { --turn-cols: 26px minmax(0, 1fr); }
+.deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="dots"] .deck-turn-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
