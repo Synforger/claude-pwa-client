@@ -34,6 +34,21 @@ describe('the rows a row stands in', () => {
   })
 })
 
+describe('a PJ under a milestone', () => {
+  const parentOfMilestone = { id: 900, level: 'milestone', title: 'Day', parent_id: null, state: 'todo' }
+  const held = { id: 901, level: 'project', title: 'Held', parent_id: 900, state: 'todo' }
+
+  it('works toward its parent milestone first, then the milestones of the lines, with or without `milestone_ids` from the machine', () => {
+    const lines = [{ kind: 'milestone', item_id: 901, other_id: 800 }]
+    const other = { id: 800, level: 'milestone', title: 'Other day', parent_id: null, state: 'todo' }
+    const bare = relationsOf({ items: [parentOfMilestone, other, held], links: lines })
+    expect(titles(bare.placesOf(bare.byId.get(901), 'milestone'))).toEqual(['Day', 'Other day'])
+    const sent = relationsOf({ items: [parentOfMilestone, other, { ...held, milestone_ids: [900, 800] }], links: [] })
+    expect(titles(sent.placesOf(sent.byId.get(901), 'milestone'))).toEqual(['Day', 'Other day'])
+    expect(titles(bare.belowOf(bare.byId.get(900), 'project'))).toEqual(['Held'])
+  })
+})
+
 describe('the rows below a row', () => {
   it('are every row of a kind under it, through the rows between, each once', () => {
     expect(titles(relations.belowOf(row(PLATFORM), 'project'))).toEqual(['Deck table', 'Client app'])

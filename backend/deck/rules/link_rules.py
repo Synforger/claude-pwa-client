@@ -1,5 +1,5 @@
 """Which lines between rows are allowed: a dependency joins two rows of the same level (a task or a request to a task or a request, a project to a project), never closes a loop,
-and may point at another Deck file by its name; related and duplicate may join any two rows; a milestone line joins a project or a milestone to a milestone (`rules/milestone_nesting.py`);
+and may point at another Deck file by its name; related and duplicate may join any two rows; a milestone line joins a project or a milestone to a milestone (`rules/milestone_nesting.py`), not to the milestone a project already sits under by `parent_id` (`milestone_already_parent`);
 a theme line joins a theme, a project or a milestone to a theme (`rules/theme_links.py`). Pure. Used by `service/link_service.py`.
 """
 from __future__ import annotations
@@ -29,6 +29,8 @@ def link_problems(kind: LinkKind, item: Item, other: Item | None, external_db: s
     if kind is LinkKind.MILESTONE:
         if item.level not in (Level.PROJECT, Level.MILESTONE) or other.level is not Level.MILESTONE:
             return ["milestone_line_project_or_milestone_to_milestone"]
+        if item.parent_id == other.id:
+            return ["milestone_already_parent"]
         return nesting_problems(item, other, existing) if item.level is Level.MILESTONE else []
     if kind is LinkKind.THEME:
         return theme_link_problems(item, other, rows, existing)

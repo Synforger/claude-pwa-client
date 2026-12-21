@@ -26,13 +26,13 @@ export const rowKey = (item) => `${item.book}:${item.id}`
 // The standing goal stands after the others, as the backend puts it last in the one order of what to do (rules/hand_position.py).
 const byPositionThenId = (a, b) => Number(isStanding(a)) - Number(isStanding(b)) || a.position - b.position || a.id - b.id
 
-/** The rows grouped by their parent (`null` for the goals, and for a row whose parent is not among the rows), each group in the hand's order,
- *  the standing goal last of the goals. */
+/** The rows grouped by their parent (`null` for the goals, for a row whose parent is not among the rows, and for a project under a milestone: a milestone is on an axis of its
+ *  own and holds no row of the tree), each group in the hand's order, the standing goal last of the goals. */
 export function childrenByParent(items) {
-  const known = new Set(items.map((item) => item.id))
+  const levelOf = new Map(items.map((item) => [item.id, item.level]))
   const groups = new Map()
   for (const item of items) {
-    const parent = item.parent_id !== null && known.has(item.parent_id) ? item.parent_id : null
+    const parent = item.parent_id !== null && levelOf.has(item.parent_id) && levelOf.get(item.parent_id) !== 'milestone' ? item.parent_id : null
     if (!groups.has(parent)) groups.set(parent, [])
     groups.get(parent).push(item)
   }
@@ -49,6 +49,8 @@ export const isOpen = (item, pressed, openLevels = DEFAULT_OPEN_LEVELS) => (pres
 /** The ids of every child of `parentId` (hidden ones too, as the backend wants exactly the children), in the hand's order. */
 export function siblingIds(items, parentId) {
   const known = new Set(items.map((item) => item.id))
+  const parent = items.find((item) => item.id === parentId)
+  if (parent?.level === 'milestone') return items.filter((item) => item.parent_id === parentId).sort(byPositionThenId).map((item) => item.id)
   return (childrenByParent(items).get(parentId !== null && known.has(parentId) ? parentId : null) || []).map((item) => item.id)
 }
 

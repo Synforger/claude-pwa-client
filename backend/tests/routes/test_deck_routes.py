@@ -625,7 +625,7 @@ def test_a_tab_starts_a_row_writes_its_actuals_orders_the_rows_and_ties_labels(d
     assert _error(wrong) == (409, "deck_refused")
     label = f"/deck/items/personal/{ids['task']}/labels"
     unlisted = deck_env.client.post(label, json={"tab": "ses_deck", "name": "backend"})
-    assert _error(unlisted) == (400, "deck_refused") and _codes(unlisted) == ["label_not_listed:backend"] and "--on" in unlisted.json()["detail"]["message"]
+    assert _error(unlisted) == (400, "deck_refused") and _codes(unlisted) == ["label_not_listed:backend"] and "tabs deck labels add" in unlisted.json()["detail"]["message"]
     assert deck_env.client.post("/deck/labels/personal", json={"tab": "ses_deck", "name": "backend", "note": "work on the backend", "on_row": ids["project"]}).json()["added"] is True
     assert deck_env.client.post(label, json={"tab": "ses_deck", "name": "backend"}).json()["changed"] is True
     assert deck_env.client.post(label, json={"tab": "ses_deck", "name": "backend"}).json()["changed"] is False
@@ -848,4 +848,6 @@ def test_a_tab_lists_a_label_with_what_it_gathers_on_a_row_and_the_list_says_it_
     assert [(event["payload"]["name"], event["payload"]["review"]) for event in record if event["kind"] == "label_added"] == [("backend", True), ("frontend", True)]
     assert deck_env.client.post("/deck/labels/personal", json={**add, "name": "x", "on_row": 9999}).status_code == 404
     without = {key: value for key, value in add.items() if key != "on_row"}
-    assert deck_env.client.post("/deck/labels/personal", json={**without, "name": "y"}).status_code == 422
+    assert deck_env.client.post("/deck/labels/personal", json={**without, "name": "y"}).json() == {"ok": True, "added": True}
+    record = deck_env.client.get(f"/deck/items/personal/{ids['project']}/record", params={"tab": "ses_deck"}).json()["events"]
+    assert "y" not in [event["payload"].get("name") for event in record if event["kind"] == "label_added"]

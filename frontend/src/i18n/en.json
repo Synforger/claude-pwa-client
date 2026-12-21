@@ -853,7 +853,7 @@
   "deck.refused_sep": ", ",
   "deck.proposal_blocked_head": "{count} entries cannot be passed. The bundle is not in the count until the tab that put it forward mends them",
   "deck.proposal_entry_blocked": "This entry cannot be passed: {why}",
-  "deck.refused_parent_must_be": "the parent it goes under is neither a PJ nor a theme",
+  "deck.refused_parent_must_be": "the parent it goes under does not fit (a task goes under a PJ or a theme, a PJ under a theme or a milestone)",
   "deck.refused_parent_closed": "the parent it goes under, #{id}, is cancelled or done",
   "deck.refused_open_below": "the open row #{id} is left below it",
   "deck.proposal_pass_rest": "Pass only the ones that pass ({count})",

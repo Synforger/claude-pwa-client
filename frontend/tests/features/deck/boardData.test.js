@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { applyOrder, dropIndex, foldKey, isOpen, moveBefore, orderAfterDrag, siblingIds, wayOf } from '../../../src/features/deck/boardData.js'
+import { applyOrder, childrenByParent, dropIndex, foldKey, isOpen, moveBefore, orderAfterDrag, siblingIds, wayOf } from '../../../src/features/deck/boardData.js'
 import { PERSONAL_ITEMS, row } from './sampleBoard.js'
 import { PERSONAL_BOOK_ITEMS, PROVISIONAL_GOAL, REAL_GOAL, STANDING_GOAL } from './sampleRealBoard.js'
 
@@ -33,6 +33,21 @@ describe('the rows of a book', () => {
     const byId = new Map(PERSONAL_ITEMS.map((item) => [item.id, item]))
     expect(wayOf(byId.get(13), byId)).toEqual(['Ship Deck', 'Deck core', 'Tables and rules'])
     expect(wayOf(byId.get(1), byId)).toEqual([])
+  })
+})
+
+describe('a project under a milestone', () => {
+  const items = [
+    { id: 1, level: 'goal', parent_id: null, position: 1 },
+    { id: 2, level: 'milestone', parent_id: null, position: 2 },
+    { id: 3, level: 'project', parent_id: 2, position: 1 },
+    { id: 4, level: 'project', parent_id: 2, position: 2 },
+  ]
+
+  it('stands with the goals of the tree (a milestone holds no row of it), and its brothers are the projects under the milestone', () => {
+    expect(childrenByParent(items).get(null).map((item) => item.id)).toEqual([1, 3, 2, 4])
+    expect(childrenByParent(items).has(2)).toBe(false)
+    expect(siblingIds(items, 2)).toEqual([3, 4])
   })
 })
 

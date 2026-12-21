@@ -3985,8 +3985,8 @@ export interface PostDeckLabelsBookRequest {
   name: string
   /** what the label gathers */
   note: string
-  /** the row the change is told on in the operator's changes (a line of the record is a row's): the project the label is for */
-  on_row: number
+  /** the row the change is told on in the operator's changes (a line of the record is a row's), when the tab names one; an addition that names none is on the list and in no line */
+  on_row?: number | null
   at?: string | null
 }
 

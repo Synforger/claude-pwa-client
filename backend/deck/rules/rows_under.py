@@ -1,5 +1,5 @@
 """The rows that stand under a row: its descendants by the tree and by the lines of `LinkKind.THEME` (a theme, a project or a milestone sits under every theme it is tied to), and for a
-milestone (which holds no row by `parent_id`) the projects and the lower milestones tied to it by a line (`LinkKind.MILESTONE`) with everything under them. A row that stands
+milestone the projects under it by `parent_id` and the projects and the lower milestones tied to it by a line (`LinkKind.MILESTONE`) with everything under them. A row that stands
 under a row twice is one row. Pure. Used by `rules/derived_progress.py`, `rules/situation.py`, `rules/theme_counts.py` and `service/read_service.py`.
 """
 from __future__ import annotations

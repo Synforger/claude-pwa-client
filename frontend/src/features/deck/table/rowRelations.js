@@ -1,7 +1,7 @@
 // How the rows of a book stand to each other as the table reads them: the kind of a row (theme, milestone, PJ, task, request), the rows above it of a kind (its places: the themes it is in,
 // the milestones it works toward, the PJ it is a task of), the rows of a kind below it, and the way up through the rows of its own kind (a theme in a theme). A theme, a PJ and a milestone have
 // several parents (`theme_ids`, `milestone_ids` of the row); a task and a request have one (`parent_id`). A row with no `theme_ids` (a machine that does not send them) has its parent as the one theme,
-// and no `milestone_ids` is read from the lines of the book. No screen, no request.
+// and no `milestone_ids` is read from its parent (a PJ under a milestone) and the lines of the book. No screen, no request.
 
 export const THEME = 'theme'
 export const MILESTONE = 'milestone'
@@ -46,7 +46,11 @@ export function relationsOf(book) {
     lineMilestones.set(link.item_id, [...(lineMilestones.get(link.item_id) || []), link.other_id])
   }
   const themeIds = (item) => (Array.isArray(item.theme_ids) ? item.theme_ids : byId.get(item.parent_id)?.level === 'goal' ? [item.parent_id] : [])
-  const milestoneIds = (item) => (Array.isArray(item.milestone_ids) ? item.milestone_ids : lineMilestones.get(item.id) || [])
+  const milestoneIds = (item) => {
+    if (Array.isArray(item.milestone_ids)) return item.milestone_ids
+    const first = item.level === 'project' && byId.get(item.parent_id)?.level === 'milestone' ? [item.parent_id] : []
+    return unique([...first, ...(lineMilestones.get(item.id) || [])])
+  }
 
   const parentCache = new Map()
   /** The rows directly above a row: the themes then the milestones of a theme, a milestone or a PJ, the one parent of a task or a request. */
