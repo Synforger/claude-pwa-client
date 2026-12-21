@@ -137,6 +137,14 @@ describe('the table of a project', () => {
   })
 })
 
+describe('the note of the heading line', () => {
+  it('says how many rows the face keeps out, and where to show them', async () => {
+    api.fetchItems.mockResolvedValue({ ...ITEMS_RESPONSE, books: [{ ...ITEMS_RESPONSE.books[0], items: [...ITEMS_RESPONSE.books[0].items, row(60, 'goal', null, 5, 'Old theme', { state: 'done' }), row(61, 'goal', null, 6, 'Dropped theme', { state: 'cancelled' })] }] })
+    await mount({ book: 'personal', rootId: null })
+    expect(screen.getByTestId('deck-table-note').textContent).toBe('2 themes · 1 done, 1 cancelled hidden (show them with Display ▾)')
+  })
+})
+
 describe('the headings of the rows', () => {
   it('put the tasks of every project under a heading of its project, with where each stands', async () => {
     await mount({ book: 'personal', rootId: null }, { tableGroup: 'project' })
