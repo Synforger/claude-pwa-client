@@ -96,10 +96,11 @@ def test_a_request_made_for_the_operator_keeps_its_question_and_answer_in_the_ta
     assert rows_of(database, f"SELECT COUNT(*) FROM items WHERE id = ? AND {EMPTY_COLUMNS}", request)[0][0] == 1
 
 
-def file_at_step_20(tmp_path) -> str:
-    """A file as it was before the questions moved: a task that waits with a question asked on the 3rd, and a task answered on the 5th that was asked on the 4th."""
+def file_at_step_20(tmp_path, *, steps_taken: int = QUESTION_STEP - 1) -> str:
+    """A file as it was before the questions moved (at step 20 unless `steps_taken` says another): a task that waits with a question asked on the 3rd, and a task
+    answered on the 5th that was asked on the 4th."""
     path = str(tmp_path / "deck.sqlite")
-    DeckDatabase.open(path, migrations_to_take=MIGRATIONS[:QUESTION_STEP - 1]).close()
+    DeckDatabase.open(path, migrations_to_take=MIGRATIONS[:steps_taken]).close()
     connection = sqlite3.connect(path)
     insert = ("INSERT INTO items (id, level, title, state, position, created_at, updated_at, waiting_on, wait_condition, counterpart_tab, recommendation, candidates, "
               "conclusion, since_last, now_state, outcomes, question_due, answer) VALUES (?, 'task', ?, ?, 0, '2026-12-01T00:00:00+09:00', '2026-12-05T00:00:00+09:00', "
@@ -144,6 +145,22 @@ def test_the_copy_before_the_step_holds_the_questions_in_the_rows_as_they_were(t
         assert copy.execute("SELECT recommendation, answer FROM items ORDER BY id").fetchall() == [("A", None), ("X", "X it is"), (None, None)]
     finally:
         copy.close()
+
+
+def test_a_file_at_step_19_goes_up_to_the_last_step_with_its_questions_moved_the_overview_column_and_the_views_table_made(tmp_path) -> None:
+    path = file_at_step_20(tmp_path, steps_taken=19)
+    DeckDatabase.open(path).close()
+    connection = sqlite3.connect(path)
+    try:
+        assert current_version(connection) == len(MIGRATIONS) == 22
+        assert [row[0] for row in connection.execute("SELECT name FROM schema_version WHERE version >= 20 ORDER BY version")] == ["overview", "questions", "views"]
+        assert "overview" in {row[1] for row in connection.execute("PRAGMA table_info(items)")}
+        assert connection.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'views'").fetchone() is not None
+        assert connection.execute("SELECT item_id, recommendation, answer FROM questions ORDER BY item_id").fetchall() == [(1, "A", None), (2, "X", "X it is")]
+        assert connection.execute(f"SELECT COUNT(*) FROM items WHERE {EMPTY_COLUMNS}").fetchone() == (3,)
+        assert (tmp_path / BACKUP_FOLDER / "deck.sqlite.before-step-20.sqlite").is_file()
+    finally:
+        connection.close()
 
 
 def test_a_new_file_has_the_table_and_no_question(tmp_path) -> None:
