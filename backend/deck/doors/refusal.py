@@ -45,7 +45,7 @@ def raise_refused(error: Refused) -> NoReturn:
     if len(codes) == 1 and codes[0] in _NOT_FOUND:
         raise_error(404, _NOT_FOUND[codes[0]], "その行はありません" if codes[0] == "not_found" else "その帳面はありません", codes=codes)
     raise_error(status_of(codes), "deck_refused",
-                f"Deck が書きを断りました: {', '.join(error.said())}{_rows_words(rows)}{_not_filled_words(codes)}{_no_words_hint(codes)}{_approval_words(codes)}{_move_words(codes)}{_proposal_words(codes)}{_unreadable_words(codes)}{_entry_words(codes)}{_assignee_words(codes)}{_estimate_words(codes)}{_span_words(codes)}{_work_words(codes)}{_task_parent_words(codes)}{_required_words(codes)}{_why_end_words(codes)}",
+                f"Deck が書きを断りました: {', '.join(error.said())}{_rows_words(rows)}{_not_filled_words(codes)}{_no_words_hint(codes)}{_approval_words(codes)}{_move_words(codes)}{_proposal_words(codes)}{_unreadable_words(codes)}{_entry_words(codes)}{_assignee_words(codes)}{_estimate_words(codes)}{_span_words(codes)}{_work_words(codes)}{_task_parent_words(codes)}{_label_words(codes)}{_required_words(codes)}{_why_end_words(codes)}",
                 codes=codes, **({"rows": rows} if rows else {}))
     raise AssertionError("raise_error always raises")
 
@@ -287,6 +287,11 @@ def _required_words(codes: list[str]) -> str:
 def _task_parent_words(codes: list[str]) -> str:
     """` (…)` that says a task goes under a real project, for a task with no parent or under a row that is not a project."""
     return f" ({_TASK_PARENT_WORDS})" if "missing_field:parent" in codes or "parent_must_be:project" in codes else ""
+
+
+def _label_words(codes: list[str]) -> str:
+    """` (…)` that says how a label that is not on the book's list gets there: the list is read with `tabs deck labels` and a label is put on it with `tabs deck labels add`."""
+    return " (一覧のラベルは `tabs deck labels` で読めます。 無ければ `tabs deck labels add <名> --note <何をまとめるか>` で足してから貼ります)" if any(code.startswith("label_not_listed:") for code in codes) else ""
 
 
 def _why_end_words(codes: list[str]) -> str:

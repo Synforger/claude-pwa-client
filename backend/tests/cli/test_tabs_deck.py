@@ -50,6 +50,11 @@ def test_the_words_make_the_call_the_doors_expect() -> None:
     assert plan("link", "3", "depends", "--external", "shared")[2]["external_db"] == "shared"
     assert plan("reorder", "root", "2", "1")[2] == {"tab": "ses_a", "parent_id": None, "ids": [2, 1]}
     assert plan("unlabel", "3", "a b")[:2] == ("DELETE", "/deck/items/{book}/3/labels/a%20b?tab=ses_a")
+    assert plan("labels", "--book", "personal") == ("GET", "/deck/labels?tab=ses_a&book=personal", None)
+    assert plan("labels", "add", "backend", "--note", "the services", "--on", "4") == (
+        "POST", "/deck/labels/{book}", {"tab": "ses_a", "name": "backend", "note": "the services", "on_row": 4})
+    assert plan("labels", "add", "backend", "--note", "the services", "--book", "company")[1:] == (
+        "/deck/labels/company", {"tab": "ses_a", "name": "backend", "note": "the services"})
     assert plan("ask", "Pick?", "--under", "9", "--due", "2026-12-20", "--recommendation", "a", "--candidates", "a,b", "--conclusion", "smaller",
                 "--since-last", "asked on Tuesday", "--now", "built", "--outcome", "b: b goes ahead", "--outcome", "a: a goes: ahead") == (
         "POST", "/deck/items/{book}/9/ask", {"tab": "ses_a", "question": "Pick?", "recommendation": "a", "due": "2026-12-20", "candidates": ["a", "b"],
@@ -755,3 +760,14 @@ def test_wait_writes_the_day_it_is_looked_at_next_before_it_moves_the_row() -> N
     assert plan_of("wait", ["5"], "ses_a", "conv-1").first is None
     changed = plan_of("add", ["task", "T", "--parent", "3", "--due", "2026-12-20", "--due-follows", "deadline:3"], "ses_a", "conv-1")
     assert changed.body["fields"]["due_follows"] == "deadline:3"
+
+
+def test_labels_add_needs_a_name_and_what_it_gathers_and_the_list_is_said_in_lines() -> None:
+    from backend.cli.deck_labels import added_text, labels_text
+
+    for words in (["add", "backend"], ["add", "--note", "x"], ["add", "a", "b", "--note", "x"]):
+        with pytest.raises(BadWords):
+            plan_of("labels", words, "ses_a", None)
+    assert labels_text({"labels": []}).startswith("一覧のラベルはありません")
+    assert labels_text({"labels": [{"name": "backend", "note": "the services", "added_by": "ses_a"}]}) == "backend  the services  (ses_a)"
+    assert added_text({"added": True}) != added_text({"added": False})

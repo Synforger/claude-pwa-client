@@ -623,6 +623,9 @@ def test_a_tab_starts_a_row_writes_its_actuals_orders_the_rows_and_ties_labels(d
     wrong = deck_env.client.post("/deck/items/personal/reorder", json={"tab": "ses_deck", "parent_id": ids["project"], "ids": [second]})
     assert _error(wrong) == (409, "deck_refused")
     label = f"/deck/items/personal/{ids['task']}/labels"
+    unlisted = deck_env.client.post(label, json={"tab": "ses_deck", "name": "backend"})
+    assert _error(unlisted) == (400, "deck_refused") and _codes(unlisted) == ["label_not_listed:backend"] and "tabs deck labels add" in unlisted.json()["detail"]["message"]
+    assert deck_env.client.post("/deck/labels/personal", json={"tab": "ses_deck", "name": "backend", "note": "work on the backend"}).json()["added"] is True
     assert deck_env.client.post(label, json={"tab": "ses_deck", "name": "backend"}).json()["changed"] is True
     assert deck_env.client.post(label, json={"tab": "ses_deck", "name": "backend"}).json()["changed"] is False
     listed = deck_env.client.get("/deck/items", params={"tab": "ses_deck", "label": "backend"}).json()["items"]
@@ -828,3 +831,19 @@ def test_a_tab_that_cannot_move_a_row_is_told_what_to_do_in_the_message(deck_env
     gone = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
         "level": "subtask", "parent_id": 9999, "title": "Orphan", "assignee": "me", "done_condition": "x", "start_planned": "2099-12-01", "due": "2099-12-19"}})
     assert _error(gone)[0] == 404 and _codes(gone) == ["not_found:parent"] and "--under" in gone.json()["detail"]["message"]
+
+
+def test_a_tab_lists_a_label_with_what_it_gathers_and_the_list_says_it_once(deck_env):
+    ids = make_tree(deck_env)
+    add = {"tab": "ses_deck", "name": "backend", "note": "work on the backend"}
+    assert deck_env.client.post("/deck/labels/personal", json=add).json() == {"ok": True, "added": True}
+    assert deck_env.client.post("/deck/labels/personal", json={**add, "note": "again"}).json() == {"ok": True, "added": False}
+    assert deck_env.client.post("/deck/labels/personal", json={**add, "name": "blank", "note": " "}).status_code == 400
+    shown = deck_env.client.get("/deck/labels", params={"tab": "ses_deck", "book": "personal"}).json()
+    assert shown["book"] == "personal" and [(label["name"], label["note"]) for label in shown["labels"]] == [("backend", "work on the backend")]
+    assert shown["labels"][0]["added_by"] == "ses_deck"
+    told = deck_env.client.post("/deck/labels/personal", json={**add, "name": "frontend", "note": "the screens", "on_row": ids["project"]})
+    assert told.json()["added"] is True
+    record = deck_env.client.get(f"/deck/items/personal/{ids['project']}/record", params={"tab": "ses_deck"}).json()["events"]
+    assert [(event["kind"], event["payload"]["name"], event["payload"]["review"]) for event in record if event["kind"] == "label_added"] == [("label_added", "frontend", True)]
+    assert deck_env.client.post("/deck/labels/personal", json={**add, "name": "x", "on_row": 9999}).status_code == 404

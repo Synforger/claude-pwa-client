@@ -447,6 +447,12 @@ def _label(word: str, rest: list[str], tab: str, session: str | None) -> Plan:
     return Plan("DELETE", f"{path}/{urllib.parse.quote(plain[1], safe='')}?{urllib.parse.urlencode(query)}")
 
 
+def _labels(rest: list[str], tab: str, session: str | None) -> Plan:
+    """`tabs deck labels [add ...]`: made in `cli/deck_labels.py` (which takes this module's option reading, so it is read when this word is used)."""
+    from backend.cli.deck_labels import labels_plan
+    return labels_plan(rest, tab, session)
+
+
 def _reorder(rest: list[str], tab: str, session: str | None) -> Plan:
     plain, given, on = _options(rest, {"--book", "--at", QUOTE_OPTION}, {SAID_OPTION})
     if len(plain) < 2:
@@ -590,6 +596,7 @@ _HANDLERS = {
     "unlink": _unlink,
     "label": lambda rest, tab, session: _label("label", rest, tab, session),
     "unlabel": lambda rest, tab, session: _label("unlabel", rest, tab, session),
+    "labels": lambda rest, tab, session: _labels(rest, tab, session),
     "reorder": _reorder,
     "calendar": _calendar,
     "wait": _wait,

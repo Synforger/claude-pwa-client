@@ -1445,6 +1445,31 @@ class DeleteDeckItemsBookItemLabelsNameResponse(BaseModel):
     changed: bool  # false when the label was not tied
 
 
+class GetDeckLabelsResponse(BaseModel):
+    """GET /deck/labels response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    book: str
+    labels: list[dict[str, Any]]
+
+
+class PostDeckLabelsBookRequest(BaseModel):
+    """POST /deck/labels/{book} request body"""
+    model_config = ConfigDict(extra="forbid")
+    tab: str
+    name: str
+    note: str  # what the label gathers
+    on_row: Optional[int] = None  # the row the change is told on, for the operator's changes (a line of the record is a row's); none: the list changes and no line is written
+    at: Optional[str] = None
+
+
+class PostDeckLabelsBookResponse(BaseModel):
+    """POST /deck/labels/{book} response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    added: bool  # false when the name was on the list already; nothing is changed then
+
+
 class GetDeckOutlookResponse(BaseModel):
     """GET /deck/outlook response"""
     model_config = ConfigDict(extra="forbid")
@@ -1660,6 +1685,13 @@ class GetDeckOperatorOutlookResponse(BaseModel):
     ok: bool
     accounts: list[dict[str, Any]]
     today: str  # the day on this machine, YYYY-MM-DD
+
+
+class GetDeckOperatorLabelsResponse(BaseModel):
+    """GET /deck/operator/labels response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    labels: list[dict[str, Any]]  # by name, once each, in the order the names sort
 
 
 class GetDeckOperatorViewsPageKeyResponse(BaseModel):
@@ -2379,6 +2411,8 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "DELETE", "/deck/links/{book}/{link}"): "agent",
     ("main", "POST", "/deck/items/{book}/{item}/labels"): "agent",
     ("main", "DELETE", "/deck/items/{book}/{item}/labels/{name}"): "agent",
+    ("main", "GET", "/deck/labels"): "agent",
+    ("main", "POST", "/deck/labels/{book}"): "agent",
     ("main", "GET", "/deck/outlook"): "agent",
     ("main", "GET", "/deck/calendar"): "agent",
     ("main", "POST", "/deck/calendar"): "agent",
@@ -2396,6 +2430,7 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "GET", "/deck/operator/items/{book}/{item}/questions"): "operator",
     ("main", "GET", "/deck/operator/items/{book}/{item}/timeline"): "operator",
     ("main", "GET", "/deck/operator/outlook"): "operator",
+    ("main", "GET", "/deck/operator/labels"): "operator",
     ("main", "GET", "/deck/operator/views/{page_key}"): "operator",
     ("main", "PUT", "/deck/operator/views/{page_key}"): "operator",
     ("main", "GET", "/deck/operator/calendar"): "operator",
