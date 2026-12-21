@@ -1,16 +1,17 @@
-// The small facts a row of the list shows at its right: its state, its due day, its deadline, and for a goal or a project its health.
+// The small facts a row of the tree shows at its right: its state (with the day it was done), its due day and its deadline.
 
 import { describeRow } from './boardRow.js'
 import { dueFollowShort, dueKindText, isEstimateDue } from './dueKind.js'
 import { dayText } from './listFormat.js'
 import { useListBook } from './ListContext.js'
-import { labelOr } from './labelOr.js'
 import './RowWrite.css'
 
+/** The state in words, with the day a row was done after it. */
 export function StateText({ item }) {
-  const { t } = useListBook()
+  const { t, today } = useListBook()
   const text = item.state === 'provisional' ? t('deck.list_provisional') : t(`deck.state_${item.state}`)
-  return <span className={`deck-row-state deck-row-state-${item.state}`} data-testid="deck-list-state">{text}</span>
+  const doneDay = item.state === 'done' ? dayText((item.done_at || item.updated_at || '').slice(0, 10), today) : ''
+  return <span className={`deck-row-state deck-row-state-${item.state}`} data-testid="deck-list-state">{doneDay ? `${text} ${doneDay}` : text}</span>
 }
 
 export function Due({ item }) {
@@ -45,17 +46,6 @@ export function Days({ item }) {
     <>
       <Due item={item} />
       <Deadline item={item} />
-    </>
-  )
-}
-
-export function HealthChips({ item }) {
-  const { t, advice } = useListBook()
-  const info = describeRow(item, advice)
-  return (
-    <>
-      {info.health && <span className={`deck-health deck-health-${info.health}`} data-testid="deck-list-health">{t(`deck.health_${info.health}`)}</span>}
-      {info.advice && <span className={`deck-health deck-health-advice deck-health-${info.advice}`} data-testid="deck-list-advice">{t('deck.health_advice', { health: labelOr(t, `deck.health_${info.advice}`, info.advice) })}</span>}
     </>
   )
 }

@@ -17,16 +17,20 @@ import { useTaskRows } from './useTaskRows.js'
 import { useZoom } from './useZoom.js'
 import { roomUnder } from './zoomRoom.js'
 import ZoomButtons from './ZoomButtons.jsx'
+import { booksInScope } from './table/booksInScope.js'
+import { EVERY_BOOK } from './table/viewShape.js'
 import './Board.css'
 import './Gantt.css'
 
 // The frame's border (a line each side) is not room.
 const BORDER_PX = 2
 
-export default function GanttView() {
+/** @param {{ scope?: { book: string | null, rootId: number | null } }} props `scope` is the page the chart stands in: one book (null for every book) and the row it draws the rows under (null for all) */
+export default function GanttView({ scope: page = EVERY_BOOK }) {
   const t = useT()
   const { loaded, today, books: allBooks, machines, peers, readFailure, reload } = useBoard()
-  const { shown: books, scope, showClosed, showProvisional, openLevels } = useTaskRows(allBooks, machines, peers, today)
+  const { shown, scope, showClosed, showProvisional, openLevels } = useTaskRows(allBooks, machines, peers, today)
+  const books = useMemo(() => booksInScope(shown, page), [shown, page])
   const { pressed, toggle } = useFolds()
   const [width, setWidth] = useState(DEFAULT_WIDTH)
   const ref = useRef(null)

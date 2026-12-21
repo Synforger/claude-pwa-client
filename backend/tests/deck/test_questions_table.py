@@ -152,8 +152,8 @@ def test_a_file_at_step_19_goes_up_to_the_last_step_with_its_questions_moved_the
     DeckDatabase.open(path).close()
     connection = sqlite3.connect(path)
     try:
-        assert current_version(connection) == len(MIGRATIONS) == 22
-        assert [row[0] for row in connection.execute("SELECT name FROM schema_version WHERE version >= 20 ORDER BY version")] == ["overview", "questions", "views"]
+        assert current_version(connection) == len(MIGRATIONS) == MIGRATIONS[-1].version
+        assert [row[0] for row in connection.execute("SELECT name FROM schema_version WHERE version BETWEEN 20 AND 22 ORDER BY version")] == ["overview", "questions", "views"]
         assert "overview" in {row[1] for row in connection.execute("PRAGMA table_info(items)")}
         assert connection.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'views'").fetchone() is not None
         assert connection.execute("SELECT item_id, recommendation, answer FROM questions ORDER BY item_id").fetchall() == [(1, "A", None), (2, "X", "X it is")]

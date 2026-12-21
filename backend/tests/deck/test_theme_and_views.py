@@ -26,8 +26,8 @@ def codes(call) -> list[str]:
 
 
 def test_the_steps_of_the_tables_run_without_a_gap_and_the_theme_and_the_views_have_theirs() -> None:
-    assert [step.version for step in MIGRATIONS][19:22] == [20, 21, 22]
-    assert [step.name for step in MIGRATIONS if step.version in (20, 22)] == ["overview", "views"]
+    assert [step.version for step in MIGRATIONS][19:23] == [20, 21, 22, 23]
+    assert [step.name for step in MIGRATIONS if step.version in (20, 22, 23)] == ["overview", "views", "view_levels"]
 
 
 def test_a_theme_keeps_its_overview_and_the_overview_is_written_over(database) -> None:
@@ -86,7 +86,8 @@ def test_a_saved_view_is_read_back_and_a_field_left_out_takes_its_default(databa
     ({"kind": "board"}, "kind"), ({"closed_mode": "away"}, "closed_mode"), ({"sort": [{"column": "a"}, {"column": "b"}, {"column": "c"}]}, "sort"),
     ({"sort": [{"column": "a"}, {"column": "a", "direction": "desc"}]}, "sort"), ({"sort": [{"column": "a", "direction": "sideways"}]}, "sort"),
     ({"filters": {"agent": "alpha"}}, "filters"), ({"hidden_columns": [" "]}, "hidden_columns"), ({"show_requests": "yes"}, "show_requests"),
-    ({"group": ""}, "group"), ({"colour": "red"}, "colour"),
+    ({"group": ""}, "group"), ({"colour": "red"}, "colour"), ({"open_levels": {"milestone": True}}, "open_levels"), ({"open_levels": {"goal": "yes"}}, "open_levels"),
+    ({"open_levels": ["goal"]}, "open_levels"), ({"requests_as_cards": 1}, "requests_as_cards"),
 ])
 def test_a_view_that_cannot_be_kept_is_refused_by_the_field_and_nothing_is_written(database, fields: dict, wrong: str) -> None:
     assert codes(lambda: view_service.save_view(database, BOOK_PAGE, {"kind": "tree", **fields})) == [f"invalid_view:{wrong}"]
@@ -97,12 +98,19 @@ def test_the_screen_reads_the_default_saves_a_view_and_reads_it_back(deck_env) -
     first = deck_env.screen.get(f"/deck/operator/views/{BOOK_PAGE}")
     assert first.status_code == 200 and first.json()["view"] == {
         "page_key": BOOK_PAGE, "kind": "table", "filters": {}, "sort": [], "group": None, "hidden_columns": [], "closed_mode": "hide", "show_requests": True,
-        "show_provisional": False, "show_cancelled": False, "saved": False}
+        "show_provisional": False, "show_cancelled": False, "open_levels": {"goal": True, "project": True, "task": False}, "requests_as_cards": False, "saved": False}
     put = deck_env.screen.put(f"/deck/operator/views/{BOOK_PAGE}", json={"kind": "tree", "closed_mode": "flow", "sort": [{"column": "due"}], "group": None})
     assert put.status_code == 200 and put.json()["view"]["saved"] is True
     again = deck_env.screen.get(f"/deck/operator/views/{BOOK_PAGE}").json()["view"]
     assert (again["kind"], again["closed_mode"], again["sort"], again["saved"]) == ("tree", "flow", [{"column": "due", "direction": "asc"}], True)
     assert deck_env.screen.get("/deck/operator/views/book:company").json()["view"]["saved"] is False
+
+
+def test_a_view_keeps_which_kinds_of_row_open_at_first_and_whether_requests_are_cards_and_a_kind_left_out_stays_as_it_opens(deck_env) -> None:
+    put = deck_env.screen.put(f"/deck/operator/views/{BOOK_PAGE}", json={"kind": "gantt", "open_levels": {"task": True, "goal": False}, "requests_as_cards": True})
+    assert put.status_code == 200
+    view = deck_env.screen.get(f"/deck/operator/views/{BOOK_PAGE}").json()["view"]
+    assert (view["open_levels"], view["requests_as_cards"]) == ({"goal": False, "project": True, "task": True}, True)
 
 
 def test_the_page_of_a_row_is_kept_only_for_a_row_that_is_in_the_book(deck_env) -> None:

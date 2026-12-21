@@ -6,7 +6,7 @@ from __future__ import annotations
 from typing import Any, Mapping
 
 from backend.deck.refused import Refused
-from backend.deck.view import ClosedMode, SortKey, View, ViewKind
+from backend.deck.view import OPEN_LEVEL_NAMES, ClosedMode, SortKey, View, ViewKind
 
 BOOK_PAGE = "book"
 ROW_PAGE = "item"
@@ -18,7 +18,7 @@ FILTER_NAMES_MAX = 20
 FILTER_VALUES_MAX = 200
 HIDDEN_COLUMNS_MAX = 30
 WORD_LENGTH_MAX = 200
-FIELD_NAMES = ("kind", "filters", "sort", "group", "hidden_columns", "closed_mode", "show_requests", "show_provisional", "show_cancelled")
+FIELD_NAMES = ("kind", "filters", "sort", "group", "hidden_columns", "closed_mode", "show_requests", "show_provisional", "show_cancelled", "open_levels", "requests_as_cards")
 
 
 def split_page_key(page_key: str) -> tuple[str, int | None] | None:
@@ -54,7 +54,7 @@ def view_from_fields(page_key: str, fields: Mapping[str, Any]) -> View:
         raise Refused(codes)
     return View(page_key=page_key, **{**{"kind": base.kind, "filters": base.filters, "sort": base.sort, "group": base.group, "hidden_columns": base.hidden_columns,
                                          "closed_mode": base.closed_mode, "show_requests": base.show_requests, "show_provisional": base.show_provisional,
-                                         "show_cancelled": base.show_cancelled}, **values})
+                                         "show_cancelled": base.show_cancelled, "open_levels": base.open_levels, "requests_as_cards": base.requests_as_cards}, **values})
 
 
 def _word(value: object) -> str:
@@ -111,5 +111,15 @@ def _columns(value: object) -> tuple[str, ...]:
     return tuple(dict.fromkeys(_word(one) for one in value))
 
 
+def _open_levels(value: object) -> dict[str, bool]:
+    """The kinds of row opened at first: goal, project and task, each true or false; a kind that is left out stays at what the screen opens first."""
+    if not isinstance(value, dict) or set(value) - set(OPEN_LEVEL_NAMES):
+        raise ValueError(value)
+    kept = default_view("").open_levels
+    for name, opened in value.items():
+        kept[name] = _flag(opened)
+    return kept
+
+
 _READERS = {"kind": _kind, "filters": _filters, "sort": _sort, "group": _group, "hidden_columns": _columns, "closed_mode": _closed_mode,
-            "show_requests": _flag, "show_provisional": _flag, "show_cancelled": _flag}
+            "show_requests": _flag, "show_provisional": _flag, "show_cancelled": _flag, "open_levels": _open_levels, "requests_as_cards": _flag}

@@ -44,7 +44,7 @@ export default function CalendarBar({ t }) {
           <HelpButton t={t} open={helpOpen} onToggle={() => setHelpOpen((was) => !was)} testId="deck-calendar-help" />
         </div>
         <SplitBar t={t} testId="deck-calendar-split" />
-        {menu.open && <DisplayFace t={t} faceRef={menu.faceRef} parts={{}} />}
+        {menu.open && <DisplayFace t={t} faceRef={menu.faceRef} />}
       </div>
       {helpOpen && <HelpPanel t={t} screen="calendar" rows={helpRows(t, 'calendar')} />}
     </div>

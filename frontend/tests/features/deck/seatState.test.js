@@ -30,7 +30,7 @@ beforeEach(() => {
 describe('the choices of the seats', () => {
   it('start from the first words in a window that chose nothing', async () => {
     const seats = await readAgain()
-    expect(seats.getSnapshot()).toMatchObject({ pane: 'your_turn', turnView: 'questions', taskView: 'list', calendarView: 'week', outlookOpen: true })
+    expect(seats.getSnapshot()).toMatchObject({ pane: 'your_turn', turnView: 'questions', taskView: 'table', calendarView: 'week', outlookOpen: true })
   })
 
   it('stay as the window chose them when the window is read again, and a window opened new does not have them', async () => {
@@ -45,7 +45,7 @@ describe('the choices of the seats', () => {
 
     windowStore.clear()   // a window opened new
     const fresh = await readAgain()
-    expect(fresh.getSnapshot()).toMatchObject({ pane: 'your_turn', taskView: 'list', calendarView: 'week', outlookOpen: true })
+    expect(fresh.getSnapshot()).toMatchObject({ pane: 'your_turn', taskView: 'table', calendarView: 'week', outlookOpen: true })
   })
 
   it('are not written to the device, so another window does not start from them', async () => {

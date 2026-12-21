@@ -1,16 +1,15 @@
-// A project in the list: a card with a coloured line at its left, its owner, how many of its tasks are done (a bar and the number), its due day, what
-// its leaves estimate and have spent and the late tasks under it; its tasks stand inside. A tag "→ <milestone>" names each milestone it works toward.
+// A project in the tree: a card with a coloured line at its left, its owner, how far its tasks have come (a bar and the number) and the state Deck derives from them, its due day, its estimate with
+// the actual and how it is going when it is at risk or late; its tasks stand inside, with a note of the done and cancelled rows kept out. A tag "→ <milestone>" names each milestone it works toward.
 
-import { figuresText } from './listFormat.js'
 import { useListBook } from './ListContext.js'
 import LevelTag from './LevelTag.jsx'
-import Progress from './Progress.jsx'
 import { DragHandle, FoldButton } from './RowControls.jsx'
-import { Days, HealthChips } from './RowFacts.jsx'
-import { Obstacle, ProposalNotes } from './RowNotes.jsx'
+import { Days } from './RowFacts.jsx'
+import { ProposalNotes } from './RowNotes.jsx'
 import RowTitle from './RowTitle.jsx'
 import { rowAttributes, rowClasses } from './rowClasses.js'
-import { progressOf, totalsOf } from './listStats.js'
+import { progressOf } from './listStats.js'
+import { DerivedState, EstimateFigure, HiddenNote, ProgressFigure, SituationChip } from './TreeFacts.jsx'
 import { parseTierId, tierLabel } from './tierId.js'
 
 export default function ProjectCard({ node, children }) {
@@ -20,8 +19,8 @@ export default function ProjectCard({ node, children }) {
   const toward = milestonesOf?.get(item.id) || []
   const owner = parseTierId(item.owner)
   const ownerLabel = owner ? tierLabel(owner, { withAgent, machine: item.machine || null }) : ''
-  const tasks = progressOf(item, facts, 'task')
-  const { estimate, actual } = totalsOf(item, facts)
+  // what Deck counted under the project; a row that carries none is counted here
+  const tasks = item.progress ?? progressOf(item, facts, 'task')
   return (
     <section className={rowClasses('deck-project', node, book)} {...rowAttributes(node)}>
       <div className="deck-project-head">
@@ -36,23 +35,18 @@ export default function ProjectCard({ node, children }) {
             ? <span className="deck-standing" data-testid="deck-list-standing">{t('deck.list_standing')}</span>
             : (
               <>
-                {tasks.total > 0 && <Progress done={tasks.done} total={tasks.total} label={t('deck.list_project_progress', tasks)} />}
+                <ProgressFigure progress={tasks} wordsKey="deck.list_project_progress" testId="deck-list-project-progress" />
+                <DerivedState item={item} />
                 <Days item={item} />
-                {(estimate || actual) && (
-                  <span data-testid="deck-list-totals">
-                    {estimate && <span data-testid="deck-list-estimate">{t('deck.list_estimate', { value: figuresText(estimate) })}</span>}
-                    {estimate && actual && ' / '}
-                    {actual && <span data-testid="deck-list-actual">{t('deck.list_actual', { value: figuresText(actual) })}</span>}
-                  </span>
-                )}
+                <EstimateFigure progress={item.progress} />
+                <SituationChip item={item} />
               </>
             )}
-          <HealthChips item={item} />
         </div>
-        <Obstacle item={item} />
         <ProposalNotes item={item} />
       </div>
       {children && <div className="deck-project-body">{children}</div>}
+      {node.open && <HiddenNote node={node} />}
     </section>
   )
 }

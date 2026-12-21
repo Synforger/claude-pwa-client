@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// The four choices every screen is split by (agent, machine, company or personal, tier): what the bar offers, that each choice reaches the list, the kanban, the gantt and the
+// The four choices every screen is split by (agent, machine, company or personal, tier): what the face of the task seat and the bar of the calendar offer, that each choice reaches the list, the kanban, the gantt and the
 // calendar (the days of its tasks and its events), that a row of another machine is read here and opened there, and that what was chosen stays on the device.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, fireEvent, screen, act, within } from '@testing-library/react'
@@ -16,7 +16,7 @@ import TaskSeat from '../../../src/features/deck/TaskSeat.jsx'
 import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetDeck } from '../../../src/features/deck/deckState.js'
 import { resetFolds } from '../../../src/features/deck/foldState.js'
-import { resetSeats } from '../../../src/features/deck/seatState.js'
+import { choose as chooseSeat, resetSeats } from '../../../src/features/deck/seatState.js'
 import { getSnapshot as getSplit } from '../../../src/features/deck/splitState.js'
 import { setSessions } from '../../../src/state/sessions.js'
 import { LS_DECK_SPLIT } from '../../../src/_common/constants.js'
@@ -75,9 +75,16 @@ const shown = {
   gantt: () => screen.queryAllByTestId('deck-gantt-row').filter((node) => node.getAttribute('data-kind') === 'task').map((node) => node.querySelector('.deck-gantt-title-text').textContent),
 }
 
-async function show(view = 'list') {
+// The four choices stand in the face of the "Display ▾" button of the task seat, which is opened here; the seat is put on the tree, which the rows below are read from.
+async function showAgain() {
   render(<TaskSeat />)
   await screen.findAllByTestId('deck-list-book')
+  fireEvent.click(screen.getByTestId('deck-task-display'))
+}
+
+async function show(view = 'list') {
+  act(() => chooseSeat({ taskView: 'list' }))
+  await showAgain()
   if (view !== 'list') {
     fireEvent.click(screen.getByTestId(`deck-task-view-${view}`))
     await screen.findByTestId({ kanban: 'deck-kanban-board', gantt: 'deck-gantt-chart' }[view])
@@ -117,8 +124,7 @@ describe('what the bar offers', () => {
     pick(AGENT, 'company_agent')
     api.fetchItems.mockResolvedValue({ ...ITEMS, books: [ITEMS.books[0]] })
     cleanup()
-    render(<TaskSeat />)
-    await screen.findAllByTestId('deck-list-book')
+    await showAgain()
     expect(screen.getByTestId(AGENT).value).toBe('all')
     expect(shown.books()).toEqual(['personal', `${MACHINE}/personal`])
   })
@@ -260,8 +266,7 @@ describe('what is chosen', () => {
     pick(MACHINE_CHOICE, MACHINE)
     api.fetchItems.mockResolvedValue({ ...ITEMS, machines: [], peer_machines: [] })
     cleanup()
-    render(<TaskSeat />)
-    await screen.findAllByTestId('deck-list-book')
+    await showAgain()
     expect(screen.getByTestId(MACHINE_CHOICE).value).toBe('all')
     expect(shown.books()).toEqual(['personal', 'company'])
   })

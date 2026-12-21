@@ -238,7 +238,7 @@ describe('the tiers', () => {
 
   it('show done tasks of any age and the cancelled ones in the done column when done and cancelled rows are asked for', async () => {
     api.fetchItems.mockResolvedValue(withRows(row(30, 'task', 2, 7, 'Done long ago', { state: 'done', done_at: '2026-12-01T09:00:00+09:00' })))
-    act(() => chooseDisplay({ showClosed: true }))
+    act(() => chooseDisplay({ closedMode: 'flow', showCancelled: true }))
     await show()
     expect(cardTitles('done')).toEqual(['Write the plan', 'Own calendar widget', 'Done long ago'])
     expect(within(cardOf('Own calendar widget')).getByTestId('deck-kanban-cancelled').textContent).toBe('Cancelled')

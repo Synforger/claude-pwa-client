@@ -1681,6 +1681,8 @@ class PutDeckOperatorViewsPageKeyRequest(BaseModel):
     show_requests: Optional[bool] = None  # requests are shown as rows of their own
     show_provisional: Optional[bool] = None  # provisional rows are shown
     show_cancelled: Optional[bool] = None  # cancelled rows are shown
+    open_levels: Optional[dict[str, Any]] = None  # which kinds of row a tree and a gantt open at first; a kind that is left out stays at what the screen opens first (goals and projects open, tasks shut)
+    requests_as_cards: Optional[bool] = None  # the kanban draws requests as cards of their own
 
 
 class PutDeckOperatorViewsPageKeyResponse(BaseModel):

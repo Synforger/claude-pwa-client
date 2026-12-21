@@ -41,4 +41,5 @@ def view_json(view: View, saved: bool) -> dict[str, Any]:
     return {"page_key": view.page_key, "kind": view.kind.value, "filters": {name: list(chosen) for name, chosen in view.filters.items()},
             "sort": [{"column": key.column, "direction": key.direction} for key in view.sort], "group": view.group,
             "hidden_columns": list(view.hidden_columns), "closed_mode": view.closed_mode.value, "show_requests": view.show_requests,
-            "show_provisional": view.show_provisional, "show_cancelled": view.show_cancelled, "saved": saved}
+            "show_provisional": view.show_provisional, "show_cancelled": view.show_cancelled, "open_levels": dict(view.open_levels),
+            "requests_as_cards": view.requests_as_cards, "saved": saved}

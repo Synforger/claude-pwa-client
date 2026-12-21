@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 //
 // The "Display ▾" button of the bars of the task seat and the calendar seat: it opens a face under the bar and shuts it again, the checklist of what is
-// open at first reaches the list, the kanban and the gantt (a fold pressed on a row comes first), and what was chosen stays on the device.
+// open at first reaches the tree, the kanban and the gantt (a fold pressed on a row comes first), and what was chosen stays on the device. The seat is put on the tree here.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, fireEvent, screen, act } from '@testing-library/react'
 
@@ -13,14 +13,11 @@ import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetDeck } from '../../../src/features/deck/deckState.js'
 import { getSnapshot as getDisplay } from '../../../src/features/deck/displayState.js'
 import { resetFolds } from '../../../src/features/deck/foldState.js'
-import { resetSeats } from '../../../src/features/deck/seatState.js'
+import { choose as chooseSeat, resetSeats } from '../../../src/features/deck/seatState.js'
 import { resetSort } from '../../../src/features/deck/sortState.js'
 import { LS_DECK_DISPLAY } from '../../../src/_common/constants.js'
 import { setSessions } from '../../../src/state/sessions.js'
-import { ITEMS_RESPONSE, OUTLOOK_RESPONSE, PERSONAL_ITEMS } from './sampleBoard.js'
-
-// The sample board with its second goal (id 20) made the standing goal of the daily errands.
-const STANDING = PERSONAL_ITEMS.map((item) => (item.id === 20 ? { ...item, permanent_key: 'daily' } : item))
+import { ITEMS_RESPONSE, OUTLOOK_RESPONSE } from './sampleBoard.js'
 
 // An in-memory stand-in for the device's storage, which jsdom does not give here.
 function makeLocalStorage() {
@@ -30,7 +27,8 @@ function makeLocalStorage() {
 
 beforeEach(() => {
   vi.stubGlobal('localStorage', makeLocalStorage())
-  api.fetchItems.mockResolvedValue({ ...ITEMS_RESPONSE, books: [{ ...ITEMS_RESPONSE.books[0], items: STANDING }] })
+  act(() => chooseSeat({ taskView: 'list' }))
+  api.fetchItems.mockResolvedValue(ITEMS_RESPONSE)
   api.fetchOutlook.mockResolvedValue(OUTLOOK_RESPONSE)
 })
 
@@ -93,12 +91,15 @@ describe('the button', () => {
     expect(screen.getByTestId(FACE)).toBeTruthy()
   })
 
-  it('has the checks of what to show and the checklist of what is open at first, with the first values the views had, and no order on the list (it has its own "Order ▾")', async () => {
+  it('has the checks of what to show and the checklist of what is open at first, with the first values the views had, and the order of the brothers for the tree', async () => {
     await show()
     openFace()
-    expect(['deck-task-closed', 'deck-task-provisional'].map((id) => screen.getByTestId(id).checked)).toEqual([false, false])
-    expect(['goal', 'project', 'task', 'standing'].map((kind) => screen.getByTestId(`deck-open-${kind}`).checked)).toEqual([true, true, false, true])
-    expect(screen.queryByTestId('deck-task-order')).toBeNull()
+    expect(['deck-task-provisional', 'deck-view-cancelled'].map((id) => screen.getByTestId(id).checked)).toEqual([false, false])
+    expect(['hide', 'bottom', 'flow'].map((mode) => screen.getByTestId(`deck-view-closed-${mode}`).checked)).toEqual([true, false, false])
+    expect(['goal', 'project', 'task'].map((kind) => screen.getByTestId(`deck-open-${kind}`).checked)).toEqual([true, true, false])
+    expect(screen.queryByTestId('deck-open-standing')).toBeNull()
+    expect(screen.getByTestId('deck-task-order').value).toBe('rank')
+    expect(screen.queryByTestId('deck-view-sort-1')).toBeNull()
   })
 })
 
@@ -141,38 +142,32 @@ describe('the checklist of what is open at first', () => {
     expect(laneTitles()).toContain('Deck core')
     expect(screen.queryAllByTestId('deck-kanban-title').map((node) => node.textContent)).not.toContain('Tables and rules')
   })
-
-  it('folds the standing goal alone when it is not ticked, the other goals staying open', async () => {
-    await show()
-    openFace()
-    expect(listTitles()).toContain('Questions to the operator')
-    turn('standing')
-    expect(listTitles()).toContain('Standing: deck tab')
-    expect(listTitles()).not.toContain('Questions to the operator')
-    expect(listTitles()).toContain('Deck core')
-  })
 })
 
 describe('what is chosen', () => {
   it('is kept on the device, and a screen loaded again starts from it', async () => {
     await show()
     openFace()
-    turn('standing')
-    press('deck-task-closed')
-    expect(JSON.parse(localStorage.getItem(LS_DECK_DISPLAY))).toEqual({ showClosed: true, showProvisional: false, showSubtasks: false, openLevels: { goal: true, project: true, task: false, standing: false } })
+    turn('project')
+    press('deck-view-closed-flow')
+    expect(JSON.parse(localStorage.getItem(LS_DECK_DISPLAY))).toEqual({
+      closedMode: 'flow', showCancelled: false, showProvisional: false, showRequests: true, hiddenColumns: ['estimate'], tableSort: [{ column: 'state', direction: 'asc' }, { column: 'due', direction: 'asc' }], tableGroup: 'none',
+      showSubtasks: false, openLevels: { goal: true, project: false, task: false },
+    })
     vi.resetModules()
     const again = await import('../../../src/features/deck/displayState.js')
     expect(again.getSnapshot()).toEqual(getDisplay())
-    expect(again.getSnapshot().openLevels.standing).toBe(false)
+    expect(again.getSnapshot().openLevels.project).toBe(false)
   })
 
   it('starts from the first values when what the device holds is broken or of another shape', async () => {
     localStorage.setItem(LS_DECK_DISPLAY, JSON.stringify({ showClosed: 'yes', order: 'due', openLevels: { goal: false, project: 3 } }))
     vi.resetModules()
+    const first = { closedMode: 'hide', showCancelled: false, showProvisional: false, showRequests: true, hiddenColumns: ['estimate'], tableSort: [{ column: 'state', direction: 'asc' }, { column: 'due', direction: 'asc' }], tableGroup: 'none', showSubtasks: false }
     const again = await import('../../../src/features/deck/displayState.js')
-    expect(again.getSnapshot()).toEqual({ showClosed: false, showProvisional: false, showSubtasks: false, openLevels: { goal: false, project: true, task: false, standing: true } })
+    expect(again.getSnapshot()).toEqual({ ...first, openLevels: { goal: false, project: true, task: false } })
     localStorage.setItem(LS_DECK_DISPLAY, '{broken')
     vi.resetModules()
-    expect((await import('../../../src/features/deck/displayState.js')).getSnapshot()).toEqual({ showClosed: false, showProvisional: false, showSubtasks: false, openLevels: { goal: true, project: true, task: false, standing: true } })
+    expect((await import('../../../src/features/deck/displayState.js')).getSnapshot()).toEqual({ ...first, openLevels: { goal: true, project: true, task: false } })
   })
 })

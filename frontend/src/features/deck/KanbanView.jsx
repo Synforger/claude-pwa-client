@@ -23,14 +23,18 @@ import { useTaskRows } from './useTaskRows.js'
 import { useZoom } from './useZoom.js'
 import { fitKanbanZoom } from './kanbanZoom.js'
 import ZoomButtons from './ZoomButtons.jsx'
+import { booksInScope } from './table/booksInScope.js'
+import { EVERY_BOOK } from './table/viewShape.js'
 import './Board.css'
 import './Kanban.css'
 
-export default function KanbanView() {
+/** @param {{ scope?: { book: string | null, rootId: number | null } }} props `scope` is the page the board stands in: one book (null for every book) and the row it holds the cards under (null for all) */
+export default function KanbanView({ scope: page = EVERY_BOOK }) {
   const t = useT()
   const { loaded, today, books: allBooks, machines, peers, readFailure, reload } = useBoard()
   // `books` are this machine's and the other machines' rows the split lets through, in one list (a row of another machine is read here, opened there and never moved here)
-  const { shown: books, scope, showClosed, showProvisional, showSubtasks, openLevels } = useTaskRows(allBooks, machines, peers, today)
+  const { shown, scope, showClosed, showProvisional, showSubtasks, openLevels } = useTaskRows(allBooks, machines, peers, today)
+  const books = useMemo(() => booksInScope(shown, page), [shown, page])
   const withAgent = useMemo(() => hasSeveralAgents(flatBooks({ books: allBooks, machines })), [allBooks, machines])
   const headings = useMachineHeadings(machineNames(peers))
   const { pressed, toggle } = useFolds()

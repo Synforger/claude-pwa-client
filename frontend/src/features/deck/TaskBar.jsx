@@ -1,22 +1,19 @@
-// The bar at the top of the task seat, one bar for the list, the kanban and the gantt: the switch of the view, the "Display ▾" button, the "?" that opens the help of the
-// view (the list, the kanban or the gantt), and under them the three choices every screen is split by (SplitBar.jsx: machine, company or personal, tier). The button opens
-// the face of the choices under the bar (DisplayFace.jsx: what rows show, what is open at first, and for the kanban and the gantt the order), and the list has "Order ▾", "Group ▾" and [tree | flat] beside it (SortMenu.jsx), kept on the device in displayState.js and read by the
-// three views. The view is kept in seatState.js, the split in splitState.js. A narrow bar (an iPhone) is two lines (the view; "Display ▾" and the "?"), then the split.
+// The bar at the top of the task seat, one bar for the four ways to see the rows: the switch of the view ([table | tree | kanban | gantt]), the "Display ▾" button, and the "?" that opens the help of
+// the view. The button opens the face under the bar (table/ViewFace.jsx): the four filters every screen is split by, the order, the headings, the hidden columns, how done rows show, which kinds of
+// row are open at first, and "save this view for this page". The view is kept in seatState.js, the split in splitState.js. A narrow bar (an iPhone) is two lines (the view; "Display ▾" and the "?").
 
 import { useRef, useState } from 'react'
 import { useIsWide } from '../../_common/useIsWide.js'
 import DisplayButton from './DisplayButton.jsx'
-import DisplayFace from './DisplayFace.jsx'
 import HelpButton from './HelpButton.jsx'
 import HelpPanel from './HelpPanel.jsx'
 import { helpRows } from './helpRows.js'
-import { GANTT, KANBAN, LIST, useSeats } from './seatState.js'
-import SplitBar from './SplitBar.jsx'
-import SortMenu from './SortMenu.jsx'
-import { LIST as LIST_SCREEN } from './sortData.js'
+import { GANTT, KANBAN, LIST, TABLE, useSeats } from './seatState.js'
+import { useSeatPageKey } from './table/useSeatPageKey.js'
+import ViewFace from './table/ViewFace.jsx'
 import { useDisplayMenu } from './useDisplayMenu.js'
 
-const VIEWS = [LIST, KANBAN, GANTT]
+const VIEWS = [TABLE, LIST, KANBAN, GANTT]
 
 // From this width of the bar everything stands in one line; below it the bar is two lines.
 const ONE_LINE_PX = 640
@@ -28,6 +25,9 @@ export default function TaskBar({ t }) {
   const [helpOpen, setHelpOpen] = useState(false)
   const menu = useDisplayMenu()
   const { taskView, choose } = useSeats()
+  const pageKey = useSeatPageKey()
+  // the table has no help of its own yet: it reads the tree's, which names the same columns and marks
+  const helpScreen = taskView === TABLE ? LIST : taskView
 
   return (
     <div className={`deck-task-bar${oneLine ? '' : ' deck-task-bar-two'}`} ref={barRef} data-testid="deck-task-bar">
@@ -42,12 +42,10 @@ export default function TaskBar({ t }) {
       </div>
       <div className="deck-task-bar-line deck-task-bar-second">
         <DisplayButton t={t} open={menu.open} onToggle={menu.toggle} buttonRef={menu.buttonRef} testId="deck-task-display" />
-        {taskView === LIST && <SortMenu screen={LIST_SCREEN} narrow={!oneLine} t={t} testId="deck-task-sort" />}
         <HelpButton t={t} open={helpOpen} onToggle={() => setHelpOpen((was) => !was)} testId="deck-task-help" />
       </div>
-      <SplitBar t={t} testId="deck-task-split" />
-      {menu.open && <DisplayFace t={t} faceRef={menu.faceRef} parts={{ closed: true, subtasks: taskView === KANBAN, open: true, order: taskView !== LIST }} />}
-      {helpOpen && <HelpPanel t={t} screen={taskView} rows={helpRows(t, taskView)} />}
+      {menu.open && <ViewFace t={t} faceRef={menu.faceRef} kind={taskView} pageKey={pageKey} />}
+      {helpOpen && <HelpPanel t={t} screen={helpScreen} rows={helpRows(t, helpScreen)} />}
     </div>
   )
 }

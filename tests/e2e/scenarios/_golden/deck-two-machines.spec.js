@@ -51,6 +51,8 @@ test.describe('golden: the other machine\'s Deck on one screen', () => {
     await openClient(page, { sid: SID })
     await openDeck(page)
     await byId(page, `deck-nav-${seat}`).click()
+    // the task seat opens on the table; the tree is what these scenarios read
+    if (seat === 'tasks') await byId(page, 'deck-task-view-list').click()
     return { page, context }
   }
 
@@ -133,6 +135,7 @@ test.describe('golden: the other machine\'s Deck on one screen', () => {
       await expect(page.locator('[data-testid=deck-row]:not([data-machine])').first()).toBeVisible()
       await picture(page, testInfo, 'your-turn-peer-stopped', width)
       await byId(page, 'deck-nav-tasks').click()
+      await byId(page, 'deck-task-view-list').click()
       await expect(byId(page, 'deck-peer-down-line')).toHaveText('company の backend が止まっています')
       await expect(page.locator('[data-testid=deck-list-book][data-machine]')).toHaveCount(0)
       await picture(page, testInfo, 'list-peer-stopped', width)

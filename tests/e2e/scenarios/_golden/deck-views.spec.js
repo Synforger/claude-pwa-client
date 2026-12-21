@@ -38,12 +38,14 @@ async function openDeckAt(page, request, seat) {
   await openClient(page, { sid: SID })
   await openDeck(page)
   await page.locator(`[data-testid=deck-nav-${seat}]`).click()
+  // the task seat opens on the table; the tree is what these scenarios read
+  if (seat === 'tasks') await page.locator('[data-testid=deck-task-view-list]').click()
 }
 
 // The tree of the list starts in the order of what to do first, and a row is moved among its brothers only in the hand's order (the handle of the other orders is off): the operator chooses it first.
 async function chooseHandsOrder(page) {
-  await page.locator('[data-testid=deck-task-sort-button]').click()
-  await page.locator('[data-testid=deck-task-sort-order]').selectOption('hand')
+  await page.locator('[data-testid=deck-task-display]').click()
+  await page.locator('[data-testid=deck-task-order]').selectOption('hand')
   await page.keyboard.press('Escape')
 }
 
@@ -60,7 +62,8 @@ test.describe('Deck screens', () => {
   test('the list shows the goal, its projects and their tasks as a tree, every row at first', async ({ page, request }) => {
     await openDeckAt(page, request, 'tasks')
     await expect(page.locator('[data-testid=deck-task-view-list]')).toHaveAttribute('aria-pressed', 'true')
-    // no tier of the open tab narrows the list: the rows of the sample are all there without a press
+    // no tier of the open tab narrows the list: the rows of the sample are all there without a press (the filters stand in the face of the Display button)
+    await page.locator('[data-testid=deck-task-display]').click()
     await expect(page.locator('[data-testid=deck-task-split-tier]')).toHaveValue('all')
     await expect(page.locator('[data-testid=deck-list-none-shown]')).toHaveCount(0)
     const goal = listRow(page, GOAL)
@@ -79,10 +82,9 @@ test.describe('Deck screens', () => {
     await expect(listRow(page, 'Write the migration')).toHaveCount(0)
     await listRow(page, 'Tables and rules').locator('[data-testid=deck-list-fold]').first().click()
     await expect(listRow(page, 'Write the migration')).toHaveAttribute('data-parent', await rowId(listRow(page, 'Tables and rules')))
-    // closed rows stay out until asked for (the bar's check)
+    // closed rows stay out until asked for (the face's choice of how they show)
     await expect(listRow(page, 'Write the plan')).toHaveCount(0)
-    await page.locator('[data-testid=deck-task-display]').click()
-    await page.locator('[data-testid=deck-task-closed]').check()
+    await page.locator('[data-testid=deck-view-closed-flow]').check()
     await expect(listRow(page, 'Write the plan')).toHaveCount(1)
   })
 

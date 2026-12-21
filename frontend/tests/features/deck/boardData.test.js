@@ -20,14 +20,13 @@ describe('the rows of a book', () => {
     expect(foldKey(task)).toBe('personal:3')
   })
 
-  it('opens a row by what `openLevels` says of its kind, the standing goal being a kind of its own, and a pressed fold comes first', () => {
+  it('opens a row by what `openLevels` says of its level (a standing goal is a goal like the others), and a pressed fold comes first', () => {
     const [goal, standing, project, task, subtask] = [row(1, 'goal', null, 1, 'G'), row(2, 'goal', null, 2, 'S', { permanent_key: 'daily' }), row(3, 'project', 1, 1, 'P'), row(4, 'task', 3, 1, 'T'), row(5, 'subtask', 4, 1, 'U')]
     const all = [goal, standing, project, task, subtask]
     expect(all.map((item) => isOpen(item, none))).toEqual([true, true, true, false, false])
-    expect(all.map((item) => isOpen(item, none, { goal: false, project: false, task: true, standing: false }))).toEqual([false, false, false, true, false])
-    expect(isOpen(goal, none, { goal: true, project: true, task: false, standing: false })).toBe(true)
-    expect(isOpen(standing, none, { goal: true, project: true, task: false, standing: false })).toBe(false)
-    expect(isOpen(project, new Map([[foldKey(project), true]]), { goal: false, project: false, task: false, standing: false })).toBe(true)
+    expect(all.map((item) => isOpen(item, none, { goal: false, project: false, task: true }))).toEqual([false, false, false, true, false])
+    expect(isOpen(standing, none, { goal: false, project: true, task: false })).toBe(false)
+    expect(isOpen(project, new Map([[foldKey(project), true]]), { goal: false, project: false, task: false })).toBe(true)
   })
 
   it('gives the way from the goal down to the row above it', () => {

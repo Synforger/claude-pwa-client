@@ -1,11 +1,11 @@
 // What the bar of the task seat and its "Display" menu, and the split every screen shares (splitScope.js), let the list, the kanban and the gantt show: this machine's
 // books and the other machines' in the chosen order (the books the first two steps of the split let through), the tier the rows are cut to, whether done and cancelled rows
-// show, whether provisional rows show, and whether a row can be dragged (only in the hand's order of the tree).
+// show (`showClosed` is true when any closed row shows, `closedMode` and `showCancelled` say which), whether provisional rows show, and whether a row can be dragged (only in the hand's order of the tree).
 
 import { useMemo } from 'react'
 import { useDisplay } from './displayState.js'
 import { orderedBooks } from './rowOrder.js'
-import { FLAT, HAND } from './sortData.js'
+import { HAND } from './sortData.js'
 import { useSortState } from './sortState.js'
 import { agentChoices, flatBooks, machineNames, resolveScope, shownBooks, splitBooks } from './splitScope.js'
 import { useSplit } from './splitState.js'
@@ -16,14 +16,14 @@ const NO_MACHINES = Object.freeze([])
  * @param {import('./boardData.js').Book[]} books this machine's books as the board read them
  * @param {{ machine: string, books: import('./boardData.js').Book[] }[]} [machines] the other machines' blocks
  * @param {{ machines: string[] } | null} [peers] the other machines the configuration names
- * @returns {{ books: import('./boardData.js').Book[], machines: { machine: string, books: import('./boardData.js').Book[] }[], shown: import('./boardData.js').Book[], scope: (import('./tierId.js').Tier & { only: boolean }) | null, showClosed: boolean, showProvisional: boolean, showSubtasks: boolean, openLevels: Record<string, boolean>, canDrag: boolean }}
+ * @returns {{ books: import('./boardData.js').Book[], machines: { machine: string, books: import('./boardData.js').Book[] }[], shown: import('./boardData.js').Book[], scope: (import('./tierId.js').Tier & { only: boolean }) | null, showClosed: boolean, closedMode: string, showCancelled: boolean, showProvisional: boolean, showSubtasks: boolean, openLevels: Record<string, boolean>, canDrag: boolean }}
  *   `books` and `machines` are what the split lets through, each in the chosen order; `shown` is both in one list (`shownBooks`), for the screens that draw all rows by one rule
  */
 export function useTaskRows(books, machines = NO_MACHINES, peers = null, today = '') {
   const { split } = useSplit()
-  const { showClosed, showProvisional, showSubtasks, openLevels } = useDisplay()
-  // the order of the tree holds among brothers whichever of the three views draws them; the flat list has its own (ListView.jsx)
-  const { shape, list_tree: tree } = useSortState()
+  const { showClosed, closedMode, showCancelled, showProvisional, showSubtasks, openLevels } = useDisplay()
+  // the order of the tree holds among brothers whichever of the views draws them; the table has its own (table/tableSort.js)
+  const { list_tree: tree } = useSortState()
   const order = tree.order
   const names = machineNames(peers)
   const left = useMemo(() => splitBooks(books, machines, split, names.length > 0 ? names : machines.map((block) => block.machine)), [books, machines, split, names])
@@ -32,5 +32,5 @@ export function useTaskRows(books, machines = NO_MACHINES, peers = null, today =
   const shown = useMemo(() => shownBooks(ownBooks, theirs), [ownBooks, theirs])
   const agents = useMemo(() => agentChoices(books, machines), [books, machines])
   const tier = useMemo(() => resolveScope(split, flatBooks(left), agents), [split, left, agents])
-  return { books: ownBooks, machines: theirs, shown, scope: tier, showClosed, showProvisional, showSubtasks, openLevels, canDrag: order === HAND && shape !== FLAT }
+  return { books: ownBooks, machines: theirs, shown, scope: tier, showClosed, closedMode, showCancelled, showProvisional, showSubtasks, openLevels, canDrag: order === HAND }
 }

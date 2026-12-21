@@ -3856,8 +3856,10 @@ endpoints:
             show_requests:    { type: boolean, description: "requests are shown as rows of their own" }
             show_provisional: { type: boolean, description: "provisional rows are shown" }
             show_cancelled:   { type: boolean, description: "cancelled rows are shown" }
+            open_levels:      { type: object, properties: { goal: { type: boolean }, project: { type: boolean }, task: { type: boolean } }, additionalProperties: false, description: "which kinds of row a tree and a gantt open at first; a kind that is left out stays at what the screen opens first (goals and projects open, tasks shut)" }
+            requests_as_cards: { type: boolean, description: "the kanban draws requests as cards of their own" }
             saved: { type: boolean, description: "false when the view is the default because none was saved for the page" }
-          required: [page_key, kind, filters, sort, group, hidden_columns, closed_mode, show_requests, show_provisional, show_cancelled, saved]
+          required: [page_key, kind, filters, sort, group, hidden_columns, closed_mode, show_requests, show_provisional, show_cancelled, open_levels, requests_as_cards, saved]
       required: [ok, view]
     response_kind: json
     auth: tailnet
@@ -3882,6 +3884,8 @@ endpoints:
         show_requests:    { type: boolean, description: "requests are shown as rows of their own" }
         show_provisional: { type: boolean, description: "provisional rows are shown" }
         show_cancelled:   { type: boolean, description: "cancelled rows are shown" }
+        open_levels:      { type: object, properties: { goal: { type: boolean }, project: { type: boolean }, task: { type: boolean } }, additionalProperties: false, description: "which kinds of row a tree and a gantt open at first; a kind that is left out stays at what the screen opens first (goals and projects open, tasks shut)" }
+        requests_as_cards: { type: boolean, description: "the kanban draws requests as cards of their own" }
       additionalProperties: false
     response:
       type: object
@@ -3900,8 +3904,10 @@ endpoints:
             show_requests:    { type: boolean, description: "requests are shown as rows of their own" }
             show_provisional: { type: boolean, description: "provisional rows are shown" }
             show_cancelled:   { type: boolean, description: "cancelled rows are shown" }
+            open_levels:      { type: object, properties: { goal: { type: boolean }, project: { type: boolean }, task: { type: boolean } }, additionalProperties: false, description: "which kinds of row a tree and a gantt open at first; a kind that is left out stays at what the screen opens first (goals and projects open, tasks shut)" }
+            requests_as_cards: { type: boolean, description: "the kanban draws requests as cards of their own" }
             saved: { type: boolean }
-          required: [page_key, kind, filters, sort, group, hidden_columns, closed_mode, show_requests, show_provisional, show_cancelled, saved]
+          required: [page_key, kind, filters, sort, group, hidden_columns, closed_mode, show_requests, show_provisional, show_cancelled, open_levels, requests_as_cards, saved]
       required: [ok, view]
     response_kind: json
     auth: tailnet
