@@ -13,7 +13,7 @@ describe('what is read from the device', () => {
     expect(readTurnView({ turnGroup: ['state', 'nope', 'state', 'theme'], turnSort: [{ column: 'rank', direction: 'desc' }, { column: 'hand', direction: 'asc' }, { column: 'rank', direction: 'asc' }, { column: 'moved' }], turnColumns: ['tab', 'x', 'project'] })).toEqual({
       turnGroup: ['state', 'theme'],
       turnSort: [{ column: 'rank', direction: 'desc' }, { column: 'moved', direction: 'asc' }],
-      turnColumns: ['project', 'tab'],
+      turnColumns: ['tab', 'project'],
     })
   })
 
@@ -29,8 +29,8 @@ describe('the columns drawn', () => {
     expect(shownTurnColumns({ columns: null, groups: [] })).toEqual(['project', 'state', 'due', 'deadline', 'tab', 'assignee', 'go'])
   })
 
-  it('leave out the ones a heading says, and keep the order of the columns whatever the order they were chosen in', () => {
-    expect(shownTurnColumns({ columns: ['assignee', 'theme', 'state', 'project'], groups: ['state', 'project'] })).toEqual(['theme', 'assignee', 'go'])
+  it('leave out the ones a heading says, and keep the order the columns were chosen in', () => {
+    expect(shownTurnColumns({ columns: ['assignee', 'theme', 'state', 'project'], groups: ['state', 'project'] })).toEqual(['assignee', 'theme', 'go'])
     expect(shownTurnColumns({ columns: [], groups: [] })).toEqual(['go'])
   })
 })

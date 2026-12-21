@@ -2,6 +2,7 @@
 // (table/TableChoiceParts.jsx) over the three choices of this table; what is chosen goes to the display state (displayState.js), which the table reads.
 
 import { chooseDisplay } from '../displayState.js'
+import ColumnChoice from '../table/ColumnChoice.jsx'
 import StackEditor from '../table/StackEditor.jsx'
 import { addSort, moveSort, removeSort, turnSort } from '../table/tableSort.js'
 import { ASC, GROUP_KINDS, isSaidByHeadings } from '../table/viewShape.js'
@@ -57,23 +58,20 @@ export function TurnSortPart({ display, t }) {
   )
 }
 
-/** The columns the table shows. The ones the headings say are not offered. "Back to the first columns" lets the table choose again. */
+/** The columns the table shows, in the order the list has them from the top (▲▼ move one). The ones the headings say are not offered. "Back to the first columns" lets the table choose again, in the first order. */
 export function TurnColumnsPart({ display, t }) {
-  const wanted = wantedTurnColumns(display.turnColumns)
-  const toggle = (column, checked) => chooseDisplay({ turnColumns: TURN_COLUMNS.filter((one) => (one === column ? checked : wanted.includes(one))) })
   return (
     <div className="deck-display-part" data-part="columns" data-testid="deck-turn-columns-part">
       <strong>{t('deck.view_columns')}</strong>
-      {TURN_COLUMNS.map((column) => {
-        const said = isSaidByHeadings(column, display.turnGroup)
-        return (
-          <label key={column} className="deck-display-check">
-            <input type="checkbox" checked={wanted.includes(column)} disabled={said} onChange={(event) => toggle(column, event.target.checked)} data-testid={`deck-turn-column-${column}`} />
-            {t(`deck.turn_column_${column}`)}
-            {said && <span className="deck-display-note"> {t('deck.view_column_said')}</span>}
-          </label>
-        )
-      })}
+      <ColumnChoice
+        all={TURN_COLUMNS}
+        wanted={wantedTurnColumns(display.turnColumns)}
+        stateOf={(column) => ({ said: isSaidByHeadings(column, display.turnGroup) })}
+        labelOf={(column) => t(`deck.turn_column_${column}`)}
+        testPrefix="deck-turn-column"
+        onChange={(turnColumns) => chooseDisplay({ turnColumns })}
+        t={t}
+      />
       <button type="button" className="deck-choice" disabled={display.turnColumns === null} onClick={() => chooseDisplay({ turnColumns: null })} data-testid="deck-turn-columns-first">{t('deck.view_columns_first')}</button>
       <span className="deck-display-note">{t('deck.view_columns_note')}</span>
     </div>

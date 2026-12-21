@@ -2,6 +2,7 @@
 // and the view a preset of the screen keeps (snake_case, `GET`/`PUT /deck/operator/view-presets` with the screen `turn`). The headings are the task table's; the columns and the orders are the ones a row that waits
 // for the operator has. No screen, no request.
 
+import { readColumnList } from '../table/columnOrder.js'
 import { MILESTONE, PROJECT, THEME } from '../table/rowRelations.js'
 import { filtersOf, splitOf } from '../table/presetShape.js'
 import { ASC, DESC, isSaidByHeadings, readGroups } from '../table/viewShape.js'
@@ -10,7 +11,7 @@ import { ASC, DESC, isSaidByHeadings, readGroups } from '../table/viewShape.js'
 export const SCREEN_TURN = 'turn'
 export const TURN_KIND = 'turn'
 
-/** The columns after the title a row can have, in their order. The way to the conversation (`go`) is always the last and is not a choice. */
+/** The columns after the title a row can have, in their order while the choice is not made (a choice keeps the order it is made in). The way to the conversation (`go`) is always the last and is not a choice. */
 export const TURN_COLUMNS = [THEME, MILESTONE, PROJECT, 'task', 'state', 'due', 'deadline', 'tab', 'assignee']
 export const GO_COLUMN = 'go'
 /** The columns shown when the choice is not made: the PJ the row belongs to, its state and days, the tab that asks and who holds it (the task above a request, the theme and the milestone can be chosen). */
@@ -42,7 +43,7 @@ export function readTurnSort(value) {
   return kept
 }
 
-const readTurnColumns = (value) => (Array.isArray(value) ? TURN_COLUMNS.filter((column) => value.includes(column)) : null)
+const readTurnColumns = (value) => readColumnList(value, TURN_COLUMNS)
 
 /** The choices of "your turn" out of what the device remembers (a broken or older value starts from the first one). */
 export function readTurnView(saved) {
@@ -50,12 +51,12 @@ export function readTurnView(saved) {
   return { turnGroup: readTurnGroups(given.turnGroup), turnSort: readTurnSort(given.turnSort), turnColumns: readTurnColumns(given.turnColumns) }
 }
 
-/** The columns the choice wants: the choice itself, or the ones the table starts with. */
+/** The columns the choice wants, in the order of the choice: the choice itself, or the ones the table starts with. */
 export const wantedTurnColumns = (columns) => columns ?? DEFAULT_TURN_COLUMNS
 
-/** The columns the table draws after the title, `go` last unless `go` is false (the table of the questions keeps its way to the conversation in the line of actions of a row): the choice without the ones the headings say. */
+/** The columns the table draws after the title, `go` last unless `go` is false (the table of the questions keeps its way to the conversation in the line of actions of a row): the choice, in its order, without the ones the headings say. */
 export const shownTurnColumns = ({ columns, groups, go = true }) => {
-  const shown = TURN_COLUMNS.filter((column) => wantedTurnColumns(columns).includes(column) && !isSaidByHeadings(column, groups))
+  const shown = wantedTurnColumns(columns).filter((column) => TURN_COLUMNS.includes(column) && !isSaidByHeadings(column, groups))
   return go ? [...shown, GO_COLUMN] : shown
 }
 
