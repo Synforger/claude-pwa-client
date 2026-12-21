@@ -1,16 +1,21 @@
-// The questions the operator was asked below a project and what they answered, newest first: the title of the question (it opens its row over this page), when it was answered and the answer. The questions come
-// from the questions table's door when it answers, else from the rows that hold an answer (`pageFeed.js`). Used by `Page.jsx`.
+// The questions the operator was asked below a project and what they answered, newest first: the title of the question (it opens its row over this page), when it was answered and the answer. They are read from
+// the questions table's door for the rows below the page that show a question (`pageFeed.js`). Used by `Page.jsx`.
 
+import { useCallback, useMemo } from 'react'
 import { clockOfTime, dayOfTime } from '../doneDay.js'
 import RefLine from '../RefLine.jsx'
-import { fetchQuestions } from './pageApi.js'
-import { questionsFromRows } from './pageFeed.js'
+import { fetchQuestionsOf } from './pageApi.js'
+import { questionRowsOf } from './pageFeed.js'
 import { openRowOnPage } from './pageState.js'
 import { useFeed } from './useFeed.js'
 
 /** @param {{ page: import('./pageState.js').Page, book: { items: object[] }, t: Function }} props */
 export default function PageQuestions({ page, book, t }) {
-  const { entries } = useFeed({ page, read: fetchQuestions, fromRows: questionsFromRows })
+  const rows = useMemo(() => questionRowsOf(page, book), [page, book])
+  const rowsKey = rows.map((row) => row.id).join(',')
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `rowsKey` stands for `rows`: the same rows are not read again
+  const read = useCallback((_row, signal) => fetchQuestionsOf(rows, signal), [rowsKey])
+  const { entries } = useFeed({ page, read })
   const byId = new Map(book.items.map((row) => [row.id, row]))
   const waiting = entries.filter((entry) => !entry.answer && entry.needs_human).length
   return (

@@ -25,6 +25,13 @@ export function descendantsOf(items, id) {
   return found
 }
 
+/** The project a row is under (the row itself for a project), null for a row that has none among `items`. */
+export function projectOf(item, items) {
+  const byId = new Map(items.map((row) => [row.id, row]))
+  for (let row = item, guard = 0; row && guard < items.length + 1; row = byId.get(row.parent_id), guard += 1) if (row.level === 'project') return row
+  return null
+}
+
 /** The projects tied to a milestone, in the hand's order. */
 export const projectsOfMilestone = (book, milestone) => milestoneLines(book).projectsOf.get(milestone.id) ?? []
 

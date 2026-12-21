@@ -37,6 +37,17 @@ function amountText(head, children, hours, t) {
   return parts.join(' · ')
 }
 
+const CLOSED = new Set(['done', 'cancelled'])
+
+/** What a task waits for: whom and on what when it waits; when it does not wait but has open rows under it (requests), the sentence that it is not waiting and goes on when they are done. */
+function waitLines(item, byId, t) {
+  const own = [...lines(item.waiting_on), ...lines(item.wait_condition)]
+  if (own.length > 0 || item.state === 'waiting' || item.level !== 'task') return own
+  const open = [...byId.values()].filter((row) => row.parent_id === item.id && !CLOSED.has(row.state))
+  if (open.length === 0) return own
+  return [t(open.some((row) => row.assignee === OPERATOR) ? 'deck.sheet_wait_derived_you' : 'deck.sheet_wait_derived')]
+}
+
 function dependencyLines(item, links, byId, t) {
   const titleOf = (id, outside) => (id === null ? outside : byId.get(id)?.title ?? `#${id}`)
   return links.flatMap((link) => {
@@ -86,7 +97,7 @@ export function sheetFields(item, { t, today, byId, links, withAgent }) {
     { key: 'done_condition', lines: lines(item.done_condition) },
     { key: 'deliverable', lines: lines(item.deliverable) },
     { key: 'done_evidence', lines: lines(item.done_evidence) },
-    { key: 'wait', lines: [...lines(item.waiting_on), ...lines(item.wait_condition)] },
+    { key: 'wait', lines: waitLines(item, byId, t) },
     { key: 'next_check', lines: lines(dayText(item.next_check, today)) },
     { key: 'next_step', lines: lines(item.next_step) },
     { key: 'conclusion', lines: lines(item.conclusion) },

@@ -5,9 +5,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, fireEvent, screen, act, within } from '@testing-library/react'
 
-const api = vi.hoisted(() => ({ fetchItems: vi.fn(), fetchOutlook: vi.fn(), patchItem: vi.fn(), postState: vi.fn(), fetchTimeline: vi.fn(), fetchQuestions: vi.fn() }))
+const api = vi.hoisted(() => ({ fetchItems: vi.fn(), fetchOutlook: vi.fn(), patchItem: vi.fn(), postState: vi.fn(), fetchTimeline: vi.fn(), fetchQuestionsOf: vi.fn() }))
 vi.mock('../../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
-vi.mock('../../../../src/features/deck/pages/pageApi.js', () => ({ fetchTimeline: api.fetchTimeline, fetchQuestions: api.fetchQuestions }))
+vi.mock('../../../../src/features/deck/pages/pageApi.js', () => ({ fetchTimeline: api.fetchTimeline, fetchQuestionsOf: api.fetchQuestionsOf }))
 
 import { applyBoardRead, resetBoard } from '../../../../src/features/deck/boardState.js'
 import PageHost from '../../../../src/features/deck/pages/PageHost.jsx'
@@ -26,7 +26,7 @@ const ROWS = [
   row(3, 'project', 1, 2, 'Move the tickets', { derived_state: 'todo', progress: { done: 0, total: 0, doing: 0, waiting: 0, todo: 0, estimate_pct: null, actual_pct: null } }),
   row(4, 'task', 2, 1, 'Write to the calendar', { state: 'doing', assignee: TIER_DECK, due: '2026-12-26', next_step: 'paste the URL' }),
   row(5, 'task', 2, 2, 'Rework proposals', { state: 'waiting', assignee: TIER_DECK, waiting_on: 'AP', due: '2026-12-11', next_check: '2026-12-22' }),
-  row(6, 'subtask', 4, 1, 'Agree to the permission', { assignee: 'operator', due: '2026-12-22' }),
+  row(6, 'subtask', 4, 1, 'Agree to the permission', { assignee: 'operator', due: '2026-12-22', needs_human: true }),
   done(7, 2, 'Answer the why', '2026-12-21T12:01:00+09:00'),
   done(8, 2, 'Split the hands', '2026-12-20T03:35:00+09:00'),
   row(9, 'task', 2, 9, 'Dropped', { state: 'cancelled' }),
@@ -46,7 +46,7 @@ const text = (testid, within_ = screen) => within_.getByTestId(testid).textConte
 
 beforeEach(() => {
   api.fetchTimeline.mockRejectedValue(new Error('no door yet'))
-  api.fetchQuestions.mockRejectedValue(new Error('no door yet'))
+  api.fetchQuestionsOf.mockResolvedValue([])
 })
 afterEach(() => {
   cleanup()
@@ -146,13 +146,14 @@ describe('the page of a project', () => {
     expect(screen.getAllByTestId('deck-page-timeline-entry')).toHaveLength(8)
   })
 
-  it('says the questions asked below it with their answers, from the door when it gives them', async () => {
-    api.fetchQuestions.mockResolvedValue([{ id: 1, item_id: 7, title: 'Write it to Google?', answer: 'Yes, measure first', answered_at: '2026-12-20T22:29:00+09:00', asked_at: null, needs_human: false }])
+  it('says the questions asked below it with their answers, read from the questions door for the rows that show a question', async () => {
+    api.fetchQuestionsOf.mockResolvedValue([{ id: 1, item_id: 7, title: 'Write it to Google?', answer: 'Yes, measure first', answered_at: '2026-12-20T22:29:00+09:00', asked_at: '2026-12-20T20:00:00+09:00', needs_human: false }])
     await show({ kind: 'project', id: 2 })
     await act(async () => {})
     const question = screen.getByTestId('deck-page-question')
     expect(question.textContent).toContain('Answered 12-20 22:29')
     expect(question.textContent).toContain('Yes, measure first')
+    expect(api.fetchQuestionsOf.mock.calls[0][0]).toEqual([{ book: 'personal', id: 6 }])
   })
 
   it('writes the head through the door of changes only after its ✎, and only what differs', async () => {
@@ -192,10 +193,21 @@ describe('the page of a goal', () => {
   })
 })
 
+describe('the timeline of a goal', () => {
+  it('names the project each entry is under, which goes to its page', async () => {
+    api.fetchTimeline.mockResolvedValue([{ at: '2026-12-21T12:01:00+09:00', kind: 'done', item_id: 7, title: 'Answer the why', line: 'Made 7.', refs: [] }])
+    await show({ kind: 'goal', id: 1 })
+    await act(async () => {})
+    fireEvent.click(screen.getByTestId('deck-page-timeline-project'))
+    expect(getPage().page).toEqual({ kind: 'project', book: 'personal', id: 2 })
+  })
+})
+
 describe('the page of a milestone', () => {
   it('says its day and how many days are left, and for each project tied to it the tasks that remain up to it and, in red, those after it', async () => {
     await show({ kind: 'milestone', id: 10 })
     expect(text('deck-page-head')).toContain('12 days to go')
+    expect(screen.getByTestId('deck-page-milestone-head').textContent).toContain('Progress')
     const project = screen.getByTestId('deck-page-milestone-project')
     expect(project.textContent).toContain('Make Deck')
     expect(project.textContent).toContain('Early for the milestone')

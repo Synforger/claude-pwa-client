@@ -15,7 +15,8 @@ import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetDeck } from '../../../src/features/deck/deckState.js'
 import { resetFolds } from '../../../src/features/deck/foldState.js'
 import { chooseDisplay } from '../../../src/features/deck/displayState.js'
-import { closeSheet, getSnapshot } from '../../../src/features/deck/sheetState.js'
+import { closePage, getSnapshot as getPage } from '../../../src/features/deck/pages/pageState.js'
+import { closeSheet } from '../../../src/features/deck/sheetState.js'
 import { listTree } from '../../../src/features/deck/listTree.js'
 import { milestoneLeftText, milestoneLines, milestoneRows, milestoneTagText } from '../../../src/features/deck/milestoneData.js'
 import { resetSeats } from '../../../src/features/deck/seatState.js'
@@ -48,7 +49,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
-  act(() => closeSheet())
+  act(() => { closeSheet(); closePage() })
   act(() => { resetBoard(); resetDeck(); resetFolds(); resetSeats(); resetSplit(); setSessions([]) })
   vi.resetAllMocks()
 })
@@ -177,7 +178,7 @@ describe('the gantt', () => {
     render(<GanttView />)
     const rows = await screen.findAllByTestId('deck-gantt-row')
     fireEvent.click(within(rows[0]).getByTestId('deck-gantt-pick'))
-    expect(getSnapshot().target).toEqual({ kind: 'row', book: 'personal', id: 30 })
+    expect(getPage().page).toEqual({ kind: 'milestone', book: 'personal', id: 30 })
     expect(screen.queryByTestId('deck-gantt-picked')).toBeNull()
     expect(within(rows[0]).getByTestId('deck-gantt-milestone-projects').textContent).toBe('Core / Deploy')
   })

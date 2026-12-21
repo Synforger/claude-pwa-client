@@ -82,3 +82,17 @@
 }
 .deck-sheet-talk-form input:focus { border-color: var(--accent); outline: none; }
 .deck-sheet-talk p { margin: 0; font-size: 12px; }
+
+/* Two controls that go together stand on one line; the other fields are folded. */
+.deck-sheet-edit-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.deck-sheet-edit-others { display: flex; flex-direction: column; gap: 10px; }
+.deck-sheet-edit-others > summary { cursor: pointer; font-size: 12px; color: var(--dim, #8a8f98); margin-bottom: 8px; }
+.deck-sheet-edit-others[open] { display: flex; }
+.deck-sheet-edit-others .deck-sheet-edit-field { margin-bottom: 10px; }
+.deck-sheet-edit-note { margin: 0; font-size: 12px; }
+
+/* The questions and the deliverables of an open sheet. */
+.deck-sheet-questions, .deck-sheet-artifacts { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--border, #333); }
+.deck-sheet-questions h3, .deck-sheet-artifacts h3 { margin: 0; font-size: 13px; }
+.deck-sheet-questions article p { margin: 4px 0 0; overflow-wrap: anywhere; }
+.deck-sheet-artifacts ul { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; list-style: none; font-size: 13px; }

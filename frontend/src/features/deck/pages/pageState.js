@@ -5,6 +5,7 @@
 import { createStore } from '../../../state/_store.js'
 import { getSnapshot as getBoardSnapshot } from '../boardState.js'
 import { openRow, openRowSheet } from '../sheetState.js'
+import { projectOf } from './pageTree.js'
 
 export const PAGE_KINDS = Object.freeze(['book', 'goal', 'project', 'milestone'])
 const HASH_PREFIX = '#deck/'
@@ -50,13 +51,6 @@ export function openPage({ kind, book, id = null }) {
 export function closePage() {
   store.setState({ page: null })
   writeHash(null)
-}
-
-/** The project a row is under (the row itself for a project), null for a row that has none among `items`. */
-function projectOf(item, items) {
-  const byId = new Map(items.map((row) => [row.id, row]))
-  for (let row = item, guard = 0; row && guard < items.length + 1; row = byId.get(row.parent_id), guard += 1) if (row.level === 'project') return row
-  return null
 }
 
 /**

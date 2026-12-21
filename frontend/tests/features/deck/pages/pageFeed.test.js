@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { groupByDay, questionsFromRows, rowsBelow } from '../../../../src/features/deck/pages/pageFeed.js'
+import { groupByDay, questionRowsOf, rowsBelow } from '../../../../src/features/deck/pages/pageFeed.js'
 import { row } from '../sampleBoard.js'
 
 const goal = row(1, 'goal', null, 1, 'Goal')
@@ -32,8 +32,14 @@ describe('the days of a timeline', () => {
   })
 })
 
-describe('the questions the rows give', () => {
-  it('are the row and the rows below it that hold an answer', () => {
-    expect(questionsFromRows({ kind: 'project', book: 'personal', id: 2 }, book).map((question) => [question.item_id, question.answer, question.answered_at])).toEqual([[8, 'Yes, go', '2026-12-20T22:29:00+09:00']])
+describe('the rows whose questions are read', () => {
+  it('are the row and the rows below it that show a question in their own fields', () => {
+    const asked = { ...book, items: [...rows, row(9, 'subtask', 6, 2, 'Needs you', { needs_human: true }), row(10, 'subtask', 6, 3, 'Recommended', { recommendation: 'a' })] }
+    expect(questionRowsOf({ kind: 'project', book: 'personal', id: 2 }, asked)).toEqual([{ book: 'personal', id: 8 }, { book: 'personal', id: 9 }, { book: 'personal', id: 10 }])
+    expect(questionRowsOf({ kind: 'task', book: 'personal', id: 6 }, asked)).toEqual([{ book: 'personal', id: 8 }, { book: 'personal', id: 9 }, { book: 'personal', id: 10 }])
+  })
+
+  it('are none when no row shows one', () => {
+    expect(questionRowsOf({ kind: 'project', book: 'personal', id: 3 }, book)).toEqual([])
   })
 })

@@ -1,4 +1,4 @@
-// The projects tied to a milestone as the milestone page's table: each with its goal, how far it has come, and the tasks that remain up to the milestone's day (each a line that opens its sheet), then the tasks
+// The projects tied to a milestone as the milestone page's table: each with its theme, how far it has come, and the tasks that remain up to the milestone's day (each a line that opens its sheet), then the tasks
 // whose day is after it, in red with how many days after. A task with no day is not counted, and the table says how many. Used by `Page.jsx`.
 
 import LevelTag from '../LevelTag.jsx'
@@ -16,6 +16,14 @@ export default function MilestoneProjects({ milestone, book, today, t }) {
   const goalOf = (project) => book.items.find((row) => row.id === project.parent_id)
   return (
     <section className="deck-page-rows" aria-label={t('deck.page_milestone_projects')} data-testid="deck-page-milestone-projects">
+      {projects.length > 0 && (
+        <div className="deck-page-milestone-head" data-testid="deck-page-milestone-head">
+          <span>{t('deck.page_milestone_col_project')}</span>
+          <span>{t('deck.page_milestone_col_theme')}</span>
+          <span>{t('deck.page_milestone_col_progress')}</span>
+          <span>{t('deck.page_milestone_col_remaining')}</span>
+        </div>
+      )}
       {projects.map((project) => {
         const tasks = descendantsOf(book.items, project.id).filter((row) => row.level === 'task' && isOpen(row))
         const before = tasks.filter((row) => row.due && milestone.due && row.due <= milestone.due)

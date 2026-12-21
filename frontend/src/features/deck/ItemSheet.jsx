@@ -11,12 +11,15 @@ import SheetEdit from './SheetEdit.jsx'
 import SheetFields from './SheetFields.jsx'
 import SheetFrame from './SheetFrame.jsx'
 import SheetPath from './SheetPath.jsx'
+import SheetArtifacts from './SheetArtifacts.jsx'
+import SheetQuestions from './SheetQuestions.jsx'
 import SheetRecord from './SheetRecord.jsx'
 import SheetRequests from './SheetRequests.jsx'
 import SheetTalk from './SheetTalk.jsx'
 import { readFields } from './sheetRead.js'
 import { sheetFields } from './sheetFields.js'
 import { hasSeveralAgents } from './tierId.js'
+import { useRecord } from './useRecord.js'
 
 /** The words of the state in the head: a done row says when it was done (`✓ Done 12-21 12:01`, in Japan's time). */
 function stateText(item, t) {
@@ -33,6 +36,7 @@ export default function ItemSheet({ book, id }) {
   const byId = new Map((shown?.items ?? []).map((row) => [row.id, row]))
   const item = byId.get(id)
   const withAgent = hasSeveralAgents(books)
+  const record = useRecord({ book, id }, item?.updated_at)
 
   if (!item) {
     return (
@@ -65,7 +69,9 @@ export default function ItemSheet({ book, id }) {
             <SheetRequests rows={below} today={today} t={t} />
           </>
         )}
-      <SheetRecord item={item} titleOf={titleOf} t={t} />
+      <SheetRecord item={item} record={record} titleOf={titleOf} t={t} />
+      <SheetQuestions item={item} book={shown} t={t} />
+      <SheetArtifacts item={item} record={record} t={t} />
     </SheetFrame>
   )
 }

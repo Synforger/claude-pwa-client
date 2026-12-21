@@ -188,7 +188,7 @@ describe('the estimate of a row that has an estimate below it', () => {
     fireEvent.click(screen.getByTestId('deck-sheet-edit-open'))
     expect(screen.getByTestId('deck-sheet-edit-summed')).toBeTruthy()
     for (const key of ['estimate_head_pct', 'estimate_children_pct', 'estimate_hours']) expect(screen.queryByTestId(`deck-sheet-edit-${key}`)).toBeNull()
-    expect(screen.getByTestId('deck-sheet-edit-actual_hours')).toBeTruthy()
+    expect(screen.getByTestId('deck-sheet-edit-description')).toBeTruthy()
     act(() => openRowSheet('personal', 3))
     if (screen.queryByTestId('deck-sheet-edit-open')) fireEvent.click(screen.getByTestId('deck-sheet-edit-open'))
     expect(screen.getByTestId('deck-sheet-edit-estimate_hours')).toBeTruthy()

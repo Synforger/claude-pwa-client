@@ -5,10 +5,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, fireEvent, screen, act, waitFor, within } from '@testing-library/react'
 
-const api = vi.hoisted(() => ({ fetchItems: vi.fn(), fetchOutlook: vi.fn(), fetchRecord: vi.fn(), postOpenRowConversation: vi.fn(), postRowMessage: vi.fn() }))
+const api = vi.hoisted(() => ({ fetchItems: vi.fn(), fetchOutlook: vi.fn(), fetchRecord: vi.fn(), postOpenRowConversation: vi.fn(), postRowMessage: vi.fn(), fetchQuestionsOf: vi.fn(), patchItem: vi.fn(), postState: vi.fn() }))
 vi.mock('../../../src/transport/select.ts', () => ({ overviewSse: { subscribe: () => () => {} } }))
 vi.mock('../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
 vi.mock('../../../src/features/deck/sheetSend.js', () => ({ postRowMessage: api.postRowMessage }))
+vi.mock('../../../src/features/deck/pages/pageApi.js', () => ({ fetchQuestionsOf: api.fetchQuestionsOf, fetchTimeline: vi.fn() }))
 
 import DeckSheet from '../../../src/features/deck/DeckSheet.jsx'
 import ListView from '../../../src/features/deck/ListView.jsx'
@@ -28,8 +29,8 @@ const ROWS = [
   row(1, 'goal', null, 1, 'Ship Deck'),
   row(2, 'project', 1, 1, 'Deck core', { owner: TIER_DECK }),
   row(3, 'task', 2, 1, 'Doors for the tabs', { state: 'doing', assignee: TIER_DECK }),
-  row(4, 'subtask', 3, 1, 'Agree to the permission', { assignee: 'operator', due: '2026-12-13' }),
-  row(5, 'task', 2, 2, 'Finished task', { state: 'done', done_at: '2026-12-21T12:01:00+09:00', done_evidence: 'It runs. PR #7', assignee: TIER_DECK }),
+  row(4, 'subtask', 3, 1, 'Agree to the permission', { assignee: 'operator', due: '2026-12-13', needs_human: true }),
+  row(5, 'task', 2, 2, 'Finished task', { state: 'done', done_at: '2026-12-21T12:01:00+09:00', done_evidence: 'It runs.\n\nclient #7 (abc1234) and `task check` and scripts/x.py', assignee: TIER_DECK }),
 ]
 const read = () => act(async () => applyBoardRead({ items: { today: TODAY, books: [{ name: 'personal', items: ROWS, links: [], health_advice: {} }] }, outlook: OUTLOOK_RESPONSE }))
 const open = async (id) => {
@@ -39,7 +40,8 @@ const open = async (id) => {
 }
 
 beforeEach(() => {
-  api.fetchRecord.mockResolvedValue({ ok: true, events: [] })
+  api.fetchRecord.mockResolvedValue({ ok: true, events: [], work_log: [{ at: '2026-12-21T10:00:00+09:00', what: 'Opened client #8', decided: null, next: null, body: null }], notes: [] })
+  api.fetchQuestionsOf.mockResolvedValue([])
   api.fetchItems.mockResolvedValue({ ok: true, today: TODAY, books: [{ name: 'personal', items: ROWS, links: [], health_advice: {} }] })
   api.fetchOutlook.mockResolvedValue(OUTLOOK_RESPONSE)
 })
@@ -155,5 +157,77 @@ describe('the fields of the open sheet', () => {
     expect(keys.indexOf('done_evidence')).toBeLessThan(keys.indexOf('assignee'))
     expect(keys).not.toContain('deliverable')
     expect(screen.getByTestId('deck-sheet-fields').querySelector('[data-empty]')).toBeNull()
+  })
+})
+
+describe('the form of the open sheet', () => {
+  it('puts the fields a reader changes most first, two to a line where they go together, and folds the others', async () => {
+    await open(3)
+    fireEvent.click(screen.getByTestId('deck-sheet-edit-open'))
+    const pairs = screen.getAllByTestId('deck-sheet-edit-pair').map((node) => [...node.querySelectorAll('[data-field]')].map((field) => field.dataset.field))
+    expect(pairs).toEqual([['assignee', 'state'], ['due', 'due_kind'], ['waiting_on', 'next_check'], ['estimate_head_pct', 'estimate_children_pct']])
+    const others = screen.getByTestId('deck-sheet-edit-others')
+    expect(others.open).toBe(false)
+    expect([...others.querySelectorAll('[data-field]')].map((field) => field.dataset.field)).toEqual(expect.arrayContaining(['deadline', 'description', 'purpose']))
+    expect(screen.getByTestId('deck-sheet-edit-note').textContent).toContain('proof of done')
+  })
+
+  it('does not offer what a tab or the clock writes, and still asks for the proof when the state is set to done', async () => {
+    await open(3)
+    fireEvent.click(screen.getByTestId('deck-sheet-edit-open'))
+    for (const key of ['done_evidence', 'actual_hours', 'actual_head_pct', 'actual_children_pct']) expect(screen.getByTestId('deck-sheet-edit').querySelector(`[data-field="${key}"]`)).toBeNull()
+    expect(screen.queryByTestId('deck-sheet-edit-evidence')).toBeNull()
+    fireEvent.change(screen.getByTestId('deck-sheet-edit-state'), { target: { value: 'done' } })
+    expect(screen.getByTestId('deck-sheet-edit-evidence')).toBeTruthy()
+  })
+
+  it('writes the due day, how sure it is and the next day to look through the door of changes', async () => {
+    api.patchItem.mockResolvedValue({ ok: true })
+    await open(3)
+    fireEvent.click(screen.getByTestId('deck-sheet-edit-open'))
+    fireEvent.change(screen.getByTestId('deck-sheet-edit-due'), { target: { value: '2026-12-30' } })
+    fireEvent.change(screen.getByTestId('deck-sheet-edit-due_kind'), { target: { value: 'estimate' } })
+    fireEvent.change(screen.getByTestId('deck-sheet-edit-next_check'), { target: { value: '2026-12-25' } })
+    await act(async () => fireEvent.click(screen.getByTestId('deck-sheet-edit-save')))
+    expect(api.patchItem).toHaveBeenCalledWith({ book: 'personal', id: 3, changes: { due: '2026-12-30', due_kind: 'estimate', next_check: '2026-12-25' } })
+  })
+})
+
+describe('what a task waits for', () => {
+  it('says it is not waiting and goes on when the rows below are done, naming the operator\'s part', async () => {
+    await open(3)
+    expect(screen.getByTestId('deck-sheet-fields').querySelector('[data-field="wait"]').textContent).toContain('Not waiting. It goes on when the rows below (your part) are done.')
+  })
+})
+
+describe('the questions and the deliverables of the open sheet', () => {
+  it('says the questions asked on the row and under it with their answers, read for the rows that show a question', async () => {
+    api.fetchQuestionsOf.mockResolvedValue([{ id: 1, item_id: 4, title: 'Write it to Google?', answer: 'Yes, measure first', answered_at: '2026-12-20T22:29:00+09:00', asked_at: '2026-12-20T20:00:00+09:00', needs_human: false }])
+    await open(3)
+    await act(async () => {})
+    const question = screen.getByTestId('deck-sheet-question')
+    expect(question.textContent).toContain('Answered 12-20 22:29')
+    expect(question.textContent).toContain('Yes, measure first')
+    expect(api.fetchQuestionsOf.mock.calls[0][0]).toEqual([{ book: 'personal', id: 4 }])
+  })
+
+  it('has no section for a row that was never asked', async () => {
+    await open(3)
+    await act(async () => {})
+    expect(screen.queryByTestId('deck-sheet-questions')).toBeNull()
+  })
+
+  it('lists what the work made once each, from the proof of done and the work done: a pull request, a commit, a command and a path', async () => {
+    await open(5)
+    await waitFor(() => expect(screen.getByTestId('deck-sheet-artifacts')).toBeTruthy())
+    const found = screen.getAllByTestId('deck-sheet-artifact').map((node) => [node.dataset.kind, node.textContent])
+    expect(found.map(([kind]) => kind)).toEqual(['pr', 'commit', 'command', 'path', 'pr'])
+    expect(found[0][1]).toBe('claude-pwa-client #7')
+    expect(found.at(-1)[1]).toBe('claude-pwa-client #8')
+  })
+
+  it('has no section for a row that made nothing', async () => {
+    await open(3)
+    expect(screen.queryByTestId('deck-sheet-artifacts')).toBeNull()
   })
 })
