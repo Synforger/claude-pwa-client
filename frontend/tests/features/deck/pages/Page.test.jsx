@@ -173,8 +173,6 @@ describe('the page of a project', () => {
 
   it('writes the head through the door of changes only after its ✎, and only what differs', async () => {
     api.patchItem.mockResolvedValue({ ok: true })
-    api.fetchItems.mockResolvedValue({ ok: true, today: TODAY, books: [] })
-    api.fetchOutlook.mockResolvedValue(OUTLOOK_RESPONSE)
     await show({ kind: 'project', id: 2 })
     expect(screen.queryByTestId('deck-page-edit')).toBeNull()
     fireEvent.click(screen.getByTestId('deck-page-edit-open'))

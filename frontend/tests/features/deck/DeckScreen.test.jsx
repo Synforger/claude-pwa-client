@@ -9,7 +9,8 @@ import { render, renderHook, cleanup, screen, act, fireEvent } from '@testing-li
 const wide = vi.hoisted(() => ({ value: false }))
 vi.mock('../../../src/_common/useIsWide.js', () => ({ useIsWide: () => wide.value }))
 vi.mock('../../../src/features/deck/yourTurnReader.js', () => ({ readYourTurn: () => Promise.resolve(false) }))
-vi.mock('../../../src/features/deck/boardReader.js', () => ({ readBoard: () => Promise.resolve(false) }))
+const board = vi.hoisted(() => ({ read: () => Promise.resolve(false) }))
+vi.mock('../../../src/features/deck/boardReader.js', () => ({ readBoard: (...args) => board.read(...args) }))
 // FullCalendar is tried in a browser; the grids of the week and the month are not drawn here.
 vi.mock('../../../src/features/deck/WeekGrid.jsx', () => ({ default: () => <div data-testid="deck-week-grid" /> }))
 vi.mock('../../../src/features/deck/MonthGrid.jsx', () => ({ default: () => <div data-testid="deck-month-grid" /> }))
@@ -27,6 +28,7 @@ import { ITEMS_RESPONSE, OUTLOOK_RESPONSE } from './sampleBoard.js'
 afterEach(() => {
   cleanup()
   act(() => { closePage(); resetBoard(); resetDeck(); resetSeats(); setOverlay('deck', false) })
+  board.read = () => Promise.resolve(false)
   wide.value = false
 })
 
@@ -115,11 +117,11 @@ describe('a page of a row', () => {
     expect(screen.getByTestId('deck-nav-tasks').getAttribute('aria-current')).toBe('page')
   })
 
-  it('opens on the page the address names', async () => {
+  it('opens on the page the address names, reading the board itself, since no seat\'s view is drawn to read it', async () => {
+    board.read = () => { applyBoardRead({ items: ITEMS_RESPONSE, outlook: OUTLOOK_RESPONSE }); return Promise.resolve(true) }
     window.history.replaceState(null, '', '#deck/project/personal/2')
     render(<DeckScreen />)
-    await act(async () => applyBoardRead({ items: ITEMS_RESPONSE, outlook: OUTLOOK_RESPONSE }))
-    expect(screen.getByTestId('deck-page').dataset.kind).toBe('project')
+    expect((await screen.findByTestId('deck-page')).dataset.kind).toBe('project')
     window.history.replaceState(null, '', '#')
   })
 })

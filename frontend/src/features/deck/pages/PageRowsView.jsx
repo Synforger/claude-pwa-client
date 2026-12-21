@@ -8,7 +8,7 @@ import { useCurrentView } from '../table/useCurrentView.js'
 import { useSavedView } from '../table/useViewPage.js'
 
 /** The key the view of the page of a row is kept under. */
-export const pageKeyOf = (item) => `item:${item.book}:${item.id}`
+const pageKeyOf = (item) => `item:${item.book}:${item.id}`
 
 /** @param {{ item: object, t: Function }} props `item` is the row of the page (a goal or a project) */
 export default function PageRowsView({ item, t }) {
