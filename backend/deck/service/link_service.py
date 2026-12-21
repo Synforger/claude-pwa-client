@@ -1,4 +1,4 @@
-"""Tie two rows with a line (a dependency, a relation, a duplicate), or cut it. A dependency that would close a loop is
+"""Tie two rows with a line (a dependency, a relation, a duplicate, a milestone line, a theme line), or cut it. A dependency, a theme line or a milestone line that would close a loop is
 refused; a wait on another Deck file is a line with that file's name and no title. Cutting a dependency
 that was the last wait of a row names the tab to tell. Called by the HTTP and command mouths.
 """
@@ -9,6 +9,7 @@ from backend.deck.notice import Notice
 from backend.deck.refused import Refused
 from backend.deck.rules.link_rules import link_problems
 from backend.deck.rules.notices import unblocked_notice
+from backend.deck.service.milestone_question_service import refresh_within
 from backend.deck.store import event_log, item_rows, link_rows
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import EventKind, LinkKind
@@ -26,8 +27,7 @@ def add_link(database: DeckDatabase, writer: Writer, item_id: int, kind: LinkKin
         other = item_rows.get(connection, other_id) if other_id is not None else None
         if item is None or (other_id is not None and other is None):
             raise Refused(["not_found"])
-        dependencies = [link for link in link_rows.list_all(connection) if link.kind is LinkKind.DEPENDS]
-        problems = link_problems(kind, item, other, external_db, dependencies)
+        problems = link_problems(kind, item, other, external_db, link_rows.list_all(connection), item_rows.list_all(connection))
         if problems:
             raise Refused(problems)
         if (found := link_rows.find(connection, kind, item_id, other_id, external_db)) is not None:
@@ -36,6 +36,8 @@ def add_link(database: DeckDatabase, writer: Writer, item_id: int, kind: LinkKin
         link = Link(kind, item_id, other_id, external_db, link_rows.add(connection, link), now)
         event_log.append(connection, item_id, now, writer, EventKind.LINK_ADDED,
                          {"kind": kind.value, "other_id": other_id, "external_db": external_db})
+        if kind is LinkKind.MILESTONE:
+            refresh_within(connection, now)
         return link
 
 
@@ -49,6 +51,8 @@ def remove_link(database: DeckDatabase, writer: Writer, link_id: int, *, at: str
         link_rows.remove(connection, link_id)
         event_log.append(connection, link.item_id, now, writer, EventKind.LINK_REMOVED,
                          {"kind": link.kind.value, "other_id": link.other_id, "external_db": link.external_db})
+        if link.kind is LinkKind.MILESTONE:
+            refresh_within(connection, now)
         if link.kind is not LinkKind.DEPENDS:
             return ()
         item = item_rows.get(connection, link.item_id)

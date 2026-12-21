@@ -25,12 +25,14 @@ from backend.deck.rules.confirm_rules import CLOSED_WITH_ROWS_BELOW, confirm_pro
 from backend.deck.rules.required_fields import given_parent_problems, is_blank, item_problems
 from backend.deck.rules.said_evidence import evidence_with_said
 from backend.deck.rules.state_moves import back_problems, move_problems
+from backend.deck.rules.theme_links import makes_theme_cycle
 from backend.deck.rules.wait_rules import wait_problems
 from backend.deck.rules.why_end_rules import done_problems, write_problems
 from backend.deck.service.change_result import ChangeResult
 from backend.deck.service.estimate_rollup_service import roll_up_from
 from backend.deck.service.follow_targets import follow_target_problems
 from backend.deck.service.item_insert import checked_insert
+from backend.deck.service.milestone_question_service import refresh_within
 from backend.deck.service.proposal_attach import attach_row
 from backend.deck.store import event_log, item_rows, link_rows, proposal_rows
 from backend.deck.store.deck_database import DeckDatabase, company_of
@@ -269,6 +271,8 @@ def reparent_within(connection: sqlite3.Connection, now: str, writer: Writer, it
         raise Refused(["not_found"])
     if parent is not None and (parent.id == item_id or any(row.id == item_id for row in above)):
         raise Refused(["parent_loop"])
+    if before.level is Level.GOAL and parent is not None and makes_theme_cycle(item_id, parent.id or 0, item_rows.list_all(connection), link_rows.list_all(connection)):
+        raise Refused(["theme_cycle"])
     after = before.with_changes(parent_id=parent_id, position=item_rows.next_position(connection, parent_id), updated_at=now)
     _refuse(item_problems(after, parent) or given_parent_problems(after, parent) or parent_date_problems(before, after, above))
     item_rows.replace(connection, after)
@@ -411,6 +415,8 @@ def _move(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int
         event_log.append(connection, item_id, now, writer, kind, details)
     if session_id is not None:
         event_log.append(connection, item_id, now, writer, EventKind.STARTED, {"session_id": session_id})
+    if before.level is Level.PROJECT:
+        refresh_within(connection, now)
     notices = _resolve_dependents(connection, now, writer, after) if to_state is State.DONE else []
     if to_state is State.DONE and (did := did_notice(before, after, writer)) is not None:
         notices.append(did)

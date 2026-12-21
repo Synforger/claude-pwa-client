@@ -10,8 +10,8 @@ OPERATOR = "operator"
 
 
 class Level(StrEnum):
-    """The levels of a row: a goal holds projects, a project tasks, a task subtasks. A milestone is on an axis of its own: a day by which something is to be done,
-    held by no parent, that projects are tied to by a line (`LinkKind.MILESTONE`) and not by a place in the tree."""
+    """The levels of a row: a goal (a theme) holds themes, milestones, projects and tasks, a project tasks, a task subtasks. A milestone is on an axis of its own: a day by which something is to be done,
+    that projects and lower milestones are tied to by a line (`LinkKind.MILESTONE`) and not by a place in the tree."""
 
     MILESTONE = "milestone"
     GOAL = "goal"
@@ -42,13 +42,15 @@ class Health(StrEnum):
 
 
 class LinkKind(StrEnum):
-    """`DEPENDS`: the row needs the other one done first. `MILESTONE`: the project (`item_id`) works toward the milestone (`other_id`); a project may be tied to
-    several milestones and a milestone has several projects."""
+    """`DEPENDS`: the row needs the other one done first. `MILESTONE`: the project or the milestone (`item_id`) works toward the milestone above (`other_id`); a project may be tied to
+    several milestones and a milestone has several projects and lower milestones. `THEME`: the theme, project or milestone (`item_id`) sits under the theme `other_id`, as a second
+    or later parent (the first is its `parent_id`)."""
 
     DEPENDS = "depends"
     RELATED = "related"
     DUPLICATE = "duplicate"
     MILESTONE = "milestone"
+    THEME = "theme"
 
 
 class WriterKind(StrEnum):

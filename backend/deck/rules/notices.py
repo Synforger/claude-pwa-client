@@ -29,13 +29,14 @@ def unblocked_notices(done: Item, links: Sequence[Link], items_by_id: Mapping[in
 
 
 def unblocked_notice(item: Item, links: Sequence[Link], items_by_id: Mapping[int, Item], detail: str) -> Notice | None:
-    """The notice to the tab that holds `item` when `item` is open and waits for nothing (None when it still waits, is
-    closed, or is held by the operator or nobody)."""
-    if item.state in CLOSED_STATES or is_blank(item.assignee) or item.assignee == OPERATOR:
+    """The notice to the tab that holds `item` (the owner of a project, the assignee of a task or a request) when `item` is open and waits for nothing (None when it
+    still waits, is closed, or is held by the operator or nobody)."""
+    holder = item.owner if item.level is Level.PROJECT else item.assignee
+    if item.state in CLOSED_STATES or is_blank(holder) or holder == OPERATOR:
         return None
     if _still_waits(item, links, items_by_id):
         return None
-    return Notice(NoticeKind.UNBLOCKED, item.assignee or "", item.id or 0, detail)
+    return Notice(NoticeKind.UNBLOCKED, holder or "", item.id or 0, detail)
 
 
 def answer_notice(before: Item, after: Item, parent: Item | None) -> Notice | None:

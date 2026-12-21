@@ -20,16 +20,20 @@ def _rows(env) -> dict[int, dict]:
     return {row["id"]: row for row in picture["items"]}
 
 
-def test_a_goal_and_a_project_carry_what_they_come_to_and_a_task_carries_none(deck_env):
+def test_a_project_carries_what_it_comes_to_a_theme_carries_its_counts_and_a_task_carries_none(deck_env):
     ids = make_tree(deck_env)
     before = _rows(deck_env)
-    assert before[ids["project"]]["derived_state"] == "todo" and before[ids["goal"]]["derived_state"] == "todo"
+    assert before[ids["project"]]["derived_state"] == "todo" and before[ids["project"]]["theme_counts"] is None
     assert before[ids["project"]]["progress"]["total"] == 1 and before[ids["project"]]["situation"]["level"] == "on_track"
-    assert before[ids["goal"]]["situation"] is None
+    assert (before[ids["goal"]]["derived_state"], before[ids["goal"]]["progress"], before[ids["goal"]]["situation"]) == (None, None, None)
+    assert before[ids["goal"]]["theme_counts"] == {"open": 2, "late": 0}
+    assert (before[ids["goal"]]["theme_ids"], before[ids["project"]]["theme_ids"], before[ids["task"]]["theme_ids"]) == ([], [ids["goal"]], [])
+    assert (before[ids["goal"]]["milestone_ids"], before[ids["project"]]["milestone_ids"]) == ([], [])
     assert before[ids["task"]]["derived_state"] is None and before[ids["task"]]["progress"] is None and before[ids["task"]]["situation"] is None
     _done(deck_env, ids["task"])
     after = _rows(deck_env)
-    assert (after[ids["project"]]["derived_state"], after[ids["goal"]]["derived_state"]) == ("done_ready", "doing")
+    assert (after[ids["project"]]["derived_state"], after[ids["goal"]]["derived_state"]) == ("done_ready", None)
+    assert after[ids["goal"]]["theme_counts"] == {"open": 1, "late": 0}
     assert after[ids["project"]]["progress"]["done"] == 1 and after[ids["project"]]["progress"]["estimate_pct"] == 3.0
     assert after[ids["project"]]["state"] != "done"
 
