@@ -26,8 +26,6 @@
 .deck-kanban-loose { display: flex; flex-direction: column; gap: 8px; }
 .deck-kanban-cells { margin-top: 6px; align-items: start; }
 .deck-kanban-cell { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 28px; border-radius: 8px; }
-.deck-kanban-cell-over { outline: 2px solid var(--accent); outline-offset: 2px; }
-.deck-kanban-cell-barred { outline: 2px dashed var(--dim, #8a8f98); outline-offset: 2px; }
 
 .deck-kanban-card {
   display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 8px 10px;
@@ -39,11 +37,16 @@
 /* A subtask's card: the left edge in the subtask's grey-purple, the title of its task small above it. */
 .deck-kanban-card-sub { border-left: 3px solid var(--deck-level-subtask); }
 .deck-kanban-parent { overflow: hidden; font-size: 11px; color: var(--text-dim, #8a8f98); text-overflow: ellipsis; white-space: nowrap; }
-.deck-kanban-card-movable { border-color: var(--text-dim, #5b616c); }
+/* A done card keeps the colour of its level and tag, and only its title goes grey, so that a task and a project are still told apart. */
+.deck-kanban-card-done .deck-kanban-title { color: #7a7d84; }
+.deck-kanban-more { padding: 2px; border: 0; background: none; font: inherit; font-size: 11px; color: var(--link, #6aa9ff); text-align: left; cursor: pointer; }
+.deck-kanban-band-title { padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.deck-kanban-band-title:hover { text-decoration: underline; text-underline-offset: 3px; }
+.deck-kanban-note { margin: 0 0 6px; font-size: 12px; }
+/* The line that says the columns go on sideways stands only where the board is swiped (a narrow view). */
+.deck-kanban-swipe { display: none; margin: 0 0 6px; font-size: 12px; }
 .deck-kanban-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .deck-kanban-head .deck-tag { margin-left: auto; }
-.deck-kanban-handle { flex: 0 0 18px; width: 18px; height: 22px; font-size: 13px; }
-.deck-kanban-handle:disabled { cursor: default; opacity: .5; }
 .deck-kanban-label { font-size: 11px; color: var(--accent); overflow-wrap: anywhere; }
 .deck-kanban-provisional { font-size: 11px; color: var(--accent); }
 .deck-kanban-title { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
@@ -54,32 +57,12 @@
   border: 1px dashed var(--deck-level-subtask); border-left: 3px solid var(--deck-level-subtask); border-radius: 0 6px 6px 0;
 }
 
-/* The window that asks for what a refused move is missing, over the board. */
-.deck-kanban-overlay { position: fixed; inset: 0; z-index: 110; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, .6); }
-.deck-kanban-dialog {
-  display: flex; flex-direction: column; gap: 12px; width: min(620px, 100%); max-height: 100%; overflow-y: auto; box-sizing: border-box; padding: 16px 18px;
-  background: var(--surface, #202024); border: 1px solid var(--border, #333); border-radius: 12px; font-size: 13px;
-}
-.deck-kanban-dialog-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
-.deck-kanban-dialog-head strong { font-size: 15px; overflow-wrap: anywhere; }
-.deck-kanban-reasons { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
-.deck-kanban-group { margin: 0; padding: 0; border: none; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.deck-kanban-group legend { padding: 0; font-weight: 700; }
-.deck-kanban-group:disabled { opacity: .55; }
-.deck-kanban-group-note { font-weight: 400; color: var(--dim, #8a8f98); }
-.deck-kanban-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.deck-kanban-field { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--dim, #8a8f98); }
-.deck-kanban-field input, .deck-kanban-evidence {
-  width: 100%; box-sizing: border-box; padding: 8px 10px; font: inherit; font-size: 14px; color: var(--text); background: var(--bg, #17181b); border: 1px solid var(--accent); border-radius: 6px;
-}
-.deck-kanban-dialog-foot { display: flex; justify-content: flex-end; gap: 8px; }
-.deck-kanban-submit:disabled { opacity: .5; cursor: default; }
-
 /* A narrow view (the list's own width) shows the board as one row of columns moved sideways inside `.deck-kanban-scroll`, and nothing else moves: the
    seat, the bars over the board and the heads of the bands stay where they are. A column nearly as wide as the view stops at the edge of the view one
    at a time, and the head of each column is inside the board, so it goes with its cells. The head of a goal's band and of a project's band is
    held at the left edge of the board, as wide as the view, so its title is in view wherever the columns are. */
 @container (max-width: 680px) {
+  .deck-kanban-swipe { display: block; }
   .deck-kanban-scroll { overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; }
   .deck-kanban-board { width: max(100%, calc(328% * var(--deck-zoom, 1))); }
   .deck-kanban-heads { position: static; }
@@ -100,7 +83,7 @@
 .deck-kanban[data-zoom-detail="dots"] .deck-kanban-marks,
 .deck-kanban[data-zoom-detail="dots"] .deck-kanban-subs,
 .deck-kanban[data-zoom-detail="dots"] .deck-kanban-facts,
-.deck-kanban[data-zoom-detail="dots"] .deck-kanban-head > :not(.deck-kanban-handle),
+.deck-kanban[data-zoom-detail="dots"] .deck-kanban-head > *,
 .deck-kanban[data-zoom-detail="dots"] .deck-kanban-column-note { display: none; }
 .deck-kanban[data-zoom-detail="compact"] .deck-kanban-title,
 .deck-kanban[data-zoom-detail="dots"] .deck-kanban-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

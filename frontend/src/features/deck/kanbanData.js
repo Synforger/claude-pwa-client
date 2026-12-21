@@ -1,10 +1,9 @@
 // The board of the kanban: a task (and, when the bar asks for them, a subtask) is a card in the column of its state (not started, in progress, waiting, done in the last seven days), and
 // the cards stand in bands, one band for each project under the band of its goal. A provisional task stands in "not started" as a dashed
 // card, a done task stays only seven days after the day the record moved it into done, and a task put away or cancelled has no card. When
-// done and cancelled rows are asked for, a done task stays at any age and a cancelled one stands in the done column. No screen, no request.
+// done and cancelled rows are asked for, a done task stays at any age and a cancelled one stands in the done column. The done column runs from the task done last to the one done first. No screen, no request.
 
 import { isHiddenProvisional } from './boardData.js'
-import { isYours } from './rowScope.js'
 import { questionsOf } from './listStats.js'
 import { addDays } from './todayData.js'
 
@@ -29,6 +28,9 @@ export function columnOf(item, today, { showClosed = false, showProvisional = fa
   return showClosed && item.state === 'cancelled' ? 'done' : null
 }
 
+/** The day a card of the done column was done (a cancelled task has its last change), '' for a card of any other column. */
+const doneDayOfCard = (item, column) => (column === 'done' ? doneDayOf(item) : '')
+
 /** The goal above a row (null when none stands above it). */
 function goalAbove(item, byId) {
   for (let row = byId.get(item.parent_id); row; row = byId.get(row.parent_id)) if (row.level === 'goal') return row
@@ -37,10 +39,9 @@ function goalAbove(item, byId) {
 
 /**
  * @typedef {import('./taskEntries.js').TaskEntry & {
- *   key: string, band: string, column: string, isProvisional: boolean, canMove: boolean, subCount: number, isSubtask: boolean, parentTitle: string | null,
+ *   key: string, band: string, column: string, doneDay: string, isProvisional: boolean, subCount: number, isSubtask: boolean, parentTitle: string | null,
  *   asked: { count: number, first: string | null } }} KanbanCard
- *   `band` names the project band the card stands in (a card moves between columns only inside its band); `canMove` is true for a task
- *   given to the operator, the only cards the operator moves
+ *   `band` names the project band the card stands in
  * @typedef {{ key: string, project: import('./boardData.js').Item | null, count: number, cells: { state: string, cards: KanbanCard[] }[] }} KanbanLane
  * @typedef {{ book: string, goal: import('./boardData.js').Item | null, lanes: KanbanLane[] }} KanbanBand
  */
@@ -75,8 +76,8 @@ export function kanbanBoard(books, entries, today, { showClosed = false, showPro
       key: `${entry.book}:${entry.item.id}`,
       band: laneKey,
       column,
+      doneDay: doneDayOfCard(entry.item, column),
       isProvisional: entry.item.state === 'provisional',
-      canMove: isYours(entry.item) && !entry.item.machine,
       isSubtask: entry.item.level === 'subtask',
       parentTitle: entry.parent ? entry.parent.title : null,
       subCount: entry.subtasks.filter((sub) => sub.state !== 'cancelled' && !isHiddenProvisional(sub, showProvisional)).length,
@@ -85,5 +86,6 @@ export function kanbanBoard(books, entries, today, { showClosed = false, showPro
     lane.count += 1
     counts.set(column, counts.get(column) + 1)
   }
+  for (const lane of lanes.values()) lane.cells.find((cell) => cell.state === 'done').cards.sort((a, b) => b.doneDay.localeCompare(a.doneDay))
   return { columns: COLUMNS.map((state) => ({ state, count: counts.get(state) })), bands: [...bands.values()] }
 }

@@ -8,6 +8,8 @@
  * @property {string} key
  * @property {number} fromAt the place of the row that comes first among the rows from the top
  * @property {number} toAt the place of the row that waits
+ * @property {number} fromGroup the box of the row that comes first (the gap between boxes is part of the line's height)
+ * @property {number} toGroup the box of the row that waits
  * @property {number} fromDay the place among the days of the last day of the first row's bar
  * @property {number} toDay the place among the days of the first day of the waiting row's bar
  * @property {boolean} broken
@@ -30,7 +32,7 @@ export function ganttLinks(books, rows) {
       const startsEarly = first.row.span.hasEndDay && waits.row.span.hasStartDay && first.row.span.end > waits.row.span.start
       const pastDeadline = !!waits.row.span.deadline && first.row.span.end > waits.row.span.deadline
       lines.push({
-        key: `${book.name}:${link.id}`, fromAt: first.at, toAt: waits.at, fromDay: first.row.bar.to, toDay: waits.row.bar.from, broken: startsEarly || pastDeadline,
+        key: `${book.name}:${link.id}`, fromAt: first.at, toAt: waits.at, fromGroup: first.row.group, toGroup: waits.row.group, fromDay: first.row.bar.to, toDay: waits.row.bar.from, broken: startsEarly || pastDeadline,
       })
     }
   }

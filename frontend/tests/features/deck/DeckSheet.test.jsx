@@ -200,7 +200,7 @@ describe('what presses the sheet open', () => {
   it('is the card of the kanban and the title of a row of the gantt', async () => {
     const view = render(<><KanbanView /><DeckSheet /></>)
     const card = (await screen.findAllByTestId('deck-kanban-card')).find((node) => node.textContent.includes('Doors for the tabs'))
-    fireEvent.click(within(card).getByTestId('deck-sheet-open'))
+    fireEvent.click(within(card).getByTestId('deck-kanban-open'))
     expect(within(sheet()).getByTestId('deck-sheet-title').textContent).toBe('Doors for the tabs')
     act(() => closeSheet())
     view.unmount()

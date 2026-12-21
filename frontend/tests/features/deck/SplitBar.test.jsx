@@ -182,7 +182,7 @@ describe('the machine and the kind', () => {
     await show('kanban')
     pick(MACHINE_CHOICE, MACHINE)
     expect(screen.queryAllByTestId('deck-kanban-handle')).toEqual([])
-    fireEvent.click(within(screen.getByTestId('deck-kanban-card')).getByTestId('deck-sheet-open'))
+    fireEvent.click(within(screen.getByTestId('deck-kanban-card')).getByTestId('deck-kanban-open'))
     expect(opened).toHaveBeenCalledWith(`${PEER_URL}/?deck=item&book=personal&id=503`, '_blank', 'noopener,noreferrer')
     opened.mockRestore()
   })

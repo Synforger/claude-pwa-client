@@ -24,6 +24,7 @@ from backend.deck.doors.caller import OPERATOR_WRITER
 from backend.deck.doors.book_picture import book_picture
 from backend.deck.doors.open_books import database_of
 from backend.deck.doors.outlook import read_outlook
+from backend.deck.doors.timeline_view import read_timeline
 from backend.deck.doors.refusal import raise_refused
 from backend.deck.doors import work_door
 from backend.deck.rules.due_follows import with_operator_follow
@@ -174,6 +175,14 @@ async def get_record(request: Request, book: str, item: int) -> dict:
     return {"ok": True, "events": [event_json(event) for event in await _in_thread(read_service.events_of, database, item)],
             "work_log": [log_entry_json(entry) for entry in await asyncio.to_thread(work_door.read_log, declaration, row)],
             "notes": [note_json(event) for event in await _in_thread(read_service.notes_of, database, item)]}
+
+
+@router.get("/deck/operator/items/{book}/{item}/timeline")
+async def get_timeline(request: Request, book: str, item: int) -> list[dict[str, Any]]:
+    """The timeline of the page of a row, newest first: what was done, decided and answered in the row and under it (under a milestone: in the projects tied to it and under them)."""
+    _from_the_operators_screen(request)
+    _declaration, database = await asyncio.to_thread(_written_book, book)
+    return await _in_thread(read_timeline, database, item)
 
 
 @router.post("/deck/operator/tabs/{tab}/open")

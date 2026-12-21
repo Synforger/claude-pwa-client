@@ -149,3 +149,27 @@ describe('the rows that have one end only or none', () => {
     expect(goal.span).toMatchObject({ start: '2026-12-08', end: '2026-12-20' })
   })
 })
+
+describe('the boxes of the rows', () => {
+  const groups = (rows) => rows.map((entry) => `${entry.group}:${entry.item.title}`)
+
+  it('are one for each goal, with the project and the rows under it, and one for a project that has no goal', () => {
+    const items = [...ITEMS, row(7, 'goal', null, 2, 'G2'), row(8, 'project', 7, 1, 'P3'), row(9, 'project', null, 3, 'loose'), row(10, 'task', 9, 1, 'T3')]
+    expect(groups(rowsOf(items))).toEqual(['0:G', '0:P1', '0:T1', '0:T1', '0:T2', '0:P2', '1:G2', '1:P3', '2:loose', '2:T3'])
+  })
+
+  it('keep the milestones of a book in one box ahead of the goals', () => {
+    const items = [row(20, 'milestone', null, 1, 'M1', { due: '2026-12-24' }), row(21, 'milestone', null, 2, 'M2', { due: '2026-12-26' }), ...ITEMS]
+    expect(groups(rowsOf(items)).slice(0, 4)).toEqual(['0:M1', '0:M2', '1:G', '1:P1'])
+  })
+
+  it('start again at the next book, whose first row is the top of its own tree', () => {
+    const books = [{ name: 'personal', items: ITEMS.slice(0, 3), links: [] }, { name: 'company', items: [row(1, 'goal', null, 1, 'Other'), row(2, 'project', 1, 1, 'OP')], links: [] }]
+    const rows = ganttRows(books, { scope: null, showClosed: false, pressed: new Map() }, range)
+    expect(groups(rows)).toEqual(['0:G', '0:P1', '0:T1', '1:Other', '1:OP'])
+  })
+
+  it('are none for a screen with no row', () => {
+    expect(rowsOf([])).toEqual([])
+  })
+})
