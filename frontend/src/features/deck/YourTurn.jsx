@@ -1,6 +1,7 @@
 // The "your turn" view, with a switch between the four groups of what the operator does here: the questions to answer (and under them the rows already
 // answered), the things they do with their own hands, the proposals the tabs put forward to decide, and what they only look at (the changes a tab already wrote and the rows they asked for that were done).
 // Every row of a question or a do stands in the same fixed columns (way and title, state, due, deadline, counterpart tab, tier, and the way to the conversation).
+// It has a zoom (`ZoomPane.jsx`), kept for the proposals and for the rest (the questions, the dos and the looks) apart: the buttons stand at the right of the heading, and what is under the heading is drawn larger and smaller.
 
 import { useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useT } from '../../i18n/t.js'
@@ -18,6 +19,10 @@ import YourTurnRow from './YourTurnRow.jsx'
 import './YourTurn.css'
 import './Proposals.css'
 import YourTurnSwitch from './YourTurnSwitch.jsx'
+import ZoomBody from './ZoomBody.jsx'
+import ZoomControl from './ZoomControl.jsx'
+import ZoomPane from './ZoomPane.jsx'
+import { useZoomPane } from './ZoomContext.js'
 import { useYourTurn } from './useYourTurn.js'
 import { cardCount } from './changesTree.js'
 import PeerDownNote from './PeerDownNote.jsx'
@@ -58,10 +63,22 @@ function ColumnHeads({ t }) {
 }
 
 export default function YourTurn() {
+  const { turnView } = useSeats()
+  return (
+    <ZoomPane screen={turnView === TURN_PROPOSALS ? 'proposals' : 'turn'} data-testid="deck-turn-zoom">
+      <TurnPane />
+    </ZoomPane>
+  )
+}
+
+/** What your turn draws, at the zoom of the frame round it. */
+function TurnPane() {
   const t = useT()
-  const [helpOpen, setHelpOpen] = useState(false)
   const paneRef = useRef(null)
-  const wide = useIsWide(paneRef, SORT_WIDE_PX)
+  const [helpOpen, setHelpOpen] = useState(false)
+  const { zoom } = useZoomPane().zoom
+  // the order and the headings are two buttons when the pane has the room at zoom 1: a pane drawn smaller has that room in less width
+  const wide = useIsWide(paneRef, SORT_WIDE_PX * zoom)
   const { loaded, turn, changes, peers, readFailure, reload } = useYourTurn()
   const { sessions } = useSyncExternalStore(subscribeSessions, getSessionsSnapshot)
   const tabs = useMemo(() => Object.fromEntries(sessions.map((session) => [session.id, session])), [sessions])
@@ -107,43 +124,46 @@ export default function YourTurn() {
           counts={{ questions: questions.length, dos: dos.length, proposals: proposals.filter((bundle) => !bundle.blocked).length, watch: cardCount(shown.changes) + news.length }}
         />
         <HelpButton t={t} open={helpOpen} onToggle={() => setHelpOpen((was) => !was)} testId="deck-turn-help" />
+        <ZoomControl t={t} />
         {helpOpen && <HelpPanel t={t} screen="turn" rows={helpRows(t, 'turn')} />}
       </div>
-      {view !== TURN_WATCH && (
-        <div className="deck-sort-bar" data-testid="deck-turn-sortbar">
-          <SortMenu screen={view === TURN_PROPOSALS ? PROPOSALS : TURN} narrow={!wide} t={t} testId="deck-turn-sort" />
-        </div>
-      )}
-      <SplitBar t={t} testId="deck-turn-split" />
-      {readFailure && (
-        <div className="deck-read-failure" role="alert" data-testid="deck-read-failure">
-          <span>{t('deck.read_failed')}</span>
-          <button type="button" className="deck-choice" onClick={reload} data-testid="deck-retry">{t('deck.retry')}</button>
-        </div>
-      )}
-      <PeerDownNote down={peers.down} t={t} />
-      {!loaded && !readFailure && <span className="dim" data-testid="deck-loading">{t('deck.loading')}</span>}
-      {view === TURN_PROPOSALS && <Inbox bundles={proposals} sort={proposalSort} today={today} tabOf={(id) => tabs[id] || null} loaded={loaded} headings={headings} t={t} />}
-      {view === TURN_WATCH && <WatchView news={news} changes={shown.changes} today={today} tabOf={(id) => tabs[id] || null} loaded={loaded} t={t} />}
-      {view === TURN_QUESTIONS && loaded && questions.length === 0 && !cutAway(QUESTION) && <p className="dim" data-testid="deck-empty">{t('deck.empty')}</p>}
-      {view === TURN_QUESTIONS && loaded && cutAway(QUESTION) && <p className="dim" data-testid="deck-turn-none-shown">{t('deck.turn_none_shown')}</p>}
-      {view === TURN_QUESTIONS && questions.length > 0 && (
-        <Group name="open" title={t('deck.group_question')} count={questions.length} heads={<ColumnHeads t={t} />}>
-          {groupedOpen(questions, (entry) => <YourTurnRow key={entryKey(entry)} entry={entry} tab={tabOf(entry)} today={today} t={t} />)}
-        </Group>
-      )}
-      {view === TURN_DOS && loaded && dos.length === 0 && !cutAway(DO) && <p className="dim" data-testid="deck-do-empty">{t('deck.do_empty')}</p>}
-      {view === TURN_DOS && loaded && cutAway(DO) && <p className="dim" data-testid="deck-turn-none-shown">{t('deck.turn_none_shown')}</p>}
-      {view === TURN_DOS && dos.length > 0 && (
-        <Group name="do" title={t('deck.group_do')} count={dos.length} heads={<ColumnHeads t={t} />}>
-          {groupedOpen(dos, (entry) => <DoRow key={entryKey(entry)} entry={entry} tab={tabOf(entry)} today={today} t={t} />)}
-        </Group>
-      )}
-      {view === TURN_QUESTIONS && answered.length > 0 && (
-        <Group name="answered" title={t('deck.group_answered')} count={answered.length}>
-          {grouped(answered, (entry) => <AnsweredRow key={entryKey(entry)} entry={entry} tab={tabOf(entry)} today={today} t={t} />)}
-        </Group>
-      )}
+      <ZoomBody className="deck-turn-body">
+        {view !== TURN_WATCH && (
+          <div className="deck-sort-bar" data-testid="deck-turn-sortbar">
+            <SortMenu screen={view === TURN_PROPOSALS ? PROPOSALS : TURN} narrow={!wide} t={t} testId="deck-turn-sort" />
+          </div>
+        )}
+        <SplitBar t={t} testId="deck-turn-split" />
+        {readFailure && (
+          <div className="deck-read-failure" role="alert" data-testid="deck-read-failure">
+            <span>{t('deck.read_failed')}</span>
+            <button type="button" className="deck-choice" onClick={reload} data-testid="deck-retry">{t('deck.retry')}</button>
+          </div>
+        )}
+        <PeerDownNote down={peers.down} t={t} />
+        {!loaded && !readFailure && <span className="dim" data-testid="deck-loading">{t('deck.loading')}</span>}
+        {view === TURN_PROPOSALS && <Inbox bundles={proposals} sort={proposalSort} today={today} tabOf={(id) => tabs[id] || null} loaded={loaded} headings={headings} t={t} />}
+        {view === TURN_WATCH && <WatchView news={news} changes={shown.changes} today={today} tabOf={(id) => tabs[id] || null} loaded={loaded} t={t} />}
+        {view === TURN_QUESTIONS && loaded && questions.length === 0 && !cutAway(QUESTION) && <p className="dim" data-testid="deck-empty">{t('deck.empty')}</p>}
+        {view === TURN_QUESTIONS && loaded && cutAway(QUESTION) && <p className="dim" data-testid="deck-turn-none-shown">{t('deck.turn_none_shown')}</p>}
+        {view === TURN_QUESTIONS && questions.length > 0 && (
+          <Group name="open" title={t('deck.group_question')} count={questions.length} heads={<ColumnHeads t={t} />}>
+            {groupedOpen(questions, (entry) => <YourTurnRow key={entryKey(entry)} entry={entry} tab={tabOf(entry)} today={today} t={t} />)}
+          </Group>
+        )}
+        {view === TURN_DOS && loaded && dos.length === 0 && !cutAway(DO) && <p className="dim" data-testid="deck-do-empty">{t('deck.do_empty')}</p>}
+        {view === TURN_DOS && loaded && cutAway(DO) && <p className="dim" data-testid="deck-turn-none-shown">{t('deck.turn_none_shown')}</p>}
+        {view === TURN_DOS && dos.length > 0 && (
+          <Group name="do" title={t('deck.group_do')} count={dos.length} heads={<ColumnHeads t={t} />}>
+            {groupedOpen(dos, (entry) => <DoRow key={entryKey(entry)} entry={entry} tab={tabOf(entry)} today={today} t={t} />)}
+          </Group>
+        )}
+        {view === TURN_QUESTIONS && answered.length > 0 && (
+          <Group name="answered" title={t('deck.group_answered')} count={answered.length}>
+            {grouped(answered, (entry) => <AnsweredRow key={entryKey(entry)} entry={entry} tab={tabOf(entry)} today={today} t={t} />)}
+          </Group>
+        )}
+      </ZoomBody>
     </div>
   )
 }

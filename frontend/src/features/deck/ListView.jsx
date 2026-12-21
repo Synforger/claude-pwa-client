@@ -1,7 +1,7 @@
 // The tree view: every book's rows as one tree, goals down to subtasks (or the rows under one row, for the page of that row). A goal is a band, a project a card
 // with its tasks inside, a task a row with its subtasks folded under it; the tier that holds a row is a tag at its right. The bar of the task seat
 // (TaskBar.jsx) and its face narrow the rows, pick the order and say whether done rows show. A row is dragged among its brothers to put it in a new place,
-// in the hand's order only.
+// in the hand's order only. It has a zoom of its own (`ZoomPane.jsx`): the buttons at the right over the rows, the rows drawn larger and smaller (Board.css leaves the small facts out where the words are too small).
 
 import { useCallback, useMemo, useState } from 'react'
 import { useT } from '../../i18n/t.js'
@@ -17,10 +17,24 @@ import { EVERY_BOOK } from './table/viewShape.js'
 import { hasSeveralAgents } from './tierId.js'
 import { useTaskRows } from './useTaskRows.js'
 import { useBoard } from './useBoard.js'
+import ZoomBody from './ZoomBody.jsx'
+import ZoomControl from './ZoomControl.jsx'
+import ZoomPane from './ZoomPane.jsx'
 import './Board.css'
 
 /** @param {{ scope?: { book: string | null, rootId: number | null } }} props `scope` is the page the tree stands in: one book (null for every book) and the row it draws the rows under (null for the goals) */
 export default function ListView({ scope: page = EVERY_BOOK }) {
+  const t = useT()
+  return (
+    <ZoomPane screen="tree" data-testid="deck-list-zoom">
+      <div className="deck-zoom-bar"><ZoomControl t={t} /></div>
+      <TreePane page={page} />
+    </ZoomPane>
+  )
+}
+
+/** The rows of the tree, drawn at the zoom of the frame round them. */
+function TreePane({ page }) {
   const t = useT()
   const { loaded, today, books: allBooks, machines, peers, readFailure, reload } = useBoard()
   const { books: ownBooks, machines: theirMachines, scope, showDone, closedMode, showCancelled, showProvisional, openLevels, canDrag } = useTaskRows(allBooks, machines, peers, today)
@@ -52,7 +66,7 @@ export default function ListView({ scope: page = EVERY_BOOK }) {
   const hasShown = [...sections, ...peerSections].some(({ nodes, milestones }) => nodes.length > 0 || milestones.length > 0)
 
   return (
-    <div className="deck-pane deck-pane-board deck-list" data-testid="deck-list">
+    <ZoomBody className="deck-pane deck-pane-board deck-list" data-testid="deck-list">
       {readFailure && (
         <div className="deck-read-failure" role="alert" data-testid="deck-read-failure">
           <span>{t('deck.read_failed')}</span>
@@ -106,6 +120,6 @@ export default function ListView({ scope: page = EVERY_BOOK }) {
           t={t}
         />,
       ])}
-    </div>
+    </ZoomBody>
   )
 }
