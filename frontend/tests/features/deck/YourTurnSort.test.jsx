@@ -88,11 +88,11 @@ describe('the questions', () => {
     expect(idsOfRows()).toEqual([23, 31, 25, 13, 19, 24])
   })
 
-  it('stand under the milestone their project works toward, the rest under "no milestone" after', async () => {
+  it('stand under the milestone their project works toward, the rest after it with no heading', async () => {
     act(() => chooseDisplay({ turnGroup: ['milestone'] }))
     await showQuestions([asked(QUESTION, null, { milestones: [{ id: 4, title: 'Launch', due: '2026-12-31' }] }), DECISION, OPEN_TALK])
-    expect(tableHeadingIds()).toEqual(['milestone::personal:4', 'milestone:~none'])
-    expect(tableHeadingWords()).toEqual([['◆MilestoneLaunch', 1], ['No milestone', 2]])
+    expect(tableHeadingIds()).toEqual(['milestone::personal:4'])
+    expect(tableHeadingWords()).toEqual([['◆MilestoneLaunch', 1]])
     expect(idsOfRows()).toEqual([13, 23, 19])
   })
 

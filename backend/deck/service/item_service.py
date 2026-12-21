@@ -392,13 +392,14 @@ def _move(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int
         changes["start_actual"] = parse_time(now).astimezone().date().isoformat()
     after = before.with_changes(**changes)
     judged = before.with_changes(state=back) if back is not None else before
+    # a row brought back from someday and a proposal confirmed come in as a made row: the move asks for the days the rows above ask of one (the span does not change, so judging it by `before` lets it through)
     brought_back = judged.state is State.SOMEDAY and to_state in BROUGHT_BACK_STATES
     confirming = back is None and before.state is State.PROVISIONAL and to_state not in CLOSED_STATES
     _refuse(move_problems(before, after, parent, writer, _prerequisites_of(connection, before), _open_below_standing(connection, before, to_state), back)
             or (confirm_problems(before, parent) if confirming else [])
             or (done_problems(after, evidence) if to_state is State.DONE and not writer.is_human else [])
             or (wait_problems(before, after) if to_state is State.WAITING and not writer.is_human else [])
-            or parent_date_problems(None if brought_back else judged, after, above)
+            or parent_date_problems(None if brought_back or confirming else judged, after, above)
             or _cancel_problems(connection, judged, above, writer, to_state, from_outside_list)
             or _open_below_closed(connection, before, to_state))
     item_rows.replace(connection, after)

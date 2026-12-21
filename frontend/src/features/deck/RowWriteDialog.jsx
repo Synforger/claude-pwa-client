@@ -1,4 +1,4 @@
-// The window of the write that is open in a book's list, if any: the closing of a goal or the move of a deadline. Called by `table/TableView.jsx`.
+// The window of the write that is open in the list of rows, if any: the closing of a goal or the move of a deadline. Called by `table/TableView.jsx`.
 
 import DeadlineDialog from './DeadlineDialog.jsx'
 import GoalCloseDialog from './GoalCloseDialog.jsx'

@@ -2,7 +2,6 @@
    grid are `--deck-table-template` (tableWidth.js). */
 .deck-table-pane { display: flex; flex-direction: column; gap: 10px; }
 .deck-table-title-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-top: 4px; }
-.deck-table-book-name { margin: 0; font-size: 20px; }
 .deck-table-note { font-size: 12px; color: var(--dim, #8a8f98); }
 
 /* The frame of a table: it holds the border and the round corners and sends sideways what the columns need beyond its width, while the mark and the title of each row stay at its left. */

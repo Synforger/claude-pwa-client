@@ -49,7 +49,6 @@ export default function KanbanView({ scope: page = EVERY_BOOK }) {
 
   const hasRows = allBooks.some((book) => book.items.length > 0) || machines.some(({ books: theirs }) => theirs.some((book) => book.items.length > 0))
   const hasCards = !!board && board.bands.length > 0
-  const severalBooks = hasCards && new Set(board.bands.map((band) => band.book)).size > 1
 
   return (
     <div ref={paneRef} className="deck-pane deck-pane-board deck-list deck-kanban deck-zoomable" data-testid="deck-kanban">
@@ -83,7 +82,6 @@ export default function KanbanView({ scope: page = EVERY_BOOK }) {
                 <ListContext.Provider key={book.name} value={shared}>
                   {first && <MachineHeading machine={book.machine || null} t={t} />}
                   <div className="deck-kanban-book" data-testid="deck-kanban-book" data-book={book.name}>
-                    {severalBooks && <div className="deck-group-title">{book.name}</div>}
                     {bands.map((band) => (
                       <KanbanBand key={band.goal?.id ?? 'none'} band={band} open={band.goal ? isOpen(band.goal, pressed, openLevels) : true} onToggle={() => toggle(band.goal)} t={t}>
                         {band.lanes.map((lane) => (

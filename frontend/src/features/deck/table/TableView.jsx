@@ -1,6 +1,6 @@
 // The table view: the rows of a page in a table with a column for each fact, and a column for each kind of row above or below the ones it lists. The face of the "Display ▾" button says which kind of row the
 // table lists (themes, milestones, PJs or tasks), the headings the rows stand under (any number stacked; a theme or a milestone heading nests), the order (any number stacked), the columns shown, how done, cancelled
-// and provisional rows show, whether requests are rows and whether a PJ's tasks are cut by label. The page is a book or a row of it (the rows under that row are listed). A narrow screen (an iPhone) draws each row
+// and provisional rows show, whether requests are rows and whether a PJ's tasks are cut by label. The page is every book or one, or a row of it (the rows under that row are listed). The rows of all the books stand in one table (the book is where Deck keeps a row, not a division the operator reads); only the headings the face chose set them apart. A narrow screen (an iPhone) draws each row
 // as a card, the cells with their names. It has a zoom of its own (`ZoomPane.jsx`): the buttons stand at the right over the rows, and the rows are drawn larger and smaller; a table drawn larger turns to cards
 // sooner, and where the words are too small it leaves the cells out and keeps the titles (Table.css).
 
@@ -10,9 +10,8 @@ import { useIsWide } from '../../../_common/useIsWide.js'
 import { orderAfterDrag, siblingIds } from '../boardData.js'
 import { machineLabel } from '../agentNames.js'
 import { reorderRows } from '../boardReader.js'
-import { labelOr } from '../labelOr.js'
 import { bookFacts } from '../listStats.js'
-import MachineHeading, { useMachineHeadings } from '../MachineHeading.jsx'
+import MachineHeading, { groupByMachine, useMachineHeadings } from '../MachineHeading.jsx'
 import PeerDownNote from '../PeerDownNote.jsx'
 import { chooseDisplay } from '../displayState.js'
 import RowWriteDialog from '../RowWriteDialog.jsx'
@@ -22,13 +21,14 @@ import ZoomBody from '../ZoomBody.jsx'
 import ZoomControl from '../ZoomControl.jsx'
 import ZoomPane from '../ZoomPane.jsx'
 import { useZoomPane } from '../ZoomContext.js'
-import { flatBooks, machineNames } from '../splitScope.js'
+import { flatBooks, machineNames, shownBooks } from '../splitScope.js'
 import { hasSeveralAgents } from '../tierId.js'
 import { useBoard } from '../useBoard.js'
 import { useTaskRows } from '../useTaskRows.js'
 import TableBody from './TableBody.jsx'
 import { TableContext } from './TableContext.js'
 import TableHead from './TableHead.jsx'
+import { readParentKey } from './dragParent.js'
 import { buildTable } from './tableRows.js'
 import { useHeadingFolds } from './useHeadingFolds.js'
 import { effectiveSort, pressHeading, sortableColumns } from './tableSort.js'
@@ -36,14 +36,23 @@ import { columnsFromPx, columnsSwitchPx, templateOf } from './tableWidth.js'
 import { EVERY_BOOK, HAND } from './viewShape.js'
 import './Table.css'
 
-function BookTable({ book, table, page, view, today, withAgent, wide, readOnly, onProblem, onRefused, t }) {
+/** What each book gives its rows: the lookups of the book, its late tasks and the child tabs at work, and the writes (none for a book of another machine, whose rows are only read). */
+function readsOf(books, ask) {
+  return new Map(books.map((book) => [book.name, { facts: bookFacts(book), obstacles: book.obstacles, workingChildren: book.working_children, ask: book.machine ? undefined : ask }]))
+}
+
+/** One machine's rows as one table: the rows of its books, under the headings the face chose. `readOnly` is a table of another machine's rows. */
+function RowsTable({ books, table, readOnly, view, today, withAgent, wide, onProblem, onRefused, t }) {
   const containerRef = useRef(null)
   const { wayOf } = table
   const folds = useHeadingFolds(containerRef)
+  const bookByName = useMemo(() => new Map(books.map((book) => [book.name, book])), [books])
   // a heading cuts the rows of one parent apart, so the places a drag could put a row in are not the places of the parent: with headings the hand's order has no handle
   const canDrag = !readOnly && view.tableSort[0]?.column === HAND && !table.grouped
   const onDrop = useCallback(async ({ parent, id, index, visibleIds }) => {
-    const parentId = parent === 'root' ? null : Number(parent)
+    const { book: name, parentId } = readParentKey(parent)
+    const book = bookByName.get(name)
+    if (!book) return
     const ids = orderAfterDrag(siblingIds(book.items, parentId), visibleIds, id, index)
     if (!ids) return
     const refusal = await reorderRows({ book: book.name, parentId, ids })
@@ -51,23 +60,23 @@ function BookTable({ book, table, page, view, today, withAgent, wide, readOnly, 
       onProblem(refusal)
       onRefused()
     }
-  }, [book.items, book.name, onProblem, onRefused])
+  }, [bookByName, onProblem, onRefused])
   const { drag, handlers } = useRowDrag({ onDrop })
-  const write = useRowWrite({ book: book.name, reload: onRefused })
-  const ask = readOnly ? undefined : write.ask
-  const facts = useMemo(() => bookFacts(book), [book])
+  const write = useRowWrite({ reload: onRefused })
+  const reads = useMemo(() => readsOf(books, readOnly ? undefined : write.ask), [books, readOnly, write.ask])
+  const bookOf = useCallback((item) => reads.get(item.book), [reads])
   const context = useMemo(
-    () => ({ t, today, withAgent, wayOf, advice: book.health_advice, obstacles: book.obstacles, workingChildren: book.working_children, facts, canDrag, handlers, drag, ask, ...folds }),
-    [t, today, withAgent, wayOf, book.health_advice, book.obstacles, book.working_children, facts, canDrag, handlers, drag, ask, folds],
+    () => ({ t, today, withAgent, wayOf, bookOf, canDrag, handlers, drag, ...folds }),
+    [t, today, withAgent, wayOf, bookOf, canDrag, handlers, drag, folds],
   )
   if (table.count === 0 && table.hiddenCount.done + table.hiddenCount.cancelled === 0) return null
   const hiddenWords = [table.hiddenCount.done > 0 && t('deck.table_hidden_done', { count: table.hiddenCount.done }), table.hiddenCount.cancelled > 0 && t('deck.table_hidden_cancelled', { count: table.hiddenCount.cancelled })].filter(Boolean)
+  const machine = readOnly ? books[0]?.machine : undefined
   return (
-    <section className="deck-group deck-table-book" ref={containerRef} data-drag-container data-testid="deck-table-book" data-book={book.name} data-machine={readOnly ? book.machine : undefined}>
+    <section className="deck-group deck-table-section" ref={containerRef} data-drag-container data-testid="deck-table-section" data-machine={machine}>
       <div className="deck-table-title-line">
-        {/* the page of a row names its book in the way at its head */}
-        {readOnly && <span className="deck-tag deck-tag-machine" data-testid="deck-table-machine">{machineLabel(book.machine)}</span>}
-        {page.rootId === null && <h2 className="deck-table-book-name" data-testid="deck-table-book-name">{labelOr(t, `deck.book_${book.name}`, book.name)}</h2>}
+        {/* the tag of the other machine whose rows these are (a book is not named: it is where Deck keeps a row) */}
+        {readOnly && <span className="deck-tag deck-tag-machine" data-testid="deck-table-machine">{machineLabel(machine)}</span>}
         <span className="deck-table-note" data-testid="deck-table-note">
           {t(`deck.table_count_${table.rowKind}`, { count: table.count })}
           {hiddenWords.length > 0 && ` · ${t('deck.table_hidden', { what: hiddenWords.join(t('deck.table_hidden_join')) })}`}
@@ -115,23 +124,30 @@ function TablePane({ page, view, widthRef }) {
   const { books: ownBooks, machines: theirMachines, scope: tier } = useTaskRows(allBooks, machines, peers, today, { ordered: false })
   const withAgent = useMemo(() => hasSeveralAgents(flatBooks({ books: allBooks, machines })), [allBooks, machines])
   const headings = useMachineHeadings(machineNames(peers))
-  const books = useMemo(() => (page.book === null ? ownBooks : ownBooks.filter((book) => book.name === page.book)), [ownBooks, page.book])
-  const peerBooks = useMemo(() => (page.rootId === null ? theirMachines.flatMap(({ books: theirs }) => theirs.filter((book) => page.book === null || book.name === page.book)) : []), [theirMachines, page.book, page.rootId])
+  // the books the page draws, this machine's first and then the other machines' (a book of another machine stands as `<machine>/<book>`, so no two books share a name)
+  const books = useMemo(() => {
+    const own = page.book === null ? ownBooks : ownBooks.filter((book) => book.name === page.book)
+    // the rows of a row's page are this machine's (the numbers of another machine's rows are its own)
+    const theirs = page.rootId === null ? theirMachines.map((block) => ({ ...block, books: block.books.filter((book) => page.book === null || book.name === page.book) })) : []
+    return shownBooks(own, theirs)
+  }, [ownBooks, theirMachines, page.book, page.rootId])
   const hasRows = allBooks.some((book) => book.items.length > 0) || machines.some(({ books: theirs }) => theirs.some((book) => book.items.length > 0))
   const flags = useMemo(
     () => ({ closedMode: view.closedMode, showCancelled: view.showCancelled, showProvisional: view.showProvisional, showRequests: view.showRequests }),
     [view.closedMode, view.showCancelled, view.showProvisional, view.showRequests],
   )
-  // the table of each book, this machine's first and then the other machines'
+  // one table for the rows of this machine, and one for each other machine's rows while their names stand over them (a machine is a heading the operator reads; a book is not)
   const tables = useMemo(
-    () => [...books.map((book) => ({ book, readOnly: false })), ...peerBooks.map((book) => ({ book, readOnly: true }))].map((entry) => ({
-      ...entry,
-      table: buildTable({ book: entry.book, rootId: page.rootId, rowKind: view.rowKind, groups: view.tableGroup, sort: view.tableSort, columns: view.columns, scope: tier, flags, labelSplit: view.labelSplit, today }),
+    () => (headings.show ? groupByMachine(books, (book) => book.machine, headings.order) : [{ machine: null, items: books }]).map(({ machine, items }) => ({
+      machine,
+      books: items,
+      readOnly: items.length > 0 && items.every((book) => book.machine),
+      table: buildTable({ books: items, rootId: page.rootId, rowKind: view.rowKind, groups: view.tableGroup, sort: view.tableSort, columns: view.columns, scope: tier, flags, labelSplit: view.labelSplit, today }),
     })),
-    [books, peerBooks, page.rootId, view.rowKind, view.tableGroup, view.tableSort, view.columns, tier, flags, view.labelSplit, today],
+    [books, headings.show, headings.order, page.rootId, view.rowKind, view.tableGroup, view.tableSort, view.columns, tier, flags, view.labelSplit, today],
   )
   const hasShown = tables.some(({ table }) => table.count > 0 || table.hiddenCount.done + table.hiddenCount.cancelled > 0)
-  const common = { page, view, today, withAgent, wide, onProblem: setProblem, onRefused: reload, t }
+  const common = { view, today, withAgent, wide, onProblem: setProblem, onRefused: reload, t }
 
   return (
     <ZoomBody className="deck-pane deck-pane-board deck-table-pane" data-testid="deck-table-pane">
@@ -151,10 +167,9 @@ function TablePane({ page, view, widthRef }) {
       {loaded && !hasRows && <p className="dim" data-testid="deck-list-empty">{t('deck.list_empty')}</p>}
       {hasRows && !hasShown && <p className="dim" data-testid="deck-table-none-shown">{t('deck.list_none_shown')}</p>}
       <PeerDownNote down={peers.down} t={t} />
-      {headings.show && books.length > 0 && <MachineHeading machine={null} t={t} />}
-      {tables.map(({ book, readOnly, table }, at) => [
-        readOnly && headings.show && book.machine !== tables[at - 1]?.book.machine && <MachineHeading key={`heading-${book.machine}`} machine={book.machine} t={t} />,
-        <BookTable key={`${book.machine ?? ''}:${book.name}`} book={book} table={table} readOnly={readOnly} {...common} />,
+      {tables.map(({ machine, books: inTable, readOnly, table }) => [
+        headings.show && <MachineHeading key={`heading-${machine ?? ''}`} machine={machine} t={t} />,
+        <RowsTable key={`table-${machine ?? ''}`} books={inTable} table={table} readOnly={readOnly} {...common} />,
       ])}
     </ZoomBody>
   )

@@ -101,6 +101,17 @@ def test_a_provisional_row_is_confirmed_only_by_the_human_and_a_tab_may_cancel_i
     assert item_service.move_state(database, HUMAN, provisional, State.TODO).item.state is State.TODO
 
 
+def test_a_provisional_row_under_a_theme_is_confirmed_only_with_the_due_day_a_made_row_holds(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    provisional = item_service.create_item(database, ALPHA, task(parent_id=ids["project"], state=State.PROVISIONAL)).id
+    emptied(database, provisional, "due", "start_planned")
+    problems = codes(lambda: item_service.move_state(database, HUMAN, provisional, State.TODO))
+    assert "missing_field:due" in problems
+    assert read_service.get_item(database, provisional).state is State.PROVISIONAL
+    item_service.update_item(database, ALPHA, provisional, {"start_planned": "2026-12-02", "due": "2026-12-10"})
+    assert item_service.move_state(database, HUMAN, provisional, State.TODO).item.state is State.TODO
+
+
 def test_a_tab_cancels_its_own_provisional_row_with_a_reason(database: DeckDatabase) -> None:
     ids = build_tree(database)
     provisional = item_service.create_item(database, ALPHA, task(parent_id=ids["project"], state=State.PROVISIONAL)).id

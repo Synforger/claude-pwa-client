@@ -2,6 +2,8 @@
 // of another machine, or while the order is not the hand's, has no handle.
 
 import { useState } from 'react'
+import { rowKey } from '../boardData.js'
+import { parentKeyOf } from './dragParent.js'
 import { isAbove } from './rowRelations.js'
 import { BelowCell, BelowList, PlacesCell } from './KindCells.jsx'
 import MarksCell from './MarksCell.jsx'
@@ -28,8 +30,9 @@ function Line({ lineId, row, request, columns, draggable, openKind, onToggle }) 
       className={`deck-table-row deck-table-level-${item.level}${request ? ' deck-table-request' : ''}${closed ? ' deck-table-closed' : ''}`}
       data-testid="deck-table-row"
       data-row-id={item.id}
+      data-book={item.book}
       data-line-id={lineId}
-      data-parent={draggable ? (item.parent_id ?? 'root') : undefined}
+      data-parent={draggable ? parentKeyOf(item) : undefined}
       data-level={item.level}
     >
       <MarkCell row={row} draggable={draggable} />
@@ -48,7 +51,7 @@ export default function TableRow({ line, columns }) {
     <>
       <Line lineId={line.id} row={line.row} request={false} columns={columns} draggable={canDrag} openKind={openKind} onToggle={toggle} />
       {openKind && <BelowList items={line.row.below[openKind] ?? []} kind={openKind} />}
-      {line.requests.map((request) => <Line key={request.item.id} lineId={`row:${request.item.id}`} row={request} request columns={columns} draggable={false} openKind={null} onToggle={toggle} />)}
+      {line.requests.map((request) => <Line key={rowKey(request.item)} lineId={`row:${rowKey(request.item)}`} row={request} request columns={columns} draggable={false} openKind={null} onToggle={toggle} />)}
     </>
   )
 }
