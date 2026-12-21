@@ -11,7 +11,7 @@ from backend.deck.proposal import ProposalWords
 from backend.deck.refused import Refused
 from backend.deck.service import item_service, proposal_service, read_service
 from backend.deck.vocabulary import Level, State
-from backend.tests.deck.builders import HUMAN, build_tree, emptied, goal, project, subtask, tab, task
+from backend.tests.deck.builders import ESTIMATES, HUMAN, build_tree, emptied, goal, project, subtask, tab, task
 
 ALPHA = tab("alpha", "tab-alpha")
 WORDS = ProposalWords("why", "puts a project forward", "the operator asked", "last", "now", "then")
@@ -66,16 +66,17 @@ def test_a_change_put_forward_is_refused_when_writing_it_would_leave_a_required_
     assert bundle.name == "p"
 
 
-def test_a_task_put_under_a_goal_is_refused_when_it_is_put_forward_and_when_it_is_decided(database) -> None:
+def test_a_task_put_under_a_task_is_refused_when_it_is_put_forward_and_when_it_is_decided(database) -> None:
     ids = build_tree(database)
-    assert codes_of(lambda: proposal_service.propose_change(database, ALPHA, ids["task"], {"parent_id": ids["goal"]}, proposal="p", words=WORDS)) == ["parent_must_be:project"]
+    other_task = item_service.create_item(database, ALPHA, task(parent_id=ids["project"], title="other task", **ESTIMATES)).id or 0
+    assert codes_of(lambda: proposal_service.propose_change(database, ALPHA, ids["task"], {"parent_id": other_task}, proposal="p", words=WORDS)) == ["parent_must_be:project_or_goal"]
     bundle, entry = proposal_service.propose_change(database, ALPHA, ids["task"], {"parent_id": ids["project"] + 0, "title": "same place"}, proposal="p", words=WORDS)
     with database.transaction() as connection:
         from backend.deck.store import proposal_rows
-        proposal_rows.replace_changes(connection, entry.id, {"parent_id": ids["goal"]})
+        proposal_rows.replace_changes(connection, entry.id, {"parent_id": other_task})
     with pytest.raises(Refused) as refused:
         proposal_service.decide(database, HUMAN, bundle.id, book="personal")
-    assert refused.value.codes == ["parent_must_be:project"] and refused.value.rows["parent_must_be:project"] == [f"personal#{ids['task']} 項目 {entry.id}"]
+    assert refused.value.codes == ["parent_must_be:project_or_goal"] and refused.value.rows["parent_must_be:project_or_goal"] == [f"personal#{ids['task']} 項目 {entry.id}"]
 
 
 def test_a_row_is_not_put_under_a_parent_that_is_cancelled_or_done_and_the_decision_names_the_entry_that_was_overtaken(database) -> None:

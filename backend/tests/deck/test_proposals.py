@@ -18,7 +18,7 @@ from backend.deck.service import item_service, proposal_service, read_service
 from backend.deck.sample import legacy_standing
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import NoticeKind, State
-from backend.tests.deck.builders import HUMAN, build_tree, emptied, tab, task
+from backend.tests.deck.builders import ESTIMATES, HUMAN, build_tree, emptied, tab, task
 
 ALPHA = tab("alpha", "tab-alpha")
 BETA = tab("beta", "tab-beta")
@@ -131,7 +131,8 @@ def test_a_change_that_cannot_be_recorded_is_refused_with_its_code(database: Dec
     assert code({"cancel": " "}) == ["cancel_reason_required"]
     assert code({"parent_id": 9999}) == ["not_found:parent"]
     assert code({"parent_id": None}) == ["missing_field:parent"]
-    assert code({"parent_id": ids["goal"]}) == ["parent_must_be:project"]
+    other_task = item_service.create_item(database, ALPHA, task(parent_id=ids["project"], title="other task", **ESTIMATES)).id or 0
+    assert code({"parent_id": other_task}) == ["parent_must_be:project_or_goal"]
     with pytest.raises(Refused) as refused:
         proposal_service.propose_change(database, ALPHA, 9999, {"title": "x"})
     assert refused.value.codes == ["not_found"]
@@ -332,14 +333,17 @@ def test_the_bundles_a_file_is_taken_up_with_are_named_by_the_day_on_this_machin
     assert kept == [1]      # the step left the hidden row out of the table, not only the list
 
 
-def test_a_task_is_not_moved_to_no_parent_or_a_goal_when_a_decision_writes_it(database: DeckDatabase) -> None:
+def test_a_task_is_not_moved_to_no_parent_or_a_task_when_a_decision_writes_it(database: DeckDatabase) -> None:
     ids = build_tree(database)
     with pytest.raises(Refused) as bare:
         _reparent(database, ids["task"], None)
     assert bare.value.codes == ["missing_field:parent"]
-    with pytest.raises(Refused) as goal:
-        _reparent(database, ids["task"], ids["goal"])
-    assert goal.value.codes == ["parent_must_be:project"]
+    other_task = item_service.create_item(database, ALPHA, task(parent_id=ids["project"], title="other task", **ESTIMATES)).id or 0
+    with pytest.raises(Refused) as under_task:
+        _reparent(database, ids["task"], other_task)
+    assert under_task.value.codes == ["parent_must_be:project_or_goal"]
+    _reparent(database, ids["task"], ids["goal"])
+    assert read_service.get_item(database, ids["task"]).parent_id == ids["goal"]
 
 
 def _reparent(database: DeckDatabase, item_id: int, parent_id: int | None) -> None:

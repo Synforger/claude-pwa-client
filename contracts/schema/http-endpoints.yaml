@@ -2353,9 +2353,12 @@ endpoints:
               marks:                 { type: array, items: { type: string }, description: "the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed" }
               rank:                  { type: integer, nullable: true, description: "the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row)" }
               done_at:               { type: string, nullable: true, description: "when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done" }
-              derived_state:         { type: string, nullable: true, enum: [todo, doing, done_ready], description: "only a goal and a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read" }
-              progress:              { type: object, nullable: true, description: "only a goal and a project: the rows just under it (a goal counts its projects and a task still sitting directly under it, a project its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read", properties: { done: { type: integer }, total: { type: integer }, doing: { type: integer }, waiting: { type: integer }, todo: { type: integer }, estimate_pct: { type: number, nullable: true }, actual_pct: { type: number, nullable: true } } }
+              derived_state:         { type: string, nullable: true, enum: [todo, doing, done_ready], description: "only a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read" }
+              progress:              { type: object, nullable: true, description: "only a project: the rows just under it (its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read", properties: { done: { type: integer }, total: { type: integer }, doing: { type: integer }, waiting: { type: integer }, todo: { type: integer }, estimate_pct: { type: number, nullable: true }, actual_pct: { type: number, nullable: true } } }
               situation:             { type: object, nullable: true, description: "only a project and a milestone: how it is going, judged and never set by hand; `level` is `late` when an open row (itself included) is past its due day or deadline, `at_risk` when its end day is 3 days away or less while rows under it are open, when a waiting row's next-check day has passed, or when what is left of the estimate in hours does not fit in the days to its end day (8 hours a day), else `on_track`; `why` is a sentence for each reason, empty for `on_track`; null for any other level; only on the rows of a book read", properties: { level: { type: string, enum: [on_track, at_risk, late] }, why: { type: array, items: { type: string } } } }
+              theme_counts:          { type: object, nullable: true, description: "only a theme: it has no state, no progress and no situation, only how many rows under it are open (not done or cancelled) and how many of those are past their due day or deadline, counting every row under it (by its parent, by theme lines, and through milestones to their projects) once; null for any other level", properties: { open: { type: integer }, late: { type: integer } }, required: [open, late] }
+              theme_ids:             { type: array, items: { type: integer }, description: "the themes the row sits under: for a theme, a project and a milestone the one of its `parent_id` first and then its theme lines (`kind` theme) in the order they were made; for a task the theme it sits directly under; empty for the rest" }
+              milestone_ids:         { type: array, items: { type: integer }, description: "the milestones a project or a milestone works toward directly (its milestone lines, `item_id` the row); empty for the rest" }
               machine:               { type: string, description: "only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none)" }
               open_url:              { type: string, description: "only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for \"open there\"" }
               talk_url:              { type: string, description: "only with `machine`: the page that takes the operator to the row's conversation in the other machine's client (`<url>/?deck=talk&book=<book>&id=<id>&title=<title>`), which the screen opens for \"Talk ›\"; that client asks its own backend which tab holds the row" }
@@ -2397,7 +2400,7 @@ endpoints:
             type: object
             properties:
               id:          { type: integer }
-              kind:        { type: string, enum: [depends, related, duplicate, milestone] }
+              kind:        { type: string, enum: [depends, related, duplicate, milestone, theme] }
               item_id:     { type: integer, description: "the row the line starts at; for `depends`, the row that waits" }
               other_id:    { type: integer, nullable: true }
               external_db: { type: string, nullable: true, description: "the book a wait names instead of a row: its name and nothing of what it holds" }
@@ -3133,7 +3136,7 @@ endpoints:
         tab:         { type: string }
         book:        { type: string, nullable: true }
         item_id:     { type: integer, description: "for a dependency, the row that waits" }
-        kind:        { type: string, enum: [depends, related, duplicate, milestone] }
+        kind:        { type: string, enum: [depends, related, duplicate, milestone, theme] }
         other_id:    { type: integer, nullable: true, description: "the row it needs first (or is tied to)" }
         external_db: { type: string, nullable: true, description: "instead of other_id: the name of another book the row waits on; its title is never written" }
         at:          { type: string, nullable: true }
@@ -3747,7 +3750,7 @@ endpoints:
                   type: object
                   properties:
                     id:          { type: integer }
-                    kind:        { type: string, enum: [depends, related, duplicate, milestone] }
+                    kind:        { type: string, enum: [depends, related, duplicate, milestone, theme] }
                     item_id:     { type: integer }
                     other_id:    { type: integer, nullable: true }
                     external_db: { type: string, nullable: true }
@@ -4347,7 +4350,7 @@ endpoints:
       properties:
         book:     { type: string }
         item_id:  { type: integer, description: "for a milestone line, the project" }
-        kind:     { type: string, enum: [depends, related, duplicate, milestone] }
+        kind:     { type: string, enum: [depends, related, duplicate, milestone, theme] }
         other_id: { type: integer, description: "the row it is tied to (for a milestone line, the milestone)" }
         at:       { type: string, nullable: true }
       required: [book, item_id, kind, other_id]
@@ -4362,7 +4365,7 @@ endpoints:
     auth: tailnet
     caller: operator
     invariants:
-      - "the same rules as for a tab (`POST /deck/links`): a milestone line joins a project to a milestone only (400 deck_refused `milestone_line_project_to_milestone`); the same two rows tied again give the line that is there; the writer is a human"
+      - "the same rules as for a tab (`POST /deck/links`): a milestone line joins a project or a milestone to a milestone only (400 deck_refused `milestone_line_project_or_milestone_to_milestone`; a lower milestone later than its upper is `milestone_after_upper`, a loop `milestone_cycle`), a theme line (`kind` theme, `other_id` the theme) joins a theme, a project or a milestone to a theme (a task takes none: `theme_link_not_for_task`; a loop is `theme_cycle`), a dependency joins rows of one level (task and request, or project: `depends_same_level`); the same two rows tied again give the line that is there; the writer is a human"
     implementation: backend/routes/deck_operator.py
 
   - method: DELETE

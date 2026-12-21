@@ -16,7 +16,7 @@ from backend.deck.doors import check_probe, notice_sender
 from backend.deck.doors.open_books import database_of
 from backend.deck.doors.tier_holder import holder_tab
 from backend.deck.notice import Notice
-from backend.deck.service import check_service, follow_check_service
+from backend.deck.service import check_service, follow_check_service, milestone_question_service
 from backend.deck.service.check_service import Look, RequestNotice
 from backend.deck.store.book_declarations import read_declarations
 from backend.deck.store.deck_database import DeckDatabase
@@ -40,6 +40,7 @@ async def look_in_books(look: Look = check_probe.look) -> int:
 
 
 def _look_in_book(database: DeckDatabase, look: Look) -> list[RequestNotice]:
+    milestone_question_service.refresh(database)
     return [*check_service.close_met_requests(database, look), *check_service.mark_owed_rechecks(database), *follow_check_service.mark_passed_next_checks(database),
             *follow_check_service.mark_moved_follows(database)]
 

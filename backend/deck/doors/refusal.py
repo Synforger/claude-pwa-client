@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import NoReturn
 
 from backend._common.errors import raise_error
+from backend.deck.doors.kind_words import kind_words
 from backend.deck.refused import Refused
 
 _NOT_FOUND = {"not_found": "deck_not_found", "unknown_book": "deck_unknown_book"}
@@ -21,7 +22,7 @@ _NOT_FILLED = {
 }
 _FORBIDDEN_PREFIXES = ("operator_only", "operator_words_required", "human_answer_required", "human_only", "not_the_closer", "needs_approval", "not_the_requester", "not_the_proposer", "not_the_asker", "not_your_row")
 _CONFLICT_PREFIXES = ("move_not_allowed", "already_in_state", "permanent_cannot_close", "not_exactly_the_children",
-                      "dependency_loop", "dependency_open", "wait_loop", "no_recommendation", "not_the_operators", "no_operator_words",
+                      "dependency_loop", "theme_cycle", "milestone_cycle", "dependency_open", "wait_loop", "no_recommendation", "not_the_operators", "no_operator_words",
                       "operator_quote_not_found", "assignee_cannot_read_book", "operator_does_only_on_a_task", "ask_under_not_task", "already_asking", "already_waiting", "not_askable",
                       "not_asking", "work_target_exists")
 
@@ -45,7 +46,7 @@ def raise_refused(error: Refused) -> NoReturn:
     if len(codes) == 1 and codes[0] in _NOT_FOUND:
         raise_error(404, _NOT_FOUND[codes[0]], "その行はありません" if codes[0] == "not_found" else "その帳面はありません", codes=codes)
     raise_error(status_of(codes), "deck_refused",
-                f"Deck が書きを断りました: {', '.join(error.said())}{_rows_words(rows)}{_not_filled_words(codes)}{_no_words_hint(codes)}{_approval_words(codes)}{_move_words(codes)}{_proposal_words(codes)}{_unreadable_words(codes)}{_entry_words(codes)}{_assignee_words(codes)}{_estimate_words(codes)}{_span_words(codes)}{_work_words(codes)}{_task_parent_words(codes)}{_label_words(codes)}{_required_words(codes)}{_why_end_words(codes)}",
+                f"Deck が書きを断りました: {', '.join(error.said())}{_rows_words(rows)}{_not_filled_words(codes)}{_no_words_hint(codes)}{_approval_words(codes)}{_move_words(codes)}{_proposal_words(codes)}{_unreadable_words(codes)}{_entry_words(codes)}{_assignee_words(codes)}{_estimate_words(codes)}{_span_words(codes)}{_work_words(codes)}{_task_parent_words(codes)}{kind_words(codes)}{_label_words(codes)}{_required_words(codes)}{_why_end_words(codes)}",
                 codes=codes, **({"rows": rows} if rows else {}))
     raise AssertionError("raise_error always raises")
 
@@ -169,10 +170,6 @@ def _move_words(codes: list[str]) -> str:
     if "human_answer_required" in codes:
         words.append("人の答えが要る行です。 操作者がこの会話で答えた時だけ、 `answer <番号> <答え> --operator-quote <操作者が答えた発話の原文>` で書いて閉じられます。 "
                      "答えが無ければ、 操作者があなたの番で答えるのを待ってください")
-    if "operator_only:close_goal" in codes:
-        words.append("テーマを済や取りやめにできるのは操作者だけで、 操作者の言葉を添えても通りません。 取りやめたい時は "
-                     "`cancel <番号> --reason <理由> --proposal <束の名>` で提案にして、 操作者があなたの番で決めるのを待ってください "
-                     "(仮のテーマは、 取り下げか `cancel` で取りやめられます)")
     for code in codes:
         head, _, level = code.partition(":")
         if head == "not_the_closer":
@@ -241,8 +238,8 @@ def _work_words(codes: list[str]) -> str:
     return "".join(f" ({_WORK_WORDS[code]})" for code in codes if code in _WORK_WORDS)
 
 
-_TASK_PARENT_WORDS = ("タスクは必ずプロジェクトの下に置きます。 本物のプロジェクトを探して --parent に渡すか、 成果物 1 つのプロジェクトを作って "
-                      "(テーマの下に) その下に置いてください")
+_TASK_PARENT_WORDS = ("タスクは必ずプロジェクトかテーマの下に置きます。 成果物のあるタスクは本物のプロジェクトを探して、 保守や運用のような終わりの無い置き場の仕事はテーマを探して、 "
+                      "--parent に渡してください。 どちらも無ければ、 成果物 1 つのプロジェクトを作って (テーマの下に) その下に置きます")
 
 
 # What each field a row is confirmed with is, said to a tab that left it empty (the option of the field is its name with `-`).
@@ -286,7 +283,7 @@ def _required_words(codes: list[str]) -> str:
 
 def _task_parent_words(codes: list[str]) -> str:
     """` (…)` that says a task goes under a real project, for a task with no parent or under a row that is not a project."""
-    return f" ({_TASK_PARENT_WORDS})" if "missing_field:parent" in codes or "parent_must_be:project" in codes else ""
+    return f" ({_TASK_PARENT_WORDS})" if "missing_field:parent" in codes or "parent_must_be:project_or_goal" in codes else ""
 
 
 def _label_words(codes: list[str]) -> str:

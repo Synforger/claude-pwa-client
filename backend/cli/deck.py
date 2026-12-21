@@ -14,9 +14,10 @@
     tabs deck add <goal|project|task|subtask> <title> [--parent N] [--book B] [--source <name>:<id>] [--at <time>] [--<field> <value>]...
                                              make a row (or mend the row of an outside list with --source). A `subtask` is a request: a step of a task that
                                              another tab takes (the word is kept in the command; the screens and the answers say 依頼). A task sits under a
-                                             project only (--parent is required: no parent, or a parent that is not a project, is refused with
-                                             `missing_field:parent` / `parent_must_be:project`; find a real project, or make one for the one
-                                             deliverable and put the task under it). A project, task or request under a row that holds a start,
+                                             project or under a theme (--parent is required: no parent, or a parent that is neither, is refused with
+                                             `missing_field:parent` / `parent_must_be:project_or_goal`; a task with a deliverable goes under a project, a task of upkeep
+                                             or operation with no end goes straight under a theme). A theme, a project and a milestone take their first theme as --parent
+                                             (none is allowed) and their later themes by `link <id> theme <theme>`. A project, task or request under a row that holds a start,
                                              a due day or a deadline holds a start (--start-planned) and a due day inside the span above it. An
                                              estimate on a row that has rows with estimates under it is their sum, written by itself, and is not set by
                                              hand (`estimate_from_children`). A field is its name with `-`:
@@ -124,8 +125,15 @@
                                              with its due day) are left as they are and told; a request assigned to the operator goes back
     tabs deck actual <id> [--head-pct %] [--children-pct %] [--hours H]
     tabs deck link <id> depends|related|duplicate <other id> | --external <book>   /   unlink <line id>
-    tabs deck link <project id> milestone <milestone id>
-                                             tie a project to a milestone it works toward (a project to any number of them; a line of this kind joins a project and a milestone only)
+                                             a dependency joins rows of the same level only (a task or a request to a task or a request, a project to a project: `depends_same_level` otherwise);
+                                             a row that waits on a project waits until it is done, as it does for a task
+    tabs deck link <project id|milestone id> milestone <milestone id>
+                                             tie a project to a milestone it works toward, or a milestone to the milestone above it (to any number of them; the lower day may not be
+                                             after the upper day: `milestone_after_upper`, and no loop: `milestone_cycle`). Only the operator closes a milestone (`operator_only:milestone`): when
+                                             every project tied to it is done or cancelled, Deck asks the operator whether to close it
+    tabs deck link <theme id|project id|milestone id> theme <theme id>
+                                             sit the row under one more theme (its first theme is its --parent). A task and a request take no such line (`theme_link_not_for_task`);
+                                             a theme never ends up under itself (`theme_cycle`). A theme has no state: only the operator's screen moves it (`operator_only:goal`)
     tabs deck milestone add <title> --due D --done-condition C [--owner <tier>] [--proposal <name> --summary S --reason R --context C | --operator-said]
                                              make a milestone: a day by which something is to be done, on an axis of its own (held by no goal). When several projects work toward
                                              one dated event, make a milestone and tie each project to it with `link <project> milestone <milestone>`. A tab makes it as a proposal

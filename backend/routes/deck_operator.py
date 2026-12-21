@@ -31,6 +31,7 @@ from backend.deck.rules.due_follows import with_operator_follow
 from backend.deck.doors.row_view import event_json, link_json, log_entry_json, note_json
 from backend.deck.doors.your_turn import read_your_turn
 from backend.deck.refused import Refused
+from backend.deck.rules.milestone_question import is_open_milestone_question
 from backend.deck.rules.question_rules import waits_on_operator
 from backend.deck.rules.source_key import split_source_key
 from backend.deck.service import item_service, label_service, link_service, read_service, review_service
@@ -304,7 +305,7 @@ async def get_calendar(request: Request, response: Response, time_from: str = Qu
 
 @router.post("/deck/operator/answer")
 async def post_answer(request: Request, body: PostDeckOperatorAnswerRequest) -> dict:
-    """The operator answers a row that waits for them (their words, or the recommendation of the row): the row is done."""
+    """The operator answers a row that waits for them (their words, or the recommendation of the row): the row is done. The question Deck puts on a milestone is answered the same way: `済にする` closes the milestone."""
     _from_the_operators_screen(request)
     declaration, database = await asyncio.to_thread(_written_book, body.book)
 
@@ -312,7 +313,7 @@ async def post_answer(request: Request, body: PostDeckOperatorAnswerRequest) -> 
         found = read_service.get_item(database, body.item_id)
         if found is None:
             raise Refused(["not_found"])
-        if found.assignee != OPERATOR and not waits_on_operator(found):
+        if found.assignee != OPERATOR and not waits_on_operator(found) and not is_open_milestone_question(found):
             raise Refused(["not_the_operators"])
         if body.recommend:
             if not (found.recommendation or "").strip():

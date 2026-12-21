@@ -70,8 +70,9 @@ def test_the_first_call_of_a_tab_makes_no_standing_row_and_a_task_is_refused_wit
     assert _error(alone) == (400, "deck_refused") and _codes(alone) == ["missing_field:parent"]
     assert "本物のプロジェクトを探して" in alone.json()["detail"]["message"]
     ids = make_tree(deck_env)
-    under_goal = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {**fields, "parent_id": ids["goal"]}})
-    assert _error(under_goal) == (400, "deck_refused") and _codes(under_goal) == ["parent_must_be:project"]
+    under_task = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {**fields, "parent_id": ids["task"]}})
+    assert _error(under_task) == (400, "deck_refused") and _codes(under_task) == ["parent_must_be:project_or_goal"]
+    assert "テーマを探して" in under_task.json()["detail"]["message"]
     assert deck_env.client.get("/deck/items", params={"tab": "ses_deck", "level": "task"}).json()["items"][0]["title"] == "Task"
 
 
@@ -827,7 +828,7 @@ def test_a_tab_that_cannot_move_a_row_is_told_what_to_do_in_the_message(deck_env
     assert _error(refused) == (403, "deck_refused") and _codes(refused) == ["operator_only:confirm_provisional"]
     assert "--operator-said" in refused.json()["detail"]["message"]
     closed = deck_env.client.post(f"/deck/items/personal/{ids['goal']}/state", json={"tab": "ses_deck", "to": "cancelled", "reason": "no"})
-    assert _codes(closed) == ["operator_only:close_goal"] and "--proposal" in closed.json()["detail"]["message"]
+    assert _codes(closed) == ["operator_only:goal"] and "--proposal" in closed.json()["detail"]["message"]
     gone = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
         "level": "subtask", "parent_id": 9999, "title": "Orphan", "assignee": "me", "done_condition": "x", "start_planned": "2099-12-01", "due": "2099-12-19"}})
     assert _error(gone)[0] == 404 and _codes(gone) == ["not_found:parent"] and "--under" in gone.json()["detail"]["message"]

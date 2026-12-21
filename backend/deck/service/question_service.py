@@ -13,9 +13,11 @@ from backend.deck.refused import Refused
 from backend.deck.rules import change_events
 from backend.deck.rules.approval_line import writer_words
 from backend.deck.rules.dates import parse_time
+from backend.deck.rules.milestone_question import DONE_CANDIDATE, is_open_milestone_question
 from backend.deck.rules.operator_do import DoSpec, do_row
 from backend.deck.rules.question_rules import STATE_AFTER_ANSWER, answer_problems, ask_problems
 from backend.deck.rules.required_fields import is_blank, item_problems
+from backend.deck.service import item_service
 from backend.deck.service.change_result import ChangeResult
 from backend.deck.service.item_insert import checked_insert
 from backend.deck.store import event_log, item_rows
@@ -76,6 +78,23 @@ def answer_question(database: DeckDatabase, writer: Writer, task_id: int, answer
         if operator_does is not None:
             checked_insert(connection, now, writer, do_row(after, operator_does, writer.id))
         return ChangeResult(after, _told(before, after))
+
+
+def answer_milestone_question(database: DeckDatabase, writer: Writer, milestone_id: int, answer: str, *, at: str | None = None) -> ChangeResult:
+    """Write the answer to the question Deck put on a milestone; the answer `DONE_CANDIDATE` also closes the milestone as done, in the same write. Only the operator answers it
+    (`operator_only:milestone`). Raises `Refused` (`not_found`, `not_asking`, `operator_only:milestone`, and what the close is refused for)."""
+    now = database.stamp(at)
+    with database.transaction() as connection:
+        before, parent = _load(connection, milestone_id)
+        if not is_open_milestone_question(before):
+            raise Refused(["not_asking"])
+        if not writer.is_human:
+            raise Refused(["operator_only:milestone"])
+        after = before.with_changes(answer=answer, updated_at=now)
+        _write(connection, now, writer, before, after, parent)
+        if answer.strip() == DONE_CANDIDATE:
+            return item_service.move_within(connection, now, writer, milestone_id, State.DONE)
+        return ChangeResult(after)
 
 
 def _asker_problems(task: Item, writer: Writer) -> list[str]:
