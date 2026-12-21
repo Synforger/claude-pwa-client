@@ -99,8 +99,8 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
 - **A decision that is the operator's.** `tabs deck ask` puts the question on **the task it is a decision of** (`--under` is required and must be a
   task: a theme, a project or a request is refused `ask_under_not_task`, and `ask_under_missing` refuses the command without it; a decision of no task goes
   under a task you make for it first, `tabs deck add task <title> --parent <a project>`). No row is made for the question:
-  the task becomes **waiting on the operator**: its state is `waiting`, `waiting_on` is `operator`, `wait_condition` is the question, and the recommendation,
-  the candidates and the conclusion go into the task's own fields. This tab is the task's *counterpart* (`counterpart_tab`), and `--box3` sets
+  the task becomes **waiting on the operator**: its state is `waiting`, `waiting_on` is `operator`, `wait_condition` is the question, and the question, with its
+  recommendation, candidates and conclusion, is a row of the questions table of that task (the task keeps a history of its questions; `tabs deck show <id>` shows the last one as the task's own fields). This tab is the task's *counterpart* (`counterpart_tab`), and `--box3` sets
   `needs_human`. `--due` is the day the answer is due (`question_due`); the task's own `due` does not move. A task holds **one question at a time**: a
   second one while it waits on the operator is refused `already_asking` (a task that waits on someone else is `already_waiting:<whom>`; a task that is
   not todo, doing or waiting is `not_askable:<state>`). It shows on the operator's "your turn" screen, with the old requests held by the operator that were
@@ -116,7 +116,7 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
   A question that was asked before the form (the operator still waits for it) stays as it is and is listed under `決まりに合わない行` of `tabs deck mine` with `(問い)`: write it again with
   `tabs deck ask <title> --under <id> --rewrite ...` (the same options; the operator's wait goes on, and only the tab that asked it, its tier or the operator may).
   The operator answers on the screen, or in this tab's chat; when they tell you the answer in the chat, write it with `tabs deck answer <task id> ...`.
-  The answer is kept in the task's `answer`; `waiting_on`, `wait_condition`, `question_due` and `needs_human` are emptied, and the task goes back to
+  The answer is kept with the question (`answer`, who wrote it and when) and the history stays; `waiting_on` and `wait_condition` are emptied, and the task goes back to
   `doing`. When they answer on the screen you are told in one line (`<deck-notice kind="answered" ...>`) and read it with `tabs deck show <id>`.
   The question and the answer stay in the record (`tabs deck record <id>`), and a task that has a folder (`work_path`) gets the entry
   `問い: ... / 答え: ...` in its `log.md`.

@@ -21,7 +21,7 @@ Deck は、 全部のタブと操作者の仕事を 1 か所に持つ道具で�
 
 - **置き場**: プロジェクトの親はテーマ。 タスクの親はプロジェクトだけで、 作る時と親を付け替える時に、 親が無ければ `missing_field:parent`、 プロジェクトでなければ `parent_must_be:project` で断られます (断りの文は「本物のプロジェクトを探すか、 成果物 1 つのプロジェクトを作ってその下に置く」と言います)。 依頼の親はタスクです。 この線が入る前に作られた、 親の無いタスクとテーマの下のタスクは、 そのまま直せて状態も動かせます (付け替え先もプロジェクトだけ)。 そのうち親の無いタスクは、 一覧にそのまま (持ち主の段の札つきで) 並びます。 票から移す時、 持ち主の段に開いたままの常設のプロジェクトが無い票 (待ち以外) は、 行を作らず票のまま残ります (`no_project`)。
   親を間違えると `parent_must_be:project` (タスク)・`parent_must_be:goal` (プロジェクト)・`parent_must_be:task` (依頼) で断られます。
-- **テーマの概要 (`overview`) と目指す姿 (`done_condition`)**: テーマの題は短い名前のままにして、 分かりにくさは概要 (何があって、 何を目指して掲げたか) で埋めます。 `tabs deck add goal <題> --overview <文> --done-condition <目指す姿>` と `tabs deck set <番号> --overview <文>` で書き (HTTP は `fields.overview`・`changes.overview`。 `--summary` は提案の 1 文の語なので、 概要には使いません)、 概要が空のテーマは、 ページの頭に「未記入です」の枠を出します。 テーマは期日も締切も求めません: 確定に要る欄は目指す姿だけで、 `missing_field:due` も `missing_field:deadline` も出しません (今ある期日はそのまま残ります)。 期日のある出来事に向かう仕事は、 マイルストーンを作ってプロジェクトを結びます (下の「マイルストーン」)。 テーマは操作者の物なので、 タブが概要や目指す姿を書く時は提案 (`--proposal`) で出します。
+- **テーマの概要 (`overview`) と目指す姿 (`done_condition`)**: テーマの題は短い名前のままにして、 分かりにくさは概要 (何があって、 何を目指して掲げたか) で埋めます。 `tabs deck add goal <題> --overview <文> --done-condition <目指す姿>` と `tabs deck set <番号> --overview <文>` で書き (HTTP は `fields.overview`・`changes.overview`。 画面は帳面の行の `overview` に読みます。 `--summary` は提案の 1 文の語なので、 概要には使いません)、 概要が空のテーマは、 ページの頭に「未記入です」の枠を出します。 テーマは期日も締切も求めません: 確定に要る欄は目指す姿だけで、 期日か締切を求める `missing_field:deadline_or_due` を出しません (今ある期日はそのまま残ります。 常設のテーマも同じ形です)。 期日のある出来事に向かう仕事は、 マイルストーンを作ってプロジェクトを結びます (下の「マイルストーン」)。 テーマは操作者の物なので、 タブが概要や目指す姿を書く時は提案 (`--proposal`) で出します。
 - **分ける線**: 済を別々に判定できる時と、 持ち主か時期 (待ち) が分かれる時だけ分けます。 自分の手の小さな手順は、 タスクの計画に書きます。
 - **依頼の流れ**: 頼む側は自分のタスクの下に依頼を作り、 伝言 1 通で知らせ、 自分のタスクは待ちになります。 受けたタブが済にして 1 通返し、 頼む側は待ちを外して残りを自分のタスクのまま続けます。
 - 上の行の見積もりは下の合計で、 下の開始と due は上の期間の中に収まります (下の「上の行の見積もりは下の合計」と、 規則の節の「開始と due」)。
@@ -129,22 +129,23 @@ iPhone の app (`shell/`) が `cpc device notify post` で出す通知は、 Web
 
 ## 操作者への問い
 
-**問いは問いの表 (`questions`) の 1 行で持ち、 タスクに結びます** (問いのための行 (`items`) は作りません)。 `tabs deck ask <問い> --under <タスク> --due <日> --since-last <文> --now <文> --outcome "<候補>: <起きる事>" (候補の数だけ) --recommendation <文> --conclusion <文> --candidates <a,b> [--rewrite] [--box3]` は、 打ち方が今までと同じまま、 書く先を問いの表にして、 `--under` のタスクを操作者待ちにします。 1 つのタスクに、 前の問いの履歴が新しい順に並びます。
+**問いは問いの表 (`questions`) の 1 行で持ち、 タスクに結びます** (問いのための行 (`items`) は作りません。 DB の step 21、 `backend/deck/store/question_rows.py`)。 `tabs deck ask <問い> --under <タスク> --due <日> --since-last <文> --now <文> --outcome "<候補>: <起きる事>" (候補の数だけ) --recommendation <文> --conclusion <文> --candidates <a,b> [--rewrite] [--box3]` は、 打ち方が今までと同じまま、 `--under` のタスクを操作者待ちにして、 問いを問いの表へ書きます。 1 つのタスクに、 前の問いの履歴が新しい順に並びます。
 
 | 問いの表の欄 | 書く値 |
 | --- | --- |
 | `id`・`item_id` | 問いの番号と、 結んだタスク |
-| `title` | 問いの文 (題。 タスクの `wait_condition` にも同じ文が入ります) |
+| `title` | 問いの文 (題。 タスクの `wait_condition` の文。 無ければタスクの題) |
 | `since_last` | `--since-last` (前回操作者が触れた後に何が起きて、 なぜ今また訊くのか。 1〜3 行) |
 | `now_state` | `--now` (今どうなっているか) |
 | `outcomes` | `--outcome "<候補>: <選ぶと操作者から見て何が起きるか>"` を候補の数だけ。 候補と同じ数・同じ順の文の並びで、 `<候補>:` の後ろの文を書きます |
 | `candidates`・`recommendation`・`conclusion` | `--candidates`・`--recommendation` と `--conclusion` (推奨と、 その理由) |
-| `question_due` | `--due` (問いの期限)。 タスクの `due` は動きません |
+| `question_due` | `--due` (問いの期限。 答えが入ると、 タスクの側の読みでは空になります)。 タスクの `due` は動きません |
 | `needs_human` | `--box3` の時 (人にしか答えられない問い) |
-| `asked_by`・`asked_at` | 訊いたタブと時刻。 操作者の答えはこのタブへ届き、 「会話へ ›」の移り先もこのタブです |
-| `answer`・`answered_by`・`answered_at` | 答えと、 書いた人と時刻。 答えの無い行が、 今操作者を待っている問いです |
+| `asked_by`・`asked_at` | 訊いたタブ (タスクの `counterpart_tab`) と時刻。 操作者の答えはこのタブへ届き、 「会話へ ›」の移り先もこのタブです |
+| `answer`・`answered_by`・`answered_at` | 答えと、 書いた人 (書き手の id) と時刻。 `answer` が空の行が、 今操作者を待っている問いです |
 
-タスクの側は今までどおり、 状態 `waiting`・`waiting_on` が `operator`・`wait_condition` が問いの文になります。 今ある問い (タスクの欄に持っていた約 10 欄の値) は、 配備の時に問いの表へ写し、 タスクの欄は空にします。 履歴は `GET /deck/operator/items/{book}/{item}/questions` が新しい順に返します (`backend/deck/service/question_service.py`)。
+タスクの側は今までどおり、 状態 `waiting`・`waiting_on` が `operator`・`wait_condition` が問いの文になります。 タスクの行の読み (`recommendation`・`conclusion`・`candidates`・`answer`・`since_last`・`now_state`・`outcomes`・`question_due`) は今までどおり読めて、 いちばん新しい問いを映します。 DB の `items` のこれらの欄は空で、 問いの表が持ちます。 答えの入った問いの後に、 同じ欄を空の答えで書き直すと (新しい問いを訊くと)、 新しい問いの行が足されます。 この形になる前にタスクの欄が持っていた問いは、 DB の step 21 が問いの表へ写して、 タスクの欄を空にしました (写した数が合わない時は、 何も書かずに止まります。 写す前の `backups/<file>.before-step-21.sqlite` が残ります)。 履歴は `GET /deck/operator/items/{book}/{item}/questions` が `{ok, questions: [...]}` で新しい順に返し (行が無ければ `404 deck_not_found`)、 画面の PJ のページの「問いと答え」と 1 枚の欄が読みます (`backend/deck/doors/question_history.py`)。
+
 タスクでない行 (テーマ・プロジェクト・依頼) への `--under` は `ask_under_not_task` で断ります。 そのタスクが既に操作者を待っている間の 2 つ目の問いは `already_asking` です (1 つのタスクが一度に持つ問いは 1 つ)。
 別の相手を待っているタスクは `already_waiting:<相手>`、 未着手・進行中・待ち以外 (済・取りやめ・いつか・仮) は `not_askable:<状態>`、 推奨・候補・期限・結論 (推奨の理由)・その後の流れ・今の状態・候補ごとの起きる事の欠けは `missing_field:<欄>`、 起きる事の数が候補と違う時は `outcomes_per_candidate:<文の数>/<候補の数>` です (`POST /deck/items/{book}/{item}/ask`)。
 
@@ -429,7 +430,20 @@ backend を再起動しても、 同じ行は送り直しません。 帳面を�
 
 ### 見え方の保存
 
-ページごとの見え方は backend の表 `views` に持ちます。 `page_key` は `book:<帳面>` (帳面のページ) か `item:<帳面>:<番号>` (テーマ・PJ・マイルストーンのページ)、 欄は `kind` (`table`・`tree`・`kanban`・`gantt`)・`filters`・`sort` (2 つまで)・`group`・`hidden_columns`・`closed_mode` (`hide`・`bottom`・`flow`)・`show_requests`・`show_provisional`・`show_cancelled` です (backend/deck/store/view_rows.py。 表は DB の step 22)。 `GET /deck/operator/views/{page_key}` は保存した形を返し、 無ければ既定 (表・済は隠す・依頼も行) を返します。 `PUT /deck/operator/views/{page_key}` で保存します (backend/deck/doors/view_door.py)。 画面は「表示 ▾」の面の「この見え方をこのページに保存」で書き、 保存の無いページはいつも既定で開きます。 見え方は端末でなく backend に持つので、 機械や端末が替わっても同じ形で開きます。
+ページごとの見え方は backend の表 `views` に持ちます (DB の step 22。 `backend/deck/store/view_rows.py`、 値は `backend/deck/view.py`)。 `page_key` は `book:<帳面>` (帳面のページ) か `item:<帳面>:<番号>` (テーマ・PJ・マイルストーンのページ) で、 欄は次のとおりです。
+
+| 欄 | 値 |
+|---|---|
+| `kind` | `table` (既定)・`tree`・`kanban`・`gantt` |
+| `filters` | 絞りの名 (`agent`・`machine`・`book`・`tier` など) → 通す値の並び。 無い名は全部を通します |
+| `sort` | `[{column, direction}]` (`direction` は `asc` か `desc`)。 2 つまで、 同じ列は 2 度入れません |
+| `group` | まとめる列 (まとめない時は `null`) |
+| `hidden_columns` | 表で隠す列 |
+| `closed_mode` | 済の出し方: `hide` (既定)・`bottom` (親の中の下にまとめる)・`flow` (流れのまま) |
+| `show_requests` | 依頼も行にするか (既定は `true`) |
+| `show_provisional`・`show_cancelled` | 仮の行・取りやめの行も出すか (既定は `false`) |
+
+`GET /deck/operator/views/{page_key}` は `{ok, view}` を返し、 `view` は保存した形か、 無ければ既定 (表・済は隠す・依頼も行) で、 `saved` が保存した物かどうかを言います。 `PUT /deck/operator/views/{page_key}` は、 前に保存した形の代わりに、 送った欄で作った形を保存します (送らなかった欄は既定になります。 部分の更新ではありません)。 欄の形が違うと `invalid_view:<欄>`、 `page_key` の形が違うと `invalid_view:page_key`、 帳面に無い行のページ (`item:`) は `not_found`、 宣言の無い帳面は `deck_unknown_book` で断ります。 書くのは操作者の画面だけで、 タブの口はありません (`backend/deck/doors/view_door.py`)。 画面は「表示 ▾」の面の「この見え方をこのページに保存」で PUT し、 保存の無いページはいつも既定で開きます。 見え方は端末でなく backend に持つので、 機械や端末が替わっても同じ形で開きます。
 
 ### 成果物のリンク
 
