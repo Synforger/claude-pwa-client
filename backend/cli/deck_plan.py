@@ -42,6 +42,7 @@ SAID_OPTION = "--operator-said"
 QUOTE_OPTION = "--operator-quote"
 REQUEST_OPTION = "--request"
 PROPOSAL_OPTION = "--proposal"
+LABEL_OPTION = "--label"
 COUNT_MISSING_SUMMARY = "--count-missing-summary"
 CHECK_OPTION = "--check"
 # What a bundle says about itself, written with the command that makes it (the second row put into a bundle needs none of them again).
@@ -225,9 +226,10 @@ def _one(path_tail: str, rest: list[str], tab: str) -> Plan:
 
 def _add(rest: list[str], tab: str, session: str | None) -> Plan:
     valued, switches = _field_flags(creating=True)
-    plain, given, on = _options(rest, {"--book", "--source", "--at", "--parent", REQUEST_OPTION, QUOTE_OPTION, PROPOSAL_OPTION, *PROPOSAL_WORDS, *valued}, {*switches, SAID_OPTION})
+    plain, given, on = _options(rest, {"--book", "--source", "--at", "--parent", REQUEST_OPTION, QUOTE_OPTION, PROPOSAL_OPTION, LABEL_OPTION, *PROPOSAL_WORDS, *valued}, {*switches, SAID_OPTION})
     if len(plain) != 2 or plain[0] not in ("goal", "project", "task", "subtask", "milestone"):
         raise BadWords("使い方: tabs deck add <goal|project|task|subtask|milestone> <題> [--parent <番号>] [--request <頼みの原文>] [--book <名>] [--overview <テーマの概要>] "
+                       "[--label <名>[,<名>...]] "
                        "[--proposal <束の名> --summary <何をする提案か> --reason <なぜ> --context <会話の要点> --since-last <その後の流れ> --now <今どうなっているか> --if-passed <通すと何が起きるか>] ...")
     _proposal_only(given, *PROPOSAL_WORDS)
     parent = {}
@@ -237,10 +239,13 @@ def _add(rest: list[str], tab: str, session: str | None) -> Plan:
     request = {"request_text": given[REQUEST_OPTION]} if REQUEST_OPTION in given else {}
     fields = {"level": plain[0], "title": plain[1], **parent, **request, **_field_values(given, on)}
     if PROPOSAL_OPTION in given:
+        if LABEL_OPTION in given:
+            raise BadWords("提案の行にはラベルを付けられません。確定した後に `tabs deck label <番号> <名>` で付けてください")
         _no_words(given, on)
         return Plan("POST", f"/deck/proposals/{_book_segment(given)}/rows",
                     {"tab": tab, "proposal": given[PROPOSAL_OPTION], "fields": fields, **_given(given, **PROPOSAL_FIELDS, at="--at")})
-    return Plan("POST", "/deck/items", {"tab": tab, **_given(given, book="--book", source="--source", at="--at"), **_words(given, on), "fields": fields})
+    labels = {"labels": [name.strip() for name in given[LABEL_OPTION].split(",")]} if LABEL_OPTION in given else {}
+    return Plan("POST", "/deck/items", {"tab": tab, **_given(given, book="--book", source="--source", at="--at"), **_words(given, on), **labels, "fields": fields})
 
 
 def _set(rest: list[str], tab: str, session: str | None) -> Plan:

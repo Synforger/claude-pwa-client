@@ -11,7 +11,7 @@
                                              the open rows in the one order (the provisional ones are left out and counted on the last line, 仮 N 件) / those with a mark of the review / the marks
     tabs deck list [--book a,b] [--assignee me|operator|<tier>] [--level L] [--state open|all|<state>] [--parent N] [--label X]
     tabs deck show|record|totals <id> [--book B]    one row in full / its record / its totals
-    tabs deck add <goal|project|task|subtask> <title> [--parent N] [--book B] [--source <name>:<id>] [--at <time>] [--<field> <value>]...
+    tabs deck add <goal|project|task|subtask> <title> [--parent N] [--book B] [--source <name>:<id>] [--at <time>] [--label <name>[,<name>...]] [--<field> <value>]...
                                              make a row (or mend the row of an outside list with --source). A `subtask` is a request: a step of a task that
                                              another tab takes (the word is kept in the command; the screens and the answers say 依頼). A task sits under a
                                              project or under a theme (--parent is required: no parent, or a parent that is neither, is refused with

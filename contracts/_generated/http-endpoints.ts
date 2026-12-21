@@ -2050,6 +2050,8 @@ export interface PostDeckItemsRequest {
   fields: Record<string, unknown>
   /** `<name>:<id>`, cut at the first colon: the key of the row in an outside list. A row with that key is mended in the fields given (its state is kept unless `state` is given); there is none, it is made, and with no `state` given it is made `provisional` */
   source?: string | null
+  /** names on the list of the book (`GET /deck/labels`) to tie to the row in the same write as it is made, each with the line of the record `POST /deck/items/{book}/{item}/labels` writes; a name that is not on the list is refused as 403 deck_refused `label_not_listed:<name>` and no row is made, a blank one `empty_label`; not with `source` (`labels_not_with_source`) */
+  labels?: string[] | null
   /** an ISO 8601 time with its offset: the time the record keeps, for a row moved from another list that keeps the day it was written there */
   at?: string | null
   /** write on the operator's own words: the backend reads what the operator last typed in the tab's conversation (the reader `tabs send --operator-said` uses; `no_operator_words` when it holds none) and the write carries it. What waits for the operator (box 3 of the approval line: a deadline, the goals, the words and the cancel of a row the operator asked for) is refused as 403 deck_refused `needs_approval:<field or move>` without words */
