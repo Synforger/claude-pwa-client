@@ -26,7 +26,7 @@ import { expectButtonsZoom, frameOf, keep, kept, percentOf, zoomOf, useDeviceSto
 const evidence = (n) => `Made ${n}. PR #${n}`
 const done = (id, parent, title, at) => row(id, 'task', parent, id, title, { state: 'done', done_at: at, done_evidence: evidence(id), assignee: TIER_DECK })
 const ROWS = [
-  row(1, 'goal', null, 1, 'One place for rows', { done_condition: 'Every tab reads Deck', due: '2027-01-31', due_kind: 'estimate', overview: null,
+  row(1, 'goal', null, 1, 'One place for rows', { theme_counts: { open: 5, late: 1 }, done_condition: 'Every tab reads Deck', due: '2027-01-31', due_kind: 'estimate', overview: null,
     derived_state: 'doing', progress: { done: 0, total: 2, doing: 1, waiting: 0, todo: 1, estimate_pct: null, actual_pct: null } }),
   row(2, 'project', 1, 1, 'Make Deck', { owner: TIER_DECK, purpose: 'Replace the tickets', deliverable: 'The screens', done_condition: 'plan at tiers/AP/plan.md is done', estimate_head_pct: 4, estimate_children_pct: 18, actual_head_pct: 1, actual_children_pct: 4.7,
     derived_state: 'doing', progress: { done: 2, total: 6, doing: 1, waiting: 1, todo: 2, estimate_pct: 22, actual_pct: 5.7 },
@@ -187,6 +187,13 @@ describe('the page of a project', () => {
 })
 
 describe('the page of a goal', () => {
+  it('says how many rows under it are open and late in the head, and has no state and no situation (a theme has neither)', async () => {
+    await show({ kind: 'goal', id: 1 })
+    expect(text('deck-page-theme-counts')).toBe('5 open · 1 late')
+    expect(screen.queryByTestId('deck-page-state')).toBeNull()
+    expect(screen.queryByTestId('deck-page-situation')).toBeNull()
+  })
+
   it('says its overview as a dashed blank to write in while it has none, the shape it aims at, how sure its day is and the milestones its projects go to', async () => {
     await show({ kind: 'goal', id: 1 })
     const facts = Object.fromEntries(screen.getAllByTestId('deck-page-fact').map((node) => [node.dataset.fact, node.textContent]))

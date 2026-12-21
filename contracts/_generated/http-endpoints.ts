@@ -5935,9 +5935,9 @@ export interface GetDeckOperatorViewPresetsResponse {
   presets: ({
       /** the name the operator gave the view; it stands once for a screen */
       name: string
-      /** the screen the view is for (`tasks` for the task seat, `page` for the page of a row) */
+      /** the screen the view is for (`tasks` for the task seat, `page` for the page of a row, `turn` for the questions and the dos of your turn) */
       screen: string
-      /** how the screen shows its rows: the kind (table, kanban, gantt), the filters, the row kind (theme, milestone, project or task), the headings stacked, the order stacked, the columns shown, how done rows show, whether requests, provisional rows and cancelled rows show, whether a project's tasks are cut by label */
+      /** how the screen shows its rows: the kind (table, kanban, gantt; `turn` for your turn, whose view holds the filters, the headings stacked, the order stacked and the columns shown), the filters, the row kind (theme, milestone, project or task), the headings stacked, the order stacked, the columns shown, how done rows show, whether requests, provisional rows and cancelled rows show, whether a project's tasks are cut by label */
       view: Record<string, unknown>
     })[]
   /** the name of the preset each screen opens with, by screen */
@@ -5949,9 +5949,9 @@ export interface PutDeckOperatorViewPresetsRequest {
   presets?: ({
       /** the name the operator gave the view; it stands once for a screen */
       name: string
-      /** the screen the view is for (`tasks` for the task seat, `page` for the page of a row) */
+      /** the screen the view is for (`tasks` for the task seat, `page` for the page of a row, `turn` for the questions and the dos of your turn) */
       screen: string
-      /** how the screen shows its rows: the kind (table, kanban, gantt), the filters, the row kind (theme, milestone, project or task), the headings stacked, the order stacked, the columns shown, how done rows show, whether requests, provisional rows and cancelled rows show, whether a project's tasks are cut by label */
+      /** how the screen shows its rows: the kind (table, kanban, gantt; `turn` for your turn, whose view holds the filters, the headings stacked, the order stacked and the columns shown), the filters, the row kind (theme, milestone, project or task), the headings stacked, the order stacked, the columns shown, how done rows show, whether requests, provisional rows and cancelled rows show, whether a project's tasks are cut by label */
       view: Record<string, unknown>
     })[]
   /** the name of the preset each screen opens with, by screen */
@@ -5965,9 +5965,9 @@ export interface PutDeckOperatorViewPresetsResponse {
   presets: ({
       /** the name the operator gave the view; it stands once for a screen */
       name: string
-      /** the screen the view is for (`tasks` for the task seat, `page` for the page of a row) */
+      /** the screen the view is for (`tasks` for the task seat, `page` for the page of a row, `turn` for the questions and the dos of your turn) */
       screen: string
-      /** how the screen shows its rows: the kind (table, kanban, gantt), the filters, the row kind (theme, milestone, project or task), the headings stacked, the order stacked, the columns shown, how done rows show, whether requests, provisional rows and cancelled rows show, whether a project's tasks are cut by label */
+      /** how the screen shows its rows: the kind (table, kanban, gantt; `turn` for your turn, whose view holds the filters, the headings stacked, the order stacked and the columns shown), the filters, the row kind (theme, milestone, project or task), the headings stacked, the order stacked, the columns shown, how done rows show, whether requests, provisional rows and cancelled rows show, whether a project's tasks are cut by label */
       view: Record<string, unknown>
     })[]
   /** the name of the preset each screen opens with, by screen */

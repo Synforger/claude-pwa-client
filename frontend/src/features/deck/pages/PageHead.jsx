@@ -1,12 +1,13 @@
 // The head of a page, which says why and what: for a goal its title, overview (what there is and what it is held up for; a dashed "not written" while it has none), the shape it aims at, the day it is due and
 // the milestones its projects go to; for a project its purpose, what it delivers, when it is done, who holds it and the milestones it goes to; for a milestone its day (and how many days to it), who holds it and when it
-// is done. The state is the one Deck derives from below, and a "✎" turns the head into a form (`PageHeadEdit.jsx`). Used by `Page.jsx`.
+// is done. A project and a milestone say the state Deck derives from below (a theme has none: it says how many rows under it are open and late), and a "✎" turns the head into a form (`PageHeadEdit.jsx`). Used by `Page.jsx`.
 
 import { useState } from 'react'
 import { dueKindText } from '../dueKind.js'
 import LevelTag from '../LevelTag.jsx'
 import { dayText } from '../listFormat.js'
 import RefLine from '../RefLine.jsx'
+import ThemeCounts from '../ThemeCounts.jsx'
 import { parseTierId, tierLabel } from '../tierId.js'
 import { daysBetween } from './pageDays.js'
 import PageHeadEdit from './PageHeadEdit.jsx'
@@ -64,11 +65,10 @@ export default function PageHead({ item, book, today, withAgent, t }) {
       <div className="deck-page-head-top">
         <LevelTag level={item.level} />
         <h1 data-testid="deck-page-title">{item.title}</h1>
-        <StateChip item={item} t={t} />
-        <SituationChip item={item} t={t} />
+        {item.level === 'goal' ? <ThemeCounts item={item} t={t} testId="deck-page-theme-counts" /> : <><StateChip item={item} t={t} /><SituationChip item={item} t={t} /></>}
         {!isEditing && <button type="button" className="deck-choice" onClick={() => setIsEditing(true)} data-testid="deck-page-edit-open">✎ {t('deck.sheet_edit')}</button>}
       </div>
-      {item.situation && item.situation.why.length > 0 && <ul className="deck-page-why" data-testid="deck-page-why">{item.situation.why.map((why) => <li key={why}>{why}</li>)}</ul>}
+      {item.level !== 'goal' && item.situation && item.situation.why.length > 0 && <ul className="deck-page-why" data-testid="deck-page-why">{item.situation.why.map((why) => <li key={why}>{why}</li>)}</ul>}
       {isEditing
         ? <PageHeadEdit item={item} rows={book.items} keys={keys} t={t} onDone={() => setIsEditing(false)} />
         : (

@@ -27,7 +27,7 @@ export default function TaskBar({ t, screen = SCREEN_TASKS }) {
   const [helpOpen, setHelpOpen] = useState(false)
   const menu = useDisplayMenu()
   const { taskView, choose } = useSeats()
-  // each view reads the help of its own (the tree's is `list`)
+  // each view reads the help of its own
   const helpScreen = taskView
 
   return (

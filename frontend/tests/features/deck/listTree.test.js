@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { brothersInView, listTree } from '../../../src/features/deck/listTree.js'
+import { listTree } from '../../../src/features/deck/listTree.js'
 import { parseTierId } from '../../../src/features/deck/tierId.js'
 import { PERSONAL_ITEMS, TIER_CLIENT, TIER_DECK, row } from './sampleBoard.js'
 
@@ -119,14 +119,5 @@ describe('the tree narrowed to a tier', () => {
     expect(titles(TIER_CLIENT)).toContain('Phone signing')
     expect(titles('agent_a:tiers/AP')).toContain('Phone signing')
     expect(titles('agent_b:tiers/Home')).toEqual([])
-  })
-})
-
-describe('the brothers on the screen', () => {
-  it('lists the rows that are drawn under one parent, from the top, leaving out the children of a folded row', () => {
-    const tree = listTree(PERSONAL_ITEMS, view())
-    expect(brothersInView(tree, '2').map((node) => node.item.id)).toEqual([5, 6, 7, 16])
-    expect(brothersInView(tree, '5')).toEqual([])
-    expect(brothersInView(tree, 'root').map((node) => node.item.id)).toEqual([1, 20])
   })
 })

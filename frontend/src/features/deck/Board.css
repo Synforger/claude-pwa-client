@@ -32,7 +32,6 @@
 .deck-outlook-value { font-size: 12px; overflow-wrap: anywhere; }
 
 /* The list: a band for each goal, a card for each project with its tasks inside, a row for each task. */
-.deck-list-book { gap: 8px; }
 /* The one place the colour of each level is set (the tree, the table, the sheet a row opens and the pages): the name tag and the thin line at the left of the row take the same one (a tag's text is
    its `-ink`, dark on a filled tag; a subtask tag is an outline in the colour itself). Text is 4.5:1 against its ground, the line 3:1. */
 .deck-list, .deck-sheet, .deck-table-pane, .deck-page {
@@ -50,18 +49,10 @@
 .deck-list-way { opacity: .55; }
 /* A goal holds no tier of its own, so it is always the way when the list is narrowed: its band stays as it is. */
 .deck-goal.deck-list-way { opacity: 1; }
-.deck-list-dragging { opacity: .45; }
 .deck-goal, .deck-project, .deck-task, .deck-subtask { position: relative; }
-.deck-list-drop-before::before, .deck-list-drop-after::after {
-  content: ''; position: absolute; left: 0; right: 0; height: 2px; background: var(--accent); z-index: 1;
-}
-.deck-list-drop-before::before { top: -1px; }
-.deck-list-drop-after::after { bottom: -1px; }
-.deck-list-handle, .deck-list-fold {
+.deck-list-fold {
   flex: 0 0 24px; height: 28px; padding: 0; background: none; border: none; color: var(--dim, #8a8f98); font-size: 14px; cursor: pointer;
 }
-.deck-list-handle { cursor: grab; touch-action: none; user-select: none; }
-.deck-list-handle:active { cursor: grabbing; }
 .deck-list-fold-none { cursor: default; }
 .deck-list-title { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 
@@ -188,11 +179,6 @@
 .deck-machine-heading { margin: 10px 0 4px; padding: 0 2px; font-size: 13px; font-weight: 700; color: var(--dim, #8a8f98); letter-spacing: .02em; }
 .deck-machine-heading:first-child { margin-top: 0; }
 
-/* The milestones of a book, over its goals (MilestoneBand.jsx): one line each, a band of the milestone's colour at the left, the diamond, the name, the title as a link and the quiet facts after it. */
-.deck-milestones { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
-.deck-milestone { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 12px; font-size: 13px; background: #2a1a22; border: 1px solid #4a2a3a; border-left: 4px solid var(--deck-level-milestone); border-radius: 8px; }
-.deck-milestone-mark { color: var(--deck-level-milestone); font-size: 15px; line-height: 1; }
-.deck-milestone .deck-list-title { color: var(--link, #8ab4ff); text-decoration: underline; text-underline-offset: 2px; text-decoration-color: #4a6aa8; }
 .deck-tag-milestone { color: var(--deck-level-milestone); border: 1px solid var(--deck-level-milestone); background: transparent; }
 button.deck-tag-milestone { font-family: inherit; line-height: inherit; cursor: pointer; }
 button.deck-tag-milestone:hover, button.deck-tag-milestone:focus-visible { text-decoration: underline; text-underline-offset: 2px; }
@@ -209,4 +195,3 @@ button.deck-tag-milestone:hover, button.deck-tag-milestone:focus-visible { text-
 .deck-situation-late { color: #e5534b; border-color: #e5534b; }
 .deck-situation-at_risk { color: #e0b341; border-color: #e0b341; }
 .deck-tree-hidden { margin: 4px 0 0; padding-left: 12px; font-size: 12px; }
-.deck-book-note { margin-left: 12px; font-size: 12px; font-weight: 400; color: var(--dim, #8a8f98); }

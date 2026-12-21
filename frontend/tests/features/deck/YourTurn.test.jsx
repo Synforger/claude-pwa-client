@@ -757,6 +757,14 @@ describe('the proposals', () => {
     expect(textOf(rowOfTitle('Maybe a map screen'), 'deck-list-condition')).toBe('Done when: A map of the screens is in the plan')
   })
 
+  it('draws a theme with how many rows under it are open and late, and without a state and a progress (it has neither)', async () => {
+    await openCard()
+    const theme = screen.getByTestId('deck-proposal-tree').querySelector('[data-level="goal"] .deck-goal-head')
+    expect(textOf(theme, 'deck-list-theme-counts')).toBe('3 open · 1 late')
+    expect(part(theme, 'deck-list-goal-progress')).toBeNull()
+    expect(part(theme, 'deck-list-derived-state')).toBeNull()
+  })
+
   it('puts a + before the row to add, a → before the row that moves, a ✕ and the reason before the row to cancel, and old → new for a change', async () => {
     await openCard()
     expect(textOf(rowOfTitle('Maybe a map screen'), 'deck-proposal-sign')).toBe('+')

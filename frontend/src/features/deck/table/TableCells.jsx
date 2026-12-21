@@ -20,6 +20,7 @@ import { hasPage, openRowTarget } from './openRowTarget.js'
 import { CancelReason, LateTasks, WorkingChildren } from './NameNotes.jsx'
 import PathText from './PathText.jsx'
 import { useTableBook } from './TableContext.js'
+import '../RowWrite.css'
 
 const LEVEL_OF_KIND = { theme: 'goal', milestone: 'milestone', project: 'project', task: 'task', request: 'subtask' }
 const NESTING_KINDS = new Set(['theme', 'milestone'])

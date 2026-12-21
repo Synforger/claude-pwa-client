@@ -2,8 +2,6 @@
 // a task (a question to the operator is marked as theirs). It has no name tag: the head line of the subtasks carries it, and the grey-violet
 // line at the left of the row says the level.
 
-import { useListBook } from './ListContext.js'
-import { DragHandle } from './RowControls.jsx'
 import RowColumns from './RowColumns.jsx'
 import { Blockers, CancelReason, ProposalNotes, WorkingChildren } from './RowNotes.jsx'
 import RowTitle from './RowTitle.jsx'
@@ -11,11 +9,9 @@ import { rowAttributes, rowClasses } from './rowClasses.js'
 import './DoneRow.css'
 
 export default function SubtaskRow({ node }) {
-  const book = useListBook()
   const { item } = node
   return (
-    <div className={rowClasses('deck-subtask', node, book)} {...rowAttributes(node)}>
-      <DragHandle item={item} />
+    <div className={rowClasses('deck-subtask', node)} {...rowAttributes(node)}>
       <div className="deck-task-main">
         <RowTitle item={item} />
         <WorkingChildren item={item} />
