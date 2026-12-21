@@ -1,0 +1,15 @@
+/* Links and commands inside a sentence of a book (RefText.jsx). A link is underlined so it reads as a link inside a grey or white sentence. */
+.deck-ref {
+  display: inline; padding: 0; margin: 0; font: inherit; text-align: left; color: var(--accent, #7aa2ff);
+  text-decoration: underline; text-underline-offset: 2px; background: none; border: none; cursor: pointer; word-break: break-word;
+}
+.deck-ref-commit { font-family: var(--mono, ui-monospace, monospace); font-size: 0.95em; }
+.deck-ref-path .file-link { text-decoration: underline; text-underline-offset: 2px; font-family: var(--mono, ui-monospace, monospace); font-size: 0.95em; }
+.deck-ref-command, .deck-ref-code {
+  display: inline-flex; align-items: baseline; gap: 4px; max-width: 100%; padding: 0 4px; border: 1px solid var(--border, #333); border-radius: 4px;
+  background: var(--bg, #17181b); font-family: var(--mono, ui-monospace, monospace); font-size: 0.95em;
+}
+.deck-ref-code { display: inline; border-style: dashed; }
+.deck-ref-command code { white-space: pre-wrap; word-break: break-all; font: inherit; }
+.deck-ref-copy { flex: none; padding: 0 2px; font: inherit; line-height: 1; color: var(--dim, #8a8f98); background: none; border: none; cursor: pointer; }
+.deck-ref-copy:hover { color: var(--text); }

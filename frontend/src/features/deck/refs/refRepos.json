@@ -1,0 +1,20 @@
+{
+  "words": {
+    "client": "claude-pwa-client",
+    "型": "agent-template",
+    "上流の型": "personal-template",
+    "repo の型": "personal-template",
+    "器": "manifest",
+    "番人": "guard-dispatcher",
+    "資料の道具": "pptx-agent-maker"
+  },
+  "repos": {
+    "agent-template": "Synforger/agent-template",
+    "claude-code-statusline": "Synforger/claude-code-statusline",
+    "claude-pwa-client": "Synforger/claude-pwa-client",
+    "guard-dispatcher": "Synforger/guard-dispatcher",
+    "manifest": "Synforger/agent-platform",
+    "personal-template": "Synforger/personal-template",
+    "pptx-agent-maker": "Synforger/pptx-agent-maker"
+  }
+}
