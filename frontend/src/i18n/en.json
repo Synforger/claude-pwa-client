@@ -631,7 +631,7 @@
   "deck.view_presets": "Presets (kept by this machine)",
   "deck.view_presets_none": "No view is kept yet.",
   "deck.view_presets_unavailable": "This machine keeps no views (it has no platform root).",
-  "deck.view_presets_note": "Press a name to put the view back; \"Default\" makes the screen open with it. Each machine keeps its own.",
+  "deck.view_presets_note": "Press a name to put the view back; \"Default\" makes the screen open with its filters and the choices of its face (the task seat opens on the view last chosen in it in this window, else the table). Each machine keeps its own.",
   "deck.view_preset_name": "Name",
   "deck.view_preset_save": "Keep the view now",
   "deck.view_preset_default": "Make default",
