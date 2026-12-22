@@ -146,15 +146,15 @@ describe('the lines of the gantt', () => {
     expect(idle).toMatchObject({ noDate: true, bar: null, key: 'personal:6' })
   })
 
-  it('start with the milestones as rows, each with the PJs tied to it, and a PJ with the milestones it works toward', () => {
+  it('start with the milestones as rows, each with the PJs tied to it, and leave the milestones a PJ works toward to the headings and the bars', () => {
     const make = (rowKind, groups = []) => buildTable({ books: [BOOK], rootId: null, rowKind, groups, sort: BY_HAND, columns: null, scope: null, flags: FLAGS, labelSplit: false, today: TODAY })
     const lines = ganttLines([{ machine: null, table: make('task', ['project']), milestoneTable: make('milestone') }], { range, pressed: new Map(), openLevels: OPEN, showCancelled: false, showRequests: true, named: false })
     expect(titles(lines).slice(0, 3)).toEqual(['Release', '# Core', 'Write'])
     expect(lines[0]).toMatchObject({ level: 'milestone', bar: { from: 19, to: 19 } })
     expect(lines[0].projects.map((project) => project.title)).toEqual(['Core'])
-    expect(lines[1].milestones.map((milestone) => milestone.title)).toEqual(['Release'])
+    expect(lines[1].milestones).toBeUndefined()
     const asRows = ganttLines([{ machine: null, table: make('project') }], { range, pressed: new Map(), openLevels: OPEN, showCancelled: false, showRequests: true, named: false })
-    expect(asRows[0].milestones.map((milestone) => milestone.title)).toEqual(['Release'])
+    expect(asRows[0].milestones).toBeUndefined()
   })
 
   it('stand one table after the other, each with the name of its machine over it when the names stand', () => {

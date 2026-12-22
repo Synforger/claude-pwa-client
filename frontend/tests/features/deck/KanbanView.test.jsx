@@ -3,6 +3,8 @@
 // The kanban: the tasks as cards in four columns of state under the bands of their projects and goals, a provisional task a dashed card among the
 // not started, done tasks of the last seven days only (the last three done in view, the rest behind "N more"), the subtasks of a task one count, the
 // same bar of tiers as the list. The board only looks: no handle, no move, and a press goes to the page of the row (`pressRow`).
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, screen, act, within, fireEvent } from '@testing-library/react'
 
@@ -195,6 +197,14 @@ describe('the board only looks', () => {
     await show()
     expect(screen.getByTestId('deck-kanban-note').textContent).toContain('no handle')
     expect(screen.getByTestId('deck-kanban-swipe')).toBeTruthy()
+  })
+
+  it('lets a narrow view be swiped to the left edge of the board: the stops of the swipe leave the inset of the heads in front of the first one', () => {
+    const kanbanCss = readFileSync(resolve(import.meta.dirname, '../../../src/features/deck/Kanban.css'), 'utf-8')
+    const narrow = kanbanCss.slice(kanbanCss.indexOf('@container (max-width: 680px)'))
+    const scroll = narrow.match(/\.deck-kanban-scroll \{[^}]*\}/)?.[0] ?? ''
+    expect(scroll).toContain('scroll-snap-type: x mandatory')
+    expect(scroll).toContain('scroll-padding-inline-start: calc(var(--deck-kanban-inset-left) * var(--deck-zoom, 1))')
   })
 
   it('goes to the page of a goal when the title of its band is pressed, and to the page of a project when the title of its lane is', async () => {

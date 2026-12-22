@@ -74,7 +74,9 @@
    held at the left edge of the board, as wide as the view, so its title is in view wherever the columns are. */
 @container (max-width: 680px) {
   .deck-kanban-swipe { display: block; }
-  .deck-kanban-scroll { overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; }
+  /* A head stands `--deck-kanban-inset-left` inside the board (what the bands round the cells take), so a head that snaps to the edge of the view leaves that much of the board
+     at the left of the first stop, out of reach. The padding of the snap is that inset as drawn (the board is zoomed, the view is not), so the first head stops where the board starts. */
+  .deck-kanban-scroll { overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline-start: calc(var(--deck-kanban-inset-left) * var(--deck-zoom, 1)); overscroll-behavior-x: contain; }
   .deck-kanban-board { width: max(100%, calc(328% * var(--deck-zoom, 1))); }
   .deck-kanban-column-head { scroll-snap-align: start; }
 }
