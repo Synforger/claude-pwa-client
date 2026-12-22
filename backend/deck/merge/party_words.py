@@ -4,8 +4,9 @@ of both books, by `merge_rows.py` for the lines of the record and by `destinatio
 """
 from __future__ import annotations
 
-import re
 from typing import Any, Mapping
+
+from backend._common.tab_id import TAB_ID
 
 SEPARATOR = ":"
 #: The words of a record line that hold a tier id: the tier that wrote, and the two sides of a change of the owner or the assignee (`store/event_log.py` turns the same).
@@ -16,8 +17,6 @@ STANDING_KEY_HEADS = ("project:daily:", "task:waiting:")
 STANDING_NAME_SEPARATOR = " "
 
 
-#: The id a tab has (`ses_` and 12 lowercase hex digits: `_new_session_id` of `backend/_common/state.py`, read by `cli_spool/spool_keep.py` the same way)
-TAB_ID = re.compile(r"^ses_[0-9a-f]{12}$")
 
 
 def mark_tab(value: str | None, machine: str) -> str | None:
