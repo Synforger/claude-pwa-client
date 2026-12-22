@@ -32,13 +32,20 @@ def write_plan(database: DeckDatabase, request: MergeRequest, plan: MergePlan) -
     written: dict[str, int] = {}
     with database.transaction() as connection:
         connection.execute("PRAGMA defer_foreign_keys = ON")
+        # a book may hold rows that point at a row gone before the move (a record of a row removed long ago): those are the book's own and stay; only a row the move left pointing at nothing refuses it
+        before = _dangling(connection)
         rewrite_parties(connection, request.agent_ids, plan.key_moves)
         for table, how in WRITE_ORDER:
             written[table] = _insert(connection, table, plan.tables.get(table, ()), how)
-        problems = connection.execute("PRAGMA foreign_key_check").fetchall()
+        problems = _dangling(connection) - before
         if problems:
             raise MergeRefused("merge_not_whole", f"{len(problems)} rows point at a row that is not there")
     return written
+
+
+def _dangling(connection: sqlite3.Connection) -> set[tuple[Any, ...]]:
+    """The rows that point at a row that is not there, each as `(table, rowid, table pointed at, which key)`."""
+    return {tuple(row) for row in connection.execute("PRAGMA foreign_key_check").fetchall()}
 
 
 def _insert(connection: sqlite3.Connection, table: str, rows: Sequence[Mapping[str, Any]], how: str) -> int:
