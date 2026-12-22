@@ -819,7 +819,8 @@ def test_add_with_a_name_not_on_the_list_is_refused_and_makes_no_row_against_the
     assert _run(call, capsys, "list", "--state", "all")[1] == before
 
 
-def test_a_book_the_other_machine_keeps_that_does_not_answer_is_said_in_one_line_with_the_machine_why_and_when(deck_env, capsys) -> None:
+def test_a_book_the_other_machine_keeps_that_does_not_answer_is_said_in_one_line_with_the_machine_why_and_when(deck_env, monkeypatch, capsys) -> None:
+    monkeypatch.setenv("PWA_SID", "ses_a")
     refused = {"detail": {"code": "deck_book_unreachable", "message": "x", "params": {"book": "personal", "machine": "home", "why": "asleep", "last_seen": "2026-12-23T01:00:00Z", "sent": False}}}
     code, out, err = _run(lambda *args, **kwargs: (503, refused), capsys, "add", "task", "T", "--parent", "1")
     assert code == 1 and out == "" and err.count("\n") == 1
