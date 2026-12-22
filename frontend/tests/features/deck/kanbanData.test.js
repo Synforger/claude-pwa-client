@@ -140,20 +140,23 @@ describe('the sections of a project\'s band', () => {
     row(6, 'task', 2, 4, 'Backend done', { labels: ['backend'], state: 'done', done_at: '2026-12-11T09:00:00+09:00' }),
   ]
   const sectionsOf = (board) => laneNamed(board, 'P').sections
-  const shape = (sections) => sections.map((section) => [section.label, section.count, section.cells.map((cell) => cell.cards.map((card) => `${card.item.title}${card.alsoIn ? `*${card.alsoIn}` : ''}`))])
+  const shape = (sections) => sections.map((section) => [section.label, section.count, section.cells.map((cell) => cell.cards.map((card) => `${card.item.title}${card.places > 1 ? `*${card.places}` : ''}`))])
 
-  it('are one for each label by name and last the tasks with none, a task under two labels whole under the first and folded under the other', () => {
+  it('are one for each label by name and last the tasks with none, a task under two labels whole under each', () => {
     expect(shape(sectionsOf(boardOf(items)))).toEqual([
-      ['backend', 3, [['Backend one'], ['Both'], [], ['Backend done']]],
-      ['screens', 0, [[], ['Both*1'], [], []]],
+      ['backend', 3, [['Backend one'], ['Both*2'], [], ['Backend done']]],
+      ['screens', 1, [[], ['Both*2'], [], []]],
       [null, 1, [['Plain'], [], [], []]],
     ])
   })
 
-  it('keep the cards of the project whole in its cells, counted once', () => {
-    const lane = laneNamed(boardOf(items), 'P')
+  it('keep the cards of the project whole in its cells, counted once, whatever the sections hold', () => {
+    const board = boardOf(items)
+    const lane = laneNamed(board, 'P')
     expect(lane.count).toBe(4)
     expect(lane.cells.map((cell) => cell.cards.length)).toEqual([2, 1, 0, 1])
+    expect(board.columns.map((column) => column.count)).toEqual([2, 1, 0, 1])
+    expect(lane.cells.flatMap((cell) => cell.cards).every((card) => card.places === undefined)).toBe(true)
   })
 
   it('are none when no card has a label, when the split is off, and for the tasks that stand under no project', () => {

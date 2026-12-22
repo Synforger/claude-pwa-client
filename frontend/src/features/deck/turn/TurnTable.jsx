@@ -2,7 +2,7 @@
 // name puts the rows in that order) and, when other machines' rows are shown, each machine's rows under its name. The headings, the folds and the cells of the places are the task table's; the row itself is what the
 // screen draws for it (`renderRow`, the row of a question, a do, an answer or a look). A narrow screen draws each row as a card, the cells with their names.
 
-import { useMemo, useRef } from 'react'
+import { useMemo } from 'react'
 import { chooseDisplay } from '../displayState.js'
 import MachineHeading, { groupByMachine } from '../MachineHeading.jsx'
 import TableBody from '../table/TableBody.jsx'
@@ -22,8 +22,7 @@ import { TURN_PRESSABLE } from './turnShape.js'
  *   `columns` are the columns after the title (`go` last, but for the table of the questions), `sources` what waits (`turnRowOf` makes a row of each), `head` whether the line of column names stands over the rows, `title` the small heading with the count over the table (null where the switch above already names the group and counts it: the questions, the dos)
  */
 export default function TurnTable({ name, title, sources, display, columns, resolver, tabs, today, wide, headings, head = true, renderRow, t }) {
-  const containerRef = useRef(null)
-  const folds = useHeadingFolds(containerRef)
+  const folds = useHeadingFolds()
   const parts = useMemo(
     () => (headings.show ? groupByMachine(sources, (source) => source.entry.item.machine, headings.order) : [{ machine: null, items: sources }]),
     [sources, headings.show, headings.order],
@@ -34,11 +33,11 @@ export default function TurnTable({ name, title, sources, display, columns, reso
   )
   const laneCount = Math.max(0, ...built.map(({ nodes }) => headingDepth(nodes)))
   const context = useMemo(
-    () => ({ t, today, withAgent: false, wayOf: resolver.chainOf, shut: folds.shut, toggle: folds.toggle, jump: folds.jump, renderLine: (line) => renderRow(line.row) }),
-    [t, today, resolver.chainOf, folds.shut, folds.toggle, folds.jump, renderRow],
+    () => ({ t, today, withAgent: false, wayOf: resolver.chainOf, shut: folds.shut, toggle: folds.toggle, renderLine: (line) => renderRow(line.row, line.places) }),
+    [t, today, resolver.chainOf, folds.shut, folds.toggle, renderRow],
   )
   return (
-    <section className="deck-group" ref={containerRef} data-testid={`deck-group-${name}`}>
+    <section className="deck-group" data-testid={`deck-group-${name}`}>
       {title && <div className="deck-group-title">{title} ({sources.length})</div>}
       <TableContext.Provider value={context}>
         <div className="deck-table-frame">

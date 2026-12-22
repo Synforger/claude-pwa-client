@@ -5,11 +5,12 @@ import { useState } from 'react'
 import { rowKey } from '../boardData.js'
 import { parentKeyOf } from './dragParent.js'
 import { BelowList } from './KindCells.jsx'
+import PlacesMark from './PlacesMark.jsx'
 import RowCell from './RowCell.jsx'
 import { MarkCell, NameCell } from './TableCells.jsx'
 import { useTableBook } from './TableContext.js'
 
-function Line({ lineId, row, request, columns, draggable, openKind, onToggle }) {
+function Line({ row, places = 1, request, columns, draggable, openKind, onToggle }) {
   const { item } = row
   const closed = row.state === 'done' || row.state === 'cancelled'
   return (
@@ -18,27 +19,26 @@ function Line({ lineId, row, request, columns, draggable, openKind, onToggle }) 
       data-testid="deck-table-row"
       data-row-id={item.id}
       data-book={item.book}
-      data-line-id={lineId}
       data-parent={draggable ? parentKeyOf(item) : undefined}
       data-level={item.level}
     >
       <MarkCell row={row} draggable={draggable} />
-      <NameCell row={row} request={request} />
+      <NameCell row={row} request={request} places={places} />
       {columns.map((column) => <RowCell key={column} column={column} row={row} request={request} open={openKind === column} onToggle={() => onToggle(column)} />)}
     </div>
   )
 }
 
-/** @param {{ line: { id: string, row: object, requests: object[] }, columns: string[] }} props `columns` are the columns after the title */
+/** @param {{ line: { id: string, row: object, requests: object[], places: number }, columns: string[] }} props `columns` are the columns after the title */
 export default function TableRow({ line, columns }) {
   const { canDrag } = useTableBook()
   const [openKind, setOpenKind] = useState(null)
   const toggle = (column) => setOpenKind((was) => (was === column ? null : column))
   return (
     <>
-      <Line lineId={line.id} row={line.row} request={false} columns={columns} draggable={canDrag} openKind={openKind} onToggle={toggle} />
+      <Line row={line.row} places={line.places} request={false} columns={columns} draggable={canDrag} openKind={openKind} onToggle={toggle} />
       {openKind && <BelowList items={line.row.below[openKind] ?? []} kind={openKind} />}
-      {line.requests.map((request) => <Line key={rowKey(request.item)} lineId={`row:${rowKey(request.item)}`} row={request} request columns={columns} draggable={false} openKind={null} onToggle={toggle} />)}
+      {line.requests.map((request) => <Line key={rowKey(request.item)} row={request} request columns={columns} draggable={false} openKind={null} onToggle={toggle} />)}
     </>
   )
 }

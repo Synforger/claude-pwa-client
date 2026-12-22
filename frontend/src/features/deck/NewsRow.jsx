@@ -41,7 +41,7 @@ export default function NewsRow({ turn, columns, today, t }) {
 
   const shown = error || openError
   return (
-    <div className="deck-table-row deck-turn-row deck-news-row" data-testid="deck-news-row" data-line-id={`turn:${turn.key}`} data-book={row.book} data-item={row.id} data-machine={row.machine || undefined}>
+    <div className="deck-table-row deck-turn-row deck-news-row" data-testid="deck-news-row" data-book={row.book} data-item={row.id} data-machine={row.machine || undefined}>
       <DrawerToggle open={open} onToggle={() => setOpen(!open)} title={row.title} t={t} />
       <RowHead row={row} onGo={here ? go : null}>
         {row.requestText && <span className="deck-turn-line" data-testid="deck-news-request">{t('deck.turn_sum_request', { text: row.requestText })}</span>}

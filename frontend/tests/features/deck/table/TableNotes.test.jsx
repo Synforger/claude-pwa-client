@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 //
 // The notes of a row that no column holds: the marks of a row (a column that is there from the start), the titles of the late tasks under a theme or a PJ (in its row and in its heading), how many
-// child tabs work on a request, and why a row was cancelled. And the count of a heading, which holds a folded line as one.
+// child tabs work on a request, and why a row was cancelled. And the count of a heading, which holds a row in two places once.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, fireEvent, screen, act, within } from '@testing-library/react'
 
@@ -107,10 +107,10 @@ describe('a request', () => {
 })
 
 describe('the count of a heading', () => {
-  it('holds a folded line as one, so a heading with only folded lines does not read as empty', async () => {
+  it('holds a row in two places once, so a heading whose only row stands in another place too does not read as empty', async () => {
     await mount({ rowKind: 'project', tableGroup: ['theme'], showLoose: false })
     const upkeep = screen.getAllByTestId('deck-table-group').find((node) => node.dataset.group.endsWith(`theme:personal:${UPKEEP}`))
     expect(upkeep.querySelector('.deck-table-group-count').textContent).toBe('1')
-    expect(screen.getAllByTestId('deck-table-folded').length).toBeGreaterThan(0)
+    expect(screen.getAllByTestId('deck-places-mark').length).toBeGreaterThan(0)
   })
 })

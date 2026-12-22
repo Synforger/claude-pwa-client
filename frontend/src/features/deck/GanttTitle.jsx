@@ -3,6 +3,7 @@
 // What the table keeps under a title (what a task does next, what it waits for) and in its other columns is left out: the gantt's row is one line, and the title is cut to "…" where the column is narrow.
 
 import { guideStyle } from './ganttGuides.js'
+import PlacesMark from './table/PlacesMark.jsx'
 import { KindTag, MarkCell, TitleLine } from './table/TableCells.jsx'
 
 /** @param {{ line: import('./ganttLines.js').GanttLine, label: string }} props `label` is the whole title and its days, which the cell names in its title attribute whatever the column cuts */
@@ -14,6 +15,7 @@ export default function GanttTitle({ line, label }) {
       <MarkCell row={line.row} draggable={false} />
       <KindTag row={line.row} />
       <TitleLine row={line.row} />
+      <PlacesMark count={line.places} compact />
       {names && <span className="deck-gantt-milestone-projects" title={names} data-testid="deck-gantt-milestone-projects">{names}</span>}
     </span>
   )

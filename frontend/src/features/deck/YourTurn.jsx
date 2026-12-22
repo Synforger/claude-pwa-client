@@ -108,10 +108,10 @@ function TurnPane() {
   const plainColumns = useMemo(() => shownTurnColumns({ columns: display.turnColumns, groups: [] }), [display.turnColumns])
   // the table is laid in columns when a row of the pane has 640 px after the zoom (drawn smaller the same pane holds a wider row), else each row is a card; the columns that do not fit go sideways
   const tableWide = useIsWide(paneRef, columnsSwitchPx(zoom))
-  const renderRow = useCallback((turnRow) => {
+  const renderRow = useCallback((turnRow, places) => {
     const Row = ROW_OF[turnRow.turnKind]
     const columns = { [QUESTION_ROW]: questionColumns, [DO_ROW]: doColumns }[turnRow.turnKind] ?? plainColumns
-    return <Row key={turnRow.key} turn={turnRow} columns={columns} today={today} t={t} />
+    return <Row key={turnRow.key} turn={turnRow} places={places} columns={columns} today={today} t={t} />
   }, [questionColumns, doColumns, plainColumns, today, t])
   // with every machine chosen the rows stand under the name of the machine they are of
   const headings = useMachineHeadings(cut.names)

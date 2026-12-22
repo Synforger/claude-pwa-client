@@ -4,6 +4,7 @@
 // (`pressRow`), and a card is not moved from here.
 
 import LevelTag from './LevelTag.jsx'
+import PlacesMark from './table/PlacesMark.jsx'
 import { describeRow } from './boardRow.js'
 import { labelOr } from './labelOr.js'
 import { pressRow } from './openSheetPress.js'
@@ -14,7 +15,7 @@ import { Blockers } from './RowNotes.jsx'
 import TierTag from './TierTag.jsx'
 
 export default function KanbanCard({ card, t }) {
-  const { item, tier, subCount, asked, isProvisional, isSubtask, parentTitle, doneDay } = card
+  const { item, tier, subCount, asked, isProvisional, isSubtask, parentTitle, doneDay, places } = card
   const { today } = useListBook()
   const info = describeRow(item)
   return (
@@ -32,6 +33,7 @@ export default function KanbanCard({ card, t }) {
         {isProvisional && <span className="deck-kanban-provisional" data-testid="deck-kanban-provisional">{t('deck.state_provisional')}</span>}
         {info.labels.map((label) => <span key={label} className="deck-kanban-label" data-testid="deck-kanban-label">#{label}</span>)}
         <TierTag node={{ item, tier }} />
+        <PlacesMark count={places} />
       </div>
       <div className="deck-kanban-title" data-testid="deck-kanban-title"><button type="button" className="deck-sheet-open" aria-label={t('deck.kanban_open', { title: item.title })} onClick={() => pressRow(item)} data-testid="deck-kanban-open">{item.title}</button></div>
       <Blockers item={item} />

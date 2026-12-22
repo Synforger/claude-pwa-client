@@ -28,7 +28,6 @@ export default function GanttRow({ line, today, t }) {
       className={`deck-gantt-row deck-gantt-row-${level}${line.request ? ' deck-gantt-row-request' : ''}`}
       data-testid="deck-gantt-row"
       data-row-id={item.id}
-      data-line-id={`row:${line.key}`}
       data-kind={level}
       data-state={item.state}
     >
