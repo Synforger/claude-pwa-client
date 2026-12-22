@@ -4,6 +4,7 @@ book through gives a book kept outside every boundary, to a configured machine o
 from __future__ import annotations
 
 import asyncio
+import json
 
 import pytest
 from fastapi import FastAPI
@@ -128,3 +129,17 @@ def test_the_door_gives_a_book_outside_every_boundary_to_a_configured_machine_on
     assert env.stranger.get(EXPORT_PATH).status_code == 403
     assert env.peer.get("/agent-messages/deck/export/company").status_code == 403
     assert env.peer.get("/agent-messages/deck/export/nothing").status_code == 404
+
+
+def test_a_setting_written_into_the_file_by_hand_is_run_at_the_next_look_without_a_restart(env):
+    """The backend reads its settings into memory once; the look reads its own key from the file, so a key written by hand runs without a restart."""
+    _look(env, {**SETTING, "run": "dry"})
+    from backend._common import config  # noqa: PLC0415
+    held = config.get_config().get("deck_merge_from")
+    path = config.CONFIG_PATH
+    written = json.loads(path.read_text(encoding="utf-8"))
+    written["deck_merge_from"] = {**SETTING, "run": "apply"}
+    path.write_text(json.dumps(written), encoding="utf-8")
+    assert config.get_config().get("deck_merge_from") == held  # the settings in memory did not move
+    asyncio.run(merge_on_start.look(env.state, {}, 0.0))
+    assert sorted(run["result"]["run"] for run in env.state.read()["runs"].values()) == ["apply", "dry"]
