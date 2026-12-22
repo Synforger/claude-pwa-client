@@ -14,9 +14,10 @@
     tabs deck add <goal|project|task|subtask> <title> [--parent N] [--book B] [--source <name>:<id>] [--at <time>] [--label <name>[,<name>...]] [--<field> <value>]...
                                              make a row (or mend the row of an outside list with --source). A `subtask` is a request: a step of a task that
                                              another tab takes (the word is kept in the command; the screens and the answers say 依頼). A task sits under a
-                                             project or under a theme (--parent is required: no parent, or a parent that is neither, is refused with
-                                             `missing_field:parent` / `parent_must_be:project_or_goal`; a task with a deliverable goes under a project, a task of upkeep
-                                             or operation with no end goes straight under a theme). A project is made under a theme or a milestone (--parent is required: none is refused
+                                             project, a theme or a milestone (--parent is required: no parent, or a parent that is none of them, is refused with
+                                             `missing_field:parent` / `parent_must_be:project_or_goal_or_milestone`; a task with a deliverable goes under a project, a task of upkeep
+                                             or operation with no end goes straight under a theme, a task with a day and no deliverable (an application) goes straight under the milestone
+                                             that holds the day, and its due day may not be after the milestone's: `task_after_milestone`). A project is made under a theme or a milestone (--parent is required: none is refused
                                              `missing_field:parent`, any other row `parent_must_be:goal_or_milestone`); its later themes and milestones go by `link <id> theme <theme>` /
                                              `link <id> milestone <milestone>`. A theme and a milestone take their first theme as --parent (none is allowed). A theme is made with an owner (--owner me|operator|<tier>: none is refused `missing_field:owner`; an old theme with none may still be written and moved). A project, task or request
                                              under a theme holds a due day (--due; only a theme holds none), and under a row that holds a start, a due day or a deadline it holds a start
@@ -132,7 +133,7 @@
     tabs deck link <project id|milestone id> milestone <milestone id>
                                              tie a project to a milestone it works toward, or a milestone to the milestone above it (to any number of them; the lower day may not be
                                              after the upper day: `milestone_after_upper`, and no loop: `milestone_cycle`). Only the operator closes a milestone (`operator_only:milestone`): when
-                                             every project tied to it is done or cancelled, Deck asks the operator whether to close it
+                                             every project tied to it and every task directly under it is done or cancelled, Deck asks the operator whether to close it. A task is never tied by a line (`milestone_line_project_or_milestone_to_milestone`): its one parent is the milestone
     tabs deck link <theme id|project id|milestone id> theme <theme id>
                                              sit the row under one more theme (its first theme is its --parent). A task and a request take no such line (`theme_link_not_for_task`);
                                              a theme never ends up under itself (`theme_cycle`). A theme has no state: only the operator's screen moves it (`operator_only:goal`)

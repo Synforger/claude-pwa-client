@@ -82,6 +82,8 @@ def make_item(database: DeckDatabase, writer: Writer, item: Item, *, at: str | N
         if proposal is not None and item.state is not State.PROVISIONAL:
             raise Refused(["proposal_row_not_provisional"])
         made = checked_insert(connection, now, writer, item)
+        if _is_milestone_task(made, item_rows.ancestors_of(connection, made.parent_id)):
+            refresh_within(connection, now)
         if made.state is State.PROVISIONAL and not writer.is_human:
             attach_row(connection, now, writer, made.id or 0, proposal, words, require=proposal is not None)
         for name in labels:
@@ -290,7 +292,14 @@ def reparent_within(connection: sqlite3.Connection, now: str, writer: Writer, it
     event_log.append(connection, item_id, now, writer, EventKind.FIELDS_CHANGED, {"parent_id": {"from": before.parent_id, "to": parent_id}})
     roll_up_from(connection, now, writer, before.parent_id)
     roll_up_from(connection, now, writer, parent_id)
+    if _is_milestone_task(before, item_rows.ancestors_of(connection, before.parent_id)) or _is_milestone_task(after, above):
+        refresh_within(connection, now)
     return ChangeResult(after)
+
+
+def _is_milestone_task(item: Item, above: Sequence[Item]) -> bool:
+    """Whether `item` is a task directly under a milestone (`above` are the rows above it, nearest first), so that it counts in the question Deck puts on the milestone."""
+    return item.level is Level.TASK and bool(above) and above[0].level is Level.MILESTONE
 
 
 def _inserted(made: Item, writer: Writer) -> ChangeResult:
@@ -429,7 +438,7 @@ def _move(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int
         event_log.append(connection, item_id, now, writer, kind, details)
     if session_id is not None:
         event_log.append(connection, item_id, now, writer, EventKind.STARTED, {"session_id": session_id})
-    if before.level is Level.PROJECT:
+    if before.level is Level.PROJECT or _is_milestone_task(before, above):
         refresh_within(connection, now)
     notices = _resolve_dependents(connection, now, writer, after) if to_state is State.DONE else []
     if to_state is State.DONE and (did := did_notice(before, after, writer)) is not None:

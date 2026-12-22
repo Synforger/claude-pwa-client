@@ -240,8 +240,8 @@ def _work_words(codes: list[str]) -> str:
 
 _PROJECT_PARENT_WORDS = ("PJ は必ずテーマかマイルストーンの 1 つ以上に入れます。 1 つ目は --parent にテーマかマイルストーンを渡し、 2 つ目からは "
                          "`tabs deck link <PJ> theme <テーマ>` か `tabs deck link <PJ> milestone <マイルストーン>` で結びます")
-_TASK_PARENT_WORDS = ("タスクは必ずプロジェクトかテーマの下に置きます。 成果物のあるタスクは本物のプロジェクトを探して、 保守や運用のような終わりの無い置き場の仕事はテーマを探して、 "
-                      "--parent に渡してください。 どちらも無ければ、 成果物 1 つのプロジェクトを作って (テーマの下に) その下に置きます")
+_TASK_PARENT_WORDS = ("タスクは必ずプロジェクト・テーマ・マイルストーンのどれか 1 つの下に置きます。 成果物のあるタスクは本物のプロジェクトを探して、 保守や運用のような終わりの無い置き場の仕事はテーマを探して、 "
+                      "成果物が無く期日だけある用事 (申請など) はマイルストーンを探して、 --parent に渡してください。 どれも無ければ、 成果物 1 つのプロジェクトを作って (テーマの下に) その下に置きます")
 
 
 # What each field a row is confirmed with is, said to a tab that left it empty (the option of the field is its name with `-`).
@@ -287,7 +287,7 @@ def _task_parent_words(codes: list[str]) -> str:
     """` (…)` that says a task goes under a real project (or theme), for a task with no parent or under a row that is not one, and a project goes under a theme or a milestone."""
     if "parent_must_be:goal_or_milestone" in codes:
         return f" ({_PROJECT_PARENT_WORDS})"
-    return f" ({_TASK_PARENT_WORDS})" if "missing_field:parent" in codes or "parent_must_be:project_or_goal" in codes else ""
+    return f" ({_TASK_PARENT_WORDS})" if "missing_field:parent" in codes or "parent_must_be:project_or_goal_or_milestone" in codes else ""
 
 
 def _label_words(codes: list[str]) -> str:

@@ -71,7 +71,7 @@ def test_the_first_call_of_a_tab_makes_no_standing_row_and_a_task_is_refused_wit
     assert "本物のプロジェクトを探して" in alone.json()["detail"]["message"]
     ids = make_tree(deck_env)
     under_task = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {**fields, "parent_id": ids["task"]}})
-    assert _error(under_task) == (400, "deck_refused") and _codes(under_task) == ["parent_must_be:project_or_goal"]
+    assert _error(under_task) == (400, "deck_refused") and _codes(under_task) == ["parent_must_be:project_or_goal_or_milestone"]
     assert "テーマを探して" in under_task.json()["detail"]["message"]
     assert deck_env.client.get("/deck/items", params={"tab": "ses_deck", "level": "task"}).json()["items"][0]["title"] == "Task"
 

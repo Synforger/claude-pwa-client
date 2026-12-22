@@ -317,4 +317,4 @@ def test_an_old_task_with_no_parent_goes_back_and_is_confirmed_where_it_is_and_a
     assert bare.value.codes == ["missing_field:parent"]
     with pytest.raises(Refused) as under_task:
         item_service.make_item(database, ALPHA, task(parent_id=ids["task"], title="new", state=State.PROVISIONAL), proposal="map", words=WORDS)
-    assert under_task.value.codes == ["parent_must_be:project_or_goal"]
+    assert under_task.value.codes == ["parent_must_be:project_or_goal_or_milestone"]
