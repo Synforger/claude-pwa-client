@@ -1,6 +1,6 @@
 """The record of the moved rows as it is written in the book moved into: every line kept, in the order it was written, with the new number of its row and
 the numbers inside it following; and before the first line of each row, one line more that says where the row came from. A line is only added, never
-changed: the words of a line and who wrote it stay as they were; the numbers of rows it holds and the tier ids in the places `store/event_log.py` knows
+changed: the words of a line stay as they were and so does who wrote it, except that a tab's id gets the machine it is on (`<machine>:<tab id>`); the numbers of rows it holds and the tier ids in the places `store/event_log.py` knows
 are written as they are now. Pure. Used by `merge_plan.py`.
 """
 from __future__ import annotations
@@ -10,12 +10,13 @@ from dataclasses import dataclass, field
 from typing import Any, Mapping, Sequence
 
 from backend.deck.merge.merge_request import MergeRefused, MergeRequest
-from backend.deck.merge.party_words import rewrite_record_parties
+from backend.deck.merge.party_words import mark_tab, rewrite_record_parties
 from backend.deck.merge.row_references import rewrite_payload_rows
 
 NOTE_KIND = "noted"
 #: Who the added line names: the client itself, as the move of tickets does (`doors/ticket_mover.py`)
-NOTE_WRITER_KIND = "tab"
+TAB_WRITER_KIND = "tab"
+NOTE_WRITER_KIND = TAB_WRITER_KIND
 NOTE_WRITER_ID = "client"
 
 
@@ -66,7 +67,8 @@ def _note(request: MergeRequest, entry: Mapping[str, Any], row_map: Mapping[int,
 
 
 def _line(request: MergeRequest, line: Mapping[str, Any], row_map: Mapping[int, int], event_map: Mapping[int, int], number: int) -> dict[str, Any]:
-    return {**line, "id": number, "item_id": row_map[line["item_id"]], "payload": _payload(request, line, row_map, event_map)}
+    writer_id = mark_tab(line["writer_id"], request.machine) if line["writer_kind"] == TAB_WRITER_KIND else line["writer_id"]
+    return {**line, "id": number, "item_id": row_map[line["item_id"]], "writer_id": writer_id, "payload": _payload(request, line, row_map, event_map)}
 
 
 def _payload(request: MergeRequest, line: Mapping[str, Any], row_map: Mapping[int, int], event_map: Mapping[int, int]) -> str:

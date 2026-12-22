@@ -4,6 +4,7 @@ of both books, by `merge_rows.py` for the lines of the record and by `destinatio
 """
 from __future__ import annotations
 
+import re
 from typing import Any, Mapping
 
 SEPARATOR = ":"
@@ -13,6 +14,16 @@ TIER_CHANGES = ("owner", "assignee")
 #: What stands before the name of a standing row's tab in its key, and between the agent's id and the folder names in that name
 STANDING_KEY_HEADS = ("project:daily:", "task:waiting:")
 STANDING_NAME_SEPARATOR = " "
+
+
+#: The id a tab has (`ses_` and 12 lowercase hex digits: `_new_session_id` of `backend/_common/state.py`, read by `cli_spool/spool_keep.py` the same way)
+TAB_ID = re.compile(r"^ses_[0-9a-f]{12}$")
+
+
+def mark_tab(value: str | None, machine: str) -> str | None:
+    """`<machine>:<tab id>` when `value` is the id of a tab (how a row written through the other machine records its tab); a tier id, `operator`, a person's name, the
+    writers of Deck's own looks and an id that already names a machine stay as they are."""
+    return f"{machine}{SEPARATOR}{value}" if value and TAB_ID.match(value) else value
 
 
 def rewrite_party(value: str | None, agent_ids: Mapping[str, str]) -> str | None:

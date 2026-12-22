@@ -9,7 +9,7 @@ from typing import Any, Mapping, Sequence
 
 from backend.deck.merge.destination_snapshot import DestinationSnapshot
 from backend.deck.merge.merge_request import MergeRefused, MergeRequest
-from backend.deck.merge.party_words import rewrite_party, rewrite_standing_key
+from backend.deck.merge.party_words import mark_tab, rewrite_party, rewrite_standing_key
 from backend.deck.merge.row_references import TAB_WRITTEN_FIELDS, count_text_references, rewrite_follow, rewrite_text_references
 
 #: The columns of `items` that hold a tier id (`owner`, `assignee`), the id of the tab or the tier that asked (`counterpart_tab`) and the tier that closed a row (`hidden_by_tier`)
@@ -46,6 +46,7 @@ def plan_items(request: MergeRequest, rows: Sequence[Mapping[str, Any]], snapsho
             moved["position"] = row["position"] + snapshot.next_goal_position
         for column in PARTY_COLUMNS:
             moved[column] = rewrite_party(row.get(column), request.agent_ids)
+        moved["counterpart_tab"] = mark_tab(moved["counterpart_tab"], request.machine)
         for column in TAB_WRITTEN_FIELDS:
             moved[column] = rewrite_text_references(row.get(column), request.book, request.into, plan.row_map)
         moved["due_follows"] = rewrite_follow(row.get("due_follows"), plan.row_map)

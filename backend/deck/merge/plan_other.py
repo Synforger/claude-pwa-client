@@ -9,10 +9,15 @@ from typing import Any, Mapping, Sequence
 
 from backend.deck.merge.destination_snapshot import DestinationSnapshot
 from backend.deck.merge.merge_request import MergeRefused, MergeRequest
-from backend.deck.merge.party_words import rewrite_party
+from backend.deck.merge.party_words import mark_tab, rewrite_party
 from backend.deck.merge.row_references import rewrite_changes_rows, rewrite_push_key, rewrite_view_key
 
 Rows = Sequence[Mapping[str, Any]]
+
+
+def _party(value: str | None, request: MergeRequest) -> str | None:
+    """A tier id written as it is now, and the id of a tab marked with the machine it is on."""
+    return mark_tab(rewrite_party(value, request.agent_ids), request.machine)
 
 
 def _new_row(row: Mapping[str, Any], word: str, row_map: Mapping[int, int], table: str) -> int:
@@ -39,14 +44,14 @@ def plan_item_labels(rows: Rows, row_map: Mapping[int, int]) -> list[dict[str, A
 def plan_questions(rows: Rows, request: MergeRequest, row_map: Mapping[int, int]) -> list[dict[str, Any]]:
     """Every question put on a moved row, with its answer, in the order they were put; who asked and who answered are written as they are now."""
     return [{**{name: value for name, value in row.items() if name != "id"}, "item_id": _new_row(row, "item_id", row_map, "questions"),
-             "asked_by": rewrite_party(row.get("asked_by"), request.agent_ids), "answered_by": rewrite_party(row.get("answered_by"), request.agent_ids)}
+             "asked_by": _party(row.get("asked_by"), request), "answered_by": _party(row.get("answered_by"), request)}
             for row in sorted(rows, key=lambda row: row["id"])]
 
 
 def plan_notices(rows: Rows, request: MergeRequest, row_map: Mapping[int, int]) -> list[dict[str, Any]]:
     """The notices kept for the tabs (owed, delivered and given up: what was said is not said twice), with the address written as it is now."""
     return [{**{name: value for name, value in row.items() if name != "id"}, "item_id": _new_row(row, "item_id", row_map, "pending_notices"),
-             "to_party": rewrite_party(row["to_party"], request.agent_ids)} for row in sorted(rows, key=lambda row: row["id"])]
+             "to_party": _party(row["to_party"], request)} for row in sorted(rows, key=lambda row: row["id"])]
 
 
 def plan_proposals(rows: Rows, request: MergeRequest, snapshot: DestinationSnapshot) -> tuple[list[dict[str, Any]], dict[int, int], list[dict[str, Any]]]:
@@ -56,7 +61,7 @@ def plan_proposals(rows: Rows, request: MergeRequest, snapshot: DestinationSnaps
     proposal_map: dict[int, int] = {}
     renamed: list[dict[str, Any]] = []
     for index, row in enumerate(sorted(rows, key=lambda row: row["id"])):
-        tab = rewrite_party(row["tab"], request.agent_ids) or ""
+        tab = _party(row["tab"], request) or ""
         name = row["name"]
         while (tab, name) in taken:
             name = f"{name} ({request.machine})"

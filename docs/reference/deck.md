@@ -1051,6 +1051,8 @@ backend は起動した時と、設定が変わった時 (60 秒ごとの見回�
 | `calendar_entries` | Deck だけの予定 (`deck_only = 1`) | そのまま。暦が渡す予定は、帳面を持つ機械が暦から読み直すので移さない |
 | `calendar_syncs`・`calendar_book_sync`・`schema_version` | 移さない | 読み取りの状態と段の記録で、受ける機械が自分の物を持つ |
 
+移す行の中の、渡した機械のタブの id (`ses_` と 12 桁の 16 進) には `<機械>:` を付けます (`counterpart_tab`・`proposals.tab`・`pending_notices.to_party`・`questions.asked_by`/`answered_by`・書き手の種類が `tab` の `events.writer_id`。`<機械>` は設定の `machine`)。これは「記録の書き手は元のまま」の線の例外で、どちらの機械のタブかを足すだけです。もう 1 台のタブへの知らせはこの形を道しるべにします。段の id・`operator`・人の名・Deck の見回りの書き手・すでに機械の名が付いた id には付けず、受ける帳面の今の行と記録にも付けません。
+
 受ける帳面の今の行も、段の id の頭を同じ写しで書き換えます (`items` の上の 4 欄・`labels.added_by`・`pending_notices.to_party`・`proposals.tab`/`tier`・`questions.asked_by`/`answered_by`・`permanent_key`)。受ける帳面の記録は足すだけの表 (触ると断る) なので書き換えません。
 
 一意でなければならない鍵 (`permanent_key`・`source_name` と `source_id` の組) が受ける帳面の行と重なる時は、移す行の鍵の後ろに `@<機械>` を付けます (それでも重なれば `-<古い番号>`)。重なった事は結果の `keys_told_apart` に出ます。
