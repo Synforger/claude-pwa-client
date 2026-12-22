@@ -4,18 +4,18 @@
 import { laneWidthPx } from './laneRows.js'
 
 const COLUMN_WIDTH = {
-  name: { least: 170, share: 2 },
-  theme: { least: 150, share: 1.6 },
-  milestone: { least: 150, share: 1.6 },
+  name: { least: 220, share: 2 },
+  theme: { least: 140, share: 1.6 },
+  milestone: { least: 140, share: 1.6 },
   project: { least: 110, share: 1.2 },
   task: { least: 96, share: 0.8 },
   assignee: { least: 104, share: 0 },
   due: { least: 84, share: 0 },
   deadline: { least: 88, share: 0 },
-  state: { least: 152, share: 0 },
-  progress: { least: 150, share: 0 },
+  state: { least: 140, share: 0 },
+  progress: { least: 140, share: 0 },
   estimate: { least: 104, share: 0 },
-  marks: { least: 104, share: 0 },
+  marks: { least: 96, share: 0 },
 }
 /** The widths "your turn" draws its columns at: its state, days, tab and way to the conversation are shorter words than the task table's, and it has the day of a ⚑ deadline, the tab that asks and the way to its conversation besides. */
 export const TURN_COLUMN_WIDTH = {
