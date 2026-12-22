@@ -87,8 +87,8 @@ def test_a_changed_setting_runs_the_apply_once_and_the_map_is_read_from_the_door
 def test_a_second_apply_of_the_same_book_is_refused_and_writes_nothing(env):
     _look(env, {**SETTING, "run": "apply"})
     _look(env, {**SETTING, "run": "apply", "again": 1}, now=1.0)
-    runs = list(env.state.read()["runs"].values())
-    assert [run["ok"] for run in runs] == [True, False] and runs[1]["error"] == "merge_already_applied" and len(_titles(env)) == 19
+    refused = [run for run in env.state.read()["runs"].values() if not run["ok"]]
+    assert len(env.state.read()["runs"]) == 2 and [run["error"] for run in refused] == ["merge_already_applied"] and len(_titles(env)) == 19
 
 
 def test_a_machine_that_does_not_answer_is_asked_again_after_the_wait_and_then_the_move_runs(env):
