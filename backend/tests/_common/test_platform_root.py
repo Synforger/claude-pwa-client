@@ -138,10 +138,11 @@ def tree(folder: Path) -> set[str]:
 
 
 def repo_files() -> set[str]:
-    """repo の file の一覧 (= 環境と履歴と node の置き場は除く)。"""
+    """repo の file の一覧 (= 環境と履歴と node の置き場は除く)。 `__pycache__` も除く: probe は `PYTHONDONTWRITEBYTECODE`
+    で書かず、 並べた run (= pytest-xdist) では別の worker の import がこの試験の間に書く。"""
     found = set()
     for here, folders, files in os.walk(REPO_ROOT):
-        folders[:] = [f for f in folders if f not in {".git", ".venv", "node_modules"}]
+        folders[:] = [f for f in folders if f not in {".git", ".venv", "node_modules", "__pycache__"}]
         found.update(str(Path(here, f).relative_to(REPO_ROOT)) for f in files)
     return found
 
