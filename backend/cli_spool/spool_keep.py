@@ -7,9 +7,9 @@ Used by `backend/cli/tabs.py`.
 from __future__ import annotations
 
 import logging
-import re
 import time
 
+from backend._common.tab_id import is_tab_id
 from backend.cli_spool import spool_store
 from backend.cli_spool.spool_judgement import REPORT
 
@@ -17,14 +17,12 @@ logger = logging.getLogger(__name__)
 
 KEPT_SENTENCE = "backend に繋がりません。預けました。backend が戻ったら届けます"
 ALREADY_KEPT_SENTENCE = "既に預けてあります"
-# The id of a tab (`backend/_common/state.py`). A name is resolved by the backend, which does not answer now.
-_TAB_ID = re.compile(r"^ses_[0-9a-f]{12}$")
 
 
 def names_a_tab_by_id(to: str) -> bool:
     """Whether `to` is the id of a tab or `<machine>:<tab>`, which the backend resolves the same way when it is back; any
     other word is a name, and a name is not kept."""
-    return bool(_TAB_ID.match(to) or (":" in to and not any(space in to for space in " \t\n")))
+    return bool(is_tab_id(to) or (":" in to and not any(space in to for space in " \t\n")))
 
 
 def keep_unanswered(kind: str, sender: str, to: str, text: str, *, message_id: str, hands_work: bool = True,
