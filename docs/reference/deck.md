@@ -1000,6 +1000,83 @@ deadline が 3 日以内の物 (止めている行は、 止められている�
 - 行は `--source ticket:<票の id>` を持つので、 途中で落ちても次の起動が続きから進み、 行が 2 本になることはありません。 持ち主が見つからない票・書きを断られた票は開いたまま残り、 印も置かれず、 次の起動でもう一度試します。
 - log は件数と、 残った票の id とその理由の code だけです (`ticket move: created=4 existed=0 left=1 <票の id>=no_owner`)。 題と本文は書きません。
 
+## 帳面を移す
+
+別の機械が持っていた帳面の全部を、この機械の帳面の続きの番号で入れます。1 冊にまとめる時に 1 度だけ使う道で、帳面の file はネット越しに開きません。移しは 2 台の backend の中で走ります (タブは状態の DB を読めません)。
+
+### 設定
+
+この機械の設定 `deck_merge_from` に書きます。
+
+```json
+"deck_merge_from": {"machine": "company", "book": "personal", "into": "personal",
+                    "agent_ids": {"agent_old": "agent_new"}, "run": "dry"}
+```
+
+| 欄 | 意味 |
+|---|---|
+| `machine` | 帳面を渡す機械 (`agent_message_peers` の鍵) |
+| `book` | 渡す機械の帳面の名 (境界の無い帳面だけ) |
+| `into` | この機械の帳面の名 (境界の無い帳面だけ) |
+| `agent_ids` | 渡す機械でのエージェントの id → この機械での id。段の id の頭 (`agent_old:tiers/X` → `agent_new:tiers/X`) をこの写しで書き換える。値が別の鍵になる写し (連鎖) は断る |
+| `run` | `dry` は何も書かずに数と二重の候補を返す。`apply` は書く |
+
+backend は起動した時と、設定が変わった時 (60 秒ごとの見回り) に、設定の組を 1 つの鍵 (欄の全部の SHA-256 の頭 16 字) にして、**その鍵では 1 回だけ**走ります。走った事と結果は状態の folder の `deck_merge.json` に残り、同じ鍵では 2 回走りません。`dry` を読んだ後に `run` を `apply` へ書き換えると、鍵が変わって `apply` が走ります (相手へ訊き直し、`dry` の結果は下敷きにしません)。渡す機械が答えない間は走った事にならず、5 分ごとに訊き直します。断られた走り (`merge_request_invalid` 以外) は、断りの code と一緒に走りとして残り、同じ設定では繰り返しません。直した後にもう 1 度走らせるには、設定に任意の欄 (`"again": 1` など) を足して鍵を変えます。
+
+同じ機械の同じ帳面から、同じ帳面への `apply` は 1 度だけです (2 度目は `merge_already_applied`)。
+
+断りの code: `merge_request_invalid` (設定が読めない)・`merge_unknown_book` (`into` の宣言が無い)・`merge_book_in_boundary` (`into` が境界の帳面)・`merge_export_invalid` (受けた物に親の無い行・行の無い記録がある)・`merge_schema_differs` (受けた物にこの機械の表に無い列がある。版が違う)・`merge_not_whole` (入れた後に行を指す先が無い)・`merge_already_applied`。断りと途中で落ちた時は、1 つの transaction なので何も残りません。
+
+### 渡す口
+
+`GET /agent-messages/deck/export/<帳面>` は、設定した相手の機械の backend だけが呼べます (`require_peer`)。境界の無い、この機械が持つ帳面だけを渡し (境界の中は 403 `deck_export_boundary`、宣言に無い名は 404 `deck_export_unknown_book`)、読むだけで何も残しません。`{ok, machine, book, schema_version, tables}` で、`tables` に次の表の全部の行が入ります。
+
+### 付け替え
+
+移す行は、受ける帳面の続きの番号 (表が今までに使った最後の番号の次) を、元の番号の順に新しく取ります。記録 (`events`) と束 (`proposals`) も続きの番号を取り、ほかの表は自分の番号を新しく取ります。全部を 1 つの transaction で入れます。入れる前にこの機械の帳面の日の写しを取ります。
+
+| 表 | 移す | 書き換える所 |
+|---|---|---|
+| `items` | 全部 (隠した行も) | `id` を新しい番号に。`parent_id`・`due_follows` (`deadline:<n>`・`after:<n>`) を新しい番号に。`owner`・`assignee`・`counterpart_tab`・`hidden_by_tier` の段の id の頭。`permanent_key` は鍵の中の段の名の頭。タブが書く欄 (`next_step`・`description`・`done_condition`・`wait_condition`・`done_evidence`) の中の `<帳面>#<古い番号>` を `<into>#<新しい番号>` に。ルートの行 (親の無い行) は受ける帳面の最後の後ろへ並べる。ほかの欄は元のまま (`request_text`・答え・題・日付・見積もりを含む) |
+| `links` | 全部 | `item_id`・`other_id` を新しい番号に (`external_db` の行は先をそのまま) |
+| `labels` | 全部 | 同じ名の札が受ける帳面にあれば、受ける側の説明を残す (`INSERT OR IGNORE`)。`added_by` の段の id の頭 |
+| `item_labels` | 全部 | `item_id` を新しい番号に |
+| `events` (記録) | 全部。行ごとの最初に「<機械> の <帳面>#<古い番号> から移した」の 1 件 (`noted`・書き手 `client`・`moved_from`・`moved_at` つき) を足す | `item_id` を新しい番号に。中の番号 (`created.parent_id`・`fields_changed` の `parent_id`・`due_follows`・`link_added`/`link_removed` の `other_id`・`dependency_resolved.prerequisite_id`・`patrolled` の `due_follow.target`・`reviewed.event_id`) を新しい番号に。`by_tier` と `owner`/`assignee` の変更の両側の段の id の頭。**書き手 (`writer_id`)・時刻・本文は元のまま**。足した 1 件の時刻は、その行の最初の記録と同じにする (行を触った扱いにしないため) |
+| `pending_notices` | 全部 (送り待ち・届いた・諦めた。「同じ事は 2 度言わない」の記憶のため) | `item_id` を新しい番号に。`to_party` の段の id の頭。`detail` は元のまま |
+| `proposals` | 全部 | 新しい番号。`tab`・`tier` の段の id の頭。受ける帳面に同じ (`tab`, `name`) があれば名を「<名> (<機械>)」に |
+| `proposal_entries` | 全部 | `proposal_id`・`item_id` を新しい番号に。`changes` の `parent_id` を新しい番号に、`done_condition` の `<帳面>#<古い番号>` を書き換える |
+| `questions` | 全部 | `item_id` を新しい番号に。`asked_by`・`answered_by` の段の id の頭。問い・答えの言葉は元のまま |
+| `views` | `item:<帳面>:<番号>` の行だけ | `page_key` を `item:<into>:<新しい番号>` に。`book:<帳面>` の行 (帳面そのものの頁) は移さない (受ける帳面に自分のがある) |
+| `push_marks` | `turn:`・`done:`・`proposal:`・`changed:` の鍵 | 帳面の名と番号を書き換える (移した行が端末の通知へ新しい行として二度目に出ないようにする)。`baseline` は移さない |
+| `calendar_entries` | Deck だけの予定 (`deck_only = 1`) | そのまま。暦が渡す予定は、帳面を持つ機械が暦から読み直すので移さない |
+| `calendar_syncs`・`calendar_book_sync`・`schema_version` | 移さない | 読み取りの状態と段の記録で、受ける機械が自分の物を持つ |
+
+移す行の中の、渡した機械のタブの id (`ses_` と 12 桁の 16 進) には `<機械>:` を付けます (`counterpart_tab`・`proposals.tab`・`pending_notices.to_party`・`questions.asked_by`/`answered_by`・書き手の種類が `tab` の `events.writer_id`。`<機械>` は設定の `machine`)。これは「記録の書き手は元のまま」の線の例外で、どちらの機械のタブかを足すだけです。もう 1 台のタブへの知らせはこの形を道しるべにします。段の id・`operator`・人の名・Deck の見回りの書き手・すでに機械の名が付いた id には付けず、受ける帳面の今の行と記録にも付けません。
+
+受ける帳面の今の行も、段の id の頭を同じ写しで書き換えます (`items` の上の 4 欄・`labels.added_by`・`pending_notices.to_party`・`proposals.tab`/`tier`・`questions.asked_by`/`answered_by`・`permanent_key`)。受ける帳面の記録は足すだけの表 (触ると断る) なので書き換えません。
+
+一意でなければならない鍵 (`permanent_key`・`source_name` と `source_id` の組) が受ける帳面の行と重なる時は、移す行の鍵の後ろに `@<機械>` を付けます (それでも重なれば `-<古い番号>`)。重なった事は結果の `keys_told_apart` に出ます。
+
+結果の `still_named_by_old_number` は、書き換えなかった欄 (題・`purpose`・`deliverable`・`request_text`・`origin`・`overview`・`waiting_on`・`conclusion`) に `<帳面>#<番号>` が残る行の数です。人の言葉なので書き換えません。
+
+### 二重の候補
+
+移す行と、受ける帳面の行の組で、題が同じか、同じ `request_text` を持つ物を `duplicates` に表にして返します (空白と大文字小文字は同じと見る)。自動では 1 本にしません。`{moved: {old_id, new_id, title, level, state}, existing: {id, title}, same: ["title" | "request_text"]}` の並びで、`dry` にも `apply` にも入ります。
+
+### 結果と対応表
+
+`dry` と `apply` の結果は `deck_merge.json` に残り、`GET /deck/merge-map` (この機械のタブだけ) が読ませます。
+
+- `moves`: `apply` した移し 1 つごとに `{machine, book, into, at, map: {古い番号: 新しい番号}}`
+- `runs`: 鍵ごとの走り。`{request, ok, at, result}` (`result` は `run`・`rows_moved`・`new_numbers`・`to_write` (表ごとの行数)・`tier_ids_rewritten_in_the_book`・`duplicates`・`keys_told_apart`・`bundles_renamed`・`still_named_by_old_number`、`apply` には `written`)。断られた走りは `ok: false` と `error`
+- `pending`: 渡す機械が答えない間の訊き直しの理由 (`peer_not_reached`・`peer_unknown`・`peer_answered_<状態>`)
+
+古い番号を書いた物 (別のタブの記録・メモ) は、この対応表で新しい番号を引きます。
+
+### 戻し方
+
+受ける帳面の日の写し (`backups/<日>.sqlite`) が、`apply` の直前の状態です。移した後に受ける帳面へ書いた行は、写しへ戻すと失われます。
+
 ## 設定
 
 | key | 意味 |
@@ -1007,6 +1084,7 @@ deadline が 3 日以内の物 (止めている行は、 止められている�
 | `deck_books_dir` | 帳面の宣言の folder (無ければ、 器の根の下で動く backend だけ、 器の config の下の deck/books folder) |
 | `deck_write_check` / `deck_covers_check` / `deck_roles_check` | 番人の 3 つの命令の言葉 (無ければ番人の `peers.py`。 `deck_roles_check` は `peers.py --roles --folder {folder}`) |
 | `deck_move_tickets_on_start` | `true` の時だけ、 起動で閉じていない票を行に移す (既定は切り。 上の「票から行への移し」)。 印があれば何もしない |
+| `deck_merge_from` | 別の機械の帳面をこの機械の帳面へ移す設定 (既定は無し。 上の「帳面を移す」)。 設定の組ごとに 1 回だけ走る |
 | `deck_push` | `false` と書いた時だけ、 操作者の端末への通知を切る (既定は送る。 下の「端末への通知」) |
 | `usage_yardstick` | 物差しの JSON の path (本番は `~/agent-platform/state/token-usage/yardstick-now.json`)。 中身は口座ごとの「7 日枠の 1% に当たる $」 (自動で埋める実績の % と、 帳面の移行 (step 10) の $ → % に使う。 file か口座の値が無い時、 実績は埋めず、 移行は理由を出して止まります) |
 
