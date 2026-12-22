@@ -35,6 +35,7 @@ import backend._common.config as _config
 from backend._common.agent_roles import child_agent_ids, is_asked_by_program
 from backend._common.kept_head_mark import KeptHeadMark
 from backend._common.list_folder import parse_list_folder
+from backend._common.tab_id import new_tab_id
 from backend._common.prose_language import configured_language
 
 
@@ -367,7 +368,7 @@ def _default_title(agent_id: str, index: int) -> str:
 
 
 def _new_session_id() -> str:
-    return f"ses_{uuid.uuid4().hex[:12]}"
+    return new_tab_id()
 
 
 def _load_sessions_meta() -> dict[str, SessionDef]:

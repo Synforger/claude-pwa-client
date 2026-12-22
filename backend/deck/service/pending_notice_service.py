@@ -34,6 +34,12 @@ def owed_notices(database: DeckDatabase) -> list[PendingNotice]:
         return pending_notice_rows.list_open(connection)
 
 
+def get_notice(database: DeckDatabase, notice_id: int) -> PendingNotice | None:
+    """The kept notice `notice_id` (delivered or not), None when there is none."""
+    with database.reading() as connection:
+        return pending_notice_rows.get(connection, notice_id)
+
+
 def sent_details(database: DeckDatabase, kind: NoticeKind) -> list[tuple[str, str]]:
     """The (tab, detail) of every notice of `kind` ever kept, whatever became of it."""
     with database.reading() as connection:

@@ -54,8 +54,8 @@
 .deck-gantt-box > .deck-gantt-row:first-child > .deck-gantt-track { border-top-color: transparent; }
 .deck-gantt-row-goal, .deck-gantt-row-heading-theme { background: #2a2617; }
 .deck-gantt-row-project, .deck-gantt-row-heading-project { background: var(--bg3, #26282d); }
-/* A heading of the face, the name of a machine and the folded line of a row that stands in two places are lines of one row's height, in the colour of the table's headings. */
-.deck-gantt-row-heading, .deck-gantt-row-machine, .deck-gantt-row-folded { background: #1c1c20; }
+/* A heading of the face, and the name of a machine are lines of one row's height, in the colour of the table's headings. */
+.deck-gantt-row-heading, .deck-gantt-row-machine { background: #1c1c20; }
 .deck-gantt-row-milestone { background: #2a1a22; }
 
 /* The title cell is the table's parts in a line: the mark of the state, the level tag and the title, which is cut to "…" where the column ends. A tag and what is next to it stand a `--deck-tag-gap` apart, as on every screen. */
@@ -96,9 +96,7 @@
 .deck-gantt-title .deck-you { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .deck-gantt-title .deck-table-fold { flex: none; }
 .deck-gantt-title .deck-table-group-count { flex: none; }
-.deck-gantt-title .deck-table-folded { display: flex; align-items: center; gap: var(--deck-tag-gap); min-width: 0; padding: 0; overflow: hidden; white-space: nowrap; }
-.deck-gantt-title .deck-table-folded .deck-table-title-button { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.deck-gantt-title .deck-table-other { flex: none; }
+.deck-gantt-title .deck-places-mark { align-self: center; padding: 0 4px; }
 .deck-gantt-title .deck-machine-heading { margin: 0; font-size: inherit; overflow: hidden; text-overflow: ellipsis; }
 .deck-gantt-row[data-state="done"] .deck-table-title-button, .deck-gantt-row[data-state="cancelled"] .deck-table-title-button { color: var(--dim, #8a8f98); }
 

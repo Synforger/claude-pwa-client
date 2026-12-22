@@ -28,11 +28,11 @@ import './Gantt.css'
 const BORDER_PX = 2
 
 /** What a line of the chart reads of its table (the words, the way up through its rows, what its books give them; no write: the gantt only reads); the press of a fold is the line's own (GanttChart.jsx), and the folds are kept apart for each table. */
-function contextOf({ section, table, books }, { t, today, withAgent, folds }) {
+function contextOf({ table, books }, { t, today, withAgent }) {
   const reads = readsOf(books, undefined)
   return {
     t, today, withAgent, wayOf: table.wayOf, bookOf: (item) => reads.get(item.book), canDrag: false, handlers: {}, drag: null, shut: new Set(),
-    toggle: () => {}, jump: (homePath, homeId) => folds.jump(homePath.map((id) => `${section}/${id}`), homeId),
+    toggle: () => {},
   }
 }
 
@@ -49,11 +49,11 @@ export default function GanttView({ scope: page = EVERY_BOOK, view }) {
   const scrollRef = useRef(null)
   const zoom = useZoom('gantt', ref, { scrollerRef: scrollRef })
   const narrow = useNarrowView(ref)
-  const folds = useGanttFolds(scrollRef)
+  const folds = useGanttFolds()
   useGanttTagsInView(scrollRef)
   const [full, toggleFull] = useGanttFull()
   const sections = useMemo(() => tables.map((one, section) => ({ ...one, section })), [tables])
-  const contexts = useMemo(() => sections.map((one) => contextOf(one, { t, today, withAgent, folds })), [sections, t, today, withAgent, folds])
+  const contexts = useMemo(() => sections.map((one) => contextOf(one, { t, today, withAgent })), [sections, t, today, withAgent])
   const chart = useMemo(
     () => (today ? ganttChart(sections, { pressed: folds.pressed, openLevels, showCancelled: view.showCancelled, showRequests: view.showRequests, named: headings.show, today, width }) : null),
     [sections, folds.pressed, openLevels, view.showCancelled, view.showRequests, headings.show, today, width],

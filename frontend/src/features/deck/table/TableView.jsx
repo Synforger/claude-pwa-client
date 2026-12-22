@@ -29,15 +29,14 @@ import { useHeadingFolds } from './useHeadingFolds.js'
 import { useTablePage } from './useTablePage.js'
 import { effectiveSort, pressHeading, sortableColumns } from './tableSort.js'
 import { headingDepth, laneWidthPx } from './laneRows.js'
-import { columnsFromPx, columnsSwitchPx, templateOf } from './tableWidth.js'
+import { columnsFromPx, columnsSwitchPx, fixedColumnsFromPx, templateOf } from './tableWidth.js'
 import { EVERY_BOOK, HAND } from './viewShape.js'
 import './Table.css'
 
 /** One machine's rows as one table: the rows of its books, under the headings the face chose. `readOnly` is a table of another machine's rows. */
 function RowsTable({ books, table, readOnly, view, today, withAgent, wide, onProblem, onRefused, t }) {
-  const containerRef = useRef(null)
   const { wayOf } = table
-  const folds = useHeadingFolds(containerRef)
+  const folds = useHeadingFolds()
   const bookByName = useMemo(() => new Map(books.map((book) => [book.name, book])), [books])
   // a heading cuts the rows of one parent apart, so the places a drag could put a row in are not the places of the parent: with headings the hand's order has no handle
   const canDrag = !readOnly && view.tableSort[0]?.column === HAND && !table.grouped
@@ -66,7 +65,7 @@ function RowsTable({ books, table, readOnly, view, today, withAgent, wide, onPro
   const machine = readOnly ? books[0]?.machine : undefined
   const laneCount = headingDepth(table.nodes)
   return (
-    <section className="deck-group deck-table-section" ref={containerRef} data-drag-container data-testid="deck-table-section" data-machine={machine}>
+    <section className="deck-group deck-table-section" data-drag-container data-testid="deck-table-section" data-machine={machine}>
       <div className="deck-table-title-line">
         {/* the tag of the other machine whose rows these are (a book is not named: it is where Deck keeps a row) */}
         {readOnly && <span className="deck-tag deck-tag-machine" data-testid="deck-table-machine">{machineLabel(machine)}</span>}
@@ -110,10 +109,10 @@ export default function TableView({ scope: page = EVERY_BOOK, view }) {
 function TablePane({ page, view, widthRef }) {
   const t = useT()
   const { zoom } = useZoomPane().zoom
-  // The cells stand in columns from the width a row has after the zoom (`columnsSwitchPx`): drawn smaller the same frame holds a wider row, so a card turns into a table at a zoom. What the columns need beyond the
-  // frame goes sideways inside it, the title staying at the left.
-  const wide = useIsWide(widthRef, columnsSwitchPx(zoom))
   const { loaded, today, peers, readFailure, reload, withAgent, headings, tables, hasRows, hasShown } = useTablePage(page, view, { loose: true })
+  // The cells stand in columns from the width a row has after the zoom (`columnsSwitchPx`): where the frame holds the title at its least and the fixed columns of every table; the places that do not fit go sideways inside it. Drawn smaller the same frame holds a wider row, so a card turns into a table at a zoom.
+  // Below it each row is a card, the title as wide as the frame, so no title is squeezed to its least with the fixed columns out of sight.
+  const wide = useIsWide(widthRef, columnsSwitchPx(zoom, tables.map(({ table }) => fixedColumnsFromPx(table.columns, undefined, headingDepth(table.nodes)))))
   const [problem, setProblem] = useState(null)
   const common = { view, today, withAgent, wide, onProblem: setProblem, onRefused: reload, t }
 

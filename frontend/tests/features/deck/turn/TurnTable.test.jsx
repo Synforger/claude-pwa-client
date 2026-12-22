@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 //
-// "Your turn" as the task table's own kind of table, over a book with the new kinds of rows: the headings of the places nest (a theme in a theme), a row in two themes is folded the second time and the fold goes to it, the
+// "Your turn" as the task table's own kind of table, over a book with the new kinds of rows: the headings of the places nest (a theme in a theme), a row in two themes is whole under both, with a mark and one answer for both, the
 // places stand as tags in their own columns, a heading or a column the face takes away is gone, and the face keeps the view as a preset of the screen `turn`, puts one back and opens with the one chosen as the default.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, fireEvent, screen, act, waitFor } from '@testing-library/react'
 
-const api = vi.hoisted(() => ({ fetchYourTurn: vi.fn(), fetchChanges: vi.fn(), fetchItems: vi.fn(), fetchViewPresets: vi.fn(), putViewPresets: vi.fn(), postOpenRowConversation: vi.fn(), postOpenTab: vi.fn() }))
+const api = vi.hoisted(() => ({ fetchYourTurn: vi.fn(), fetchChanges: vi.fn(), fetchItems: vi.fn(), fetchViewPresets: vi.fn(), putViewPresets: vi.fn(), postOpenRowConversation: vi.fn(), postOpenTab: vi.fn(), postAnswer: vi.fn(), postState: vi.fn() }))
 vi.mock('../../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
 
 const wide = vi.hoisted(() => ({ value: true }))
@@ -22,7 +22,9 @@ import { resetPresets } from '../../../../src/features/deck/table/presetState.js
 import { resetOpenedPresets } from '../../../../src/features/deck/table/useViewPage.js'
 import { setSessions } from '../../../../src/state/sessions.js'
 import { OUTLOOK_RESPONSE } from '../sampleBoard.js'
-import { SAMPLE_RESPONSE } from '../sampleYourTurn.js'
+import { DeckApiError } from '../../../../src/features/deck/deckApi.js'
+import { resetRowWrites } from '../../../../src/features/deck/rowWrites.js'
+import { SAMPLE_RESPONSE, answeredVersionOf } from '../sampleYourTurn.js'
 import { DOORS, KEEP_SERVERS, KINDS_ITEMS, KINDS_RESPONSE, MIGRATION, WRITE_TABLE } from '../table/kindsBoard.js'
 
 const EMPTY = { ok: true, available: true, presets: [], defaults: {} }
@@ -51,7 +53,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
-  act(() => { resetDeck(); resetBoard(); resetSeats(); resetSort(); resetDisplay(); resetSplit(); resetPresets(); resetOpenedPresets(); setSessions([]) })
+  act(() => { resetDeck(); resetRowWrites(); resetBoard(); resetSeats(); resetSort(); resetDisplay(); resetSplit(); resetPresets(); resetOpenedPresets(); setSessions([]) })
   wide.value = true
   vi.resetAllMocks()
   vi.useRealTimers()
@@ -88,17 +90,19 @@ describe('the headings of the places', () => {
     expect(rowsUnder(heads[1]).map((row) => row.dataset.item)).toEqual([String(DOORS), String(WRITE_TABLE)])
   })
 
-  it('fold the second place of a row that stands in two themes, and open the heading that holds its own line when it is pressed', async () => {
+  it('show a row that stands in two themes whole under both, with a mark that says how many places it has', async () => {
     act(() => chooseDisplay({ turnGroup: ['theme'] }))
     await show()
-    const folded = screen.getAllByTestId('deck-table-folded')
-    expect(folded.map((line) => line.textContent)).toEqual([expect.stringContaining('Doors for the presets'), expect.stringContaining('Write the table')])
-    expect(screen.getAllByTestId('deck-row').filter((row) => row.dataset.item === String(WRITE_TABLE))).toHaveLength(1)
-    // shut the theme that holds the row's own line
+    const places = screen.getAllByTestId('deck-row').filter((row) => row.dataset.item === String(WRITE_TABLE))
+    expect(places).toHaveLength(2)
+    for (const place of places) expect(place.querySelector('[data-testid="deck-places-mark"]').textContent).toBe('2 places')
+    expect(screen.queryByTestId('deck-table-folded')).toBeNull()
+    expect(screen.queryByTestId('deck-table-other')).toBeNull()
+    // a row in one place has no mark
+    expect(rowOf('Keep the servers').querySelector('[data-testid="deck-places-mark"]')).toBeNull()
+    // shut the theme that comes first: the row is still whole in the other
     fireEvent.click(screen.getAllByTestId('deck-table-fold')[0])
-    expect(screen.queryAllByTestId('deck-row').map((row) => row.dataset.item)).not.toContain(String(WRITE_TABLE))
-    fireEvent.click(screen.getAllByTestId('deck-table-other')[1])
-    await waitFor(() => expect(screen.getAllByTestId('deck-row').map((row) => row.dataset.item)).toContain(String(WRITE_TABLE)))
+    expect(screen.getAllByTestId('deck-row').filter((row) => row.dataset.item === String(WRITE_TABLE))).toHaveLength(1)
   })
 
   it('stand after the headings with no heading of their own when a row has no milestone', async () => {
@@ -107,6 +111,63 @@ describe('the headings of the places', () => {
     const words = screen.getAllByTestId('deck-table-group').map((head) => head.querySelector('.deck-table-group-title').textContent)
     expect(words).toEqual(['Release 1.0', 'Beta'])
     expect(screen.queryByText('No milestone')).toBeNull()
+  })
+})
+
+describe('a row that stands in two places is one row to answer', () => {
+  const withRecommendation = (id) => { const entry = entryOf(id); return { ...entry, item: { ...entry.item, recommendation: 'Yes' } } }
+  const deferred = () => { let settle; let fail; const promise = new Promise((resolve, reject) => { settle = resolve; fail = reject }); return { promise, settle, fail } }
+  const placesOf = (testId, id) => screen.getAllByTestId(testId).filter((row) => row.dataset.item === String(id))
+
+  beforeEach(() => {
+    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, open: [withRecommendation(WRITE_TABLE), withRecommendation(KEEP_SERVERS)], answered: [], proposals: [] })
+    act(() => chooseDisplay({ turnGroup: ['theme'] }))
+  })
+
+  it('moves to "answered" in both places at once when one of them decides, and holds both while the write is on its way', async () => {
+    const write = deferred()
+    api.postAnswer.mockReturnValue(write.promise)
+    await show()
+    expect(placesOf('deck-row', WRITE_TABLE)).toHaveLength(2)
+    fireEvent.click(placesOf('deck-row', WRITE_TABLE)[0].querySelector('[data-testid="deck-decide"]'))
+    await waitFor(() => expect(placesOf('deck-row', WRITE_TABLE).map((row) => row.querySelector('[data-testid="deck-decide"]').disabled)).toEqual([true, true]))
+    // the other place is pressed in the short while before the answer is back: nothing is written twice
+    fireEvent.click(placesOf('deck-row', WRITE_TABLE)[1].querySelector('[data-testid="deck-decide"]'))
+    expect(api.postAnswer).toHaveBeenCalledTimes(1)
+    await act(async () => write.settle({ ok: true, item: answeredVersionOf(entryOf(WRITE_TABLE), 'Yes'), told: [] }))
+    expect(screen.queryAllByTestId('deck-row').filter((row) => row.dataset.item === String(WRITE_TABLE))).toHaveLength(0)
+    expect(placesOf('deck-answered-row', WRITE_TABLE)).toHaveLength(1)
+    expect(screen.getAllByTestId('deck-row').map((row) => row.dataset.item)).toEqual([String(KEEP_SERVERS)])
+  })
+
+  it('tells a refusal in both places and lets either be pressed again', async () => {
+    api.postAnswer.mockRejectedValue(new DeckApiError('deck_tab_gone', 'gone', 409))
+    await show()
+    fireEvent.click(placesOf('deck-row', WRITE_TABLE)[1].querySelector('[data-testid="deck-decide"]'))
+    await waitFor(() => expect(placesOf('deck-row', WRITE_TABLE).map((row) => !!row.querySelector('[data-testid="deck-row-error"]'))).toEqual([true, true]))
+    expect(placesOf('deck-row', WRITE_TABLE).map((row) => row.querySelector('[data-testid="deck-decide"]').disabled)).toEqual([false, false])
+  })
+
+  it('counts the row once in the switch, whatever the places it stands in', async () => {
+    await show()
+    expect(screen.getAllByTestId('deck-row')).toHaveLength(3)
+    expect(screen.getByTestId('deck-switch-count-questions').textContent).toBe('2')
+  })
+
+  it('leaves both places of a do when one of them is done', async () => {
+    const write = deferred()
+    api.postState.mockReturnValue(write.promise)
+    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, open: [{ ...entryOf(WRITE_TABLE), kind: 'do' }], answered: [], proposals: [] })
+    render(<YourTurn />)
+    await waitFor(() => expect(getBoard().books).toHaveLength(1))
+    press('deck-switch-dos')
+    await screen.findAllByTestId('deck-do-row')
+    expect(placesOf('deck-do-row', WRITE_TABLE)).toHaveLength(2)
+    fireEvent.click(placesOf('deck-do-row', WRITE_TABLE)[0].querySelector('[data-testid="deck-do-did"]'))
+    await waitFor(() => expect(placesOf('deck-do-row', WRITE_TABLE).map((row) => row.querySelector('[data-testid="deck-do-did"]').disabled)).toEqual([true, true]))
+    expect(screen.getByTestId('deck-switch-count-dos').textContent).toBe('1')
+    await act(async () => write.settle({ ok: true, item: { ...entryOf(WRITE_TABLE).item, state: 'done' } }))
+    expect(screen.queryAllByTestId('deck-do-row')).toHaveLength(0)
   })
 })
 

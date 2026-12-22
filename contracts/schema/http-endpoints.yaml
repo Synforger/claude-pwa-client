@@ -3506,6 +3506,46 @@ endpoints:
       - "only the books declared with no boundary are opened, as for /agent-messages/deck/your-turn"
     implementation: backend/routes/deck_peer.py
 
+  - method: GET
+    path: /agent-messages/deck/export/{book}
+    description: "every carried table of a book of this machine that has no boundary, as JSON rows, for the other machine to move it into a book of its own (`deck_merge_from`)"
+    response:
+      type: object
+      properties:
+        ok:             { type: boolean }
+        machine:        { type: string, description: "this machine's name" }
+        book:           { type: string }
+        schema_version: { type: integer, description: "the last step of the tables this book has taken" }
+        tables:         { type: object, additionalProperties: { type: array, items: { type: object } }, description: "the rows of each carried table, by the table's name, each row by its column names" }
+      required: [ok, machine, book, schema_version, tables]
+    response_kind: json
+    auth: peer
+    caller: operator
+    invariants:
+      - "answered only to the configured other machine's address (403 agent_message_unknown_peer); no method but GET, and nothing is written or kept"
+      - "only a book declared with no boundary: one inside a boundary is 403 deck_export_boundary, a name no declaration holds is 404 deck_export_unknown_book"
+    implementation: backend/routes/deck_export.py
+
+  - method: GET
+    path: /deck/merge-map
+    description: "the moves of books of the other machine into books here: for each applied move the map of the numbers its rows had to the numbers they have now, the run each setting made with what it counted, and why a setting has not run yet"
+    response:
+      type: object
+      properties:
+        ok: { type: boolean }
+        moves:
+          type: array
+          items: { type: object, properties: { machine: { type: string }, book: { type: string }, into: { type: string }, at: { type: string }, map: { type: object, additionalProperties: { type: integer }, description: "old number → new number" } }, required: [machine, book, into, at, map] }
+        runs:    { type: object, additionalProperties: { type: object }, description: "by the key of the setting: {request, ok, at, result} (an `error` code and `detail` in place of `result` for a run the move refused)" }
+        pending: { type: object, additionalProperties: { type: object }, description: "by the key of the setting that has not run yet: {why, tried_at}" }
+      required: [ok, moves, runs, pending]
+    response_kind: json
+    auth: localhost
+    caller: agent
+    invariants:
+      - "answers calls from this machine only; reads the state and writes nothing"
+    implementation: backend/routes/deck_merge_map.py
+
   - method: POST
     path: /agent-messages/deck/change-notices
     description: "the other machine tells a change of Deck: it is kept (a note is told once under its `id`), and told to the tabs of this machine whose claude is running; the others read it in `GET /deck/mine` when they start"
@@ -3638,6 +3678,56 @@ endpoints:
       - "answered only to the configured other machine's address (403 agent_message_unknown_peer)"
       - "only what was written for that machine and is not past an hour: anything else is 404 deck_relay_unknown"
     implementation: backend/routes/deck_peer.py
+
+  - method: POST
+    path: /agent-messages/deck/notice
+    description: "a Deck notice that the other machine kept for a tab of this machine (or for a tier, for which this machine picks its own tab), typed into the tab as the same envelope a notice of this machine's own is"
+    request_body:
+      type: object
+      properties:
+        book:   { type: string, description: "the book the notice is about" }
+        notice: { type: integer, description: "the id of the line the sending machine kept the notice under (`pending_notices`), which this machine asks back" }
+        kind:   { type: string, description: "the kind of the notice (assigned, answered, did, ...)" }
+        item:   { type: integer, description: "the row the notice is about" }
+        detail: { type: string, description: "the words the kind carries" }
+        tab:    { type: string, nullable: true, description: "the tab of this machine to tell (exactly one of tab and tier)" }
+        tier:   { type: string, nullable: true, description: "the tier whose tab on this machine is to be told" }
+      required: [book, notice, kind, item, detail]
+    response:
+      type: object
+      properties:
+        ok:        { type: boolean }
+        to:        { type: string, description: "the tab that was told" }
+        duplicate: { type: boolean, description: "true: the notice was delivered before and nothing was typed" }
+      required: [ok, to]
+    response_kind: json
+    auth: peer
+    caller: agent
+    invariants:
+      - "answered only to the configured other machine's address (403 agent_message_unknown_peer); a body of another shape is 400 deck_notice_bad"
+      - "typed only after the sending machine says it kept exactly this notice (GET /agent-messages/deck/notice-sent/<book>/<notice>: 403 deck_notice_unverified when it does not), for a tab or tier of this machine that may talk to that machine (404 deck_notice_no_tab, 403 agent_message_peer_not_allowed)"
+      - "typed once for each line of each machine's book: a call sent again answers duplicate and types nothing"
+    implementation: backend/routes/deck_peer_notices.py
+
+  - method: GET
+    path: /agent-messages/deck/notice-sent/{book}/{notice_id}
+    description: "the other machine asks back a notice this machine carried to it: what this machine kept for the line (the sending machine is asked before the notice is typed)"
+    response:
+      type: object
+      properties:
+        ok:     { type: boolean }
+        kind:   { type: string }
+        item:   { type: integer }
+        detail: { type: string }
+        to:     { type: string, description: "whom the notice is owed to as it was kept: the tab as `<machine>:<tab id>`, or the tier" }
+      required: [ok, kind, item, detail, to]
+    response_kind: json
+    auth: peer
+    caller: agent
+    invariants:
+      - "answered only to the configured other machine's address (403 agent_message_unknown_peer)"
+      - "only from a book declared with no boundary and a line that was kept: anything else is 404 deck_notice_unknown"
+    implementation: backend/routes/deck_peer_notices.py
 
   - method: GET
     path: /deck/operator/your-turn

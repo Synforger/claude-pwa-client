@@ -8,12 +8,11 @@ const FLAGS = { closedMode: 'hide', showCancelled: false, showProvisional: false
 const BY_NAME = [{ column: 'name', direction: 'asc' }]
 const build = (extra = {}) => buildTable({ books: [KINDS_BOOK], rootId: null, rowKind: 'task', groups: [], sort: BY_NAME, columns: null, scope: null, flags: FLAGS, labelSplit: true, today: TODAY, ...extra })
 
-/** The tree as one line of words for each node, indented by depth: `# title (count)` for a heading, the title for a line, `> title (also N)` for a folded line. */
+/** The tree as one line of words for each node, indented by depth: `# title (count)` for a heading, the title for a line, `[N]` after the title of a line whose row stands in N places. */
 function outline(nodes, depth = 0) {
   return nodes.flatMap((node) => {
     const pad = '  '.repeat(depth)
-    if (node.type === 'line') return [`${pad}${node.row.item.title}`, ...node.requests.map((request) => `${pad}  - ${request.item.title}`)]
-    if (node.type === 'folded') return [`${pad}> ${node.row.item.title} (also ${node.others})`]
+    if (node.type === 'line') return [`${pad}${node.row.item.title}${node.places > 1 ? ` [${node.places}]` : ''}`, ...node.requests.map((request) => `${pad}  - ${request.item.title}`)]
     const word = node.value?.title ?? node.value ?? 'none'
     return [`${pad}# ${word} (${node.count})`, ...outline(node.nodes, depth + 1)]
   })
@@ -87,14 +86,14 @@ describe('each row', () => {
 })
 
 describe('the headings of a table', () => {
-  it('nest a theme under the theme it is in, put a row that stands in two parents under the first and fold it under the second, and leave a row in no theme as a line after the headings', () => {
+  it('nest a theme under the theme it is in, put a row that stands in two parents whole under both, and leave a row in no theme as a line after the headings', () => {
     expect(outline(build({ rowKind: 'project', groups: ['theme'] }).nodes)).toEqual([
       '# Enrich life (2)',
       '  # Platform (2)',
       '    Client app',
-      '    Deck table',
+      '    Deck table [2]',
       '# Upkeep (1)',
-      '  > Deck table (also 1)',
+      '  Deck table [2]',
       'Lonely',
     ])
   })
@@ -118,15 +117,15 @@ describe('the headings of a table', () => {
     expect(outline(build({ groups: ['due'] }).nodes)).toEqual(['# late (1)', '  Doors for the presets', '# week (1)', '  Write the table', '    - Write the migration', '# later (1)', '  Keep the servers', '# none (1)', '  Plain task'])
   })
 
-  it('cut the tasks of a PJ by label, the ones with none last, and fold the task with two labels under its second', () => {
+  it('cut the tasks of a PJ by label, the ones with none last, and put the task with two labels whole under both, the PJ counting it once', () => {
     expect(outline(build({ groups: ['project'] }).nodes)).toEqual([
-      '# Deck table (4)',
+      '# Deck table (3)',
       '  # backend (1)',
-      '    Doors for the presets',
+      '    Doors for the presets [2]',
       '  # frontend (2)',
+      '    Doors for the presets [2]',
       '    Write the table',
       '      - Write the migration',
-      '    > Doors for the presets (also 1)',
       '  # none (1)',
       '    Plain task',
       'Keep the servers',
@@ -140,11 +139,20 @@ describe('the headings of a table', () => {
     expect(outline(build({ groups: ['project', 'state', 'label'] }).nodes).filter((line) => line.includes('# backend'))).toHaveLength(1)
   })
 
-  it('give each folded line the headings above its row\'s own place', () => {
-    const folded = build({ rowKind: 'project', groups: ['theme'] }).nodes.find((node) => node.value?.id === UPKEEP).nodes[0]
-    expect(folded.type).toBe('folded')
-    expect(folded.homePath).toEqual(['h>theme:personal:11', 'h>theme:personal:11>theme:personal:12'])
-    expect(folded.homeId).toBe(`row:personal:${DECK_TABLE}`)
+  it('give every line of a row in two places the number of its places and an id of its own, the row being one', () => {
+    const lines = (node) => (node.type === 'heading' ? node.nodes.flatMap(lines) : [node])
+    const decks = build({ rowKind: 'project', groups: ['theme'] }).nodes.flatMap(lines).filter((line) => line.row.item.id === DECK_TABLE)
+    expect(decks).toHaveLength(2)
+    expect(decks.map((line) => line.places)).toEqual([2, 2])
+    expect(new Set(decks.map((line) => line.id)).size).toBe(2)
+    expect(decks[0].row).toBe(decks[1].row)
+  })
+
+  it('count a row once in a heading that holds it in two places, and once in the count of the table', () => {
+    // the PJ stands in the theme Platform and in the theme Upkeep; Enrich life holds Platform, so it holds the PJ once, with Client app
+    const table = build({ rowKind: 'project', groups: ['theme'] })
+    expect(table.count).toBe(3)
+    expect(table.nodes.find((node) => node.value?.id === ENRICH).count).toBe(2)
   })
 
   it('leave out a heading that does not fit the kind of row (a task is never one, a PJ is not headed by a PJ)', () => {
@@ -262,9 +270,9 @@ describe('the tasks that belong to no PJ in a table of PJs', () => {
     expect(outline(build({ rowKind: 'project' }).nodes)).toEqual(['Client app', 'Deck table', 'Lonely'])
   })
 
-  it('stand after the PJs under each heading, the folded PJ before them, with no heading of "no PJ"', () => {
+  it('stand after the PJs under each heading, the PJ in two themes whole under both, with no heading of "no PJ"', () => {
     const lines = outline(build({ rowKind: 'project', loose: true, groups: ['theme'], sort: [{ column: 'name', direction: 'desc' }] }).nodes)
-    expect(lines).toEqual(['# Enrich life (2)', '  # Platform (2)', '    Deck table', '    Client app', '# Upkeep (2)', '  > Deck table (also 1)', '  Keep the servers', 'Lonely'])
+    expect(lines).toEqual(['# Enrich life (2)', '  # Platform (2)', '    Deck table [2]', '    Client app', '# Upkeep (2)', '  Deck table [2]', '  Keep the servers', 'Lonely'])
   })
 })
 

@@ -1,4 +1,4 @@
-// The rows of "your turn" under the headings (turn/turnRows.js): a row with two places is a line under the first and a folded line under the other, themes nest, a heading is kept apart for each book, and the facts the
+// The rows of "your turn" under the headings (turn/turnRows.js): a row with two places is a whole line under each, themes nest, a heading is kept apart for each book, and the facts the
 // headings and orders read are the row's own (the day the answer is due, the day of a deadline, the tab).
 import { describe, it, expect } from 'vitest'
 import { buildTurnNodes, turnRowOf } from '../../../../src/features/deck/turn/turnRows.js'
@@ -11,7 +11,7 @@ const sourceOf = (id, kind = 'question', extra = {}) => ({ kind, key: `${kind}:$
 const resolver = placesResolverOf([KINDS_BOOK])
 const tabs = { 'tab-deck': { id: 'tab-deck', title: 'Deck tab' } }
 const build = (sources, groups, sort = [{ column: 'name', direction: 'asc' }]) => buildTurnNodes({ sources, resolver, tabs, groups, sort, today: TODAY })
-const shape = (nodes) => nodes.map((node) => (node.type === 'heading' ? { heading: node.value?.title ?? node.value, nodes: shape(node.nodes) } : node.type === 'folded' ? { folded: node.row.item.title, others: node.others } : node.row.item.title))
+const shape = (nodes) => nodes.map((node) => (node.type === 'heading' ? { heading: node.value?.title ?? node.value, nodes: shape(node.nodes) } : node.places > 1 ? { title: node.row.item.title, places: node.places } : node.row.item.title))
 
 describe('under no heading', () => {
   it('are lines in the order asked', () => {
@@ -22,20 +22,30 @@ describe('under no heading', () => {
 })
 
 describe('under the headings of the places', () => {
-  it('nest a theme in a theme, and fold the second place of a row that stands in two themes', () => {
+  it('nest a theme in a theme, and put a row that stands in two themes whole under both', () => {
     const { nodes } = build([sourceOf(WRITE_TABLE), sourceOf(KEEP_SERVERS)], ['theme'])
     expect(shape(nodes)).toEqual([
-      { heading: 'Enrich life', nodes: [{ heading: 'Platform', nodes: ['Write the table'] }] },
-      { heading: 'Upkeep', nodes: ['Keep the servers', { folded: 'Write the table', others: 1 }] },
+      { heading: 'Enrich life', nodes: [{ heading: 'Platform', nodes: [{ title: 'Write the table', places: 2 }] }] },
+      { heading: 'Upkeep', nodes: ['Keep the servers', { title: 'Write the table', places: 2 }] },
     ])
   })
 
-  it('count the lines under a heading (nested ones too, a folded line counted as one), and give each folded line the headings above the place of its own line', () => {
-    const { nodes, headingIds } = build([sourceOf(WRITE_TABLE), sourceOf(KEEP_SERVERS)], ['theme'])
+  it('count the rows under a heading (nested ones too) and a row in two places once in the table, and give each line of it an id of its own', () => {
+    const { nodes, headingIds, count } = build([sourceOf(WRITE_TABLE), sourceOf(KEEP_SERVERS)], ['theme'])
     expect(nodes.map((node) => node.count)).toEqual([1, 2])
-    const folded = nodes[1].nodes.find((node) => node.type === 'folded')
-    expect(folded.homePath).toEqual([nodes[0].id, nodes[0].nodes[0].id])
+    expect(count).toBe(2)
+    const lines = [nodes[0].nodes[0].nodes[0], nodes[1].nodes.find((node) => node.row.item.id === WRITE_TABLE)]
+    expect(lines[0].row).toBe(lines[1].row)
+    expect(lines[0].id).not.toBe(lines[1].id)
     expect(headingIds).toHaveLength(3)
+  })
+
+  it('count a row once in a heading that holds it in two places (a theme and the theme inside it)', () => {
+    // Doors stands in Platform and in Upkeep; Enrich life holds Platform, so it holds Doors once
+    const { nodes } = build([sourceOf(DOORS), sourceOf(WRITE_TABLE)], ['theme'])
+    expect(nodes[0].count).toBe(2)
+    const total = (list) => list.flatMap((node) => (node.type === 'heading' ? total(node.nodes) : [node]))
+    expect(total(nodes)).toHaveLength(4)
   })
 
   it('nest a milestone in a milestone, and stand a row with no place after the headings, under no heading', () => {

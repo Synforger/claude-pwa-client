@@ -15,11 +15,14 @@
 
 /**
  * @param {import('./boardData.js').Book[]} books
- * @param {import('./ganttLines.js').GanttLine[]} lines every line of the chart, a heading and a folded line too (a line is one row high)
+ * @param {import('./ganttLines.js').GanttLine[]} lines every line of the chart, a heading too (a line is one row high); a row in several places has the line of its first place linked
  * @returns {GanttLink[]} a link whose row is folded away, left out by the view, outside the days shown or without a bar has no line
  */
 export function ganttLinks(books, lines) {
-  const placed = new Map(lines.map((line, at) => [line, at]).filter(([line]) => line.type === 'row' && line.bar && !line.bar.edge).map(([line, at]) => [line.key, { row: line, at }]))
+  const placed = new Map()
+  lines.forEach((line, at) => {
+    if (line.type === 'row' && line.bar && !line.bar.edge && !placed.has(line.key)) placed.set(line.key, { row: line, at })
+  })
   const drawn = []
   for (const book of books) {
     for (const link of book.links) {

@@ -1544,6 +1544,25 @@ class GetAgentMessagesDeckItemsResponse(BaseModel):
     agents: Optional[dict[str, Any]] = None  # by the id of each agent of this machine's settings: the name the other machine's screen writes for it (a version before this gave none: the screen then says it does not know the agent)
 
 
+class GetAgentMessagesDeckExportBookResponse(BaseModel):
+    """GET /agent-messages/deck/export/{book} response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    machine: str  # this machine's name
+    book: str
+    schema_version: int  # the last step of the tables this book has taken
+    tables: dict[str, Any]  # the rows of each carried table, by the table's name, each row by its column names
+
+
+class GetDeckMergeMapResponse(BaseModel):
+    """GET /deck/merge-map response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    moves: list[dict[str, Any]]
+    runs: dict[str, Any]  # by the key of the setting: {request, ok, at, result} (an `error` code and `detail` in place of `result` for a run the move refused)
+    pending: dict[str, Any]  # by the key of the setting that has not run yet: {why, tried_at}
+
+
 class PostAgentMessagesDeckChangeNoticesRequest(BaseModel):
     """POST /agent-messages/deck/change-notices request body"""
     model_config = ConfigDict(extra="forbid")
@@ -1628,6 +1647,36 @@ class GetAgentMessagesDeckRelayedRelayIdResponse(BaseModel):
     body: Optional[Any] = None  # the body carried
     caller: dict[str, Any]
     operator_words: Optional[dict[str, Any]] = None
+
+
+class PostAgentMessagesDeckNoticeRequest(BaseModel):
+    """POST /agent-messages/deck/notice request body"""
+    model_config = ConfigDict(extra="forbid")
+    book: str  # the book the notice is about
+    notice: int  # the id of the line the sending machine kept the notice under (`pending_notices`), which this machine asks back
+    kind: str  # the kind of the notice (assigned, answered, did, ...)
+    item: int  # the row the notice is about
+    detail: str  # the words the kind carries
+    tab: Optional[str] = None  # the tab of this machine to tell (exactly one of tab and tier)
+    tier: Optional[str] = None  # the tier whose tab on this machine is to be told
+
+
+class PostAgentMessagesDeckNoticeResponse(BaseModel):
+    """POST /agent-messages/deck/notice response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    to: str  # the tab that was told
+    duplicate: Optional[bool] = None  # true: the notice was delivered before and nothing was typed
+
+
+class GetAgentMessagesDeckNoticeSentBookNoticeIdResponse(BaseModel):
+    """GET /agent-messages/deck/notice-sent/{book}/{notice_id} response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    kind: str
+    item: int
+    detail: str
+    to: str  # whom the notice is owed to as it was kept: the tab as `<machine>:<tab id>`, or the tier
 
 
 class GetDeckOperatorYourTurnResponse(BaseModel):
@@ -2461,11 +2510,15 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "GET", "/deck/operator/books"): "operator",
     ("main", "GET", "/agent-messages/deck/your-turn"): "operator",
     ("main", "GET", "/agent-messages/deck/items"): "operator",
+    ("main", "GET", "/agent-messages/deck/export/{book}"): "operator",
+    ("main", "GET", "/deck/merge-map"): "agent",
     ("main", "POST", "/agent-messages/deck/change-notices"): "agent",
     ("main", "POST", "/agent-messages/deck/decide"): "operator",
     ("main", "GET", "/agent-messages/deck/decided/{decision_id}"): "operator",
     ("main", "POST", "/agent-messages/deck/relay"): "operator",
     ("main", "GET", "/agent-messages/deck/relayed/{relay_id}"): "operator",
+    ("main", "POST", "/agent-messages/deck/notice"): "agent",
+    ("main", "GET", "/agent-messages/deck/notice-sent/{book}/{notice_id}"): "agent",
     ("main", "GET", "/deck/operator/your-turn"): "operator",
     ("main", "GET", "/deck/operator/changes"): "operator",
     ("main", "POST", "/deck/operator/changes/seen"): "operator",

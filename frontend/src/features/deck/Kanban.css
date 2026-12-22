@@ -35,10 +35,6 @@
 .deck-kanban-section-name { font-weight: 600; color: var(--accent); overflow-wrap: anywhere; }
 .deck-kanban-section-name.dim { color: var(--dim, #8a8f98); font-weight: 400; }
 .deck-kanban-section .deck-kanban-cells { margin-top: 4px; }
-/* A task under several labels is whole under the first and a line under the others. */
-.deck-kanban-folded { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--deck-tag-gap); min-width: 0; padding: 4px 8px; font-size: 12px; border: 1px dashed var(--border, #333); border-left: 3px solid var(--deck-level-task); border-radius: 6px; opacity: .8; }
-.deck-kanban-folded-title { min-width: 0; padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: inherit; color: inherit; text-align: left; background: none; border: 0; cursor: pointer; }
-.deck-kanban-folded-note { font-size: 11px; white-space: nowrap; }
 
 .deck-kanban-card {
   display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 8px 10px;
@@ -98,7 +94,6 @@
 .deck-kanban[data-zoom-detail="dots"] .deck-kanban-facts,
 .deck-kanban[data-zoom-detail="dots"] .deck-kanban-head > *,
 .deck-kanban[data-zoom-detail="dots"] .deck-kanban-column-note,
-.deck-kanban[data-zoom-detail="dots"] .deck-kanban-folded-note { display: none; }
-.deck-kanban[data-zoom-detail="compact"] .deck-kanban-title,
+.deck-kanban[data-zoom-detail="dots"] .deck-kanban[data-zoom-detail="compact"] .deck-kanban-title,
 .deck-kanban[data-zoom-detail="dots"] .deck-kanban-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .deck-kanban[data-zoom-detail="dots"] .deck-kanban-card { min-height: 10px; padding-top: 4px; padding-bottom: 4px; }
