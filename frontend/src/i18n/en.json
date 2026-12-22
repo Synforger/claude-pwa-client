@@ -234,6 +234,8 @@
   "format.error_generic": "Error: {message}",
   "backend.deck_tab_gone": "That tab is closed.",
   "backend.deck_row_gone": "That row is gone.",
+  "backend.deck_book_unreachable": "The book {book} is kept on {machine}, which does not answer ({why}). Nothing was written. Try again in a while",
+  "backend.deck_peer_version_old": "The version of {machine} is old, so its book {book} cannot be read or written. Try again once it is updated",
   "backend.deck_no_conversation": "No tab can write this book and no agent on this machine can open one, so there is no conversation to go to.",
   "backend.tab_not_stopped": "This tab's Claude could not be stopped. Its conversation and account are unchanged; try again",
   "backend.note_changed": "The notes changed. Reopen them and try again.",

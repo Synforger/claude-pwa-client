@@ -1,5 +1,5 @@
 """What `tabs deck` prints of an answer of the backend: the rows one to a line, one row in full, the review with its marks said
-in words, the outlook of each account, and what a write did. Pure. Used by `cli/deck.py`.
+in words, the outlook of each account, what a write did, and a book of the other machine that could not be reached. Pure. Used by `cli/deck.py`.
 """
 from __future__ import annotations
 
@@ -283,3 +283,18 @@ def wrote_text(body: dict[str, Any], verb: str) -> str:
     if "link" in body:
         return f"{verb}: 線 {body['link']['id']} ({body['link']['kind']})"
     return f"{verb}{told}"
+
+
+# Why a machine does not answer (`why` of `deck_book_unreachable` and of `unreachable_books`), said in words.
+WHY_WORDS = {"asleep": "眠っています", "backend_stopped": "backend が止まっています", "not_given": "版が古く、 この読み書きの口がありません"}
+
+
+def unreachable_line(book: str, machine: str, why: object, last_seen: object) -> str:
+    """The one line that says a book kept on the other machine could not be reached: which machine, why, when it was last seen."""
+    seen = f"、 最後に見た時刻 {last_seen}" if last_seen else ""
+    return f"帳面 {book} は {machine} の機械に在り、 {WHY_WORDS.get(str(why), str(why))}{seen}"
+
+
+def unreachable_books_text(body: dict[str, Any]) -> str:
+    """The lines under a read that left out the books of a machine that did not answer (none when every book was read)."""
+    return "".join(f"\n{unreachable_line(found['book'], found['machine'], found.get('why'), found.get('last_seen'))}。 手元の分だけを出しました" for found in body.get("unreachable_books") or [])

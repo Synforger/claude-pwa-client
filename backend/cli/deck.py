@@ -258,15 +258,23 @@ def _with_default_book(plan: Plan, tab: str, call: Call) -> Plan | str:
 
 def _printed(word: str, body: dict[str, Any], reads: bool) -> str:
     if reads and word in READERS:
-        return READERS[word](body)
+        return READERS[word](body) + deck_text.unreachable_books_text(body)
     if word == "labels":
         return deck_labels.added_text(body)
     return deck_text.wrote_text(body, WROTE.get(word, "書きました"))
 
 
+#: The code of the refusal that says a book is kept on a machine that does not answer (`backend/deck/relay/relay_send.py`).
+UNREACHABLE = "deck_book_unreachable"
+
+
 def _failure(word: str, status: int, body: object) -> str:
     """The sentence of an answer that is not a success: the backend's own code and message, with the codes of a refusal."""
     detail = body.get("detail") if isinstance(body, dict) else None
+    if isinstance(detail, dict) and detail.get("code") == UNREACHABLE:
+        found = detail.get("params") or {}
+        return (f"tabs: Deck の {word} ができませんでした [{UNREACHABLE}]: "
+                f"{deck_text.unreachable_line(found.get('book'), found.get('machine'), found.get('why'), found.get('last_seen'))}。 書いていません。 しばらくしてからもう一度打ち直してください")
     if isinstance(detail, dict) and detail.get("code"):
         hits = "".join(f"\n  {hit}" for hit in (detail.get("params") or {}).get("hits") or [])
         return f"tabs: Deck の {word} ができませんでした [{detail['code']}]: {detail.get('message', '')}{hits}"

@@ -67,6 +67,7 @@ Deck は、 全部のタブと操作者の仕事を 1 か所に持つ道具で�
 - **既定の帳面**: 帳面の名を言わなかった時の帳面。 タブの階層が働く境界の帳面で、 境界の無い階層は `personal` です。
 - 複数の帳面は `--book a,b` で並べて読めます。 書く時は 1 つに決めます。 行は (帳面, 番号) で名指します。 依存・並び・テーマは帳面の中で
   閉じていて、 帳面をまたぐ待ちは相手の帳面の名だけを持ちます (`link <id> depends --external <帳面>`)。
+- **もう 1 台に在る帳面**: 行の 2 つ目の欄が `peer:<機械の名>` の帳面 (`personal peer:home <置き場> -`) は、DB の file をこの機械に持ちません。機械の名は設定 `agent_message_peers` の鍵で、置き場はこの機械の folder (番人が言葉を判定する所)、境界は無い帳面だけです。読み書きは、その機械の backend の同じ口へ渡ります (下の「もう 1 台に在る帳面」)。呼ぶ側 (タブ・画面) は、帳面がどちらに在るかを知らなくて済みます。
 - DB の folder と日ごとの控えの folder は backend が初めて開く時に作ります。 控えは 1 日 1 つ、 30 日分です。
 - **Git history of the copies.** When the day's copy (`backups/<date>.sqlite`) is made, `backend/deck/store/backup_git.py` also writes `deck.sql` beside it (SQLite's `iterdump` of that copy, so the same data gives the same lines in the same order) and commits it to a git in `backups/` as `daily copy <date>`; nothing is committed when the text did not change. The git is local only: its identity is `deck-backup` (set in the repository's own config), it has no remote and nothing is ever pushed. If `backups/` is not a git yet, it is made one; if it already lies inside another git's working tree, no git is made. A missing `git` or a failed commit never stops the copy: the day's `.sqlite` is kept as before and one warning line is logged. The 30-day removal touches only the dated `.sqlite` files, so the git history is kept.
 
@@ -623,6 +624,26 @@ Deck のどの画面も、拡大と縮小ができます。予定 (今日・週�
 - この機械の設定に無い機械は 404 `deck_unknown_machine`
 
 この口でも、相手へ運ぶのは決めだけです。相手の行を直す・答える・並べ替える書きは、運びません。
+
+### もう 1 台に在る帳面 (`peer:`)
+
+帳面の宣言が `peer:<機械>` の帳面 (例: 会社の Mac の宣言 `personal peer:home <置き場> -`) は、その機械の backend だけが SQLite を持ちます。この機械の backend は、その帳面の名を言った読み書きを、DB を開かずに、持ち主の機械の backend の同じ口へ**渡し** (relay)、その口の答え (status と本文) をそのまま返します。帳面の file を開く口は、`peer:` の帳面に当たりません。
+
+| 口 | 誰が呼ぶか | 何をするか |
+|---|---|---|
+| `POST /agent-messages/deck/relay` | 設定した相手の機械の backend だけ (`require_peer`) | 渡された呼び `{relay_id, book, method, path, query, body, caller: {tab, tier, machine}, operator_words}` を、自分の口の本体で、`caller` を書き手にして走らせ、口の答えを返す |
+| `GET /agent-messages/deck/relayed/{relay_id}` | 同上 | 渡した側が、書き留めた呼びを問い返しに答える |
+
+- **渡す側**: 口が帳面を名で選ぶ所 (`backend/routes/deck.py` の `_book`・`_books`、`backend/routes/deck_operator.py` の `_written_book`・`_declared`) が、`peer:` の帳面に当たると呼びを渡します (`backend/deck/relay/relay_route.py`。口ごとの書き足しはありません)。タブの口は呼んだタブを、画面の口は操作者 (`operator@<この機械>`) を `caller` に載せます。
+- **操作者の言葉**: `--operator-said` は最後の発話、`--operator-quote` は記録の中に在ること、を渡す前に**手元の記録で**今までと同じに確かめ、通った文だけを `operator_words` (`{kind: said|quote, text}`) に載せます。通らなければ渡さず、今までと同じ断り (`no_operator_words`・`operator_quote_not_found`) です。
+- **番人**: 書く呼びの言葉 (本文の文字列と操作者の言葉) は、渡す前に手元で `RemoteBook` の置き場に対して判定します (画面の書きは、今までどおり判定しません)。受ける側も、自分の口の本体の判定をそのまま通します。
+- **控えと問い返し**: 書く呼びは、渡す前に `relay_id` (32 桁の 16 進) と呼びの中身を `backend/deck/relay/relay_store.py` に書き留めます (1 時間で消える)。受ける側は、操作者の言葉を載せた呼びと、画面の書きは、**何も書く前に**渡した機械へ問い返し (`GET .../relayed/<relay_id>`)、`caller`・`book`・`method`・`path`・`query`・`body`・`operator_words` が一字違わず合った時だけ進みます (合わなければ 409 `deck_relay_unverified`)。
+- **受ける側が断る時** (順に調べ、外れたら何も書かない): 渡した機械の設定 `operator_said` が false (403 `deck_relay_not_trusted`)・本文の形か、口の `path` と `caller` の組が合わない (400 `deck_relay_bad_request`。タブの口は `/deck/…`、画面の口は `/deck/operator/…` だけ)・帳面が境界の無い宣言でない (403 `deck_peer_book_not_given`)・問い返しが合わない (409 `deck_relay_unverified`)。
+- **書き手の記録**: タブの呼びは `<渡した機械>:<タブの id>` (種類 `tab`)、画面の呼びは `operator@<渡した機械>` (種類 `human`)。行の記録から、どちらの機械のタブか画面かが読めます。
+- **何本も帳面を読む口** (`mine`・`order`・`review`・`marks`・`outlook`・`items`・`proposals`・`proposals` の数の口、画面の「あなたの番」・一覧・`outlook`・`changes`・`labels`・`calendar`): 手元の帳面の分に、`peer:` の帳面の分を足して返します (その帳面を `book=` に言って、持ち主の機械の同じ口を 1 回呼んだ答えを、手元の並びの後ろか、手元と同じ並びの決まり (「あなたの番」は `order_key`) で合わせます)。持ち主の機械が眠っている・backend が止まっている・版が古い時は、手元の分だけを返し、答えに `unreachable_books: [{book, machine, why, last_seen}]` を付けます (`why` は `asleep`・`backend_stopped`・`not_given`)。画面は、これを上の「落ちた機械」と同じ 1 行で言います。`peer:` の帳面を言わない読みには、この欄はありません。
+- **書く口が届かない時**: 待たずに 503 `deck_book_unreachable` (`book`・`machine`・`why`・`last_seen`・`sent`) で断ります。書く手は預かりません (預けると `add` の番号が返らず、続く命令がつながらないため)。`tabs deck` は 1 行で言い、打ち直しを促します。持ち主の機械の版が古くて口が無い時は 409 `deck_peer_version_old` です。
+- **画面の読み合わせ**との関係: 自分が `peer:` として扱う帳面は、もう 1 台の絵の読み合わせ (上の「口」の 2 本) から外し、同じ行を 2 回出しません。`peer:` の帳面の行は手元の行と同じ扱い (機械の札が付かず、読んで書けます)。持ち主の機械から見ると、この機械は「個人の帳面を持たない機械」で、境界の無い帳面を 0 冊渡します。
+- **口ごとの扱い**: 帳面を名で選ぶ口は全部渡します (行・記録・合計・状態・取り上げ・実績・行の folder と `log.md` (`work`・`log`)・問い・答え・並べ替え・線・ラベル・暦の予定・提案の束・決め)。渡さない口は、帳面を選ばない物 (`GET /deck/operator/view-presets`・`PUT …/view-presets`・`POST /deck/operator/tabs/{tab}/open`・`POST /deck/operator/peers/{machine}/decide`・`GET /deck/books`・`GET /deck/operator/books` は宣言を読んで `peer:` の帳面の名も出す) です。
 
 ### 画面
 

@@ -15,7 +15,7 @@ import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetSeats } from '../../../src/features/deck/seatState.js'
 import { resetSort } from '../../../src/features/deck/sortState.js'
 import { chooseDisplay, resetDisplay } from '../../../src/features/deck/displayState.js'
-import { ITEMS_WITH_PEER, TURN_PEER_ASLEEP, TURN_PEER_STOPPED, TURN_WITH_PEER, talkPageOf } from './samplePeers.js'
+import { ITEMS_WITH_PEER, MACHINE, TURN_PEER_ASLEEP, TURN_PEER_STOPPED, TURN_WITH_PEER, talkPageOf } from './samplePeers.js'
 import { OUTLOOK_RESPONSE } from './sampleBoard.js'
 import { applyBoardRead } from '../../../src/features/deck/boardState.js'
 import { SAMPLE_RESPONSE } from './sampleYourTurn.js'
@@ -100,6 +100,16 @@ describe('a machine that does not answer', () => {
     const line = screen.getByTestId('deck-peer-down-line')
     expect(line.textContent).toBe('home is asleep (last seen 03:12)')
     expect(line.dataset.reason).toBe('asleep')
+    expect(rows().every((row) => !row.dataset.machine)).toBe(true)
+  })
+
+  it('that keeps a book this machine reads as its own says it in the same line, and the rows of that book that were read stay as the rows kept here', async () => {
+    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, peer_machines: [MACHINE], peer_unreachable: [], peer_down: {},
+      unreachable_books: [{ book: 'personal', machine: MACHINE, why: 'asleep', last_seen: '2026-12-20T03:12:00' }] })
+    await show()
+    const line = screen.getByTestId('deck-peer-down-line')
+    expect(line.textContent).toBe('home is asleep (last seen 03:12)')
+    expect(line.dataset.machine).toBe(MACHINE)
     expect(rows().every((row) => !row.dataset.machine)).toBe(true)
   })
 
