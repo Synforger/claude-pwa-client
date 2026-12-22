@@ -3580,6 +3580,56 @@ endpoints:
       - "only what was written for that machine and is not past an hour: anything else (nothing written, written for another machine, a malformed id) is 404 deck_peer_decision_unknown"
     implementation: backend/routes/deck_peer.py
 
+  - method: POST
+    path: /agent-messages/deck/notice
+    description: "a Deck notice that the other machine kept for a tab of this machine (or for a tier, for which this machine picks its own tab), typed into the tab as the same envelope a notice of this machine's own is"
+    request_body:
+      type: object
+      properties:
+        book:   { type: string, description: "the book the notice is about" }
+        notice: { type: integer, description: "the id of the line the sending machine kept the notice under (`pending_notices`), which this machine asks back" }
+        kind:   { type: string, description: "the kind of the notice (assigned, answered, did, ...)" }
+        item:   { type: integer, description: "the row the notice is about" }
+        detail: { type: string, description: "the words the kind carries" }
+        tab:    { type: string, nullable: true, description: "the tab of this machine to tell (exactly one of tab and tier)" }
+        tier:   { type: string, nullable: true, description: "the tier whose tab on this machine is to be told" }
+      required: [book, notice, kind, item, detail]
+    response:
+      type: object
+      properties:
+        ok:        { type: boolean }
+        to:        { type: string, description: "the tab that was told" }
+        duplicate: { type: boolean, description: "true: the notice was delivered before and nothing was typed" }
+      required: [ok, to]
+    response_kind: json
+    auth: peer
+    caller: agent
+    invariants:
+      - "answered only to the configured other machine's address (403 agent_message_unknown_peer); a body of another shape is 400 deck_notice_bad"
+      - "typed only after the sending machine says it kept exactly this notice (GET /agent-messages/deck/notice-sent/<book>/<notice>: 403 deck_notice_unverified when it does not), for a tab or tier of this machine that may talk to that machine (404 deck_notice_no_tab, 403 agent_message_peer_not_allowed)"
+      - "typed once for each line of each machine's book: a call sent again answers duplicate and types nothing"
+    implementation: backend/routes/deck_peer_notices.py
+
+  - method: GET
+    path: /agent-messages/deck/notice-sent/{book}/{notice_id}
+    description: "the other machine asks back a notice this machine carried to it: what this machine kept for the line (the sending machine is asked before the notice is typed)"
+    response:
+      type: object
+      properties:
+        ok:     { type: boolean }
+        kind:   { type: string }
+        item:   { type: integer }
+        detail: { type: string }
+        to:     { type: string, description: "whom the notice is owed to as it was kept: the tab as `<machine>:<tab id>`, or the tier" }
+      required: [ok, kind, item, detail, to]
+    response_kind: json
+    auth: peer
+    caller: agent
+    invariants:
+      - "answered only to the configured other machine's address (403 agent_message_unknown_peer)"
+      - "only from a book declared with no boundary and a line that was kept: anything else is 404 deck_notice_unknown"
+    implementation: backend/routes/deck_peer_notices.py
+
   - method: GET
     path: /deck/operator/your-turn
     description: "the rows of every book that wait for the operator (a task that waits on the operator, or a request whose assignee is `operator`, the form a question had before), each with its way from the goal and in the one order of what to do; and the answered ones, which stay with their answer"

@@ -14,13 +14,17 @@ from typing import Sequence
 
 from fastapi import HTTPException
 
+from backend._common import config as _config
 from backend._common.state import sessions_meta
 from backend._internal.stop_signal import BackendStopping
+from backend.deck.doors.notice_relay import notice_route
+from backend.deck.doors.notice_relay.notice_carry import Carried, carry
+from backend.deck.doors.notice_relay.notice_route import NoticeRoute
 from backend.deck.doors.open_books import database_of
 from backend.deck.doors.tier_id import make_tier_id, split_tier_id
 from backend.deck.notice import NOTE_BREAK, Notice
 from backend.deck.pending_notice import PendingNotice
-from backend.deck.service import pending_notice_service
+from backend.deck.service import pending_notice_service, read_service
 from backend.deck.store.book_declarations import read_declarations
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import NoticeKind
@@ -93,10 +97,15 @@ def notice_text(notice: Notice, book: str) -> str:
             f"{sentence}。 中身は `tabs deck show {notice.item_id} --book {book}` で読めます\n</{TAG}>")
 
 
+def is_remote_tab(text: str) -> bool:
+    """Whether `text` names a tab of the other machine, written `<machine>:<tab id>` (how a row written through that machine records its tab)."""
+    return notice_route.remote_tab_of(text, _config.AGENT_MESSAGE_PEERS) is not None
+
+
 def tab_for(to: str) -> str | None:
-    """The tab a notice goes to: `to` when it is a tab's id, else the tab of the tier `to` names (a tier tab before any other;
+    """The tab a notice goes to: `to` when it is a tab's id of this machine or a tab of the other machine (`is_remote_tab`), else the tab of the tier `to` names (a tier tab before any other;
     a child tab or a fork is not the tier's tab). None when no tab works there."""
-    if to in sessions_meta:
+    if to in sessions_meta or is_remote_tab(to):
         return to
     if split_tier_id(to) is None:
         return None
@@ -104,6 +113,18 @@ def tab_for(to: str) -> str | None:
                if not meta.child and meta.parent_id is None and make_tier_id(meta.agent_id, tab_tier(tab_id)) == to]
     holders.sort(key=lambda held: (held[1].tier_tab is None, -held[1].created_at))
     return holders[0][0] if holders else None
+
+
+async def route_of(database: DeckDatabase, pending: PendingNotice) -> NoticeRoute:
+    """Where the owed notice goes: to the other machine for a tab of it, or for a tier whose row that machine's tab wrote last; else to this machine."""
+    machines = _config.AGENT_MESSAGE_PEERS
+    to = pending.notice.to
+    if not machines or to in sessions_meta:
+        return NoticeRoute()
+    last_writer = None
+    if notice_route.remote_tab_of(to, machines) is None and split_tier_id(to) is not None:
+        last_writer = notice_route.last_tab_writer(await asyncio.to_thread(read_service.events_of, database, pending.notice.item_id))
+    return notice_route.route_of(to, last_writer, machines)
 
 
 def tell(book: str, database: DeckDatabase, notices: Sequence[Notice]) -> list[str]:
@@ -117,35 +138,71 @@ def tell(book: str, database: DeckDatabase, notices: Sequence[Notice]) -> list[s
     return [pending.notice.to for pending in kept]
 
 
-async def send_one(book: str, database: DeckDatabase, pending: PendingNotice) -> bool:
+async def send_one(book: str, database: DeckDatabase, pending: PendingNotice, *, unreachable: set[str] | None = None) -> bool:
     """Send one owed notice. → True when the tab took it (it is marked delivered), or took it maybe (typed, its row did not
     show: marked delivered too). A notice with no tab to go to is left owed and not counted; one that failed is counted and
-    left owed."""
+    left owed. A notice for the other machine is carried there (`unreachable` holds the machines that did not answer in this pass of the patrol: they are not called again, and a machine that
+    does not answer now is added)."""
     key = (str(database.path), pending.id)
     if key in _in_flight:
         return False
+    _in_flight.add(key)
+    try:
+        route = await route_of(database, pending)
+        if route.machine is not None:
+            return await _carry_one(book, database, pending, route, unreachable)
+        return await _send_here(book, database, pending)
+    finally:
+        _in_flight.discard(key)
+
+
+async def _send_here(book: str, database: DeckDatabase, pending: PendingNotice) -> bool:
+    """Send an owed notice to a tab of this machine: the tab it names, or the tab of the tier it names (False, owed and not counted, when there is none)."""
     tab_id = tab_for(pending.notice.to)
     if tab_id is None:
         return False
-    _in_flight.add(key)
     try:
-        try:
-            await deliver_or_keep(tab_id, notice_text(pending.notice, book))
-        except BackendStopping:
+        await deliver_or_keep(tab_id, notice_text(pending.notice, book))
+    except BackendStopping:
+        return False
+    except Exception as error:  # noqa: BLE001 (a failed send is counted and tried again by the patrol, whatever it was)
+        if not _may_have_arrived(error):
+            logger.warning("deck notice not delivered book=%s notice=%s to=%s: %s", book, pending.id, tab_id, error)
+            await asyncio.to_thread(pending_notice_service.count_failed_try, database, pending.id)
             return False
-        except Exception as error:  # noqa: BLE001 (a failed send is counted and tried again by the patrol, whatever it was)
-            if not _may_have_arrived(error):
-                logger.warning("deck notice not delivered book=%s notice=%s to=%s: %s", book, pending.id, tab_id, error)
-                await asyncio.to_thread(pending_notice_service.count_failed_try, database, pending.id)
-                return False
-            # Typed, and its row did not show: it may be in the tab, and a notice sent again would be read twice, while one
-            # that did not arrive is made up for by the next notice or the tab's own reading of the row.
-            logger.warning("deck notice typed but its arrival was not confirmed, counted as delivered book=%s notice=%s to=%s",
-                           book, pending.id, tab_id)
-        await _mark_delivered_for_sure(database, pending.id)
-    finally:
-        _in_flight.discard(key)
+        # Typed, and its row did not show: it may be in the tab, and a notice sent again would be read twice, while one
+        # that did not arrive is made up for by the next notice or the tab's own reading of the row.
+        logger.warning("deck notice typed but its arrival was not confirmed, counted as delivered book=%s notice=%s to=%s",
+                       book, pending.id, tab_id)
+    await _mark_delivered_for_sure(database, pending.id)
     logger.info("deck notice delivered book=%s notice=%s kind=%s to=%s", book, pending.id, pending.notice.kind.value, tab_id)
+    return True
+
+
+async def _carry_one(book: str, database: DeckDatabase, pending: PendingNotice, route: NoticeRoute, unreachable: set[str] | None) -> bool:
+    """Carry an owed notice to the other machine (`notice_relay/notice_carry.py`): delivered there → marked delivered; refused → counted and owed; no answer → owed, and the machine is left alone for the rest of this pass; a tier the other machine has no tab for → sent to this machine's tab of the tier."""
+    machine = route.machine or ""
+    if unreachable is not None and machine in unreachable:
+        return False
+    try:
+        carried = await carry(book, pending, route, notice_text(pending.notice, book))
+    except BackendStopping:
+        return False
+    if carried is Carried.UNREACHABLE:
+        logger.info("deck notice stays owed, %s does not answer book=%s notice=%s", machine, book, pending.id)
+        if unreachable is not None:
+            unreachable.add(machine)
+        await asyncio.to_thread(pending_notice_service.count_failed_try, database, pending.id)
+        return False
+    if carried is Carried.NO_TAB and route.tier is not None:
+        # a tier whose tab is on neither machine is told by whoever has one: this machine's tab of the tier, and owed (not counted) when it has none either
+        return await _send_here(book, database, pending)
+    if carried is Carried.FAILED or carried is Carried.NO_TAB:
+        logger.warning("deck notice not delivered book=%s notice=%s to=%s on %s", book, pending.id, route.tab or route.tier, machine)
+        await asyncio.to_thread(pending_notice_service.count_failed_try, database, pending.id)
+        return False
+    await _mark_delivered_for_sure(database, pending.id)
+    logger.info("deck notice delivered book=%s notice=%s kind=%s to=%s on %s", book, pending.id, pending.notice.kind.value, route.tab or route.tier, machine)
     return True
 
 
@@ -166,6 +223,7 @@ async def resend_owed() -> int:
     """Send again what is owed in every declared book whose file is there, after giving up what is a week old. → how many
     were delivered. Called at the start of the backend and by the patrol."""
     delivered = 0
+    unreachable: set[str] = set()
     for declaration in read_declarations().books:
         if not declaration.database_file.is_file():
             continue
@@ -173,5 +231,5 @@ async def resend_owed() -> int:
         for gone in await asyncio.to_thread(pending_notice_service.give_up_old, database):
             logger.warning("deck notice given up book=%s notice=%s to=%s", declaration.name, gone.id, gone.notice.to)
         for pending in await asyncio.to_thread(pending_notice_service.owed_notices, database):
-            delivered += await send_one(declaration.name, database, pending)
+            delivered += await send_one(declaration.name, database, pending, unreachable=unreachable)
     return delivered
