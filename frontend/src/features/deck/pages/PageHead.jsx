@@ -1,6 +1,6 @@
 // The head of a page, which says why and what: for a goal its title, overview (what there is and what it is held up for; a dashed "not written" while it has none), the shape it aims at, the day it is due and
 // the milestones its projects go to; for a project its purpose, what it delivers, when it is done, who holds it and the milestones it goes to; for a milestone its day (and how many days to it), who holds it and when it
-// is done. A project and a milestone say the state Deck derives from below (a theme has none: it says how many rows under it are open and late), and a "✎" turns the head into a form (`PageHeadEdit.jsx`). Used by `Page.jsx`.
+// is done, and how many of its PJs and tasks are done. A project and a milestone say the state Deck derives from below (a theme has none: it says how many rows under it are open and late), and a "✎" turns the head into a form (`PageHeadEdit.jsx`). Used by `Page.jsx`.
 
 import { useState } from 'react'
 import { dueKindText } from '../dueKind.js'
@@ -11,8 +11,8 @@ import ThemeCounts from '../ThemeCounts.jsx'
 import { parseTierId, tierLabel } from '../tierId.js'
 import { daysBetween } from './pageDays.js'
 import PageHeadEdit from './PageHeadEdit.jsx'
-import { derivedStateOf } from './pageProgress.js'
-import { milestonesOfGoal, milestonesOfProject } from './pageTree.js'
+import { derivedStateOf, projectCountsOf, taskCountsOf } from './pageProgress.js'
+import { milestonesOfGoal, milestonesOfProject, projectsOfMilestone } from './pageTree.js'
 import { openPage } from './pageState.js'
 
 /** The fields each kind of page reads in its head and writes in its form, in order. */
@@ -51,6 +51,18 @@ function SituationChip({ item, t }) {
   return <span className={`deck-page-situation deck-page-situation-${situation.level}`} data-testid="deck-page-situation" data-level={situation.level}>{t(`deck.page_situation_${situation.level}`)}</span>
 }
 
+/** How far a milestone has come: the PJs tied to it that are done, and the tasks tied to it that are done when the backend counts them. */
+function MilestoneCounts({ item, book, t }) {
+  const projects = projectCountsOf(projectsOfMilestone(book, item))
+  const tasks = taskCountsOf(item)
+  return (
+    <p className="deck-page-milestone-counts" data-testid="deck-page-milestone-counts">
+      <span data-testid="deck-page-milestone-projects">{t('deck.page_progress_project', projects)}</span>
+      {tasks && <span data-testid="deck-page-milestone-tasks">{t('deck.page_progress_task', tasks)}</span>}
+    </p>
+  )
+}
+
 /** @param {{ item: object, book: { name: string, items: object[] }, today: string | null, withAgent: boolean, t: Function }} props `item` is the row of the page */
 export default function PageHead({ item, book, today, withAgent, t }) {
   const [isEditing, setIsEditing] = useState(false)
@@ -68,6 +80,7 @@ export default function PageHead({ item, book, today, withAgent, t }) {
         {item.level === 'goal' ? <ThemeCounts item={item} t={t} testId="deck-page-theme-counts" /> : <><StateChip item={item} t={t} /><SituationChip item={item} t={t} /></>}
         {!isEditing && <button type="button" className="deck-choice" onClick={() => setIsEditing(true)} data-testid="deck-page-edit-open">✎ {t('deck.sheet_edit')}</button>}
       </div>
+      {item.level === 'milestone' && <MilestoneCounts item={item} book={book} t={t} />}
       {item.level !== 'goal' && item.situation && item.situation.why.length > 0 && <ul className="deck-page-why" data-testid="deck-page-why">{item.situation.why.map((why) => <li key={why}>{why}</li>)}</ul>}
       {isEditing
         ? <PageHeadEdit item={item} rows={book.items} keys={keys} t={t} onDone={() => setIsEditing(false)} />

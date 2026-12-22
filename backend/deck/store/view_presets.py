@@ -3,6 +3,9 @@ not in a book: a company Mac and a home Mac keep their own, and the PC and the i
 Read and written by the operator's door (`routes/deck_operator.py`) only.
 
 One file holds the keeping and the check of what is kept (the check is a few lines of the same promise: the file only ever holds what the check let through).
+
+The screens a preset is for are words the screen picks: `tasks` for the task seat, and for the page of a row one word per kind of page and view, `page-<theme|project|milestone>-<table|kanban|gantt>` (nine of them).
+What an older screen kept under the one word `page` is read as the nine: each preset (and the default) goes to the three kinds of page, under the view the preset itself is of.
 """
 from __future__ import annotations
 
@@ -21,6 +24,11 @@ NAME_LENGTH_MAX = 80
 SCREEN_LENGTH_MAX = 40
 VIEW_BYTES_MAX = 20_000
 FILE_NAME = "view-presets.json"
+
+#: The word the page of a row was kept under before there was one per kind of page and view, and the kinds of page and of view that now make its words.
+OLDER_PAGE_SCREEN = "page"
+PAGE_KINDS = ("theme", "project", "milestone")
+VIEW_KINDS = ("table", "kanban", "gantt")
 
 
 def default_file() -> Path | None:
@@ -45,7 +53,7 @@ class ViewPresets:
         if self._file is None or not self._file.is_file():
             return empty
         try:
-            return _checked(json.loads(self._file.read_text(encoding="utf-8")))
+            return _with_page_screens(_checked(json.loads(self._file.read_text(encoding="utf-8"))))
         except (OSError, ValueError, Refused):
             return empty
 
@@ -61,6 +69,28 @@ class ViewPresets:
             json.dump(kept, stream, ensure_ascii=False, indent=2)
         os.replace(temporary, self._file)
         return kept
+
+
+def _with_page_screens(kept: dict[str, Any]) -> dict[str, Any]:
+    """What was kept under the older word `page` read as the screens of today: a preset goes to the three kinds of page under the view it is of (a table, unless its view says another),
+    and the default of `page` becomes the default of those screens that have none. A keeping with none under `page` is answered as it is."""
+    older = [one for one in kept["presets"] if one["screen"] == OLDER_PAGE_SCREEN]
+    if not older and OLDER_PAGE_SCREEN not in kept["defaults"]:
+        return kept
+    presets = [one for one in kept["presets"] if one["screen"] != OLDER_PAGE_SCREEN]
+    defaults = {screen: name for screen, name in kept["defaults"].items() if screen != OLDER_PAGE_SCREEN}
+    seen = {(one["screen"], one["name"]) for one in presets}
+    older_default = kept["defaults"].get(OLDER_PAGE_SCREEN)
+    for one in older:
+        view_kind = one["view"].get("kind") if one["view"].get("kind") in VIEW_KINDS else "table"
+        for page_kind in PAGE_KINDS:
+            screen = f"page-{page_kind}-{view_kind}"
+            if (screen, one["name"]) not in seen:
+                seen.add((screen, one["name"]))
+                presets.append({"name": one["name"], "screen": screen, "view": one["view"]})
+            if one["name"] == older_default:
+                defaults.setdefault(screen, one["name"])
+    return {"presets": presets, "defaults": defaults}
 
 
 def _word(value: object, longest: int) -> str:

@@ -37,7 +37,7 @@ def test_nothing_is_kept_until_the_operator_keeps_something(deck_env, root) -> N
 
 
 def test_the_presets_and_the_defaults_are_kept_in_the_file_of_the_root_and_read_back(deck_env, root) -> None:
-    other = {"name": "Closed too", "screen": "page", "view": {"kind": "kanban"}}
+    other = {"name": "Closed too", "screen": "page-theme-kanban", "view": {"kind": "kanban"}}
     put = deck_env.screen.put(DOOR, json={"presets": [PRESET, other], "defaults": {"tasks": "By theme"}})
     assert put.status_code == 200 and put.json()["defaults"] == {"tasks": "By theme"}
     kept = json.loads((root / "state" / "deck" / "view-presets.json").read_text(encoding="utf-8"))
@@ -47,7 +47,7 @@ def test_the_presets_and_the_defaults_are_kept_in_the_file_of_the_root_and_read_
 
 def test_a_keeping_is_put_over_the_one_before_and_a_name_of_another_screen_may_repeat(deck_env, root) -> None:
     deck_env.screen.put(DOOR, json={"presets": [PRESET], "defaults": {"tasks": "By theme"}})
-    again = {"presets": [{**PRESET, "screen": "page"}, PRESET], "defaults": {}}
+    again = {"presets": [{**PRESET, "screen": "page-theme-table"}, PRESET], "defaults": {}}
     assert deck_env.screen.put(DOOR, json=again).status_code == 200
     assert deck_env.screen.get(DOOR).json()["presets"] == again["presets"]
     assert deck_env.screen.put(DOOR, json={"presets": [], "defaults": {}}).json()["presets"] == []
@@ -85,3 +85,38 @@ def test_a_machine_with_no_root_keeps_none_and_says_so(deck_env, monkeypatch) ->
     assert deck_env.screen.get(DOOR).json() == {"ok": True, "available": False, "presets": [], "defaults": {}}
     refusal = deck_env.screen.put(DOOR, json={"presets": [PRESET]})
     assert refusal.status_code == 400 and "view_presets_not_kept" in json.dumps(refusal.json())
+
+
+def keep_in_file(root, body: dict) -> ViewPresets:
+    file = root / "presets.json"
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(json.dumps(body), encoding="utf-8")
+    return ViewPresets(file)
+
+
+def test_what_was_kept_under_the_one_word_page_is_read_as_the_nine_screens_of_the_pages(root) -> None:
+    table = {"name": "Mine", "screen": "page", "view": {"kind": "table", "row_kind": "project"}}
+    kanban = {"name": "Board", "screen": "page", "view": {"kind": "kanban"}}
+    kept = keep_in_file(root, {"presets": [PRESET, table, kanban], "defaults": {"tasks": "By theme", "page": "Mine"}}).read()
+    assert kept["presets"][0] == PRESET
+    screens = {(one["screen"], one["name"]) for one in kept["presets"]}
+    assert screens == {("tasks", "By theme"), *((f"page-{page}-table", "Mine") for page in ("theme", "project", "milestone")), *((f"page-{page}-kanban", "Board") for page in ("theme", "project", "milestone"))}
+    assert kept["defaults"] == {"tasks": "By theme", "page-theme-table": "Mine", "page-project-table": "Mine", "page-milestone-table": "Mine"}
+
+
+def test_a_default_already_chosen_for_a_page_screen_is_not_taken_over_by_the_older_one(root) -> None:
+    chosen = {"name": "Chosen", "screen": "page-theme-table", "view": {"kind": "table"}}
+    older = {"name": "Older", "screen": "page", "view": {"kind": "table"}}
+    kept = keep_in_file(root, {"presets": [chosen, older], "defaults": {"page-theme-table": "Chosen", "page": "Older"}}).read()
+    assert kept["defaults"]["page-theme-table"] == "Chosen" and kept["defaults"]["page-project-table"] == "Older"
+    assert ("page-theme-table", "Older") in {(one["screen"], one["name"]) for one in kept["presets"]}
+
+
+def test_the_door_answers_the_nine_screens_and_a_put_of_them_leaves_no_page_word_in_the_file(deck_env, root) -> None:
+    file = root / "state" / "deck" / "view-presets.json"
+    file.parent.mkdir(parents=True)
+    file.write_text(json.dumps({"presets": [{"name": "Mine", "screen": "page", "view": {"kind": "table"}}], "defaults": {"page": "Mine"}}), encoding="utf-8")
+    read = deck_env.screen.get(DOOR).json()
+    assert {one["screen"] for one in read["presets"]} == {"page-theme-table", "page-project-table", "page-milestone-table"}
+    assert deck_env.screen.put(DOOR, json={"presets": read["presets"], "defaults": read["defaults"]}).status_code == 200
+    assert '"page"' not in file.read_text(encoding="utf-8")

@@ -1,6 +1,7 @@
 // The choices of how rows are shown (the kind of view, the "Display" face, the split, the order of the brothers) are kept in stores that every screen reads, so a choice made on one screen shows on the
-// others. The page of a row keeps its own: while a page stands open it has a layer over those stores, a copy of what stood when it opened, which it reads and writes alone and which is neither kept on the device
-// nor seen by the seat; leaving the page (or opening another) drops the layer, and the seat shows what it had. A layered store answers like the store it wraps, with `push` and `pop` for the layer. No screen, no request.
+// others. The page of a row has its own copy of them: while a page stands open it has a layer over those stores, a copy of what stood when it opened, which it reads and writes alone and which is neither kept on the
+// device by the stores nor seen by the seat, so that what a page chooses does not move the task seat. What the page keeps for its group is kept by `pages/pageMemory.js`; the layer is only where the page's form stands
+// while it is open, and leaving the page (or opening another) drops it. A layered store answers like the store it wraps, with `push` and `pop` for the layer. No screen, no request.
 
 const members = new Set()
 

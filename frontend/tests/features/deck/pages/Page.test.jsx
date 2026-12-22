@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 //
 // The pages of a goal, a project and a milestone: the way to the page, the head (and its ✎ that writes it), how far it has come counted from below, the rows under it (the view's table, done ones left out until asked,
-// and counted; the preset the pages of rows open with), the questions and the timeline, and what a press on a title goes to.
+// and counted; the group a page opens in: the default preset, the form last seen, the first form), the questions and the timeline, and what a press on a title goes to.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, fireEvent, screen, act, waitFor, within } from '@testing-library/react'
 
@@ -119,41 +119,85 @@ describe('the page of a project', () => {
     expect(rowOf('Answer the why').textContent).toContain('12/21')
   })
 
-  it('opens with the preset the pages of rows chose as their default, and keeps the presets of the screen "page" apart from the task seat\'s', async () => {
-    api.fetchViewPresets.mockResolvedValue({ ok: true, available: true, presets: [{ name: 'By state', screen: 'page', view: { kind: 'table', row_kind: 'task', group: ['state'] } }], defaults: { page: 'By state' } })
+  it('opens with the preset its group (a PJ\'s page × the table) chose as its default, and keeps the presets of that group apart from the task seat\'s and the other groups\'', async () => {
+    api.fetchViewPresets.mockResolvedValue({ ok: true, available: true, presets: [
+      { name: 'By state', screen: 'page-project-table', view: { kind: 'table', row_kind: 'task', group: ['state'] } },
+      { name: 'Of the goals', screen: 'page-theme-table', view: { kind: 'table', row_kind: 'task', group: ['project'] } },
+    ], defaults: { 'page-project-table': 'By state', 'page-theme-table': 'Of the goals' } })
     await show({ kind: 'project', id: 2 })
     await waitFor(() => expect(getDisplay().tableGroup).toEqual(['state']))
     fireEvent.click(screen.getByTestId('deck-task-display'))
-    expect((await screen.findByTestId('deck-view-presets-part')).textContent).toContain('By state')
+    const part = await screen.findByTestId('deck-view-presets-part')
+    expect(part.textContent).toContain('By state')
+    expect(part.textContent).not.toContain('Of the goals')
     expect(screen.getByTestId('deck-view-tag-presets').textContent).toContain('By state')
   })
 
-  it('keeps what is chosen under a page in the page: the seat shows what it had once the page is left, and nothing of it is kept on the device', async () => {
+  it('opens in the first form of its group while nothing is the default and the device has seen none: a PJ\'s page lists its tasks with no heading, whatever the seat chose', async () => {
+    act(() => chooseDisplay({ rowKind: 'project', tableGroup: ['theme'] }))
+    await show({ kind: 'project', id: 2 })
+    expect(getDisplay().rowKind).toBe('task')
+    expect(getDisplay().tableGroup).toEqual([])
+    expect(getSeats().taskView).toBe('table')
+    expect(screen.getByTestId('deck-view-tag-presets').textContent).toContain('none')
+  })
+
+  it('opens a theme\'s page headed by theme and a milestone\'s page listing its PJs headed by milestone', async () => {
+    await show({ kind: 'goal', id: 1 })
+    expect(getDisplay().rowKind).toBe('task')
+    expect(getDisplay().tableGroup).toEqual(['theme'])
+    act(() => openPage({ kind: 'milestone', book: 'personal', id: 10 }))
+    await waitFor(() => expect(getDisplay().rowKind).toBe('project'))
+    expect(getDisplay().tableGroup).toEqual(['milestone'])
+  })
+
+  it('keeps what is chosen under a page for its group on the device (not in the seat\'s display), and the seat shows what it had once the page is left', async () => {
     act(() => chooseDisplay({ rowKind: 'project', tableGroup: ['theme'] }))
     const seat = getDisplay()
     const onDevice = localStorage.getItem('cpc_deck_display')
     await show({ kind: 'project', id: 2 })
-    expect(getDisplay().rowKind).toBe('project')
-    act(() => chooseDisplay({ rowKind: 'task', tableGroup: ['state'] }))
-    fireEvent.click(screen.getByTestId('deck-task-view-kanban'))
-    expect(getDisplay().tableGroup).toEqual(['state'])
-    expect(getSeats().taskView).toBe('kanban')
+    act(() => chooseDisplay({ tableGroup: ['state'] }))
     expect(localStorage.getItem('cpc_deck_display')).toBe(onDevice)
+    expect(JSON.parse(localStorage.getItem('cpc_deck_page_memory')).forms['project:table'].group).toEqual(['state'])
     act(() => closePage())
     expect(getDisplay()).toEqual(seat)
     expect(getSeats().taskView).toBe('table')
-  })
-
-  it('puts the default preset of the pages in the page alone, and again in the page of another row', async () => {
-    api.fetchViewPresets.mockResolvedValue({ ok: true, available: true, presets: [{ name: 'By state', screen: 'page', view: { kind: 'kanban', row_kind: 'task', group: ['state'] } }], defaults: { page: 'By state' } })
-    await show({ kind: 'project', id: 2 })
-    await waitFor(() => expect(getSeats().taskView).toBe('kanban'))
-    act(() => chooseDisplay({ tableGroup: ['label'] }))
+    // the page of another PJ opens in the form its group was last seen in
     act(() => openPage({ kind: 'project', book: 'personal', id: 3 }))
     await waitFor(() => expect(getDisplay().tableGroup).toEqual(['state']))
+    // the default preset of the group wins over the form last seen
+    act(() => closePage())
+    api.fetchViewPresets.mockResolvedValue({ ok: true, available: true, presets: [{ name: 'By day', screen: 'page-project-table', view: { kind: 'table', row_kind: 'task', group: ['due'] } }], defaults: { 'page-project-table': 'By day' } })
+    act(() => resetPresets())
+    act(() => openPage({ kind: 'project', book: 'personal', id: 2 }))
+    await waitFor(() => expect(getDisplay().tableGroup).toEqual(['due']))
+  })
+
+  it('opens a kind of page in the view it was last seen in, and each view of it in its own form', async () => {
+    await show({ kind: 'project', id: 2 })
+    fireEvent.click(screen.getByTestId('deck-task-view-kanban'))
+    await waitFor(() => expect(getSeats().taskView).toBe('kanban'))
+    act(() => chooseDisplay({ rowKind: 'project' }))
+    fireEvent.click(screen.getByTestId('deck-task-view-table'))
+    await waitFor(() => expect(getDisplay().rowKind).toBe('task'))
+    fireEvent.click(screen.getByTestId('deck-task-view-kanban'))
+    await waitFor(() => expect(getDisplay().rowKind).toBe('project'))
     act(() => closePage())
     expect(getSeats().taskView).toBe('table')
-    expect(getDisplay().tableGroup).toEqual([])
+    act(() => openPage({ kind: 'project', book: 'personal', id: 3 }))
+    await waitFor(() => expect(getSeats().taskView).toBe('kanban'))
+    // the kind of the other page is its own: a theme\'s page was never seen in the kanban
+    act(() => openPage({ kind: 'goal', book: 'personal', id: 1 }))
+    await waitFor(() => expect(getSeats().taskView).toBe('table'))
+  })
+
+  it('goes back to the first form of its group, not the seat\'s, with "back to the first form"', async () => {
+    await show({ kind: 'milestone', id: 10 })
+    act(() => chooseDisplay({ rowKind: 'task', tableGroup: ['state'] }))
+    fireEvent.click(screen.getByTestId('deck-task-display'))
+    fireEvent.click(await screen.findByTestId('deck-view-reset'))
+    expect(getDisplay().rowKind).toBe('project')
+    expect(getDisplay().tableGroup).toEqual(['milestone'])
   })
 
   it('opens a task as a sheet over this page, and goes to the page of the goal from its way', async () => {
@@ -256,17 +300,29 @@ describe('the timeline of a goal', () => {
 })
 
 describe('the page of a milestone', () => {
-  it('says its day and how many days are left, and for each project tied to it the tasks that remain up to it and, in red, those after it', async () => {
+  it('says its day and how many days are left, and how many of the PJs tied to it are done (the tasks too once the backend counts them)', async () => {
     await show({ kind: 'milestone', id: 10 })
     expect(text('deck-page-head')).toContain('12 days to go')
-    expect(screen.getByTestId('deck-page-milestone-head').textContent).toContain('Progress')
-    const project = screen.getByTestId('deck-page-milestone-project')
-    expect(project.textContent).toContain('Make Deck')
-    expect(project.textContent).toContain('Early for the milestone')
-    expect(project.querySelector('.deck-page-late').textContent).toContain('2 days after the due day')
-    expect(project.querySelector('.deck-page-late').textContent).toContain('12/26')
-    fireEvent.click(within(project).getByText('Late for the milestone'))
-    expect(getSheet().target).toEqual({ kind: 'row', book: 'personal', id: 11 })
+    expect(text('deck-page-milestone-projects')).toBe('Projects done 0 / 1')
+    expect(screen.queryByTestId('deck-page-milestone-tasks')).toBeNull()
+  })
+
+  it('says the tasks done of those tied to it when the row carries the count', async () => {
+    const counted = ROWS.map((one) => (one.id === 10 ? { ...one, progress: { done: 0, total: 1, doing: 0, waiting: 0, todo: 1, estimate_pct: null, actual_pct: null, tasks: { done: 1, total: 3 } } } : one))
+    api.fetchItems.mockResolvedValue({ ...BOARD, books: [{ ...BOARD.books[0], items: counted }] })
+    render(<PageHost />)
+    await act(async () => applyBoardRead({ items: { ...BOARD, books: [{ ...BOARD.books[0], items: counted }] }, outlook: OUTLOOK_RESPONSE }))
+    act(() => openPage({ kind: 'milestone', book: 'personal', id: 10 }))
+    expect(text('deck-page-milestone-tasks')).toBe('Tasks done 1 / 3')
+  })
+
+  it('puts the PJs tied to it in the table every page has (not a table of its own), under the bar that picks the view', async () => {
+    await show({ kind: 'milestone', id: 10 })
+    expect(screen.getByTestId('deck-task-bar')).toBeTruthy()
+    expect(screen.queryByTestId('deck-page-milestone-projects-table')).toBeNull()
+    expect(titles()).toContain('Make Deck')
+    fireEvent.click(titleOf('Make Deck'))
+    expect(getPage().page).toEqual({ kind: 'project', book: 'personal', id: 2 })
   })
 })
 
@@ -330,10 +386,11 @@ describe('the zoom of a page', () => {
     await waitFor(() => expect(kept().page).toBeLessThan(0.9))
   })
 
-  it('says a milestone\'s page whole in the zoomed part, since its projects are not a view of their own', async () => {
+  it('keeps the head of a milestone\'s page in the zoomed part and its rows outside it, as the other pages', async () => {
     await show({ kind: 'milestone', id: 10 })
+    await screen.findAllByTestId('deck-table-row')
     expect(frameOf('page').querySelectorAll(':scope > .deck-zoom-body').length).toBe(2)
-    expect(frameOf('table')).toBeNull()
+    expect(frameOf('table').closest('.deck-zoom-body')).toBeNull()
     expect(frameOf('page').querySelector('.deck-zoom-body [data-testid="deck-page-head"]')).not.toBeNull()
   })
 })

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { barShare, derivedStateOf, progressOf } from '../../../../src/features/deck/pages/pageProgress.js'
+import { barShare, derivedStateOf, progressOf, projectCountsOf, taskCountsOf } from '../../../../src/features/deck/pages/pageProgress.js'
 
 const given = { done: 2, total: 5, doing: 1, waiting: 1, todo: 1, estimate_pct: 3.5, actual_pct: 0.5 }
 
@@ -19,5 +19,20 @@ describe('the progress of a row', () => {
 describe('the share of a bar', () => {
   it('is a whole number up to 100, and 0 over nothing', () => {
     expect([barShare(18, 25), barShare(30, 25), barShare(1, 0)]).toEqual([72, 100, 0])
+  })
+})
+
+describe('how far a milestone has come', () => {
+  it('counts the PJs tied to it that are done, a cancelled one outside', () => {
+    const projects = [{ state: 'done' }, { state: 'doing' }, { state: 'cancelled' }, { state: 'todo' }]
+    expect(projectCountsOf(projects)).toEqual({ done: 1, total: 3 })
+    expect(projectCountsOf([])).toEqual({ done: 0, total: 0 })
+  })
+
+  it('reads the tasks as the backend counts them, and says none before it does', () => {
+    expect(taskCountsOf({ progress: { done: 0, total: 1, tasks: { done: 1, total: 3 } } })).toEqual({ done: 1, total: 3 })
+    expect(taskCountsOf({ progress: { done: 0, total: 1 } })).toBeNull()
+    expect(taskCountsOf({ progress: { tasks: { done: 'x', total: 3 } } })).toBeNull()
+    expect(taskCountsOf({})).toBeNull()
   })
 })
