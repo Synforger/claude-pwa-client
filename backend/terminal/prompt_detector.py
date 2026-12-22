@@ -84,6 +84,10 @@ _BOX_DRAWING_RE = re.compile(r"[╭╮╰╯┌┐└┘├┤┬┴┼─│]")
 # Claude Code 自身の bypass mode chip (= bottom status line)。 これは prompt 判定でなく
 # 「bypass 中」 の UI 表示に流す情報として抜き出す。
 _BYPASS_CHIP_RE = re.compile(r"⏵⏵\s*bypass permissions on")
+# status bar を出さない設定の Claude Code が入力欄の下に出す 1 行の案内 (= `? for shortcuts`)。
+_SHORTCUTS_HINT_RE = re.compile(r"\? for shortcuts")
+# Claude TUI の底の印 (= status bar / bypass chip / 案内) を探す、 空行を除いた末尾の行数。
+_BOTTOM_MARK_WINDOW_LINES = 8
 
 # 推論中スピナー行 (= claude TUI が考えている間だけ出す進行形 + 経過時間)。
 #   実測: `✢ Thinking… (1m 22s · ↓ 3.9k tokens)` / `✳ Razzmatazzing… (53s · esc to interrupt)`
@@ -397,15 +401,21 @@ def _tier_b_inline_tui(snapshot: TailSnapshot) -> Optional[Verdict]:
 
 
 def _claude_input_box_shown(tail: str) -> bool:
-    """Claude Code の素の入力欄が、 status bar と一緒に画面の底に出ているか。
+    """Claude Code の素の入力欄が、 Claude 自身の印と一緒に画面の底に出ているか。
 
     入力欄 = 最後の罫線 2 本が `❯` の行を挟む形 (= 権限の窓と同じ読み)。 本物の選択の問い
     (/model・信頼の窓・権限の問い) は入力欄を置き換えて描かれ、 下に選択の footer を持つ。
     入力欄が出ている間は、 画面のどこかにある `❯ N. …` は送った文の表示し直しか書きかけの
     文で、 選択肢ではない。 罫線が `❯ 1. …` の選択肢を挟むだけの形は入力欄に見えるので、
-    Claude 自身の status bar が底に居ることも条件にする。
+    Claude 自身の印 (= status bar・bypass chip・`? for shortcuts` の案内) が底に居ることも
+    条件にする。
     """
-    return read_screen(tail).kind is ScreenKind.INPUT and claude_tui_owns_screen(tail)
+    if read_screen(tail).kind is not ScreenKind.INPUT:
+        return False
+    if claude_tui_owns_screen(tail):
+        return True
+    nonblank = [ln for ln in tail.splitlines() if ln.strip()]
+    return any(_SHORTCUTS_HINT_RE.search(ln) for ln in nonblank[-_BOTTOM_MARK_WINDOW_LINES:])
 
 
 def _tier_b_candidates(
@@ -476,7 +486,9 @@ def _tier_b_select_picker(
     arrow_set = set(arrow_idx)
     picker = None
     if not input_box_shown:
-        picker = next((c for c in clusters if any(j in arrow_set for j in c)), None)
+        # 答えを待っている問いは画面の一番下に描かれるので、 複数あれば一番下の cluster を採る
+        # (= 履歴に残った古い表示し直し `❯ 3. …` を採らない)。
+        picker = next((c for c in reversed(clusters) if any(j in arrow_set for j in c)), None)
     if picker is None:
         # カーソルが option 行に乗らない dialog (= feedback の bare `❯ `) は、 bare arrow
         # の直近 (±2) に端がある cluster を採る。 複数あれば option 数最多。
@@ -509,7 +521,7 @@ def _tier_b_select_picker(
     # `❯ /model` を掴んで excerpt 起点が上にずれるのを防ぐ)。 無ければ picker 近傍の arrow。
     opt_set = set(all_opt)
     anchor = next(
-        (a for a in arrow_idx if a in opt_set and picker[0] - 2 <= a <= picker[-1] + 2),
+        (a for a in reversed(arrow_idx) if a in opt_set and picker[0] - 2 <= a <= picker[-1] + 2),
         next((a for a in arrow_idx if picker[0] - 2 <= a <= picker[-1] + 2), picker[0]),
     )
 
@@ -589,7 +601,7 @@ def claude_tui_owns_screen(tail: str) -> bool:
     の regex に誤 hit する class の誤検知 (= 2026-07-06 実測) を構造的に塞ぐ + 上記 banner 出っぱなし。
     """
     nonblank = [ln for ln in tail.splitlines() if ln.strip()]
-    for ln in nonblank[-8:]:
+    for ln in nonblank[-_BOTTOM_MARK_WINDOW_LINES:]:
         if _VOLATILE_STATUS_RE.search(ln) or _BYPASS_CHIP_RE.search(ln):
             return True
     return False

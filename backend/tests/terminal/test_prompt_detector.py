@@ -820,3 +820,75 @@ def test_tier_b_trust_dialog_and_permission_dialog_with_status_bar_stay_inline_t
         verdict = analyze(_snap(tail), _new_state())
         assert verdict.state == PromptState.INLINE_TUI, tail
         assert verdict.options == ["1", "2"]
+
+
+_HINT_ONLY_INPUT_BOX = f"{_RULE}\n❯ \n{_RULE}\n  ? for shortcuts"
+_PERMISSION_DIALOG = "\n".join([
+    _RULE,
+    " Bash command",
+    "",
+    "   ls -la",
+    "",
+    " Do you want to proceed?",
+    " ❯ 1. Yes",
+    "   2. No",
+    "",
+    " Esc to cancel · Tab to amend",
+])
+
+
+def test_tier_b_old_echo_far_above_a_real_dialog_does_not_hide_its_options():
+    """古い `❯ 3. …` の表示し直しが履歴に残ったまま本物の権限の問いが出た時は、 問いの選択肢
+    (= 1・2) を読む。 答えを待っている問いは画面の一番下に描かれる。"""
+    tail = "\n".join([
+        "❯ 3. session.add_device() で何が足されるか",
+        "",
+        "⏺ 足されるのは device の行だけです。",
+        "",
+        "● Running the command",
+        "",
+        _PERMISSION_DIALOG,
+    ])
+    verdict = analyze(_snap(tail), _new_state())
+    assert verdict.state == PromptState.INLINE_TUI
+    assert verdict.options == ["1", "2"]
+    assert "Do you want to proceed?" in verdict.excerpt
+
+
+def test_tier_b_old_echo_right_above_a_real_dialog_does_not_hide_its_options():
+    """表示し直しが問いと同じ塊に併合されるほど近い形でも、 問いの選択肢を読む。"""
+    tail = "\n".join([
+        "❯ 3. session.add_device() で何が足されるか",
+        "⏺ はい。",
+        " Do you want to proceed?",
+        " ❯ 1. Yes",
+        "   2. No",
+        "",
+        " Esc to cancel · Tab to amend",
+    ])
+    verdict = analyze(_snap(tail), _new_state())
+    assert verdict.state == PromptState.INLINE_TUI
+    assert verdict.options == ["1", "2"]
+
+
+def test_tier_b_echo_with_only_the_shortcuts_hint_under_the_input_box_is_not_inline_tui():
+    """status bar も bypass chip も無く、 入力欄の下が `? for shortcuts` だけの画面でも、
+    送った文の表示し直し (1 行・複数行) を選択の問いと読まない。"""
+    one_line = "\n".join([
+        "❯ 3. session.add_device() で何が足されるか",
+        "",
+        "⏺ 足されるのは device の行だけです。",
+        "",
+        _HINT_ONLY_INPUT_BOX,
+    ])
+    several_lines = "\n".join([
+        "❯ 1. clone する",
+        "  2. install する",
+        "",
+        "⏺ 受け取りました。",
+        "",
+        _HINT_ONLY_INPUT_BOX,
+    ])
+    for tail in (one_line, several_lines):
+        verdict = analyze(_snap(tail), _new_state())
+        assert verdict.state != PromptState.INLINE_TUI, tail
