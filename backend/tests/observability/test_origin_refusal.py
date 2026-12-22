@@ -79,6 +79,7 @@ main /deck/items/{book}/{item}/totals
 main /deck/mine
 main /deck/proposals
 main /deck/proposals/missing-summary-count
+main /deck/merge-map
 main /deck/order
 main /deck/review
 main /deck/marks
@@ -104,6 +105,7 @@ main /tickets/{ticket}/answer
 main /agent-messages/deck/decided/{decision_id}
 main /agent-messages/deck/notice-sent/{book}/{notice_id}
 main /agent-messages/deck/items
+main /agent-messages/deck/export/{book}
 main /agent-messages/deck/your-turn
 main /agent-messages/tickets
 main /agent-messages/tickets/held

@@ -4680,6 +4680,35 @@ export interface GetAgentMessagesDeckItemsResponse {
   agents?: Record<string, string>
 }
 
+/** GET /agent-messages/deck/export/{book} response */
+export interface GetAgentMessagesDeckExportBookResponse {
+  ok: boolean
+  /** this machine's name */
+  machine: string
+  book: string
+  /** the last step of the tables this book has taken */
+  schema_version: number
+  /** the rows of each carried table, by the table's name, each row by its column names */
+  tables: Record<string, (Record<string, unknown>)[]>
+}
+
+/** GET /deck/merge-map response */
+export interface GetDeckMergeMapResponse {
+  ok: boolean
+  moves: ({
+      machine: string
+      book: string
+      into: string
+      at: string
+      /** old number → new number */
+      map: Record<string, number>
+    })[]
+  /** by the key of the setting: {request, ok, at, result} (an `error` code and `detail` in place of `result` for a run the move refused) */
+  runs: Record<string, Record<string, unknown>>
+  /** by the key of the setting that has not run yet: {why, tried_at} */
+  pending: Record<string, Record<string, unknown>>
+}
+
 /** POST /agent-messages/deck/change-notices request body */
 export interface PostAgentMessagesDeckChangeNoticesRequest {
   /** the key of the note: the same id is never told twice */

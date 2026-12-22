@@ -139,6 +139,8 @@ import backend.routes.deck as deck_routes  # noqa: E402
 import backend.routes.deck_operator as deck_operator_routes  # noqa: E402
 import backend.routes.deck_peer as deck_peer_routes  # noqa: E402
 import backend.routes.deck_peer_notices as deck_peer_notices_routes  # noqa: E402
+import backend.routes.deck_export as deck_export_routes  # noqa: E402
+import backend.routes.deck_merge_map as deck_merge_map_routes  # noqa: E402
 import backend.routes.tickets as tickets_routes  # noqa: E402
 import backend.routes.remote_run as remote_run_routes  # noqa: E402
 import backend.routes.peer_update as peer_update_routes  # noqa: E402
@@ -152,6 +154,7 @@ import backend.deck.doors.child_agent_tiers as deck_child_agent_tiers  # noqa: E
 import backend.deck.doors.stray_standing as deck_stray_standing  # noqa: E402
 import backend.deck.doors.ticket_mover as deck_ticket_mover  # noqa: E402
 import backend.deck.loops as deck_loops  # noqa: E402
+import backend.deck.doors.merge_on_start as deck_merge_on_start  # noqa: E402
 import backend.deck.store.default_declaration as deck_default_declaration  # noqa: E402
 import backend.tickets.ticket_relocate as ticket_relocate  # noqa: E402
 import backend.routes.unified_stream as unified_stream_routes  # noqa: E402
@@ -376,7 +379,9 @@ async def lifespan(app: FastAPI):
     # The tier ids a child tab wrote with the child agent's id (`agent_sub:tiers/X`) take the id of the parent agent, after the strays
     # are hidden, since both write the same books (= `backend/deck/doors/child_agent_tiers.py`).
     child_agent_tiers_task = asyncio.create_task(deck_child_agent_tiers.rewrite_on_start(after=stray_standing_task))
-    deck_tasks = [*deck_loops.start_loops(), asyncio.create_task(deck_book_parties.warm_declared())]
+    # The move of a book of the other machine into a book here, once for each setting `deck_merge_from`, after the writes above (= `backend/deck/doors/merge_on_start.py`).
+    deck_merge_task = asyncio.create_task(deck_merge_on_start.watch(after=child_agent_tiers_task))
+    deck_tasks = [*deck_loops.start_loops(), asyncio.create_task(deck_book_parties.warm_declared()), deck_merge_task]
 
     # The load line: measure the machine every interval of its settings, decide its state and write the state file;
     # above the line tell the tabs that own long heavy runs, under it wake the stopped tabs one at a time
@@ -581,6 +586,8 @@ app.include_router(deck_routes.router)
 app.include_router(deck_operator_routes.router)
 app.include_router(deck_peer_routes.router)
 app.include_router(deck_peer_notices_routes.router)
+app.include_router(deck_export_routes.router)
+app.include_router(deck_merge_map_routes.router)
 app.include_router(tickets_routes.router)
 app.include_router(remote_run_routes.router)
 app.include_router(peer_update_routes.router)

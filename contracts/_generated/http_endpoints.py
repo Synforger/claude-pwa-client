@@ -1536,6 +1536,25 @@ class GetAgentMessagesDeckItemsResponse(BaseModel):
     agents: Optional[dict[str, Any]] = None  # by the id of each agent of this machine's settings: the name the other machine's screen writes for it (a version before this gave none: the screen then says it does not know the agent)
 
 
+class GetAgentMessagesDeckExportBookResponse(BaseModel):
+    """GET /agent-messages/deck/export/{book} response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    machine: str  # this machine's name
+    book: str
+    schema_version: int  # the last step of the tables this book has taken
+    tables: dict[str, Any]  # the rows of each carried table, by the table's name, each row by its column names
+
+
+class GetDeckMergeMapResponse(BaseModel):
+    """GET /deck/merge-map response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    moves: list[dict[str, Any]]
+    runs: dict[str, Any]  # by the key of the setting: {request, ok, at, result} (an `error` code and `detail` in place of `result` for a run the move refused)
+    pending: dict[str, Any]  # by the key of the setting that has not run yet: {why, tried_at}
+
+
 class PostAgentMessagesDeckChangeNoticesRequest(BaseModel):
     """POST /agent-messages/deck/change-notices request body"""
     model_config = ConfigDict(extra="forbid")
@@ -2445,6 +2464,8 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "GET", "/deck/operator/books"): "operator",
     ("main", "GET", "/agent-messages/deck/your-turn"): "operator",
     ("main", "GET", "/agent-messages/deck/items"): "operator",
+    ("main", "GET", "/agent-messages/deck/export/{book}"): "operator",
+    ("main", "GET", "/deck/merge-map"): "agent",
     ("main", "POST", "/agent-messages/deck/change-notices"): "agent",
     ("main", "POST", "/agent-messages/deck/decide"): "operator",
     ("main", "GET", "/agent-messages/deck/decided/{decision_id}"): "operator",
