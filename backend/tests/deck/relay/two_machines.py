@@ -11,8 +11,10 @@ from types import SimpleNamespace
 import pytest
 from starlette.testclient import TestClient
 
+from backend.deck.doors import notice_sender, tab_opener, tier_folders, tier_holder
+from backend.deck.relay import remote_conversation
 from backend.peers import peer_call, peer_health
-from backend.tests.deck.deck_env import deck_env  # noqa: F401
+from backend.tests.deck.deck_env import AGENT, DECK_TIER, deck_env  # noqa: F401
 
 URLS = {"company": "http://company.test:8766", "home": "http://home.test:8766"}
 ADDRESSES = {"company": "203.0.113.9", "home": "203.0.113.10"}
@@ -22,8 +24,13 @@ OTHER = {"company": "home", "home": "company"}
 class Machines:
     """Which machine this process is now, the calls between them (`calls`: `(sender, method, path)`), the machines that do not answer (`down`) and the ones whose version has no door (`old`)."""
 
-    def __init__(self, env) -> None:
+    def __init__(self, env, monkeypatch) -> None:
         self.env = env
+        self.monkeypatch = monkeypatch
+        #: The folder of the agent on each machine, with the folder of the Deck tier in it (the folders the tabs of a machine hold).
+        self.agent_folders = {name: env.root / f"agent-{name}" for name in URLS}
+        for folder in self.agent_folders.values():
+            (folder / DECK_TIER).mkdir(parents=True)
         self.now = "company"
         self.calls: list[tuple[str, str, str]] = []
         self.down: set[str] = set()
@@ -43,6 +50,9 @@ class Machines:
         """Make this process `name`: its name, its declarations, the other machine it knows."""
         other = OTHER[name]
         self.now = name
+        agents = {AGENT: {"cwd": str(self.agent_folders[name])}}
+        self.monkeypatch.setattr(tier_folders, "tier_agents", lambda: agents)
+        self.monkeypatch.setattr(tier_holder, "tier_agents", lambda: agents)
         self.env.guard.configure(machine_name=name, deck_books_dir=str(self.env.root / f"books-{name}"),
                                  agent_message_peers={other: {"url": URLS[other], "address": ADDRESSES[other], **self.peer_options[name]}})
 
@@ -75,9 +85,19 @@ class Machines:
 @pytest.fixture
 def machines(deck_env, monkeypatch):
     """The company's tabs and screen (`deck_env.client`, `.screen`) with the `personal` book at `home`; the operator's last words a tab's write rests on are `go ahead`."""
-    made = Machines(deck_env)
+    made = Machines(deck_env, monkeypatch)
     monkeypatch.setattr(peer_call, "_call_peer", made.call)
     monkeypatch.setattr(peer_health, "tailnet_peers", SimpleNamespace(peer_status=lambda address: made.last_seen.get(address, {"online": None, "last_seen": None})))
+    woken: list[str] = []
+
+    async def wake(tab_id: str) -> bool:
+        woken.append(tab_id)
+        return False
+
+    monkeypatch.setattr(tab_opener, "wake_tab", wake)
+    monkeypatch.setattr(tab_opener, "tab_needs_wake", lambda tab_id: True)
+    made.woken = woken
+    monkeypatch.setattr(remote_conversation, "deliver_or_keep", notice_sender.deliver_or_keep)
     monkeypatch.setattr("backend.deck.relay.said_words.operator_words_of", lambda tab_id: "go ahead")
     monkeypatch.setattr("backend.deck.relay.said_words.operator_quote_is_said", lambda tab_id, quote: quote.strip() == "put it in")
     deck_env.machines = made

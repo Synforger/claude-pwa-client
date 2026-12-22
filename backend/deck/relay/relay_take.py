@@ -5,7 +5,8 @@ The call is taken only when every one of these holds, in this order: it comes fr
 the caller it carries, the book is one this machine declares with no boundary (a book inside a boundary never leaves the machine) and the call names that book and no other, and, for a write of the operator's screen or a call that
 carries the operator's words (a read is not written down, so not asked), the machine says it carried exactly this call (it is asked back at `GET /agent-messages/deck/relayed/<relay id>`, `relay_store.py`): then the words are
 the operator's, as the machine read them. The door that runs is the one a tab or the screen of this machine would have used, with the carried caller in place of the tab
-(`relayed_caller.py`); its writer is recorded as `<machine>:<tab>` or `operator@<machine>`. What the door refuses is answered as it refused.
+(`relayed_caller.py`); its writer is recorded as `<machine>:<tab>` or `operator@<machine>`. What the door refuses is answered as it refused. What the door would write in a folder (a row's `work` folder and `log.md`) is not written here but answered as `folder_ops` for the machine
+of the tab to do (`folder_ops.py`).
 
 Used by `routes/deck_peer.py`.
 """
@@ -21,6 +22,7 @@ from backend.deck.book_declaration import BookDeclarations
 from backend.deck.relay import relay_store
 from backend.deck.relay.relay_door import run_door
 from backend.deck.relay.book_names import names_of
+from backend.deck.relay.folder_ops import ANSWER_KEY, recording
 from backend.deck.relay.relay_call import BOOK, READ_METHODS
 from backend.deck.relay.relay_send import RELAYED_PATH
 from backend.deck.relay.relay_store import ANSWER_FIELDS
@@ -96,8 +98,9 @@ async def take(app: FastAPI, machine: str, peer: dict, body: dict) -> JSONRespon
     needs_asking = caller.operator_words is not None or (caller.from_screen and call["method"] not in READ_METHODS)
     if needs_asking and not await _asked_back(machine, peer, call):
         raise_error(409, "deck_relay_unverified", f"{machine} の機械が、 この呼びを運んだと認めませんでした", machine=machine)
-    status, answer = await run_door(app, call["method"], call["path"], call["query"], call["body"], caller)
-    return JSONResponse(answer, status_code=status)
+    with recording() as ops:
+        status, answer = await run_door(app, call["method"], call["path"], call["query"], call["body"], caller)
+    return JSONResponse({**answer, ANSWER_KEY: ops} if ops and status < 400 else answer, status_code=status)
 
 
 def answer_for(machine: str, relay_id: str) -> dict[str, Any] | None:

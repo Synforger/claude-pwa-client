@@ -26,7 +26,7 @@ from backend.deck.doors.book_picture import book_picture
 from backend.deck.doors.open_books import database_of
 from backend.deck.doors.outlook import read_outlook
 from backend.deck.doors.timeline_view import read_timeline
-from backend.deck.relay import relay_merge
+from backend.deck.relay import relay_merge, remote_conversation
 from backend.deck.relay.book_names import names_of, remote_named
 from backend.deck.relay.relay_join import joined
 from backend.deck.relay.relay_route import RelayRequired, RelayRoute
@@ -238,6 +238,8 @@ async def post_open_row_conversation(request: Request, book: str, item: int) -> 
     tab opens it, and for a row whose tab is gone or that has none, the tab of the tier that holds the row, which takes the row
     over (`taken_over`). `deck_no_conversation` (409) only when this machine has no tab, no tier above and no agent of the book to hold it."""
     _from_the_operators_screen(request)
+    if (remote := read_declarations().find_remote(book)) is not None:
+        return await remote_conversation.open_row_conversation(remote, item)
     declaration, database = await asyncio.to_thread(_written_book, book)
     try:
         result = await row_conversation.open_row_conversation(declaration, database, item)
@@ -252,6 +254,8 @@ async def post_row_message(request: Request, book: str, item: int, body: PostDec
     """Send what the operator wrote in the open sheet of a row to the tab that holds it, as the operator's words (`row_conversation.send_row_message`). The guard closes this
     prefix to the tabs, so no tab can send words as the operator's. `deck_message_empty` (400), `deck_row_gone` (404), `deck_no_conversation` (409)."""
     _from_the_operators_screen(request)
+    if (remote := read_declarations().find_remote(book)) is not None:
+        return await remote_conversation.send_row_message(remote, item, body.text)
     declaration, database = await asyncio.to_thread(_written_book, book)
     return await row_conversation.send_row_message(declaration, database, item, body.text)
 
@@ -261,6 +265,8 @@ async def post_open_proposal_conversation(request: Request, book: str, proposal:
     """Open the conversation a proposal is talked about in, so that the screen moves to it: the tab that put it forward (a sleeping one is
     woken). For a proposal whose tab is gone, the tab of the tier that put it forward (`deck_no_conversation`, 409, only when this machine has none to hold it); the proposal is given to no tab."""
     _from_the_operators_screen(request)
+    if (remote := read_declarations().find_remote(book)) is not None:
+        return await remote_conversation.open_proposal_conversation(remote, proposal)
     declaration, database = await asyncio.to_thread(_written_book, book)
     return await proposal_conversation.open_proposal_conversation(declaration, database, proposal)
 

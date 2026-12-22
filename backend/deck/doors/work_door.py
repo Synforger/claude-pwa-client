@@ -5,6 +5,9 @@ the row (`work_path`, from the agent's folder). Only the tier that holds the row
 (`open_work` with a name for a row that has one: the folder is moved, with the folders inside it, and the paths are written again). A subtask writes in the `log.md`
 of its task, its entries headed with `<book>#<number>`. The work written on a row while it had no folder (lines of its record) is written into the `log.md` when the folder is made. Called by
 `routes/deck.py` (the writes) and `routes/deck_operator.py` (the read for the sheet).
+
+When the call was carried from the other machine (`deck/relay/relay_take.py`), what is written in a folder is not written here: it is written down as ops (`deck/relay/folder_ops.py`) for
+the machine of the tab to do in its own folders, and the folder of a tier is not looked for here; the writes of the row (its `work_path`, the line of its record) are made as always.
 """
 from __future__ import annotations
 
@@ -13,6 +16,7 @@ from dataclasses import dataclass
 
 from backend.deck.book_declaration import BookDeclaration
 from backend.deck.doors.tier_folders import TierFolders, folders_of_tier
+from backend.deck.relay.folder_ops import RecordedFolders, RecordingPlace, recorded_folders
 from backend.deck.doors.tier_id import split_tier_id
 from backend.deck.doors.work_place import WorkPlace
 from backend.deck.item import Item
@@ -117,7 +121,7 @@ def _ensure_folder(database: DeckDatabase, declaration: BookDeclaration, writer:
     if item.work_path:
         return OpenedWork(item, False)
     tier_id = _require_holder(item, writer)
-    folders = folders_of_tier(tier_id)
+    folders = _folders(tier_id)
     if folders is None:
         raise Refused(["work_holder_not_here"])
     _agent, tier = split_tier_id(tier_id) or ("", "")
@@ -128,7 +132,7 @@ def _ensure_folder(database: DeckDatabase, declaration: BookDeclaration, writer:
     return OpenedWork(item_service.set_work_path(database, writer, item.id or 0, path).item, True)
 
 
-def _carry_notes(database: DeckDatabase, place: WorkPlace, path: str, item_id: int) -> None:
+def _carry_notes(database: DeckDatabase, place: WorkPlace | RecordingPlace, path: str, item_id: int) -> None:
     """Write into the new `log.md` the work already written on the row while it had no folder (the lines of its record), oldest first and in the form of an entry, each with its own time, so that
     it is read in the `log.md` from now on as an entry written there. The path is written into the row only after this, so that a failure leaves the row as it was and the call can be made again."""
     for note in reversed(read_service.notes_of(database, item_id)):
@@ -145,7 +149,7 @@ def _rename_folder(database: DeckDatabase, declaration: BookDeclaration, writer:
     new = renamed_path(old, item.id or 0, short_name(name, item.title))
     if new == old:
         return OpenedWork(item, False)
-    folders = folders_of_tier(_require_holder(item, writer))
+    folders = _folders(_require_holder(item, writer))
     if folders is None:
         raise Refused(["work_holder_not_here"])
     place = _place(declaration, folders)
@@ -228,10 +232,17 @@ def _projects_path(item: Item, rows: dict[int | None, Item], tier_id: str) -> st
     return parent.work_path if same_agent else None
 
 
-def _place_of(declaration: BookDeclaration, tier_id: str | None) -> WorkPlace | None:
-    folders = folders_of_tier(tier_id) if tier_id else None
+def _folders(tier_id: str) -> TierFolders | None:
+    """The folders of the tier on this machine; while a carried call is run, a stand-in that only writes the ops down."""
+    return recorded_folders(tier_id) or folders_of_tier(tier_id)
+
+
+def _place_of(declaration: BookDeclaration, tier_id: str | None) -> WorkPlace | RecordingPlace | None:
+    folders = _folders(tier_id) if tier_id else None
     return None if folders is None else _place(declaration, folders)
 
 
-def _place(declaration: BookDeclaration, folders: TierFolders) -> WorkPlace:
+def _place(declaration: BookDeclaration, folders: TierFolders) -> WorkPlace | RecordingPlace:
+    if isinstance(folders, RecordedFolders):
+        return RecordingPlace(folders.tier_id, folders.ops)
     return WorkPlace(folders.agent_folder, declaration.place.expanduser() if declaration.boundary is not None else None)

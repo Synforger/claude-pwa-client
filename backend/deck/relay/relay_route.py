@@ -2,11 +2,12 @@
 
 A door chooses its book by name where it reads the path or the body (`routes/deck.py` `_book`, `routes/deck_operator.py` `_written_book`); for a name that the declarations say is kept on
 the other machine (`RemoteBook`) it raises `RelayRequired` there. A router made with `RelayRoute` catches it around the door and carries the call (`relay_send.py`) in the door's place:
-the answer is the other machine's door's, as it was given. A tab's call carries the tab (`Caller`) and the operator's words it rests on, read here from the tab's own record
+the answer is the other machine's door's, as it was given (what it would write in a folder is done here: `folder_ops.py`). A tab's call carries the tab (`Caller`) and the operator's words it rests on, read here from the tab's own record
 (`said_words.py`), and its words are judged for the place of the book first; the operator's call from the screen carries the operator.
 """
 from __future__ import annotations
 
+import asyncio
 from typing import Any, Callable, Coroutine
 
 from fastapi import Request, Response
@@ -16,6 +17,7 @@ from fastapi.routing import APIRoute
 from backend._common import config as _config
 from backend.deck.book_declaration import RemoteBook
 from backend.deck.doors.caller import Caller
+from backend.deck.relay.folder_ops import ANSWER_KEY, replay
 from backend.deck.relay.relay_call import READ_METHODS, call_of
 from backend.deck.relay.relay_judge import judge_write
 from backend.deck.relay.relay_send import carry
@@ -43,7 +45,12 @@ async def _relayed(route: APIRoute, request: Request, needed: RelayRequired) -> 
         if call.method not in READ_METHODS:
             await judge_write(needed.remote, call.body, words)
     answer = await carry(needed.remote, call, caller, words)
-    return JSONResponse(answer.body, status_code=answer.status)
+    body = answer.body
+    if isinstance(body, dict) and ANSWER_KEY in body:
+        # what the door would write in a folder is done here, in the folders of the machine of the tab (the row's `work_path` and its record were written by the keeper)
+        refused = await asyncio.to_thread(replay, body.get(ANSWER_KEY))
+        body = {**{name: value for name, value in body.items() if name != ANSWER_KEY}, **({"folder_error": refused} if refused else {})}
+    return JSONResponse(body, status_code=answer.status)
 
 
 class RelayRoute(APIRoute):
