@@ -631,7 +631,7 @@
   "deck.view_presets": "プリセット (この機械の保存)",
   "deck.view_presets_none": "保存した見え方はまだありません。",
   "deck.view_presets_unavailable": "この機械は見え方を保存しません (器の根がありません)。",
-  "deck.view_presets_note": "名前を押すとその見え方に替わり、「既定にする」を押すとこの画面はその見え方で開きます。会社の Mac と自宅の Mac で別の保存です。",
+  "deck.view_presets_note": "名前を押すとその見え方に替わり、「既定にする」を押すとこの画面はその絞りと面の選びで開きます (タスクの画面のビューの種類は、その窓で最後に選んだ物か表です)。会社の Mac と自宅の Mac で別の保存です。",
   "deck.view_preset_name": "名前",
   "deck.view_preset_save": "今の見え方を保存",
   "deck.view_preset_default": "既定にする",

@@ -26,6 +26,12 @@ export function applyPreset(preset) {
   if (applied) applyForm(applied)
 }
 
+/** Put the preset a screen opens with back as that screen's own form: its filters and the choices of its face, but not its kind, so that a view the operator chose in the seat is not taken by a default that was kept in another one. */
+export function applyDefaultPreset(preset) {
+  const applied = appliedOfPreset(preset.view)
+  if (applied) applyForm({ ...applied, kind: getSeats().taskView })
+}
+
 /** The screens whose default has been put back already in this window: the task seat opens with its default once, so that a seat opened again keeps what was chosen in it. */
 const openedOnce = new Set()
 
