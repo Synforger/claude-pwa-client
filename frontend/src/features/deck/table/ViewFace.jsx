@@ -11,8 +11,8 @@ import { ClosedPart, KeptPart, LabelSplitPart, OpenPart, RequestsPart, SortPart,
 import { resetView } from './useViewPage.js'
 import { GANTT, TABLE, viewForKind } from './viewShape.js'
 
-/** @param {{ t: Function, faceRef: import('react').RefObject<HTMLElement>, kind: string, screen: string, part?: string | null }} props `kind` is the kind of view the page shows now, `screen` the screen the presets are for */
-export default function ViewFace({ t, faceRef, kind, screen, part = null }) {
+/** @param {{ t: Function, faceRef: import('react').RefObject<HTMLElement>, kind: string, screen: string, part?: string | null }} props `kind` is the kind of view the page shows now, `screen` the screen the presets are for, `pageKind` the kind of the row the page stands in (null for the seat) */
+export default function ViewFace({ t, faceRef, kind, screen, pageKind = null, part = null }) {
   const display = viewForKind(useDisplay(), kind)
   const isTable = kind === TABLE
   // the gantt draws the table's rows, so the kind of row, the headings, the order and the requests are the table's choices for it too; only the columns are the table's alone
@@ -23,8 +23,8 @@ export default function ViewFace({ t, faceRef, kind, screen, part = null }) {
       <SplitPart display={display} t={t} />
       {hasRows && <RowKindPart display={display} t={t} />}
       {hasRows && <GroupPart display={display} t={t} />}
-      <SortPart isTable={hasRows} display={display} t={t} />
-      {isTable && <ColumnsPart display={display} t={t} />}
+      <SortPart isTable={hasRows} display={display} pageKind={pageKind} t={t} />
+      {isTable && <ColumnsPart display={display} pageKind={pageKind} t={t} />}
       <ClosedPart display={display} t={t} />
       {hasRows && <RequestsPart display={display} t={t} />}
       <KeptPart display={display} t={t} />

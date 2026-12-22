@@ -110,6 +110,14 @@ describe('the four groups', () => {
     expect(screen.queryByTestId('deck-row')).toBeNull()
   })
 
+  it('draws no cell of the holder in a do (every do is the operator\'s) and keeps it in a question', async () => {
+    await show()
+    expect(screen.getByTestId('deck-row').querySelector('[data-column="assignee"]')).not.toBeNull()
+    fireEvent.click(screen.getByTestId('deck-switch-dos'))
+    expect(screen.getByTestId('deck-do-row').querySelector('[data-column="assignee"]')).toBeNull()
+    expect(screen.getByTestId('deck-do-row').querySelector('[data-column="due"]')).not.toBeNull()
+  })
+
   it('marks a do that needs the PC with the lock and puts it in the do group', async () => {
     api.fetchYourTurn.mockResolvedValue({ ...RESPONSE, open: [DO(32, { needs_human: true, title: 'Log in at the PC' })] })
     await show().catch(() => {})

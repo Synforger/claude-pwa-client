@@ -103,14 +103,16 @@ function TurnPane() {
   // the columns after the title: the face's choice for the rows that wait, and the ones no heading is over for the rows answered and the looks
   const waitingColumns = useMemo(() => shownTurnColumns({ columns: display.turnColumns, groups: display.turnGroup }), [display.turnColumns, display.turnGroup])
   const questionColumns = useMemo(() => shownTurnColumns({ columns: display.turnColumns, groups: display.turnGroup, go: false }), [display.turnColumns, display.turnGroup])
+  // a do is a request made for the operator (`is_open_do` in the backend), so who holds every row of the table of the dos is the same one: the column of the holder is not drawn there
+  const doColumns = useMemo(() => waitingColumns.filter((column) => column !== 'assignee'), [waitingColumns])
   const plainColumns = useMemo(() => shownTurnColumns({ columns: display.turnColumns, groups: [] }), [display.turnColumns])
   // the table is laid in columns when a row of the pane has 640 px after the zoom (drawn smaller the same pane holds a wider row), else each row is a card; the columns that do not fit go sideways
   const tableWide = useIsWide(paneRef, columnsSwitchPx(zoom))
   const renderRow = useCallback((turnRow) => {
     const Row = ROW_OF[turnRow.turnKind]
-    const columns = { [QUESTION_ROW]: questionColumns, [DO_ROW]: waitingColumns }[turnRow.turnKind] ?? plainColumns
+    const columns = { [QUESTION_ROW]: questionColumns, [DO_ROW]: doColumns }[turnRow.turnKind] ?? plainColumns
     return <Row key={turnRow.key} turn={turnRow} columns={columns} today={today} t={t} />
-  }, [questionColumns, waitingColumns, plainColumns, today, t])
+  }, [questionColumns, doColumns, plainColumns, today, t])
   // with every machine chosen the rows stand under the name of the machine they are of
   const headings = useMachineHeadings(cut.names)
   const table = (name, title, sources, { plain = false, columns = waitingColumns } = {}) => (
@@ -163,10 +165,10 @@ function TurnPane() {
         )}
         {view === TURN_QUESTIONS && loaded && questions.length === 0 && !cutAway(QUESTION) && <p className="dim" data-testid="deck-empty">{t('deck.empty')}</p>}
         {view === TURN_QUESTIONS && loaded && cutAway(QUESTION) && <p className="dim" data-testid="deck-turn-none-shown">{t('deck.turn_none_shown')}</p>}
-        {view === TURN_QUESTIONS && questions.length > 0 && table('open', t('deck.group_question'), questions, { columns: questionColumns })}
+        {view === TURN_QUESTIONS && questions.length > 0 && table('open', null, questions, { columns: questionColumns })}
         {view === TURN_DOS && loaded && dos.length === 0 && !cutAway(DO) && <p className="dim" data-testid="deck-do-empty">{t('deck.do_empty')}</p>}
         {view === TURN_DOS && loaded && cutAway(DO) && <p className="dim" data-testid="deck-turn-none-shown">{t('deck.turn_none_shown')}</p>}
-        {view === TURN_DOS && dos.length > 0 && table('do', t('deck.group_do'), dos)}
+        {view === TURN_DOS && dos.length > 0 && table('do', null, dos, { columns: doColumns })}
         {view === TURN_QUESTIONS && answeredRows.length > 0 && table('answered', t('deck.group_answered'), answeredRows, { plain: true })}
       </ZoomBody>
     </div>

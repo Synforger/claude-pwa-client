@@ -24,6 +24,8 @@
 .deck-kanban-lane { margin-left: 0; padding: 6px 8px 8px 4px; }
 .deck-kanban-loose { display: flex; flex-direction: column; gap: 8px; }
 .deck-kanban-cells { margin-top: 6px; align-items: start; }
+/* the cells of the tasks of no project: no band round them, so they take the padding a project's band gives its cells */
+.deck-kanban-loose-cells { padding: 0 8px 8px 4px; }
 .deck-kanban-cell { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 28px; border-radius: 8px; }
 
 /* A project's band cut by label (`KanbanLane.jsx`): a section for each label, its name and count over its four cells, the label of the tasks with none last. */

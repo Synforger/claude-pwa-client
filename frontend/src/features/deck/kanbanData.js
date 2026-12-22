@@ -117,6 +117,8 @@ export function kanbanBoard(books, entries, today, { showDone = false, showCance
     lane.count += 1
     counts.set(column, counts.get(column) + 1)
   }
+  // the tasks that belong to no project have no band of their own: their cells come after the bands of the projects in the band of their theme
+  for (const band of bands.values()) band.lanes.sort((a, b) => Number(a.project === null) - Number(b.project === null))
   for (const lane of lanes.values()) {
     sortDone(lane.cells, doneOrder)
     if (labelSplit && lane.project) lane.sections = labelSections(lane, { labelOrder, doneOrder })

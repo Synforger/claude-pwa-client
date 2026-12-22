@@ -1,8 +1,10 @@
 // The rows of the table under the headings the face stacks: a heading for each value of the first kind of heading, the rows of each under the headings of the next, and so on. A theme or a milestone heading
 // nests (the heading of a theme in a theme stands inside its parent's), a row with two places (two themes, two labels) is a full line under the first and a folded line under the others, with how many other
-// places it has and where its own is. A row with no value stands under a last heading of its own ("no theme", "no holder"), but for a milestone and a PJ: a row tied to no milestone stands after the headings of the milestones, and a row tied to no PJ (a task put straight in a theme or a milestone) as a line
-// among the lines of its heading, after the PJ headings; neither has a heading of "none". Inside a heading the headings under it stand before the rows (or after them, as the face chooses). No screen, no request.
+// places it has and where its own is. A row with no value stands under no heading (a heading of "no theme" would be read as a theme of that name): a row tied to no milestone stands after the headings of the milestones, and a row
+// tied to no PJ (a task put straight in a theme or a milestone) as a line among the lines of its heading, after the PJ headings; so a row with no theme, no holder or no state stands after the headings. The one heading of "none"
+// left is the label's, the small heading of the tasks of a PJ that carry no label. Inside a heading the headings under it stand before the rows (or after them, as the face chooses). No screen, no request.
 
+import { holderOf } from '../holderLabel.js'
 import { compareTiers } from '../tierId.js'
 import { dueBandOf, DUE_BANDS } from './dueBand.js'
 import { MILESTONE, PROJECT, TASK, THEME } from './rowRelations.js'
@@ -27,7 +29,7 @@ const rowLineId = (row) => `row:${row.item.id}`
 function valuesOf(row, group, today, keyOf) {
   const some = (list) => (list.length > 0 ? list : [{ key: NONE_KEY, value: null }])
   if (KIND_GROUPS.has(group)) return some(row.places[group].map((item) => ({ key: keyOf(item), value: item })))
-  if (group === 'assignee') return [{ key: row.holder, value: row.tier, sample: row }]
+  if (group === 'assignee') return [{ key: holderOf(row.item, row.tier) ? row.holder : NONE_KEY, value: row.tier, sample: row }]
   if (group === 'state') return [{ key: row.state ?? NONE_KEY, value: row.state }]
   if (group === 'due') {
     const band = dueBandOf(row.item, today)
@@ -129,8 +131,8 @@ function finish(headings, group, rest, context) {
     const leaves = [...inside, ...folded]
     const own = [...leaves.filter((node) => !isLoose(node)), ...leaves.filter(isLoose)]
     const nodes = context.insideOrder === 'rows' ? [...own, ...nested] : [...nested, ...own]
-    // a row tied to no milestone or no PJ is a line among the lines of its own heading, not a heading of "none" (a milestone with that name would be read as a milestone)
-    if ((group === PROJECT || group === MILESTONE) && heading.key === NONE_KEY) return nodes
+    // a row with no value is a line among the lines after the headings, not a heading of "none" (a heading of "no milestone" would be read as a milestone of that name); the label's is the one small heading kept
+    if (group !== 'label' && heading.key === NONE_KEY) return nodes
     return [{ type: 'heading', id: heading.id, group, value: heading.value, sample: heading.sample, row: heading.row, count: countLines(nodes), nodes }]
   }).flat()
 }

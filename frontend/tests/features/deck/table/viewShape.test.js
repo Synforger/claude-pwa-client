@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { COLUMNS, DEFAULT_TABLE_VIEW, GANTT_FIRST_GROUPS, groupFits, readColumns, readGroups, readSort, readTableView, shownColumns, viewForKind } from '../../../../src/features/deck/table/viewShape.js'
+import { COLUMNS, DEFAULT_TABLE_VIEW, GANTT_FIRST_GROUPS, groupFits, isSaidByPage, readColumns, readGroups, readSort, readTableView, shownColumns, viewForKind } from '../../../../src/features/deck/table/viewShape.js'
 
 describe('the choices of the table', () => {
   it('start from a table of tasks that orders by state and then day, has no heading, hides done rows, shows requests and cuts a PJ by label', () => {
@@ -48,6 +48,15 @@ describe('the columns shown', () => {
   it('are, when none was chosen, the kinds without the one a row is and without the ones the headings use, then the facts', () => {
     expect(shownColumns({ columns: null, rowKind: 'task', groups: [] })).toEqual(['theme', 'milestone', 'project', 'assignee', 'due', 'deadline', 'state', 'progress', 'marks'])
     expect(shownColumns({ columns: null, rowKind: 'project', groups: ['theme', 'assignee'] })).toEqual(['milestone', 'task', 'due', 'deadline', 'state', 'progress', 'marks'])
+  })
+
+  it('are, on the page of a PJ, without the PJ and the themes and milestones it stands in (the page says them for every task), and not so on the page of a theme or a milestone', () => {
+    expect(shownColumns({ columns: null, rowKind: 'task', groups: [], pageKind: 'project' })).toEqual(['assignee', 'due', 'deadline', 'state', 'progress', 'marks'])
+    expect(shownColumns({ columns: null, rowKind: 'task', groups: [], pageKind: 'theme' })).toEqual(shownColumns({ columns: null, rowKind: 'task', groups: [] }))
+    expect(isSaidByPage('theme', 'project')).toBe(true)
+    expect(isSaidByPage('assignee', 'project')).toBe(false)
+    expect(isSaidByPage('milestone', 'milestone')).toBe(false)
+    expect(isSaidByPage('theme', null)).toBe(false)
   })
 
   it('are the ones chosen, in the order they were chosen in, still without the kind of the row and the ones the headings say (the due day is not said by a band)', () => {

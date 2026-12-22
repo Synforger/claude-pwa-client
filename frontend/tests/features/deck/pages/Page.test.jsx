@@ -85,7 +85,7 @@ describe('the page of a project', () => {
     await show({ kind: 'project', id: 2 })
     expect(screen.getByTestId('deck-page-crumbs').textContent).toContain('Book')
     expect(within(screen.getByTestId('deck-page-crumbs')).getAllByTestId('deck-page-crumb').map((node) => node.textContent)).toEqual(['Book'])
-    expect(screen.getByTestId('deck-page-crumbs').textContent).toContain('Stands in')
+    expect(screen.getByTestId('deck-page-crumbs').textContent).not.toContain('Stands in')
     expect(within(screen.getByTestId('deck-page-crumbs')).getAllByTestId('deck-table-chip').map((node) => node.textContent)).toEqual(['One place for rows', 'Ship the rebuild'])
     // one line for each parent of the PJ (a theme, a milestone), each ending in the page's own name
     expect(screen.getAllByTestId('deck-page-crumb-here').map((node) => node.textContent)).toEqual(['Make Deck', 'Make Deck'])

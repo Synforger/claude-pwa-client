@@ -120,6 +120,19 @@ describe('the done column', () => {
   })
 })
 
+describe('the tasks that belong to no project', () => {
+  it('stand in a lane of their own with no project, last in the band of their theme, whatever the order of the list', () => {
+    const board = boardOf([
+      row(1, 'goal', null, 1, 'G'),
+      row(3, 'task', 1, 1, 'Loose first'),
+      row(2, 'project', 1, 2, 'P'),
+      row(4, 'task', 2, 1, 'In P'),
+    ])
+    expect(lanesOf(board).map((lane) => lane.project?.title ?? null)).toEqual(['P', null])
+    expect(titlesIn(lanesOf(board)[1], 'todo')).toEqual(['Loose first'])
+  })
+})
+
 describe('the sections of a project\'s band', () => {
   const items = [
     row(1, 'goal', null, 1, 'G'), row(2, 'project', 1, 1, 'P'),

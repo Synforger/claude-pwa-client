@@ -266,7 +266,7 @@ describe('the table of another kind of row', () => {
 describe('the headings of the rows', () => {
   it('nest a theme under its parent theme, with how many rows each holds, and take a heading back when the ▸/▾ is pressed', async () => {
     await mount(undefined, { rowKind: 'project', tableGroup: ['theme'] })
-    expect(groups()).toEqual(['theme:Enrich life', '  theme:Platform', 'theme:Upkeep', 'theme:No theme'])
+    expect(groups()).toEqual(['theme:Enrich life', '  theme:Platform', 'theme:Upkeep'])
     const platform = screen.getAllByTestId('deck-table-group')[1]
     expect(platform.querySelector('.deck-table-group-count').textContent).toBe('2')
     expect(platform.dataset.depth).toBe('1')

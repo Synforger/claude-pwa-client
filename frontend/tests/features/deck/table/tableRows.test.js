@@ -87,7 +87,7 @@ describe('each row', () => {
 })
 
 describe('the headings of a table', () => {
-  it('nest a theme under the theme it is in, put a row that stands in two parents under the first and fold it under the second', () => {
+  it('nest a theme under the theme it is in, put a row that stands in two parents under the first and fold it under the second, and leave a row in no theme as a line after the headings', () => {
     expect(outline(build({ rowKind: 'project', groups: ['theme'] }).nodes)).toEqual([
       '# Enrich life (2)',
       '  # Platform (2)',
@@ -95,8 +95,7 @@ describe('the headings of a table', () => {
       '    Deck table',
       '# Upkeep (1)',
       '  > Deck table (also 1)',
-      '# none (1)',
-      '  Lonely',
+      'Lonely',
     ])
   })
 
@@ -226,6 +225,34 @@ describe('the headings on a page', () => {
   })
 })
 
+describe('the rows with no value for a heading', () => {
+  it('stand after the headings as lines, with no heading of "no holder" or "no state" (the one heading of none left is the label\'s)', () => {
+    const holders = outline(build({ rowKind: 'project', groups: ['assignee'] }).nodes)
+    expect(holders.at(-1)).toBe('Lonely')
+    expect(holders.filter((line) => line.startsWith('#'))).toHaveLength(2)
+    expect(holders.filter((line) => line.startsWith('# none'))).toEqual([])
+    expect(outline(build({ rowKind: 'theme', groups: ['state'] }).nodes)).toEqual(['Enrich life', 'Platform', 'Upkeep'])
+  })
+
+  it('keep the heading of a task with no label inside a PJ, last', () => {
+    const lines = outline(build({ rowKind: 'task', groups: ['label'] }).nodes)
+    expect(lines.filter((line) => line.startsWith('# none')).length).toBe(1)
+    expect(lines.findIndex((line) => line.startsWith('# none'))).toBeGreaterThan(lines.findIndex((line) => line.startsWith('# frontend')))
+  })
+})
+
+describe('the columns of the table of a page', () => {
+  it('leave out the PJ and the themes and milestones it stands in on the page of a PJ, for every task on it stands in the same ones', () => {
+    expect(build({ rootId: DECK_TABLE }).columns).toEqual(['assignee', 'due', 'deadline', 'state', 'progress', 'marks'])
+    expect(build({ rootId: DECK_TABLE, columns: ['theme', 'estimate', 'project', 'milestone', 'due'] }).columns).toEqual(['estimate', 'due'])
+  })
+
+  it('keep them on the page of a theme and of a milestone, whose rows stand in other places too', () => {
+    expect(build({ rootId: UPKEEP }).columns).toEqual(build().columns)
+    expect(build({ rootId: RELEASE, rowKind: 'project' }).columns).toEqual(build({ rowKind: 'project' }).columns)
+  })
+})
+
 describe('the tasks that belong to no PJ in a table of PJs', () => {
   it('stand after the PJs with the sort of the face when the table asks for them, and are counted apart', () => {
     const table = build({ rowKind: 'project', loose: true })
@@ -237,7 +264,7 @@ describe('the tasks that belong to no PJ in a table of PJs', () => {
 
   it('stand after the PJs under each heading, the folded PJ before them, with no heading of "no PJ"', () => {
     const lines = outline(build({ rowKind: 'project', loose: true, groups: ['theme'], sort: [{ column: 'name', direction: 'desc' }] }).nodes)
-    expect(lines).toEqual(['# Enrich life (2)', '  # Platform (2)', '    Deck table', '    Client app', '# Upkeep (2)', '  > Deck table (also 1)', '  Keep the servers', '# none (1)', '  Lonely'])
+    expect(lines).toEqual(['# Enrich life (2)', '  # Platform (2)', '    Deck table', '    Client app', '# Upkeep (2)', '  > Deck table (also 1)', '  Keep the servers', 'Lonely'])
   })
 })
 

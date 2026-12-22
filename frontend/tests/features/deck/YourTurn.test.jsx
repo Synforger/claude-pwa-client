@@ -116,10 +116,11 @@ describe('the rows', () => {
     expect(rowOf('Where do the books live?').querySelector('[data-column="deadline"]').getAttribute('data-label')).toBe('⚑ Deadline')
   })
 
-  it('gives the two groups of the questions in the order open, answered, with their counts, and leaves the proposals to their own view', async () => {
+  it('puts the table of the questions before the one answered, with a small heading and a count for the answered only (the switch counts the questions), and leaves the proposals to their own view', async () => {
     await show()
     const titles = [...document.querySelectorAll('.deck-group-title')].map((title) => title.textContent)
-    expect(titles).toEqual(['Questions (2)', 'Answered (1)'])
+    expect(titles).toEqual(['Answered (1)'])
+    expect(screen.getByTestId('deck-group-open')).toBeTruthy()
     expect(screen.queryByTestId('deck-group-proposals')).toBeNull()
   })
 
