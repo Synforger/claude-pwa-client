@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { postState } from './deckApi.js'
 import { applyDone } from './deckState.js'
 import { DrawerToggle } from './RowDrawer.jsx'
-import RowCells from './RowCells.jsx'
+import RowCells, { TalkThere } from './RowCells.jsx'
 import RowHead from './RowHead.jsx'
 import ProposalNote from './ProposalNote.jsx'
 import { doPrefill } from './talkPrefill.js'
@@ -64,7 +64,7 @@ export default function DoRow({ turn, columns, today, t }) {
             <ProposalNote value={note} busy={doing} onChange={setNote} t={t} />
           </>
         ) : (
-          (row.talkUrl || row.openUrl) && <a className="deck-turn-link" href={row.talkUrl || row.openUrl} target="_blank" rel="noopener noreferrer" data-testid="deck-row-talk-there">{t('deck.turn_go')}</a>
+          <TalkThere row={row} t={t} />
         )}
       </div>
       {open && (

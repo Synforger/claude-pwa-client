@@ -2,6 +2,7 @@
 // way to the conversation), an empty cell where there is no value, so a value keeps its place from row to row. The cells of the places are the task table's (table/KindCells.jsx).
 
 import { Fragment } from 'react'
+import { openPreferringApp } from '../../_common/appLink.js'
 import { machineLabel } from './agentNames.js'
 import { PlacesCell } from './table/KindCells.jsx'
 import { tierLabel } from './tierId.js'
@@ -34,11 +35,11 @@ function TierCell({ row, t }) {
 }
 
 /** "Talk ›" of a row of another machine: the page that takes the operator to the row's conversation in that machine's client (its backend chooses the tab, as it does for its own
- *  "Talk ›"), in a new window. A row without that page falls back to the row's own page there. */
+ *  "Talk ›"), in the iPhone app when it is installed and else in a new window (`openPreferringApp`). A row without that page falls back to the row's own page there. */
 export function TalkThere({ row, t }) {
   const url = row.talkUrl || row.openUrl
   if (!url) return null
-  return <a className="deck-turn-link" href={url} target="_blank" rel="noopener noreferrer" data-testid="deck-row-talk-there">{t('deck.turn_go')}</a>
+  return <a className="deck-turn-link" href={url} target="_blank" rel="noopener noreferrer" onClick={(event) => { event.preventDefault(); openPreferringApp(url) }} data-testid="deck-row-talk-there">{t('deck.turn_go')}</a>
 }
 
 /** @param {{ row: object, columns: string[], places: { theme: object[], milestone: object[], project: object[], task: object[] }, counterpart: object | null, t: Function, onGo: (() => void) | null, busy?: boolean, stateKey?: string, whenText?: string, extra?: import('react').ReactNode }} props

@@ -67,6 +67,15 @@ describe('the other machine\'s rows', () => {
     expect(part(rowOf('Where do the books live?'), 'deck-row-talk-there')).toBeNull()
   })
 
+  it('open the other machine\'s page through the shared app link when "Talk ›" is pressed, which is a new window off an iPhone', async () => {
+    await show()
+    const url = talkPageOf(77, 'Which seat does home buy?')
+    const opened = vi.spyOn(window, 'open').mockImplementation(() => null)
+    fireEvent.click(part(rowOf('Which seat does home buy?'), 'deck-row-talk-there'))
+    expect(opened).toHaveBeenCalledWith(url, '_blank', 'noopener,noreferrer')
+    opened.mockRestore()
+  })
+
   it('are read only: the drawer has no button that decides by the recommendation, and a row of this machine keeps it', async () => {
     await show()
     fireEvent.click(part(rowOf('Which seat does home buy?'), 'deck-row-toggle'))
