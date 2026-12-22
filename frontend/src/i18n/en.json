@@ -543,7 +543,6 @@
   "deck.table_no_assignee": "No holder",
   "deck.table_no_state": "No state",
   "deck.table_no_label": "No label",
-  "deck.table_no_milestone": "No milestone",
   "deck.table_count_project": "{count} projects",
   "deck.table_count_theme": "{count} themes",
   "deck.table_count_milestone": "{count} milestones",

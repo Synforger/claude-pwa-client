@@ -543,7 +543,6 @@
   "deck.table_no_assignee": "担当なし",
   "deck.table_no_state": "状態なし",
   "deck.table_no_label": "ラベルなし",
-  "deck.table_no_milestone": "マイルストーンなし",
   "deck.table_count_project": "PJ {count} 本",
   "deck.table_count_theme": "テーマ {count} 本",
   "deck.table_count_milestone": "マイルストーン {count} 本",

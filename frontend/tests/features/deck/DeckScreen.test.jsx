@@ -109,9 +109,9 @@ describe('a page of a row', () => {
     expect(screen.getByTestId('deck-task-seat')).toBeTruthy()
   })
 
-  it('goes back to the task seat from the navigation, whatever page is open', async () => {
+  it('goes back to the task seat from the way at its head, which names the page of the book', async () => {
     await open({ kind: 'project', id: 2 })
-    fireEvent.click(screen.getByTestId('deck-nav-tasks'))
+    fireEvent.click(screen.getAllByTestId('deck-page-crumb')[0])
     expect(screen.queryByTestId('deck-page')).toBeNull()
     expect(screen.getByTestId('deck-task-seat')).toBeTruthy()
     expect(screen.getByTestId('deck-nav-tasks').getAttribute('aria-current')).toBe('page')

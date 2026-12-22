@@ -100,16 +100,16 @@ describe('the headings of a table', () => {
     ])
   })
 
-  it('nest a milestone in its upper milestone and stand the rows tied to none under a last heading of their own', () => {
+  it('nest a milestone in its upper milestone and stand the rows tied to none after the headings, under no heading', () => {
     const lines = outline(build({ rowKind: 'project', groups: ['milestone'] }).nodes)
-    expect(lines).toEqual(['# Release 1.0 (1)', '  # Beta (1)', '    Deck table', '# none (2)', '  Client app', '  Lonely'])
+    expect(lines).toEqual(['# Release 1.0 (1)', '  # Beta (1)', '    Deck table', 'Client app', 'Lonely'])
   })
 
   it('stack: the second kind of heading goes inside each heading of the first', () => {
     const lines = outline(build({ groups: ['milestone', 'state'] }).nodes)
     expect(lines).toEqual([
       '# Release 1.0 (3)', '  # Beta (3)', '    # doing (1)', '      Doors for the presets', '    # todo (2)', '      Plain task', '      Write the table', '        - Write the migration',
-      '# none (1)', '  # todo (1)', '    Keep the servers',
+      '# todo (1)', '  Keep the servers',
     ])
   })
 

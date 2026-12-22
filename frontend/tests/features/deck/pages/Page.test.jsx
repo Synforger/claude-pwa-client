@@ -83,6 +83,8 @@ afterEach(() => {
 describe('the page of a project', () => {
   it('says the way to it, what it is for and what it delivers, who holds it and the milestone it goes to, and is held up by its own state derived from below', async () => {
     await show({ kind: 'project', id: 2 })
+    expect(screen.getByTestId('deck-page-crumbs').textContent).toContain('Book')
+    expect(within(screen.getByTestId('deck-page-crumbs')).getAllByTestId('deck-page-crumb').map((node) => node.textContent)).toEqual(['Book'])
     expect(screen.getByTestId('deck-page-crumbs').textContent).toContain('Stands in')
     expect(within(screen.getByTestId('deck-page-crumbs')).getAllByTestId('deck-table-chip').map((node) => node.textContent)).toEqual(['One place for rows', 'Ship the rebuild'])
     // one line for each parent of the PJ (a theme, a milestone), each ending in the page's own name

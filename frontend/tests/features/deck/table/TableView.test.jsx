@@ -277,9 +277,10 @@ describe('the headings of the rows', () => {
     expect(within(screen.getAllByTestId('deck-table-group')[1]).getByTestId('deck-table-fold').getAttribute('aria-expanded')).toBe('false')
   })
 
-  it('draw a milestone heading as a row in the colour of milestones with its day and the days left in the columns, nest a milestone in its upper one, and put the PJs of none under a last heading of their own', async () => {
+  it('draw a milestone heading as a row in the colour of milestones with its day and the days left in the columns, nest a milestone in its upper one, and put the PJs of none after them with no heading', async () => {
     await mount(undefined, { rowKind: 'project', tableGroup: ['milestone'] })
-    expect(groups()).toEqual(['milestone:Release 1.0', '  milestone:Beta', 'milestone:No milestone'])
+    expect(groups()).toEqual(['milestone:Release 1.0', '  milestone:Beta'])
+    expect(screen.queryByText('No milestone')).toBeNull()
     expect(titles()).toEqual(expect.arrayContaining(['Client app', 'Lonely']))
     const beta = screen.getAllByTestId('deck-table-group')[1]
     expect(beta.className).toContain('deck-table-heading-row-milestone')
@@ -291,7 +292,7 @@ describe('the headings of the rows', () => {
   it('stack: the second kind goes inside each heading of the first', async () => {
     await mount(undefined, { tableGroup: ['milestone', 'state'] })
     expect(groups()).toEqual([
-      'milestone:Release 1.0', '  milestone:Beta', '    state:Doing', '    state:To do', 'milestone:No milestone', '  state:To do',
+      'milestone:Release 1.0', '  milestone:Beta', '    state:Doing', '    state:To do', 'state:To do',
     ])
   })
 
