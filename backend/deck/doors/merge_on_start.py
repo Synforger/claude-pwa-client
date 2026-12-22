@@ -1,11 +1,12 @@
-"""Runs the move the setting `deck_merge_from` asks for, once for each setting: when the backend starts and again when the setting changes (a look every `LOOK_INTERVAL_SEC` seconds, which costs
-a read of the settings kept in memory). The export is asked of the other machine (`GET /agent-messages/deck/export/<book>`); the run, its result and, for an applied move, the map of old numbers to
+"""Runs the move the setting `deck_merge_from` asks for, once for each setting: when the backend starts and again when the setting changes (a look every `LOOK_INTERVAL_SEC` seconds, which reads
+that one key from the settings file itself, so a key written into the file by hand is seen without a restart; the settings the backend holds in memory are read only once). The export is asked of the other machine (`GET /agent-messages/deck/export/<book>`); the run, its result and, for an applied move, the map of old numbers to
 new ones are kept in the state (`merge_state.py`), and a setting that has a run kept is never run again. A machine that does not answer, or answers without the door, is asked again after
 `RETRY_SEC` seconds, for as long as the setting stays. A run the move refuses (`MergeRefused`) is kept as a run with its code: the same setting would be refused again. Called by `main.py` (`watch`).
 """
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import time
 import urllib.parse
@@ -52,10 +53,19 @@ async def watch(after: asyncio.Task | None = None) -> None:
         await asyncio.sleep(LOOK_INTERVAL_SEC)
 
 
+def _setting() -> Any:
+    """The value of `deck_merge_from` as the settings file holds it now (the settings in memory are read once, when the backend starts); the one in memory when the file cannot be read."""
+    try:
+        with open(_config.CONFIG_PATH, encoding="utf-8") as file:
+            return json.load(file).get(CONFIG_KEY)
+    except (OSError, ValueError, AttributeError):
+        return _config.get_config().get(CONFIG_KEY)
+
+
 async def look(state: MergeState, last_tried: dict[str, float], now: float | None = None) -> None:
     """One look: read the setting and, when it asks for a run that was not made, make it."""
     try:
-        request = MergeRequest.from_config(_config.get_config().get(CONFIG_KEY))
+        request = MergeRequest.from_config(_setting())
     except MergeRefused as refused:
         if last_tried.get(refused.code) is None:
             logger.error("deck merge: %s", refused)
