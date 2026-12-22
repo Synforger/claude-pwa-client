@@ -254,3 +254,46 @@ def test_a_setting_that_is_not_sound_is_refused_and_one_run_has_one_key():
                 {"machine": "company", "book": "personal", "into": "personal", "run": "dry", "agent_ids": {"a": "b", "b": "c"}}, "dry"):
         with pytest.raises(MergeRefused):
             MergeRequest.from_config(raw)
+
+
+def _orphan_record(destination: DeckDatabase) -> None:
+    """A line of the record of a row removed long ago, as a book that has lived can hold one (written with the keys off, as an old version could)."""
+    connection = sqlite3.connect(str(destination.path))
+    connection.execute("PRAGMA foreign_keys = OFF")
+    columns = [row[1] for row in connection.execute("PRAGMA table_info(events)")]
+    template = connection.execute("SELECT * FROM events LIMIT 1").fetchone()
+    row = dict(zip(columns, template))
+    row.pop("id")
+    row["item_id"] = 9999
+    connection.execute(f"INSERT INTO events ({', '.join(row)}) VALUES ({', '.join('?' for _ in row)})", list(row.values()))
+    connection.commit()
+    connection.close()
+
+
+def test_a_book_that_already_holds_a_record_of_a_removed_row_takes_the_move_and_keeps_that_line(tmp_path):
+    source, _ = build_source(tmp_path / "other.sqlite")
+    destination = build_destination(tmp_path / "home.sqlite")
+    _orphan_record(destination)
+    check = lambda: sqlite3.connect(str(destination.path)).execute("PRAGMA foreign_key_check").fetchall()  # noqa: E731
+    before = check()
+    assert len(before) == 1
+    outcome = run_merge(request("apply"), exported(source), destination)
+    assert outcome.result["written"]["items"] > 0
+    assert check() == before
+
+
+def test_a_move_that_leaves_a_row_pointing_at_nothing_is_still_refused_and_leaves_nothing(tmp_path, monkeypatch):
+    source, _ = build_source(tmp_path / "other.sqlite")
+    destination = build_destination(tmp_path / "home.sqlite")
+    _orphan_record(destination)
+    before = dump(destination)
+    real = merge_write._insert
+
+    def drop_the_rows(connection, table, rows, how):
+        return real(connection, table, () if table == "items" else rows, how)
+
+    monkeypatch.setattr(merge_write, "_insert", drop_the_rows)
+    with pytest.raises(MergeRefused) as refused:
+        run_merge(request("apply"), exported(source), destination)
+    assert refused.value.code == "merge_not_whole"
+    assert dump(destination) == before
