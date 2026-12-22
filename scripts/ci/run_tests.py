@@ -27,6 +27,7 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ElementTree
 from collections import defaultdict
+from collections.abc import Mapping
 from pathlib import Path
 
 from scripts.ci import related_tests
@@ -63,6 +64,11 @@ ROW_FIELDS = 3
 # file over their total seconds (10 300 for the full run it was last written from), so a file without seconds weighs
 # what a measured one of its size does; work it out again whenever that file is written from a new full run.
 BYTES_PER_WEIGHT = 10_000
+# The backend's pytest runs on every CPU of the runner only where GitHub Actions sets this (to this value). On the
+# operator's Mac it stays one process: the machine also carries the production backend and many tabs, and a pytest on
+# every core would starve them.
+CI_VARIABLE = "GITHUB_ACTIONS"
+CI_VALUE = "true"
 
 
 def read_table_rows(root: Path, table: str) -> tuple[tuple[str, str], ...]:
@@ -259,6 +265,14 @@ def print_seconds(junit_file: Path, root: Path) -> None:
         print(shards.file_header(path, seconds[path]))
 
 
+def worker_arguments(environment: Mapping[str, str], cpu_count: int | None) -> list[str]:
+    """pytest-xdist's `-n <cpus>` on a CI runner with more than one CPU, else nothing (one process)."""
+    if environment.get(CI_VARIABLE) != CI_VALUE:
+        return []
+    workers = cpu_count or 1
+    return ["-n", str(workers)] if workers > 1 else []
+
+
 def run_backend(root: Path, plan: related_tests.Plan, shard: shards.Shard | None, extra: list[str]) -> int:
     """pytest over this job's share of the selected backend tests."""
     files = read_test_files(root)[BACKEND_TABLE] if plan.backend_all else list(plan.backend_files)
@@ -267,7 +281,8 @@ def run_backend(root: Path, plan: related_tests.Plan, shard: shards.Shard | None
         print("backend: no test for this job")
         return 0
     junit_file = Path(os.environ.get("TMPDIR", "/tmp")) / f"cpc-pytest-{os.getpid()}.xml"
-    code = run([sys.executable, "-m", "pytest", "-q", f"--junitxml={junit_file}", *extra, *mine], root, "test:backend")
+    workers = worker_arguments(os.environ, os.cpu_count())
+    code = run([sys.executable, "-m", "pytest", "-q", f"--junitxml={junit_file}", *workers, *extra, *mine], root, "test:backend")
     if junit_file.is_file():
         print_seconds(junit_file, root)
         junit_file.unlink()

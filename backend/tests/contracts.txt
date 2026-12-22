@@ -582,6 +582,7 @@ backend/routes/window_hold_wiring.py | backend/tests/routes/test_window_hold_wir
 backend/terminal/routes.py | backend/tests/terminal/test_send_window.py | Text sent while a window is open is kept and nothing is typed, the client's commands are refused, and after a restart the screen and the record decide.
 scripts/ci/run_tests.py | backend/tests/tooling/test_push_base.py | After a push the tests are those of what came after TEST_BASE, which ci.yml passes to every job; a new branch and a commit the clone does not hold run every test, TEST_SELECT=all wins, and a run by hand or by the night runs every test.
 scripts/ci/run_tests.py | backend/tests/tooling/test_heavy_gate_wiring.py | The tests run behind the machine's heavy-run gate when it is there, with their label and whole command, and as they are without it or in CI.
+scripts/ci/run_tests.py | backend/tests/tooling/test_parallel_backend.py | The backend's pytest runs on every CPU of a GitHub Actions runner (`-n`), and as one process on any other machine, with one CPU or an unknown count, so a run on the operator's Mac does not take every core.
 
 # --- running a command for the other machine ---
 backend/remote_run/request_judgement.py | backend/tests/remote_run/test_request_judgement.py | A request is accepted only with a listed repository, a 7 to 40 digit hexadecimal commit, a label of the form and a non-empty command, each refusal has its own code, and the worktree is named by the label and the head of the commit.

@@ -78,11 +78,12 @@ def test_a_machine_that_has_not_answered_for_less_than_ten_minutes_gets_no_notic
 
 
 def test_the_first_look_after_ten_minutes_pushes_one_notice_and_marks_the_record(pushes):
-    seed(down_record(11))
+    seeded = down_record(11)   # compared with what was seeded: reading the clock again may fall in the next second
+    seed(seeded)
     record = look(NOT_ANSWERED)
     assert [(p["title"], p["session_id"]) for p in pushes] == [("home の client に 10 分届きません", None)]
-    assert record[DOWN_NOTICE_FIELD] == record["since"] == stamp(11)
-    assert peer_health_store.get("home")[DOWN_NOTICE_FIELD] == stamp(11)
+    assert record[DOWN_NOTICE_FIELD] == record["since"] == seeded["since"]
+    assert peer_health_store.get("home")[DOWN_NOTICE_FIELD] == seeded["since"]
 
 
 def test_looking_again_and_again_pushes_no_second_notice(pushes):
@@ -131,10 +132,11 @@ def test_a_push_that_fails_does_not_stop_the_record(pushes, monkeypatch, caplog)
         raise RuntimeError("no subscription")
 
     monkeypatch.setattr(push, "broadcast_push", failing)
-    seed(down_record(11))
+    seeded = down_record(11)
+    seed(seeded)
     with caplog.at_level(logging.WARNING):
         record = look(NOT_ANSWERED)
-    assert record["ok"] is False and peer_health_store.get("home")[DOWN_NOTICE_FIELD] == stamp(11)
+    assert record["ok"] is False and peer_health_store.get("home")[DOWN_NOTICE_FIELD] == seeded["since"]
     assert "peer home: the down notice could not be pushed: no subscription" in caplog.text
 
 

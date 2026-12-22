@@ -55,8 +55,10 @@ def test_the_line_follows_the_settings_tab_ratio(tmp_path, monkeypatch):
     assert _client(tmp_path, monkeypatch).get("/machine-load").json()["line"] == 16.0
 
 
-@pytest.mark.parametrize("text", [None, "", "{", "[]", '{"state": "stop"}', json.dumps(_written("maybe")),
-                                  json.dumps(_written("stop", seconds_ago=180))])
+# The two written files carry the time they were made, so they get fixed ids: parallel workers must collect the same names.
+@pytest.mark.parametrize("text", [None, "", "{", "[]", '{"state": "stop"}',
+                                  pytest.param(json.dumps(_written("maybe")), id="fresh_maybe"),
+                                  pytest.param(json.dumps(_written("stop", seconds_ago=180)), id="old_stop")])
 def test_a_missing_broken_or_old_file_is_unknown_alone(tmp_path, monkeypatch, text):
     if text is not None:
         _write(tmp_path, text)

@@ -19,22 +19,44 @@ import pytest
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
+# 次の 3 つ (= log の folder・利用者の置き場・tmux の socket) は run ごとの使い捨てにする。 pytest-xdist で並べた run では、
+# worker は controller が決めた値を環境変数として継ぐので、 そのままだと全 worker が 1 つの tmux server・folder を分け合い、
+# 同じ名前の session や file を触る試験どうしがぶつかる。 そこで controller が決めた物は worker が自分の物に決め直し、
+# 外から渡された名前 (= 渡した人の物) だけを継ぐ。 controller が決めた名前は `_MADE_BY_RUN` に控える。
+_MADE_BY_RUN = "CPC_TEST_MADE_BY_RUN"
+
+
+def _is_given_from_outside(name: str) -> bool:
+    """`name` を、 この run を起こした人が渡したか (= controller が決めた物を worker が継いだだけの時は渡されていない)。"""
+    made_by_controller = "PYTEST_XDIST_WORKER" in os.environ and name in os.environ.get(_MADE_BY_RUN, "").split(",")
+    return name in os.environ and not made_by_controller
+
+
+def _decide_own(name: str, value: str) -> bool:
+    """`name` が外から渡されていなければ、 この process 自身の `value` に決めて控える。 決めたら True。"""
+    if _is_given_from_outside(name):
+        return False
+    os.environ[name] = value
+    made = set(filter(None, os.environ.get(_MADE_BY_RUN, "").split(",")))
+    os.environ[_MADE_BY_RUN] = ",".join(sorted(made | {name}))
+    return True
+
+
 # test の log は使い捨ての folder に出す。 backend.main は import した時点で repo の logs/ に
 # rotating handler を付けるので、 これが無いと test がわざと起こす例外 (= "pump boom" 等) が
 # 動いている backend の backend.error.log に混ざる。 backend を import する前に決める。
-os.environ.setdefault("CPC_LOGS_DIR", tempfile.mkdtemp(prefix="cpc-test-logs-"))
+_decide_own("CPC_LOGS_DIR", tempfile.mkdtemp(prefix="cpc-test-logs-"))
 # 利用者の置き場 (= 既定は HOME の下) も使い捨てにする。 これが無いと、 test を回した人の HOME に
 # folder が出来て、 お気に入りの test が本物の一覧を書き換える。 これも backend を import する前に決める。
-os.environ.setdefault("CPC_USER_DIR", tempfile.mkdtemp(prefix="cpc-test-user-"))
+_decide_own("CPC_USER_DIR", tempfile.mkdtemp(prefix="cpc-test-user-"))
 # 器の根も外す。 根の下の置き場は上の 2 つより強いので、 器の中の機械で回すと test が本物の置き場を読む。
 # 根の振る舞いを確かめる test は、 自分で根を渡す。
 os.environ.pop("AGENT_PLATFORM_ROOT", None)
 # tmux の socket も使い捨てにする。 `CPC_TMUX_SOCKET` が無いと、 backend は `-L` を付けずに tmux を呼び、 タブの中で流せば `$TMUX` の
 # 指す本番の socket を掴む。 そこへタブを起こす経路に届いた試験が session を作る (= 本番の tmux に
 # `pwa-` の session が残る)。 これも backend を import する前に決める。 外から渡された名前は、 渡した人の物なので片付けない。
-_OWN_TMUX_SOCKET = None if "CPC_TMUX_SOCKET" in os.environ else f"cpc-test-{os.getpid()}"
-if _OWN_TMUX_SOCKET is not None:
-    os.environ["CPC_TMUX_SOCKET"] = _OWN_TMUX_SOCKET
+_TMUX_SOCKET_NAME = f"cpc-test-{os.getpid()}"
+_OWN_TMUX_SOCKET = _TMUX_SOCKET_NAME if _decide_own("CPC_TMUX_SOCKET", _TMUX_SOCKET_NAME) else None
 
 import backend._common.config as _config_mod  # noqa: E402  (= 上の 3 つを決めた後で読む)
 
