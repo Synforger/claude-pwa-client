@@ -1590,6 +1590,36 @@ class GetAgentMessagesDeckDecidedDecisionIdResponse(BaseModel):
     note: str
 
 
+class PostAgentMessagesDeckNoticeRequest(BaseModel):
+    """POST /agent-messages/deck/notice request body"""
+    model_config = ConfigDict(extra="forbid")
+    book: str  # the book the notice is about
+    notice: int  # the id of the line the sending machine kept the notice under (`pending_notices`), which this machine asks back
+    kind: str  # the kind of the notice (assigned, answered, did, ...)
+    item: int  # the row the notice is about
+    detail: str  # the words the kind carries
+    tab: Optional[str] = None  # the tab of this machine to tell (exactly one of tab and tier)
+    tier: Optional[str] = None  # the tier whose tab on this machine is to be told
+
+
+class PostAgentMessagesDeckNoticeResponse(BaseModel):
+    """POST /agent-messages/deck/notice response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    to: str  # the tab that was told
+    duplicate: Optional[bool] = None  # true: the notice was delivered before and nothing was typed
+
+
+class GetAgentMessagesDeckNoticeSentBookNoticeIdResponse(BaseModel):
+    """GET /agent-messages/deck/notice-sent/{book}/{notice_id} response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    kind: str
+    item: int
+    detail: str
+    to: str  # whom the notice is owed to as it was kept: the tab as `<machine>:<tab id>`, or the tier
+
+
 class GetDeckOperatorYourTurnResponse(BaseModel):
     """GET /deck/operator/your-turn response"""
     model_config = ConfigDict(extra="forbid")
@@ -2418,6 +2448,8 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "POST", "/agent-messages/deck/change-notices"): "agent",
     ("main", "POST", "/agent-messages/deck/decide"): "operator",
     ("main", "GET", "/agent-messages/deck/decided/{decision_id}"): "operator",
+    ("main", "POST", "/agent-messages/deck/notice"): "agent",
+    ("main", "GET", "/agent-messages/deck/notice-sent/{book}/{notice_id}"): "agent",
     ("main", "GET", "/deck/operator/your-turn"): "operator",
     ("main", "GET", "/deck/operator/changes"): "operator",
     ("main", "POST", "/deck/operator/changes/seen"): "operator",

@@ -1,5 +1,5 @@
 """Rows of `pending_notices` as `PendingNotice` values: keep one, list those not yet delivered, mark one delivered, count an
-attempt, give one up. Reads and writes the table only. Used by `service/pending_notice_service.py`.
+attempt, give one up, read one by its id. Reads and writes the table only. Used by `service/pending_notice_service.py`.
 """
 from __future__ import annotations
 
@@ -32,6 +32,15 @@ def list_open(connection: sqlite3.Connection) -> list[PendingNotice]:
                       row["created_at"], row["attempts"])
         for row in rows
     ]
+
+
+def get(connection: sqlite3.Connection, notice_id: int) -> PendingNotice | None:
+    """The line `notice_id` whatever became of it, or None for an id that was never kept (a kind Deck no longer sends is read as None too)."""
+    row = connection.execute(
+        "SELECT id, kind, to_party, item_id, detail, created_at, attempts FROM pending_notices WHERE id = ?", (notice_id,)).fetchone()
+    if row is None or row["kind"] not in {kind.value for kind in NoticeKind}:
+        return None
+    return PendingNotice(row["id"], Notice(NoticeKind(row["kind"]), row["to_party"], row["item_id"], row["detail"]), row["created_at"], row["attempts"])
 
 
 def sent_details(connection: sqlite3.Connection, kind: NoticeKind) -> list[tuple[str, str]]:

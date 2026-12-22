@@ -55,10 +55,10 @@ async def _tell(declaration: BookDeclaration, database: DeckDatabase, request: R
 
 
 async def _maker_of(declaration: BookDeclaration, request: RequestNotice) -> str:
-    """What the notice is addressed to: the tab that made the request while it is there, else its tier (the sender finds that tier's tab), placing the tier's tab when it has none;
+    """What the notice is addressed to: the tab that made the request while it is there (a tab of this machine, or of the other machine), else its tier (the sender finds that tier's tab), placing the tier's tab when it has none;
     empty for a request nobody made but the operator, which nobody is told of."""
     creator = request.creator
-    if creator.tab in sessions_meta:
+    if creator.tab in sessions_meta or notice_sender.is_remote_tab(creator.tab):
         return creator.tab
     if not creator.tier:
         return ""
