@@ -26,8 +26,8 @@ _ROW_NUMBER = re.compile(r"^#(\d+)")
 
 def owed_notices(database: DeckDatabase) -> list[Notice]:
     """The `off_rule` notices this book owes: for each one to tell, the lines it has not been told, in messages of `LINES_PER_NOTICE` lines. The one to tell
-    is the tab that put an entry forward while it is there, else its tier (a tab that is gone is not written to)."""
-    off = [replace(found, to=found.to if found.to in sessions_meta or found.to == found.tier else found.tier or found.to) for found in follow_service.rows_off_the_rules(database)]
+    is the tab that put an entry forward while it is there (a tab of this machine, or of the other machine), else its tier (a tab that is gone is not written to)."""
+    off = [replace(found, to=found.to if found.to in sessions_meta or notice_sender.is_remote_tab(found.to) or found.to == found.tier else found.tier or found.to) for found in follow_service.rows_off_the_rules(database)]
     lines = follow_service.untold_lines(off, pending_notice_service.sent_details(database, NoticeKind.OFF_RULE))
     notices: list[Notice] = []
     for to, mine in lines.items():

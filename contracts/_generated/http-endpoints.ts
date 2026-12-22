@@ -4747,6 +4747,43 @@ export interface GetAgentMessagesDeckDecidedDecisionIdResponse {
   note: string
 }
 
+/** POST /agent-messages/deck/notice request body */
+export interface PostAgentMessagesDeckNoticeRequest {
+  /** the book the notice is about */
+  book: string
+  /** the id of the line the sending machine kept the notice under (`pending_notices`), which this machine asks back */
+  notice: number
+  /** the kind of the notice (assigned, answered, did, ...) */
+  kind: string
+  /** the row the notice is about */
+  item: number
+  /** the words the kind carries */
+  detail: string
+  /** the tab of this machine to tell (exactly one of tab and tier) */
+  tab?: string | null
+  /** the tier whose tab on this machine is to be told */
+  tier?: string | null
+}
+
+/** POST /agent-messages/deck/notice response */
+export interface PostAgentMessagesDeckNoticeResponse {
+  ok: boolean
+  /** the tab that was told */
+  to: string
+  /** true: the notice was delivered before and nothing was typed */
+  duplicate?: boolean
+}
+
+/** GET /agent-messages/deck/notice-sent/{book}/{notice_id} response */
+export interface GetAgentMessagesDeckNoticeSentBookNoticeIdResponse {
+  ok: boolean
+  kind: string
+  item: number
+  detail: string
+  /** whom the notice is owed to as it was kept: the tab as `<machine>:<tab id>`, or the tier */
+  to: string
+}
+
 /** GET /deck/operator/your-turn response */
 export interface GetDeckOperatorYourTurnResponse {
   ok: boolean
