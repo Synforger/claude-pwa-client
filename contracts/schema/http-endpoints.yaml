@@ -17,6 +17,12 @@
 #   - 呼び手によらず operator: /pty/*・/ws/pty/*・/deck/operator/*・通話・再起動・PUT /settings・口座の続行と切り替え・タブの削除
 #   - app: page は別の port の page app の口 (= 省くと main)
 #
+# alert_from_program (= caller が operator の口だけに付けられる。 付けた口へ、 この機械の program から呼びが来ると、
+#   操作者の端末へ push で知らせ、 実例を logs/operator-door-alerts.jsonl に 1 行残す。 何も断らない):
+#   - true: その口を見る。 tailscale serve 越し (= 操作者の画面・別の機械) の呼びは知らせない
+#   - declared_programs: その口を打つ正当な program の名前 (= 下の programs の鍵)。 名前が `program_header` の値で
+#     届いた呼びだけ、 知らせない。 印は呼び手が自分で付けるので、 認証ではなく「覚えのある呼び手を静かにする」宣言
+#
 # corr_id 伝播 (= ADR-012):
 #   - frontend → backend: HTTP header `traceparent` (= W3C trace context) + 互換 `X-Correlation-Id`
 #   - backend → SSE event: ContextVar で全 layer に伝播し event に付与
@@ -25,6 +31,18 @@
 kind: http-endpoints
 version: "1.0"
 schema_version: "1.0"
+
+# 正当な呼び手が、 見る口を打つ時に付ける印の header の名前 (= 値は下の programs の鍵)
+program_header: X-Cpc-Program
+
+# 見る口 (alert_from_program) を打つ正当な program。 呼び手の file が印を付ける
+programs:
+  voice-call:
+    file: backend/voice_call/client.py
+    reason: "通話の process が、 聞き取った言葉を画面から送るのと同じ口でタブへ送る (= 声の engine の持ち主の仕事)"
+  vscode:
+    file: vscode/src/backend/backendClient.ts
+    reason: "操作者の VS Code が、 操作者の打った言葉を同じ機械の backend へ送る"
 
 endpoints:
 
@@ -1030,6 +1048,8 @@ endpoints:
     response_kind: json
     auth: tailnet
     caller: operator
+    alert_from_program: true
+    declared_programs: [voice-call, vscode]
     invariants:
       - "text と key は択一"
       - "delivered = JSONL line count 増分で判定 (= confirm.py)"
@@ -1057,6 +1077,7 @@ endpoints:
     response_kind: multipart
     auth: tailnet
     caller: operator
+    alert_from_program: true
     invariants:
       - "保存先 = uploads/tmp 配下"
       - "saved_files は backend 保存後の path 配列"
@@ -1716,6 +1737,7 @@ endpoints:
     response_kind: json
     auth: localhost
     caller: operator
+    alert_from_program: true
     invariants:
       - "answers 410 ticket_moved_to_deck (params.door names the word) before anything of the request is read or checked, and writes nothing: the operator's answer is done in Deck now (`tabs deck answer`)"
       - "only this machine or the operator's screen reaches it (403 ticket_local_only for any other), as before"
@@ -1735,6 +1757,7 @@ endpoints:
     response_kind: json
     auth: localhost
     caller: operator
+    alert_from_program: true
     invariants:
       - "answers 410 ticket_moved_to_deck (params.door names the word) before anything of the request is read or checked, and writes nothing: asking for a decision to be undone is done in Deck now (Deck (the decision is a Deck row))"
       - "only this machine or the operator's screen reaches it (403 ticket_local_only for any other), as before"
@@ -4047,6 +4070,7 @@ endpoints:
     response_kind: json
     auth: tailnet
     caller: operator
+    alert_from_program: true
     invariants:
       - "under /deck/operator/, closed to the tabs by the guard; the record says a human wrote the answer (writer kind human, id operator)"
       - "an empty text with no recommend is 400 deck_empty; recommend with no recommendation in the row is 409 deck_refused no_recommendation; a row that waits for no one is 409 deck_refused not_the_operators"
@@ -4202,6 +4226,7 @@ endpoints:
     response_kind: json
     auth: tailnet
     caller: operator
+    alert_from_program: true
     invariants:
       - "under /deck/operator/, closed to the tabs by the guard; the record says a human wrote every line"
       - "an entry that the rules refuse (a row that still lacks a field its level must hold, a date over a deadline above it) makes the whole decision a refusal (409/400 deck_refused with the code) and nothing is written"
@@ -4258,6 +4283,7 @@ endpoints:
     response_kind: json
     auth: tailnet
     caller: operator
+    alert_from_program: true
     invariants:
       - "under /deck/operator/, closed to the tabs by the guard"
       - "a machine that is not in agent_message_peers is 404 deck_unknown_machine; one that does not answer is 504 deck_peer_no_answer (params machine, sent: whether the call left, why) and nothing is written; one whose version has no door for the decision is 409 deck_peer_version_old"
@@ -4611,6 +4637,7 @@ endpoints:
     response_kind: json
     auth: tailnet
     caller: operator
+    alert_from_program: true
     invariants:
       - "chat 送信経路 (= /pty/{sid}/send) とは流路分離 (= C-u wipe / 到達確認をしない)"
       - "送信成功時は detector を即 re-poll (= poke_now) して banner を追従させる"
@@ -5181,6 +5208,7 @@ endpoints:
     description: "Answer the permission window of the tab"
     auth: tailnet
     caller: operator
+    alert_from_program: true
     invariants:
       - "only the window the screen shows"
     implementation: backend/routes/permission_window.py

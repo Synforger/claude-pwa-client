@@ -18,6 +18,8 @@ from __future__ import annotations
 
 import ipaddress
 import logging
+from collections.abc import Mapping
+from typing import Any
 
 from fastapi import Request
 
@@ -36,8 +38,15 @@ TAILNET_NETWORKS = (ipaddress.ip_network("100.64.0.0/10"), ipaddress.ip_network(
 
 def from_this_machine(request: Request) -> bool:
     """Whether `request` was sent by a program on this machine, and not handed on by `tailscale serve`."""
-    client_host = request.client.host if request.client else None
-    return client_host in LOCAL_CLIENTS and not any(name in request.headers for name in PROXY_HEADERS)
+    return from_this_machine_scope(request.scope)
+
+
+def from_this_machine_scope(scope: Mapping[str, Any]) -> bool:
+    """`from_this_machine` for an ASGI scope, for what runs before a request becomes a `Request` (a middleware)."""
+    client = scope.get("client")
+    client_host = client[0] if client else None
+    header_names = {name.decode("latin-1") for name, _ in scope.get("headers") or ()}
+    return client_host in LOCAL_CLIENTS and not any(name in header_names for name in PROXY_HEADERS)
 
 
 def from_this_machine_or_its_screen(request: Request) -> bool:

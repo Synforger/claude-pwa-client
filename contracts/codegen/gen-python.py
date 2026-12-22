@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import re
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -152,6 +153,35 @@ def emit_caller_table(doors: list[tuple[str, str, str, str]]) -> str:
     return "\n".join([*lines, "}"]) + "\n"
 
 
+def emit_alert_table(doors: list[tuple[str, str, str, list[str]]]) -> str:
+    """(app, method, path as the ledger writes it) → the programs declared for a door that tells the operator when a
+    program on this machine calls it. A door that is not watched is not in the table."""
+    lines = ["ALERT_PROGRAMS_BY_DOOR: dict[tuple[str, str, str], tuple[str, ...]] = {"]
+    for app, method, path, programs in doors:
+        lines.append(f'    ("{app}", "{method}", "{path}"): {tuple(programs)!r},')
+    return "\n".join([*lines, "}"]) + "\n"
+
+
+def watched_doors(doors: list[dict], app_of: Callable[[dict], str], known_programs: set[str]) -> list[tuple[str, str, str, list[str]]]:
+    """The doors that carry `alert_from_program`, checked: only an operator's door is watched, and a declared program
+    must be one the ledger lists."""
+    watched = []
+    for door in doors:
+        name = f'{app_of(door)} {door["method"]} {door["path"]}'
+        declared = door.get("declared_programs") or []
+        if declared and not door.get("alert_from_program"):
+            raise SystemExit(f"{name}: declared_programs without alert_from_program")
+        if not door.get("alert_from_program"):
+            continue
+        if door["caller"] != "operator":
+            raise SystemExit(f"{name}: alert_from_program needs caller: operator")
+        unknown = set(declared) - known_programs
+        if unknown:
+            raise SystemExit(f"{name}: declared_programs names {sorted(unknown)}, which `programs` does not list")
+        watched.append((app_of(door), door["method"], door["path"], declared))
+    return watched
+
+
 def gen_ws_channels(src_yaml: Path) -> str:
     doc = yaml.safe_load(src_yaml.read_text())
     out = [HEADER.format(src=src_yaml.name)]
@@ -180,6 +210,8 @@ def gen_ws_channels(src_yaml: Path) -> str:
                     out.append("\n\n")
     channels = (doc.get("channels") or {}).values()
     out.append(emit_caller_table([("main", "WS", ch["path"], ch["caller"]) for ch in channels]))
+    doors = [{**ch, "method": "WS"} for ch in channels]
+    out.append("\n" + emit_alert_table(watched_doors(doors, lambda door: "main", set())))
     return "".join(out)
 
 
@@ -209,6 +241,10 @@ def gen_http_endpoints(src_yaml: Path) -> str:
                 out.append("\n\n")
     endpoints = doc.get("endpoints") or []
     out.append(emit_caller_table([(ep.get("app", "main"), ep["method"], ep["path"], ep["caller"]) for ep in endpoints]))
+    programs = doc.get("programs") or {}
+    out.append(f'\nPROGRAM_HEADER = "{doc["program_header"].lower()}"\n')
+    out.append(f"PROGRAM_NAMES = {tuple(programs)!r}\n\n")
+    out.append(emit_alert_table(watched_doors(endpoints, lambda door: door.get("app", "main"), set(programs))))
     return "".join(out)
 
 

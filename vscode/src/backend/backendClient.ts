@@ -8,6 +8,11 @@ const REQUEST_TIMEOUT_MS = 5_000;
 /** The editor gives an extension a few seconds to end; closing must fit in them. */
 const CLOSE_TIMEOUT_MS = 2_000;
 
+/** The header that names this program to the backend, and its name there: a program the ledger of the doors lists
+ * (`programs` in `contracts/schema/http-endpoints.yaml`) is not told to the operator when it sends. */
+const PROGRAM_HEADER = 'X-Cpc-Program';
+const PROGRAM_NAME = 'vscode';
+
 /** Longest message of a failed send that is passed on. */
 const FAILURE_MESSAGE_CHARS = 200;
 
@@ -64,7 +69,7 @@ export class BackendClient implements HostBackend {
         await this.request(new URL(`pty/${encodeURIComponent(sid)}/send`, this.base).href, {
           method: 'POST',
           // One key for each message and no second try: a message the person typed is typed once.
-          headers: { 'Content-Type': 'application/json', 'Idempotency-Key': randomUUID() },
+          headers: { 'Content-Type': 'application/json', 'Idempotency-Key': randomUUID(), [PROGRAM_HEADER]: PROGRAM_NAME },
           body: JSON.stringify({ text, enter: true, ...(options.ideWindow ? { ide_window: this.windowId } : {}) }),
           signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         }),

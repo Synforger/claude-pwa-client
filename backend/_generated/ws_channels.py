@@ -92,3 +92,7 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "WS", "/views/ws"): "operator",
     ("main", "WS", "/device/ws"): "operator",
 }
+
+ALERT_PROGRAMS_BY_DOOR: dict[tuple[str, str, str], tuple[str, ...]] = {
+    ("main", "WS", "/ws/pty/{sid}"): (),
+}

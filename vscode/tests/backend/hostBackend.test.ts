@@ -37,6 +37,8 @@ test('a message is sent as typed text under a new key each time, with the window
   expect(backend.requests[0]!.path).toBe('/pty/ses_x/send');
   const keys = backend.headers.map((header) => header['idempotency-key']);
   expect(new Set(keys).size).toBe(2);
+  // The ledger of the doors lists this program by this name, so the backend does not tell the operator of the send.
+  expect(backend.headers.map((header) => header['x-cpc-program'])).toEqual(['vscode', 'vscode']);
 });
 
 test('a held message is held, and a refusal or an unreachable backend is a failure with its words', async () => {
