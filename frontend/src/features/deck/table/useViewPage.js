@@ -1,5 +1,5 @@
 // What a screen does with its view: it puts a preset back (the kind, the filters and the choices of the face), opens with the preset it chose as its default, keeps the view in force now as a preset, and goes back to
-// the first form (the table of tasks, no filter, the choices the face starts from). Used by the task seat, by the pages that show rows and by the face.
+// the first form (the table of tasks, no filter, the choices the face starts from; a page of a row has the first form of its group). Used by the task seat, by the pages that show rows and by the face.
 
 import { useEffect } from 'react'
 import { chooseDisplay, getSnapshot as getDisplay } from '../displayState.js'
@@ -14,7 +14,7 @@ import { appliedOfPreset, presetViewOf } from './presetShape.js'
 import { DEFAULT_TABLE_VIEW, TABLE, viewForKind } from './viewShape.js'
 
 /** Put a view back: the kind, the filters, the choices. */
-function apply({ kind, split, display }) {
+export function applyForm({ kind, split, display }) {
   chooseSeat({ taskView: kind })
   chooseSplit({ ...NO_SPLIT, ...split })
   chooseDisplay(display)
@@ -23,18 +23,18 @@ function apply({ kind, split, display }) {
 /** Put a preset back. Nothing happens for a view that is not one. */
 export function applyPreset(preset) {
   const applied = appliedOfPreset(preset.view)
-  if (applied) apply(applied)
+  if (applied) applyForm(applied)
 }
 
 /** The screens whose default has been put back already in this window: the task seat opens with its default once, so that a seat opened again keeps what was chosen in it. */
 const openedOnce = new Set()
 
 /**
- * Open a screen with the preset it chose as its default (read from the backend; a screen with none opens as it is). `once`: only the first time in this window; a page of a row asks it every time it opens.
- * @param {string} screen `SCREEN_TASKS` or `SCREEN_PAGE`
- * @param {{ once?: boolean, key?: string | number | null, apply?: (preset: object) => void }} [options] `key` is what the screen is opened for (the row of a page): a new key opens it again; `apply` puts a preset of the screen back (the task seat's by default)
+ * Open a screen with the preset it chose as its default (read from the backend; a screen with none opens as it is). `once`: only the first time in this window. A page of a row does not use this: it opens by `pages/usePageView.js`.
+ * @param {string} screen `SCREEN_TASKS` or the turn's
+ * @param {{ once?: boolean, apply?: (preset: object) => void }} [options] `apply` puts a preset of the screen back (the task seat's by default)
  */
-export function useDefaultPreset(screen, { once = false, key = null, apply: put = applyPreset } = {}) {
+export function useDefaultPreset(screen, { once = false, apply: put = applyPreset } = {}) {
   useEffect(() => {
     if (once && openedOnce.has(screen)) return undefined
     let stopped = false
@@ -47,7 +47,7 @@ export function useDefaultPreset(screen, { once = false, key = null, apply: put 
       if (preset) put(preset)
     })
     return () => { stopped = true }
-  }, [screen, once, key, put])
+  }, [screen, once, put])
 }
 
 /** Forget which screens have opened with their default (a test starts from the same place). */
@@ -61,8 +61,19 @@ export function saveCurrentAs(screen, name) {
   return savePreset(screen, name, presetViewOf({ kind, split: getSplit(), display: viewForKind(getDisplay(), kind) }))
 }
 
-/** The first form: the table of tasks, no filter, the choices the face starts from. */
+/** The first form of the seat: the table of tasks, no filter, the choices the face starts from. */
+const SEAT_FIRST_FORM = Object.freeze({ kind: TABLE, split: NO_SPLIT, display: Object.freeze({ ...DEFAULT_TABLE_VIEW, showSubtasks: false, openLevels: DEFAULT_OPEN_LEVELS }) })
+
+/** What gives the first form while a page of a row stands open (null: the seat's own). */
+let firstFormOfPage = null
+
+/** Name the first form a page of a row goes back to while it stands open (`null` when it is left). `provide` answers the form the page's group starts from. */
+export function setPageFirstForm(provide) {
+  firstFormOfPage = provide
+}
+
+/** Go back to the first form: the seat's, or the group's of the page that stands open. */
 export function resetView() {
   chooseTreeOrder(DEFAULT_CHOICE.list_tree.order)
-  apply({ kind: TABLE, split: NO_SPLIT, display: { ...DEFAULT_TABLE_VIEW, showSubtasks: false, openLevels: DEFAULT_OPEN_LEVELS } })
+  applyForm(firstFormOfPage ? firstFormOfPage() : SEAT_FIRST_FORM)
 }

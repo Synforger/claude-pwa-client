@@ -6,9 +6,8 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { createStore } from '../../../state/_store.js'
 import { fetchViewPresets, putViewPresets } from '../deckApi.js'
 
-/** The screens a preset is for: the task seat, and the page of a row. */
+/** The screen a preset is for when it is the task seat's (a page of a row has one screen word per kind of page and view: `pages/pageGroup.js`). */
 export const SCREEN_TASKS = 'tasks'
-export const SCREEN_PAGE = 'page'
 
 const EMPTY = Object.freeze({ loaded: false, available: true, presets: Object.freeze([]), defaults: Object.freeze({}), failed: false })
 const store = createStore(EMPTY, { name: 'deck-view-presets' })

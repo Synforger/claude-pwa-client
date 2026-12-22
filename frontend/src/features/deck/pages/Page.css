@@ -22,7 +22,6 @@
 button.deck-page-chip { cursor: pointer; align-self: start; }
 .deck-page-chip-milestone { color: var(--deck-level-milestone); background: #2a1a22; border-color: #4a2a3a; }
 .deck-page-chip-project { color: var(--deck-level-project); background: #16222e; border-color: #25425b; }
-.deck-page-chip-goal { max-width: 100%; color: var(--deck-level-goal); background: #2a2617; border-color: #4a3f1c; white-space: normal; text-align: left; }
 .deck-page-chip-answered { color: #6fd6a6; border-color: #3a8f6a; }
 .deck-page-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; margin: 12px 0 0; }
 .deck-page-fact { min-width: 0; }
@@ -51,9 +50,6 @@ button.deck-page-chip { cursor: pointer; align-self: start; }
 .deck-page-sub { margin: 4px 0 0; font-size: 12px; color: var(--dim, #8a8f98); }
 
 /* The rows under a milestone (the rows under a goal and a project are the view's: `table/Table.css`). */
-.deck-page-cell { min-width: 0; overflow-wrap: anywhere; }
-.deck-page-cell-title { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 2px var(--deck-tag-gap); }
-.deck-page-empty { margin: 0; padding: 10px 12px; }
 
 /* The timeline and the questions. */
 .deck-page-tl { display: flex; flex-direction: column; margin: 0 0 0 6px; padding: 0; list-style: none; border-left: 2px solid var(--border, #333); }
@@ -75,19 +71,12 @@ button.deck-page-chip { cursor: pointer; align-self: start; }
 .deck-page-question-title { font-weight: 600; }
 .deck-page-question p { margin: 4px 0 0; overflow-wrap: anywhere; }
 
-/* The tasks that remain up to a milestone. */
-.deck-page-milestone-head { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 3fr); gap: 4px 12px; padding: 6px 12px; font-size: 11px; color: var(--dim, #8a8f98); }
-.deck-page-milestone-project { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 3fr); gap: 4px 12px; padding: 10px 12px; background: var(--surface, #202024); border: 1px solid var(--border, #333); border-left: 4px solid var(--deck-level-project); border-radius: 8px; margin-bottom: 6px; font-size: 13px; }
-.deck-page-remaining p { margin: 0 0 2px; font-size: 12px; }
-.deck-page-remaining ul { margin: 0 0 6px; padding: 0; list-style: none; }
-.deck-page-late { color: var(--red, #e5534b); }
+/* How far a milestone has come, in its head: its PJs and its tasks that are done. */
+.deck-page-milestone-counts { display: flex; flex-wrap: wrap; gap: 2px 16px; margin: 10px 0 0; font-size: 13px; font-weight: 600; }
 .deck-page-missing { padding: 16px; }
 
 @media (max-width: 719px) {
   .deck-page-facts, .deck-page-progress { grid-template-columns: minmax(0, 1fr); }
-  .deck-page-cell-title { grid-column: 1 / -1; }
-  .deck-page-milestone-project { grid-template-columns: minmax(0, 1fr); }
-  .deck-page-milestone-head { display: none; }
 }
 
 /* The zoom (ZoomPane.jsx): the buttons stand at the right of the way at the top; the head, the progress, the questions and the timeline are the zoomed parts, in the column the page is (the rows under the page
