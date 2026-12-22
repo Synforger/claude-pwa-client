@@ -252,14 +252,15 @@ describe('the milestones', () => {
     expect(screen.getAllByTestId('deck-gantt-box')[0].contains(first)).toBe(true)
   })
 
-  it('give a PJ the tag "→ 12/24" of the milestone it works toward, on its heading, and on its row where the face lists PJs, and the tag goes to the milestone', async () => {
+  it('give a PJ no tag of the milestone it works toward: the headings and the bars tell where it is heading', async () => {
     respondWith(MILESTONE_ITEMS, MILESTONE_LINKS)
     await show({ tableGroup: ['theme', 'project'] })
     const heading = screen.getAllByTestId('deck-gantt-heading').find((node) => node.querySelector('.deck-table-title-button')?.textContent === 'Core')
-    expect(within(heading).getByTestId('deck-gantt-milestone-tag').textContent).toBe('→ 12/24')
+    expect(heading).toBeTruthy()
+    expect(within(heading).queryByTestId('deck-gantt-milestone-tag')).toBeNull()
     cleanup()
     await show({ rowKind: 'project' })
-    expect(within(rowOf('Core')).getByTestId('deck-gantt-milestone-tag').textContent).toBe('→ 12/24')
+    expect(within(rowOf('Core')).queryByTestId('deck-gantt-milestone-tag')).toBeNull()
   })
 
   it('are not drawn twice where the face lists the milestones itself', async () => {

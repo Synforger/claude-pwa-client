@@ -15,7 +15,8 @@ export default function GanttRow({ line, today, t }) {
   const tagNode = tag && shown && (
     <span
       className={`deck-gantt-tag deck-gantt-tag-${line.noDate ? 'none' : bar.tagSide}`}
-      style={line.noDate ? undefined : { '--at': bar.tagSide === 'before' ? bar.from : bar.to }}
+      style={line.noDate ? undefined : { '--at': bar.tagSide === 'before' ? bar.from : bar.to, '--at-other': bar.tagSide === 'before' ? bar.to : bar.from }}
+      data-side={line.noDate ? undefined : bar.tagSide}
       data-testid="deck-gantt-tag"
       data-tag={line.noDate ? 'none' : span.shape === 'bar' ? 'day' : span.shape}
     >
@@ -31,7 +32,7 @@ export default function GanttRow({ line, today, t }) {
       data-kind={level}
       data-state={item.state}
     >
-      <GanttTitle line={line} label={label} today={today} t={t} />
+      <GanttTitle line={line} label={label} />
       <div className="deck-gantt-track">
         {bar && <GanttBar line={line} label={label} />}
         {tagNode}

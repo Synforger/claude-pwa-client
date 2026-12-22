@@ -67,7 +67,7 @@ export default function GanttChart({ chart, contexts, onToggle, zoom = 1, today,
           <div key={`${box.lines[0].section}:${box.box}`} className="deck-gantt-box" data-testid="deck-gantt-box">
             {box.lines.map((line) => (
               <TableContext.Provider key={`${line.section}:${line.type}:${line.key}`} value={{ ...contexts[line.section], toggle: () => onToggle(line) }}>
-                {line.type === 'row' ? <GanttRow line={line} today={today} t={t} /> : <GanttHeading line={line} today={today} t={t} />}
+                {line.type === 'row' ? <GanttRow line={line} today={today} t={t} /> : <GanttHeading line={line} t={t} />}
               </TableContext.Provider>
             ))}
           </div>

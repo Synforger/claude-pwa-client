@@ -13,6 +13,7 @@ import { useDisplay } from './displayState.js'
 import { useGanttFull } from './useGanttFull.js'
 import { ganttFitRatios, TITLE_NARROW_PX, TITLE_PX } from './ganttZoom.js'
 import { DEFAULT_WIDTH } from './ganttRange.js'
+import { useGanttTagsInView } from './useGanttTagsInView.js'
 import { useZoom } from './useZoom.js'
 import { roomUnder } from './zoomRoom.js'
 import ZoomButtons from './ZoomButtons.jsx'
@@ -49,6 +50,7 @@ export default function GanttView({ scope: page = EVERY_BOOK, view }) {
   const zoom = useZoom('gantt', ref, { scrollerRef: scrollRef })
   const narrow = useNarrowView(ref)
   const folds = useGanttFolds(scrollRef)
+  useGanttTagsInView(scrollRef)
   const [full, toggleFull] = useGanttFull()
   const sections = useMemo(() => tables.map((one, section) => ({ ...one, section })), [tables])
   const contexts = useMemo(() => sections.map((one) => contextOf(one, { t, today, withAgent, folds })), [sections, t, today, withAgent, folds])

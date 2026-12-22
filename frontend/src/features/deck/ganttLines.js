@@ -33,7 +33,6 @@ const OPEN_LEVEL_OF_GROUP = { theme: 'goal', project: 'project' }
  * @property {boolean} [isSummary] on a row: the bar sums up the tasks under it (a theme, a PJ)
  * @property {boolean} [isLate] on a row: it is open and past its due day or deadline
  * @property {boolean} [noDate] on a row: no day at all, so no bar and a tag that says so
- * @property {object[]} [milestones] on a PJ's row or heading: the milestones it works toward
  * @property {object[]} [projects] on a milestone's row: the PJs tied to it
  * @property {object} [node] on a heading or a folded line: the node of the table
  * @property {string} [guide] on a heading: the line at its left that the rows under it carry on (its level's colour, `label` or `plain`)
@@ -56,7 +55,7 @@ function rowLine(row, request, trail, context) {
   return {
     type: 'row', key: rowKey(item), section, box: 0, guides: trail, row, item, level: item.level, request, isSummary, isLate: !isSummary && isLate(item), span, bar: span ? placeBar(span, range) : null,
     noDate: !isSummary && !item.permanent_key && isUndated(item, options),
-    milestones: kind === 'project' ? row.places.milestone : [], projects: kind === 'milestone' ? table.belowOf(item, 'project') : [],
+    projects: kind === 'milestone' ? table.belowOf(item, 'project') : [],
   }
 }
 
@@ -107,13 +106,12 @@ function walk(nodes, trail, context, out) {
     } else if (node.type === 'folded') {
       place({ type: 'folded', key: node.id, section: context.section, box: 0, guides: trail, node, span: null, bar: null }, out, context)
     } else {
-      const { group, value } = node
+      const { group } = node
       const key = `${context.section}/${node.id}`
       const level = LEVEL_OF_GROUP[group] ?? 'heading'
       const heading = {
         type: 'heading', key: node.id, foldKey: key, section: context.section, box: 0, guides: trail, guide: GUIDE_OF_GROUP[group] ?? 'plain', node, level, depth: trail.length, span: null, bar: null,
         open: isOpenBy(context, key, OPEN_LEVEL_OF_GROUP[group] ? context.openLevels[OPEN_LEVEL_OF_GROUP[group]] === true : true),
-        milestones: group === 'project' && value ? context.table.placesOf(value, 'milestone') : [],
       }
       if (trail.length === 0 && !context.boxes.fresh) openBox(context.boxes)
       const inner = []
