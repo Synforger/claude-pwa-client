@@ -62,7 +62,7 @@ def _day(offset: int) -> str:
 def build_long_sample(database: DeckDatabase) -> None:
     """Fill an empty file with the long rows (see the module docstring)."""
     make = row_maker(database)
-    goal = make(OPERATOR_WRITER, level=Level.GOAL, title=LONG_TITLE, deadline=_day(20), deadline_with=LONG_TEXT, due=_day(18),
+    goal = make(OPERATOR_WRITER, level=Level.GOAL, title=LONG_TITLE, owner=OPERATOR, deadline=_day(20), deadline_with=LONG_TEXT, due=_day(18),
                 done_condition=LONG_TEXT)
     project = make(OPERATOR_WRITER, level=Level.PROJECT, origin="https://example.test/talk", parent_id=goal, title=UNBROKEN_TITLE, owner=TIER, deliverable=LONG_TEXT,
                    done_condition=LONG_TEXT, purpose=LONG_PURPOSE, start_planned=_day(-2), due=_day(9))
@@ -92,6 +92,7 @@ def build_long_sample(database: DeckDatabase) -> None:
     someday = make(TAB, level=Level.TASK, parent_id=other, title=LONG_TITLE, assignee=TIER, done_condition=LONG_TEXT, state=State.PROVISIONAL)
     item_service.move_state(database, OPERATOR_WRITER, someday, State.SOMEDAY)
     for name in (LONG_LABEL, UNBROKEN_LABEL, "ラベル"):
+        label_service.add_to_list(database, OPERATOR_WRITER, name, "a label of the long notebook")
         label_service.add_label(database, TAB, todo, name)
     label_service.add_label(database, TAB, unbroken, UNBROKEN_LABEL)
     for title, due in ((LONG_TITLE, 0), (UNBROKEN_TITLE, 1)):

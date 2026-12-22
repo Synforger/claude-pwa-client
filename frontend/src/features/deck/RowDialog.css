@@ -1,5 +1,9 @@
 /* The window of the writes of the list (closing a goal, moving a deadline): over the whole screen, one column, the fields as wide as the window. */
-.deck-row-overlay { position: fixed; inset: 0; z-index: 110; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, .6); }
+.deck-row-overlay {
+  position: fixed; inset: 0; z-index: 110; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .6);
+  /* over the whole window, so the window stays clear of the safe areas (the clock and notch at the top, the home bar at the foot): a tall one is as tall as what is left, and its Back is in reach */
+  padding: calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+}
 .deck-row-dialog {
   display: flex; flex-direction: column; gap: 12px; width: min(460px, 100%); max-height: 100%; overflow-y: auto; box-sizing: border-box; padding: 16px 18px;
   background: var(--surface, #202024); border: 1px solid var(--border, #333); border-radius: 12px; font-size: 13px;

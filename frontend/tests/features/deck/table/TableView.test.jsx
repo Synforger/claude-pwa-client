@@ -22,7 +22,7 @@ import { closeSheet, getSnapshot as getSheet } from '../../../../src/features/de
 import { getSnapshot as getSplit, resetSplit } from '../../../../src/features/deck/splitState.js'
 import RowsView from '../../../../src/features/deck/table/RowsView.jsx'
 import { laneWidthPx } from '../../../../src/features/deck/table/laneRows.js'
-import { COLUMNS_FROM_PX, columnsFromPx } from '../../../../src/features/deck/table/tableWidth.js'
+import { COLUMNS_FROM_PX, columnsFromPx, fixedColumnsFromPx } from '../../../../src/features/deck/table/tableWidth.js'
 import { useCurrentView } from '../../../../src/features/deck/table/useCurrentView.js'
 import { DeckApiError } from '../../../../src/features/deck/deckApi.js'
 import { ITEMS_RESPONSE, OUTLOOK_RESPONSE, PERSONAL_ITEMS, row } from '../sampleBoard.js'
@@ -545,26 +545,34 @@ describe('the zoom', () => {
     await waitFor(() => expect(kept()).toEqual({ gantt: 0.5, table: 0.8 }))
   })
 
-  it('asks for the width a row has after the zoom (640 px): a table drawn smaller has the room in a narrower screen, so a card turns into a table', async () => {
+  const FACTS = ['assignee', 'due', 'deadline', 'state', 'progress', 'marks']
+
+  it('asks for the width the title at its least and the fixed columns need after the zoom (never less than 640 px): a table drawn smaller has the room in a narrower screen, so a card turns into a table', async () => {
     const lastAsk = () => asked.widths[asked.widths.length - 1]
-    await mount()
+    const need = Math.max(COLUMNS_FROM_PX, fixedColumnsFromPx(FACTS))
+    await mount(undefined, { columns: FACTS })
     expect(screen.getByTestId('deck-table-pane').className).toContain('deck-zoom-body')
-    expect(lastAsk()).toBe(COLUMNS_FROM_PX)
+    expect(lastAsk()).toBe(need)
     cleanup()
     keep({ table: 0.5 })
-    await mount()
-    expect(lastAsk()).toBe(COLUMNS_FROM_PX * 0.5)
+    await mount(undefined, { columns: FACTS })
+    expect(lastAsk()).toBe(need * 0.5)
     cleanup()
     keep({ table: 1.25 })
-    await mount()
-    expect(lastAsk()).toBe(COLUMNS_FROM_PX * 1.25)
+    await mount(undefined, { columns: FACTS })
+    expect(lastAsk()).toBe(need * 1.25)
   })
 
-  it('asks for the same width however many columns are chosen: the rest goes sideways inside the frame, in a frame that keeps the width the columns need', async () => {
-    await mount(undefined, { columns: ['theme', 'milestone', 'project', 'assignee', 'due', 'state', 'progress', 'estimate', 'marks'] })
-    expect(asked.widths[asked.widths.length - 1]).toBe(COLUMNS_FROM_PX)
+  it('asks for more width the more fixed columns are chosen, so the title is never squeezed to its least with the fixed columns sideways out of sight; the places go sideways inside the frame', async () => {
+    const everyColumn = ['theme', 'milestone', 'project', ...FACTS, 'estimate']
+    await mount(undefined, { columns: everyColumn })
+    expect(asked.widths[asked.widths.length - 1]).toBe(fixedColumnsFromPx(everyColumn))
+    expect(fixedColumnsFromPx(everyColumn)).toBeGreaterThan(fixedColumnsFromPx(FACTS))
     const frame = screen.getByTestId('deck-table-frame')
     expect(frame.contains(screen.getByTestId('deck-table'))).toBe(true)
-    expect(screen.getByTestId('deck-table').style.getPropertyValue('--deck-table-min')).toBe(`${columnsFromPx(['theme', 'milestone', 'project', 'assignee', 'due', 'state', 'progress', 'estimate', 'marks'])}px`)
+    expect(screen.getByTestId('deck-table').style.getPropertyValue('--deck-table-min')).toBe(`${columnsFromPx(everyColumn)}px`)
+    cleanup()
+    await mount(undefined, { columns: ['assignee', 'due'] })
+    expect(asked.widths[asked.widths.length - 1]).toBe(COLUMNS_FROM_PX)
   })
 })
