@@ -63,6 +63,7 @@ def view(tmp_path, monkeypatch, fake_render):
 def pages_app(tmp_path, monkeypatch, fake_render):
     """HOME を tmp_path にし、 tmp_path/pages をページの origin にした app。"""
     import backend.routes.files as files_mod  # noqa: PLC0415
+    from backend.tests.conftest import assembled_page_app  # noqa: PLC0415
     monkeypatch.setattr(files_mod, "HOME", tmp_path)
     monkeypatch.setattr(files_mod, "page_listening", True)
     (tmp_path / "pages").mkdir(exist_ok=True)
@@ -70,7 +71,7 @@ def pages_app(tmp_path, monkeypatch, fake_render):
         "documents": {"cache_dir": str(tmp_path / "cache")},
         "page_origin": {"folder": str(tmp_path / "pages"), "port": PAGE_PORT},
     })
-    return TestClient(files_mod.page_app)
+    return TestClient(assembled_page_app())
 
 
 def put(tmp_path, rel, body=b"x"):
