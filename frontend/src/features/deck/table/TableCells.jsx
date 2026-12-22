@@ -190,7 +190,7 @@ export function StateCell({ row }) {
   )
 }
 
-/** "PJ done 1 / 5" with a bar for a milestone (and "Tasks done 0 / 1" beside it when tasks stand straight under it), "Tasks …" for a PJ, "Requests …" for a task that has some; nothing for a row with none under it. */
+/** "PJ done 1 / 5" with a bar for a milestone (and "Tasks done 0 / 1" on a line of its own under it when tasks stand straight under it), "Tasks …" for a PJ, "Requests …" for a task that has some; nothing for a row with none under it. */
 export function ProgressCell({ row }) {
   const { t } = useTableBook()
   const { progress, kind } = row
@@ -204,7 +204,7 @@ export function ProgressCell({ row }) {
   return (
     <div className="deck-table-cell" data-column="progress" data-label={label}>
       {progress.total > 0 && <span data-testid="deck-table-progress">{t(`deck.table_progress_${kind}`, { done: progress.done, total: progress.total })}</span>}
-      {tasks && <span data-testid="deck-table-progress-tasks">{progress.total > 0 ? '・' : ''}{t('deck.table_progress_milestone_tasks', { done: tasks.done, total: tasks.total })}</span>}
+      {tasks && <span data-testid="deck-table-progress-tasks">{t('deck.table_progress_milestone_tasks', { done: tasks.done, total: tasks.total })}</span>}
       {kind !== 'task' && <span className={`deck-table-meter deck-table-meter-${kind}`} aria-hidden="true"><i style={{ width: `${Math.round((done / total) * 100)}%` }} /></span>}
     </div>
   )

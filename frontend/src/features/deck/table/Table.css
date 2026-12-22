@@ -79,6 +79,8 @@ button.deck-box-label:hover { text-decoration: underline; }
 .deck-table-theme-proposals { display: block; padding: 0; font: inherit; color: var(--accent); text-align: left; background: none; border: 0; cursor: pointer; }
 .deck-table-theme-proposals:hover { text-decoration: underline; }
 .deck-table-estimate-tag { margin-left: 4px; font-size: 10px; color: var(--dim, #8a8f98); }
+/* The counts of a progress cell are lines of their own (a milestone has two: its PJs and its tasks), so that none runs past the cell and the table. */
+.deck-table-cell[data-column="progress"] > span:not(.deck-table-meter) { display: block; }
 .deck-table-meter { display: inline-block; width: 84px; height: 6px; margin-left: 8px; vertical-align: middle; overflow: hidden; background: #2c2c32; border-radius: 3px; }
 .deck-table-meter > i { display: block; height: 100%; background: var(--deck-level-task); }
 .deck-table-meter-milestone > i { background: var(--deck-level-milestone); }

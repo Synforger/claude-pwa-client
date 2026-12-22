@@ -235,13 +235,13 @@ describe('the table of another kind of row', () => {
     expect(wayOfBox(rowOf('Beta').querySelector('[data-column="name"]'))).toEqual(['Release 1.0'])
   })
 
-  it('puts the tasks that stand straight under a milestone beside its PJs in the progress, with one bar for both', async () => {
+  it('puts the tasks that stand straight under a milestone under its PJs in the progress (a line each), with one bar for both', async () => {
     const items = [...KINDS_RESPONSE.books[0].items, row(71, 'task', BETA, 5, 'A filing for Beta', { theme_ids: [], milestone_ids: [], state: 'done' }), row(72, 'task', BETA, 6, 'Another filing', { theme_ids: [], milestone_ids: [] })]
     api.fetchItems.mockResolvedValue({ ...KINDS_RESPONSE, books: [{ ...KINDS_RESPONSE.books[0], items }] })
     await mount(undefined, { rowKind: 'milestone' })
     const beta = rowOf('Beta')
     expect(within(beta).getByTestId('deck-table-progress').textContent).toBe('PJs 0 / 1 done')
-    expect(within(beta).getByTestId('deck-table-progress-tasks').textContent).toBe('・Tasks 1 / 2 done')
+    expect(within(beta).getByTestId('deck-table-progress-tasks').textContent).toBe('Tasks 1 / 2 done')
     expect(within(rowOf('Release 1.0')).queryByTestId('deck-table-progress-tasks')).toBeNull()
   })
 
