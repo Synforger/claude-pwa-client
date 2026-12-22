@@ -27,15 +27,18 @@ PEER_NOTICE_PATH = "/agent-messages/deck/notice"
 PEER_NOTICE_SENT_PATH = "/agent-messages/deck/notice-sent"
 #: How long to wait for the other machine to deliver a notice (it may wake the tab and asks this machine back first).
 PEER_NOTICE_TIMEOUT_SEC = 120.0
+#: What the other machine answers when it has no tab for the notice (`notice_take.py`).
+NO_TAB_CODE = "deck_notice_no_tab"
 #: The statuses of the proxy in front of a backend that is not there (with no code of the backend's own).
 _PROXY_STATUSES = (502, 503, 504)
 
 
 class Carried(StrEnum):
-    """How a try to carry a notice ended: `DELIVERED` (taken, or typed and not confirmed: owed no more), `FAILED` (refused or not understood: owed, counted), `UNREACHABLE` (no answer: owed, and the
+    """How a try to carry a notice ended: `DELIVERED` (taken, or typed and not confirmed: owed no more), `NO_TAB` (the other machine has no tab for what was named: owed, and the sender decides where else it goes), `FAILED` (refused or not understood: owed, counted), `UNREACHABLE` (no answer: owed, and the
     machine is not called again in the same pass)."""
 
     DELIVERED = "delivered"
+    NO_TAB = "no_tab"
     FAILED = "failed"
     UNREACHABLE = "unreachable"
 
@@ -70,7 +73,10 @@ async def carry(book: str, pending: PendingNotice, route: NoticeRoute, text: str
         await peer_health.record_reply(machine, peer, reply)
         return Carried.DELIVERED
     # typed in the tab and not confirmed: the other machine counts it delivered, and so does this one (a second copy would be read twice)
-    return Carried.DELIVERED if _code_of(reply) == UNCONFIRMED_CODE else Carried.FAILED
+    code = _code_of(reply)
+    if code == UNCONFIRMED_CODE:
+        return Carried.DELIVERED
+    return Carried.NO_TAB if code == NO_TAB_CODE else Carried.FAILED
 
 
 def answer_for(book: str, notice_id: int) -> dict[str, object] | None:

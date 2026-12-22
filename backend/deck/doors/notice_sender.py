@@ -180,7 +180,7 @@ async def _send_here(book: str, database: DeckDatabase, pending: PendingNotice) 
 
 
 async def _carry_one(book: str, database: DeckDatabase, pending: PendingNotice, route: NoticeRoute, unreachable: set[str] | None) -> bool:
-    """Carry an owed notice to the other machine (`notice_relay/notice_carry.py`): delivered there → marked delivered; refused → counted and owed; no answer → owed, and the machine is left alone for the rest of this pass."""
+    """Carry an owed notice to the other machine (`notice_relay/notice_carry.py`): delivered there → marked delivered; refused → counted and owed; no answer → owed, and the machine is left alone for the rest of this pass; a tier the other machine has no tab for → sent to this machine's tab of the tier."""
     machine = route.machine or ""
     if unreachable is not None and machine in unreachable:
         return False
@@ -194,7 +194,10 @@ async def _carry_one(book: str, database: DeckDatabase, pending: PendingNotice, 
             unreachable.add(machine)
         await asyncio.to_thread(pending_notice_service.count_failed_try, database, pending.id)
         return False
-    if carried is Carried.FAILED:
+    if carried is Carried.NO_TAB and route.tier is not None:
+        # a tier whose tab is on neither machine is told by whoever has one: this machine's tab of the tier, and owed (not counted) when it has none either
+        return await _send_here(book, database, pending)
+    if carried is Carried.FAILED or carried is Carried.NO_TAB:
         logger.warning("deck notice not delivered book=%s notice=%s to=%s on %s", book, pending.id, route.tab or route.tier, machine)
         await asyncio.to_thread(pending_notice_service.count_failed_try, database, pending.id)
         return False

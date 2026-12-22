@@ -29,8 +29,8 @@ ASK = {"question": "Which one?", "recommendation": "A", "candidates": ["A", "B"]
 @pytest.fixture
 def machines(deck_env, monkeypatch):
     """The home machine knows the company machine, whose backend is this app called from the peer's address (`state["calls"]`: every call as (method, path); `state["down"]`: raised instead of answering;
-    `state["status"]`: answered instead of the app's own answer, with `{}`)."""
-    state = {"calls": [], "down": None, "status": None}
+    `state["status"]`: answered instead of the app's own answer, with `{}`; `state["answer"]`: the status and body answered to a notice instead of the app's own)."""
+    state = {"calls": [], "down": None, "status": None, "answer": None}
     deck_env.guard.configure(machine_name="home", agent_message_peers={"company": {"url": PEER_URL, "address": PEER_ADDRESS}})
     deck_env.client.app.include_router(deck_peer_notices.router)
     other = TestClient(deck_env.client.app, client=(PEER_ADDRESS, 50000))
@@ -42,6 +42,8 @@ def machines(deck_env, monkeypatch):
             raise state["down"]
         if state["status"] is not None and payload is not None:
             return state["status"], {}
+        if state["answer"] is not None and payload is not None:
+            return state["answer"]
         answer = other.post(path, json=payload) if payload is not None else other.get(path)
         return answer.status_code, answer.json()
 
@@ -100,20 +102,56 @@ def test_the_answer_to_a_question_of_a_company_tab_is_typed_into_that_tab_as_the
     assert wait_for(lambda: not _owed(machines))
 
 
-def test_a_notice_owed_to_a_tier_goes_to_the_machine_of_the_tab_that_wrote_the_row_last_and_the_company_picks_the_tab(machines):
-    ids = make_tree(machines)
-    remote = _company_tab(machines, "ses_client")
-    waiting = machines.client.post("/deck/items", json={"tab": remote, "book": "personal", "fields": {
+def _row_waiting_written_by_the_company_tab(env) -> tuple[int, int]:
+    """A task of the Client tier that waits on another, written by the company tab `ses_client`. → the task that holds the wait and the one it waits on."""
+    ids = make_tree(env)
+    remote = _company_tab(env, "ses_client")
+    waiting = env.client.post("/deck/items", json={"tab": remote, "book": "personal", "fields": {
         "level": "task", "start_planned": "2099-12-01", "due": "2099-12-19", "parent_id": ids["project"], "title": "Waits", "assignee": "me", "done_condition": "it works"}}).json()["item"]["id"]
-    assert machines.client.post("/deck/links", json={"tab": remote, "book": "personal", "item_id": waiting, "kind": "depends", "other_id": ids["task"]}).status_code == 200
-    _forget(machines, remote)
-    done = machines.client.post(f"/deck/items/personal/{ids['task']}/state", json={"tab": "ses_deck", "to": "done", "evidence": "x https://example.test/proof"})
+    assert env.client.post("/deck/links", json={"tab": remote, "book": "personal", "item_id": waiting, "kind": "depends", "other_id": ids["task"]}).status_code == 200
+    _forget(env, remote)
+    return waiting, ids["task"]
+
+
+def _end_the_wait(env, blocker: int):
+    return env.client.post(f"/deck/items/personal/{blocker}/state", json={"tab": "ses_deck", "to": "done", "evidence": "x https://example.test/proof"})
+
+
+def test_a_notice_owed_to_a_tier_goes_to_the_machine_of_the_tab_that_wrote_the_row_last_and_the_company_picks_the_tab(machines):
+    waiting, blocker = _row_waiting_written_by_the_company_tab(machines)
+    done = _end_the_wait(machines, blocker)
     assert done.json()["told"] == [CLIENT_TIER_ID]
     assert wait_for(lambda: machines.typed)
     (tab, text), = machines.typed
     assert tab == "ses_client" and 'kind="unblocked"' in text and f'item="{waiting}"' in text
     assert machines.state["calls"][0] == ("POST", notice_carry.PEER_NOTICE_PATH)
     assert wait_for(lambda: not _owed(machines))
+
+
+NO_TAB_THERE = (404, {"detail": {"code": "deck_notice_no_tab", "message": "no tab", "params": {}}})
+
+
+def test_a_tier_the_company_machine_has_no_tab_for_is_told_by_this_machines_tab_of_the_tier_once(machines):
+    waiting, blocker = _row_waiting_written_by_the_company_tab(machines)
+    machines.state["answer"] = NO_TAB_THERE
+    assert _end_the_wait(machines, blocker).json()["told"] == [CLIENT_TIER_ID]
+    assert wait_for(lambda: machines.typed)
+    (tab, text), = machines.typed
+    assert tab == "ses_client" and 'kind="unblocked"' in text and f'item="{waiting}"' in text
+    assert machines.state["calls"] == [("POST", notice_carry.PEER_NOTICE_PATH)] and wait_for(lambda: not _owed(machines))
+    assert asyncio.run(notice_sender.resend_owed()) == 0 and len(machines.typed) == 1
+
+
+def test_a_tier_that_neither_machine_has_a_tab_for_stays_owed_and_is_told_when_a_tab_works_there(machines):
+    waiting, blocker = _row_waiting_written_by_the_company_tab(machines)
+    machines.state["answer"] = NO_TAB_THERE
+    del machines.tabs["ses_client"]
+    assert _end_the_wait(machines, blocker).json()["told"] == [CLIENT_TIER_ID]
+    assert wait_for(lambda: not notice_sender._tasks) and machines.typed == []
+    assert [(owed.notice.to, owed.attempts) for owed in _owed(machines)] == [(CLIENT_TIER_ID, 0)]
+    machines.tabs["ses_client"] = SessionDef(id="ses_client", agent_id=AGENT, title="client", created_at=0, tier=CLIENT_TIER)
+    assert asyncio.run(notice_sender.resend_owed()) == 1
+    assert [tab for tab, _ in machines.typed] == ["ses_client"] and _owed(machines) == []
 
 
 def test_a_notice_for_a_tier_whose_row_was_written_last_by_a_tab_of_this_machine_is_typed_here_and_the_other_machine_is_not_called(machines):
