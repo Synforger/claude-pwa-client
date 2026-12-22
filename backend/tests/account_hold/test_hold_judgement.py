@@ -105,7 +105,7 @@ def test_an_account_without_a_rule_is_never_over_a_line():
     ((PROCESSES_RUNNING,), False, None, False),        # held only by commands: not answering
     ((), False, None, False),                          # at a break: stopped, not asked
     ((TURN_OPEN,), True, None, False),                 # the limit's own stop is its break
-    ((TURN_OPEN,), False, time.time(), False),         # asked during this stay above the line
+    pytest.param((TURN_OPEN,), False, time.time(), False, id="asked_during_this_stay"),  # a fixed id: the time differs between parallel workers
     ((TURN_OPEN, PERMISSION_OPEN), False, None, False),    # waits at a permission window: the ask would be typed at it
 ])
 def test_a_tab_is_asked_once_to_come_to_a_break_only_while_it_keeps_answering(blocked_by, stopped, asked_at, asks):
