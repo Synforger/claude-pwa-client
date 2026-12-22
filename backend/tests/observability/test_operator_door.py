@@ -75,6 +75,18 @@ def test_both_apps_record():
         assert [one.cls for one in served.user_middleware].count(OperatorDoorMiddleware) == 1
 
 
+def test_the_apps_keep_the_middleware_and_the_order_the_backend_serves_them_with():
+    from backend.main import app
+    from backend.tests.conftest import assembled_page_app
+
+    # The first is the outermost: the count of requests sees every one, the operator's door sits just inside it.
+    assert [one.cls.__name__ for one in app.user_middleware] == [
+        "RequestOriginMiddleware", "OperatorDoorMiddleware", "JsonGzipMiddleware", "ServerTimingMiddleware",
+        "CorrelationMiddleware"]
+    assert [one.cls.__name__ for one in assembled_page_app().user_middleware] == [
+        "RequestOriginMiddleware", "OperatorDoorMiddleware"]
+
+
 def test_the_served_app_logs_the_template_of_its_route(caplog):
     from backend.main import app
 

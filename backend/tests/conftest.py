@@ -116,6 +116,35 @@ def _stub_config(monkeypatch, tmp_path_factory):
     config_mod.get_config.cache_clear()
 
 
+def assembled_page_app():
+    """The page app (`backend.routes.files.page_app`) as the backend serves it, with the middleware `backend/main.py` adds.
+
+    Importing `backend.main` adds operator_door and request_origin to the page app, and Starlette fixes an app's
+    middleware at its first request and refuses one added later. A test that sent a request to the page app before
+    anything imported main made the next test of the same process that imports main fail with `Cannot add middleware
+    after an application has started`, so the run was red or green by the order of its tests (pytest-xdist's split and
+    the files a change selects both move that order). A test that sends a request to the page app takes it from here,
+    not from `files.page_app`."""
+    import backend.main  # noqa: F401, PLC0415  (the import is what adds the page app's middleware)
+    from backend.routes import files  # noqa: PLC0415
+
+    return files.page_app
+
+
+@pytest.fixture(autouse=True)
+def _page_app_is_not_started_before_main():
+    """Fail the test that sent the first request to the page app before anything imported `backend.main`.
+
+    Without this the failure shows only in the next test that imports main, and only when the run puts them in that
+    order; here it shows in the test that started the page app, every time. See `assembled_page_app`."""
+    yield
+    files = sys.modules.get("backend.routes.files")
+    page_app = getattr(files, "page_app", None)
+    if page_app is not None and page_app.middleware_stack is not None and "backend.main" not in sys.modules:
+        pytest.fail("this test sent a request to the page app before anything imported backend.main; "
+                    "take the app from assembled_page_app() so that main adds its middleware first", pytrace=False)
+
+
 @pytest.fixture(autouse=True)
 def _isolated_sent_keys(monkeypatch, tmp_path_factory):
     """The backend's dedup keeps typed send keys in a file under the data folder: point it at a folder of the test."""
