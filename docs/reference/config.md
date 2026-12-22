@@ -335,6 +335,48 @@ bring the existing tabs in line. Details: [`account-fallback.md`](account-fallba
 operator door without credential: method=POST path=/pty/{session_id}/send ua=<先頭 80 字> from=<loopback|tailnet|other>
 ```
 
+#### Telling the operator when a program on this machine calls an operator's door (`alert_from_program`)
+
+Some operator doors send text or answers for the operator: the terminal and chat sends (`/pty/{sid}/send`,
+`/pty/{sid}/send-with-files`, `/pty/{sid}/send-raw-key`, `/pty/{sid}/permission/answer`, `WS /ws/pty/{sid}`), a ticket's answer and overturn
+(`/tickets/{ticket}/answer`, `/overturn`), and Deck's answer and decisions (`/deck/operator/answer`,
+`/deck/operator/proposals/{book}/{proposal}/decide`, `/deck/operator/peers/{machine}/decide`). A program on this machine
+can call them as if it were the operator, so the ledger marks them `alert_from_program: true`, and a call to one of them
+**from a program on this machine** is told to the operator. Nothing is refused: the call goes on as before.
+
+- **When it is told**: the call comes from this machine's own address and was not handed on by `tailscale serve`
+  (`from=loopback` in the line above; the same test as `from_this_machine` in `backend/_common/local_door.py`). The
+  operator's screen and the other machine come through `tailscale serve` and are never told. An `Authorization` header
+  does not silence it.
+- **What is sent**: one push to every registered device, titled 「操作者以外が操作の口を打ちました」, whose body holds the
+  method, the door's template (never the real path), the first 80 characters of the User-Agent and the time. The same
+  door and User-Agent are told once in ten minutes.
+- **What is kept**: one line for each push in `<state>/claude-pwa-client/logs/operator-door-alerts.jsonl` (the log folder,
+  `CPC_LOGS_DIR`): `time`, `method`, `door`, `user_agent`, `from`. A header's value, a body and a token are never written.
+
+**Declaring a caller that is expected.** A program of this repository that calls a watched door marks itself, and the
+ledger declares it in one place, `contracts/schema/http-endpoints.yaml`:
+
+```yaml
+program_header: X-Cpc-Program        # the header every declared program sends
+programs:
+  voice-call:                        # the header's value
+    file: backend/voice_call/client.py   # the program's file, which names itself with this value
+    reason: "why it may call"
+endpoints:
+  - method: POST
+    path: /pty/{sid}/send
+    alert_from_program: true
+    declared_programs: [voice-call]  # only these names, on this door, are not told
+```
+
+The generator (`contracts/codegen/gen-python.py`) refuses `alert_from_program` on a door that is not `caller: operator`, and a
+`declared_programs` name that `programs` does not list. A test reads `programs` and checks that each `file` names itself.
+The mark is not authentication: a program that copies the header is not told either. It quiets the callers we know
+about, so that a caller we do not know stands out. Today `voice-call` (the voice call's sends to a tab) and `vscode` (the
+VS Code extension's sends; a build older than this change does not send the mark, and tells the operator until it is
+installed again) are declared.
+
 ### `api_tabs` と `api_accounts` (任意)
 
 `api_tabs` は、 Claude Code の居ないタブを宣言する。 client の外の program が Messages API を呼んで会話を記録の

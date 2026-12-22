@@ -1014,6 +1014,31 @@ def test_the_client_reads_a_record_line_longer_than_the_reader_limit():
     assert [len(e["text"]) for e in got] == [1_500_000, 5]
 
 
+def test_a_send_to_the_tab_names_the_voice_call_so_the_backend_does_not_tell_the_operator_of_it():
+    pytest.importorskip("aiohttp")
+    from aiohttp import web
+    from aiohttp.test_utils import TestServer
+
+    from backend._generated.http_endpoints import PROGRAM_HEADER
+    from backend.voice_call.client import BackendClient
+
+    seen: list[str | None] = []
+
+    async def send(request):
+        seen.append(request.headers.get(PROGRAM_HEADER))
+        return web.json_response({"ok": True})
+
+    app = web.Application()
+    app.router.add_post("/pty/ses_a/send", send)
+
+    async def scenario():
+        async with TestServer(app) as server, BackendClient(str(server.make_url("")), "ses_a", "phone-1") as backend:
+            return await backend.send("hello")
+
+    assert asyncio.run(scenario()) is True
+    assert seen == ["voice-call"]
+
+
 def test_a_broken_reply_stream_is_reconnected_and_nothing_is_said_twice(monkeypatch, caplog):
     pytest.importorskip("pipecat")
     import time

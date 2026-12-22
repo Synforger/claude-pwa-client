@@ -2517,3 +2517,18 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("page", "PUT", "/.store/{page}"): "operator",
     ("page", "GET", "/{path}"): "operator",
 }
+
+PROGRAM_HEADER = "x-cpc-program"
+PROGRAM_NAMES = ('voice-call', 'vscode')
+
+ALERT_PROGRAMS_BY_DOOR: dict[tuple[str, str, str], tuple[str, ...]] = {
+    ("main", "POST", "/pty/{sid}/send"): ('voice-call', 'vscode'),
+    ("main", "POST", "/pty/{sid}/send-with-files"): (),
+    ("main", "POST", "/tickets/{ticket}/answer"): (),
+    ("main", "POST", "/tickets/{ticket}/overturn"): (),
+    ("main", "POST", "/deck/operator/answer"): (),
+    ("main", "POST", "/deck/operator/proposals/{book}/{proposal}/decide"): (),
+    ("main", "POST", "/deck/operator/peers/{machine}/decide"): (),
+    ("main", "POST", "/pty/{sid}/send-raw-key"): (),
+    ("main", "POST", "/pty/{sid}/permission/answer"): (),
+}

@@ -14,9 +14,14 @@ from urllib.parse import quote
 
 import aiohttp
 
+from backend._generated.http_endpoints import PROGRAM_HEADER
 from backend.speech.speech import mark_voice_input
 
 logger = logging.getLogger(__name__)
+
+#: The name the ledger of the doors lists this program by (`programs` in `contracts/schema/http-endpoints.yaml`): the
+#: backend does not tell the operator of a send that carries it.
+PROGRAM_NAME = "voice-call"
 
 
 class ConversationLost(Exception):
@@ -88,7 +93,7 @@ class BackendClient:
     async def send(self, text: str) -> bool:
         """そのタブへ 1 通送る (= 画面で打った時と同じ口。 声で聞いている印を付ける)。"""
         body = {"text": mark_voice_input(text), "enter": True}
-        headers = {"Idempotency-Key": str(uuid.uuid4())}
+        headers = {"Idempotency-Key": str(uuid.uuid4()), PROGRAM_HEADER: PROGRAM_NAME}
         result = await self._json("POST", f"{self._base}/pty/{quote(self._sid)}/send", json=body, headers=headers)
         return bool(result.get("ok"))
 

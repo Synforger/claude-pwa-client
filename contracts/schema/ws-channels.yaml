@@ -79,6 +79,7 @@ channels:
       disconnect: "close code 4000 = heartbeat timeout / 1000 = normal / その他 = 異常切断"
     auth: tailnet
     caller: operator
+    alert_from_program: true
     invariants:
       - "binary frame は xterm.js writeUtf8(Uint8Array) で直渡し、 UTF-8 multi-byte boundary を decoder.decode(bytes, {stream:true}) で保持"
       - "control mode (-CC) 解釈は backend (= terminal/control_mode.py) が完了済の text frame で送る"
