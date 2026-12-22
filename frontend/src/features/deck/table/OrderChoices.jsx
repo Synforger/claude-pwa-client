@@ -4,7 +4,7 @@
 import { chooseDisplay } from '../displayState.js'
 import { Check, Radio } from './FaceInputs.jsx'
 import { DONE_ORDERS, INSIDE_ORDERS, LABEL_ORDERS, MACHINE_ORDERS, PLACE_ORDERS } from './viewShape.js'
-import { isSaidByHeadings } from './viewShape.js'
+import { isSaidByHeadings, isSaidByPage } from './viewShape.js'
 import { PROJECT } from './rowRelations.js'
 
 /** What stands first inside a heading: the headings under it, or the rows tied to it directly. */
@@ -17,8 +17,8 @@ export function InsideOrderChoice({ display, t }) {
   )
 }
 
-/** How the boxes of one cell stand, for the theme column and the milestone column (a column the headings say is not in the table, which the note says). */
-export function PlaceOrderChoice({ display, groups, t }) {
+/** How the boxes of one cell stand, for the theme column and the milestone column (a column the headings or the page say is not in the table, which the note says). */
+export function PlaceOrderChoice({ display, groups, pageKind, t }) {
   const choose = (kind, order) => chooseDisplay({ placeOrder: { ...display.placeOrder, [kind]: order } })
   return (
     <div className="deck-display-choice" data-testid="deck-view-place-order-part">
@@ -31,7 +31,7 @@ export function PlaceOrderChoice({ display, groups, t }) {
           </select>
         </label>
       ))}
-      {['milestone', 'theme'].filter((kind) => isSaidByHeadings(kind, groups) || display.rowKind === kind).map((kind) => (
+      {['milestone', 'theme'].filter((kind) => isSaidByHeadings(kind, groups) || isSaidByPage(kind, pageKind) || display.rowKind === kind).map((kind) => (
         <span key={kind} className="deck-display-note">{t('deck.view_place_order_absent', { column: t(`deck.view_column_${kind}`) })}</span>
       ))}
     </div>

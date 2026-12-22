@@ -20,8 +20,8 @@ const VIEWS = [TABLE, KANBAN, GANTT]
 
 // From the width `COLUMNS_FROM_PX` of the bar everything stands in one line; below it the bar is two lines.
 
-/** @param {{ t: Function, screen?: string }} props `screen` is the screen the presets are for (the task seat's unless the bar is the page of a row's) */
-export default function TaskBar({ t, screen = SCREEN_TASKS }) {
+/** @param {{ t: Function, screen?: string }} props `screen` is the screen the presets are for (the task seat's unless the bar is the page of a row's), `pageKind` the kind of that row (null for the seat) */
+export default function TaskBar({ t, screen = SCREEN_TASKS, pageKind = null }) {
   const barRef = useRef(null)
   const oneLine = useIsWide(barRef, COLUMNS_FROM_PX)
   const [helpOpen, setHelpOpen] = useState(false)
@@ -45,8 +45,8 @@ export default function TaskBar({ t, screen = SCREEN_TASKS }) {
         <DisplayButton t={t} open={menu.open} onToggle={menu.toggle} buttonRef={menu.buttonRef} testId="deck-task-display" />
         <HelpButton t={t} open={helpOpen} onToggle={() => setHelpOpen((was) => !was)} testId="deck-task-help" />
       </div>
-      <ViewBand t={t} kind={taskView} screen={screen} onShow={menu.show} />
-      {menu.open && <ViewFace t={t} faceRef={menu.faceRef} kind={taskView} screen={screen} part={menu.part} />}
+      <ViewBand t={t} kind={taskView} screen={screen} pageKind={pageKind} onShow={menu.show} />
+      {menu.open && <ViewFace t={t} faceRef={menu.faceRef} kind={taskView} screen={screen} pageKind={pageKind} part={menu.part} />}
       {helpOpen && <HelpPanel t={t} screen={helpScreen} rows={helpRows(t, helpScreen)} />}
     </div>
   )

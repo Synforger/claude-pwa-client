@@ -21,7 +21,6 @@ export default function PageCrumbs({ item, book, t }) {
   return (
     <nav className="deck-page-crumbs" aria-label={t('deck.page_crumbs')} data-testid="deck-page-crumbs">
       <button type="button" className="deck-page-crumb-book" onClick={() => openPage({ kind: 'book', book: book.name })} data-testid="deck-page-crumb" data-kind="book">{t('deck.page_book')}</button>
-      <span className="deck-page-crumbs-label">{t('deck.page_here')}</span>
       <div className="deck-page-crumbs-ways">
         {shown.map((way, at) => <PlaceBox key={at} way={way} leaf={leaf} leafTone={item.level} here t={t} />)}
         {ways.length > LINES_SHOWN && <span className="deck-table-more" title={ways.slice(LINES_SHOWN).map((way) => way[way.length - 1].title).join(', ')} data-testid="deck-page-crumbs-more">{t('deck.table_place_more', { count: ways.length - LINES_SHOWN })}</span>}

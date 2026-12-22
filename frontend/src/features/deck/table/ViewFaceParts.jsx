@@ -34,11 +34,11 @@ function TreeOrderPart({ t }) {
   )
 }
 
-export function SortPart({ isTable, display, t }) {
+export function SortPart({ isTable, display, pageKind, t }) {
   return (
     <div className="deck-display-part" data-part="sort" data-testid="deck-view-sort-part">
       <strong>{t(isTable ? 'deck.view_sort' : 'deck.task_order')}</strong>
-      {isTable ? <TableSortPart display={display} t={t} /> : <TreeOrderPart t={t} />}
+      {isTable ? <TableSortPart display={display} pageKind={pageKind} t={t} /> : <TreeOrderPart t={t} />}
     </div>
   )
 }

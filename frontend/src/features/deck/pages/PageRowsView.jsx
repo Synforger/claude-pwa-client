@@ -3,6 +3,7 @@
 
 import TaskBar from '../TaskBar.jsx'
 import RowsView from '../table/RowsView.jsx'
+import { kindOf } from '../table/rowRelations.js'
 import { useCurrentView } from '../table/useCurrentView.js'
 import { usePageView } from './usePageView.js'
 
@@ -12,7 +13,7 @@ export default function PageRowsView({ page, item, t }) {
   const { screen } = usePageView(page)
   return (
     <section className="deck-page-rows" data-testid="deck-page-rows">
-      <TaskBar t={t} screen={screen} />
+      <TaskBar t={t} screen={screen} pageKind={kindOf(item)} />
       <RowsView scope={{ book: item.book, rootId: item.id }} view={view} />
     </section>
   )

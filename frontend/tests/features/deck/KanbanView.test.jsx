@@ -88,6 +88,30 @@ describe('the board', () => {
     expect(cardTitles('doing')).toEqual([])
   })
 
+  it('draws the tasks of no project as cells with no band over them (no title, no count, no fold), after the bands of the projects', async () => {
+    api.fetchItems.mockResolvedValue(withRows(row(31, 'task', 1, 9, 'Straight in the theme', { state: 'todo' })))
+    await show()
+    const loose = screen.getByTestId('deck-kanban-loose')
+    expect(cardTitlesIn(loose)).toEqual(['Straight in the theme'])
+    expect(within(loose).queryByTestId('deck-kanban-lane-title')).toBeNull()
+    expect(screen.getAllByTestId('deck-kanban-lane-title').map((node) => node.textContent)).toEqual(['Deck core', 'Deploy'])
+    const goalBody = loose.parentElement
+    expect([...goalBody.children].at(-1)).toBe(loose)
+  })
+
+  it('draws no band for the row the page stands in (its head says it): the page of a project has its cells without the project\'s band, the page of a goal its projects without the goal\'s', async () => {
+    render(<KanbanView scope={{ book: 'personal', rootId: 2 }} />)
+    await screen.findByTestId('deck-kanban-board')
+    expect(screen.queryByTestId('deck-kanban-lane-title')).toBeNull()
+    expect(screen.queryByTestId('deck-kanban-goal-title')).toBeNull()
+    expect(screen.getAllByTestId('deck-kanban-card').length).toBeGreaterThan(0)
+    cleanup()
+    render(<KanbanView scope={{ book: 'personal', rootId: 1 }} />)
+    await screen.findByTestId('deck-kanban-board')
+    expect(screen.queryByTestId('deck-kanban-goal-title')).toBeNull()
+    expect(screen.getAllByTestId('deck-kanban-lane-title').map((node) => node.textContent)).toEqual(['Deck core', 'Deploy'])
+  })
+
   it('leaves out a task put away or cancelled and a task done more than seven days before the record says so', async () => {
     api.fetchItems.mockResolvedValue(withRows(
       row(30, 'task', 2, 7, 'Done long ago', { state: 'done', done_at: '2026-12-01T09:00:00+09:00', updated_at: '2026-12-12T09:00:00+09:00' }),

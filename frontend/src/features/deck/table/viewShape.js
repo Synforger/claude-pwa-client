@@ -142,10 +142,16 @@ export const wantedColumns = (columns) => columns ?? [...KIND_COLUMNS, ...DEFAUL
 /** Whether the headings say what a column says, so the column goes while they are there. */
 export const isSaidByHeadings = (column, groups) => REDUNDANT_GROUPS.has(column) && groups.includes(column)
 
+/** The columns of the kinds above the rows that a page says for every row it lists: the rows of a PJ's page are tasks of that one PJ, so the PJ, and the themes and milestones it stands in, are the same on each (the page of a theme or a milestone lists rows that stand in other places too). */
+const SAID_BY_PAGE = { [PROJECT]: [THEME, MILESTONE, PROJECT] }
+
+/** Whether the page the table stands in (`pageKind`, the kind of its row; null for the seat) says what a column says, so the column is not drawn. */
+export const isSaidByPage = (column, pageKind) => (SAID_BY_PAGE[pageKind] ?? []).includes(column)
+
 /**
- * The columns the table draws, in the order of the choice (or of `COLUMNS` while the choice is not made): the choice (or the ones a row kind and its headings leave), without the column of the row kind itself (its rows are the title column) and the ones the headings say.
- * @param {{ columns: string[] | null, rowKind: string, groups: string[] }} view
+ * The columns the table draws, in the order of the choice (or of `COLUMNS` while the choice is not made): the choice (or the ones a row kind and its headings leave), without the column of the row kind itself (its rows are the title column), the ones the headings say and the ones the page says.
+ * @param {{ columns: string[] | null, rowKind: string, groups: string[], pageKind?: string | null }} view `pageKind` is the kind of the row the page stands in (null for the seat)
  */
-export function shownColumns({ columns, rowKind, groups }) {
-  return wantedColumns(columns).filter((column) => COLUMNS.includes(column) && column !== rowKind && !isSaidByHeadings(column, groups))
+export function shownColumns({ columns, rowKind, groups, pageKind = null }) {
+  return wantedColumns(columns).filter((column) => COLUMNS.includes(column) && column !== rowKind && !isSaidByHeadings(column, groups) && !isSaidByPage(column, pageKind))
 }

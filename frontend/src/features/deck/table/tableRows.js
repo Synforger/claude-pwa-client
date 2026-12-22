@@ -93,7 +93,7 @@ function readBook(book, at, { rootId, scope }) {
 /**
  * @param {{ books: { name: string, items: object[], links?: object[] }[], rootId: number | null, rowKind: string, groups: string[], sort: { column: string, direction: string }[], columns: string[] | null, scope: object | null,
  *   flags: { closedMode: string, showCancelled: boolean, showProvisional: boolean, showRequests: boolean }, labelSplit: boolean, today: string | null, loose?: boolean, insideOrder?: string, labelOrder?: string }} input
- *   `books` are the books the table draws as one list (the name of each is the `book` of its rows, so no two share one), `rootId` the row the page stands in (null for the books), `groups` the headings of the face,
+ *   `books` are the books the table draws as one list (the name of each is the `book` of its rows, so no two share one), `rootId` the row the page stands in (null for the books; the columns its kind says are not drawn), `groups` the headings of the face,
  *   `columns` the columns the face chose (null for the ones the row kind and the headings leave), `scope` the tier the split cuts to, `loose` whether a table of PJs also lists the tasks that belong to no PJ (after the PJs),
  *   `insideOrder` and `labelOrder` the choices of the face for what stands first inside a heading and how the headings of labels stand (see groupTree.js)
  * @returns {{ rowKind: string, columns: string[], nodes: object[], headingIds: string[], grouped: boolean, wayOf: (item: object) => object[], placesOf: (item: object, kind: string) => object[], belowOf: (item: object, kind: string) => object[], count: number, looseCount: number, hiddenCount: { done: number, cancelled: number } }}
@@ -103,7 +103,8 @@ export function buildTable({ books, rootId, rowKind, groups: asked, sort, column
   const read = books.map((book, at) => readBook(book, at, { rootId, scope }))
   const readOf = new Map(read.map((one) => [one.book.name, one]))
   const groups = asked.filter((group) => groupFits(group, rowKind))
-  const columns = shownColumns({ columns: chosen, rowKind, groups })
+  const root = rootId === null ? null : read.map((one) => one.relations.byId.get(rootId)).find(Boolean)
+  const columns = shownColumns({ columns: chosen, rowKind, groups, pageKind: root ? kindOf(root) : null })
   const belowKindsOf = (kind) => KIND_COLUMNS.filter((column) => columns.includes(column) && isAbove(kind, column))
   const alsoTasks = loose && rowKind === PROJECT
   const isListed = (one, item) => kindOf(item) === rowKind || (alsoTasks && kindOf(item) === TASK && isLooseTask(one.relations, item))

@@ -2,7 +2,6 @@
    (`Board.css`), so a goal, a project, a task and a request are told by colour on a page as in the list. */
 .deck-page { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .deck-page-crumbs { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; margin-bottom: 4px; font-size: 12px; color: var(--dim, #8a8f98); }
-.deck-page-crumbs-label { flex: none; }
 .deck-page-crumb-book { padding: 0; font: inherit; color: var(--accent, #8fb4ff); text-align: left; background: none; border: none; cursor: pointer; }
 .deck-page-crumb-book:hover { text-decoration: underline; text-underline-offset: 3px; }
 .deck-page-crumbs-ways { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 8px; min-width: 0; }

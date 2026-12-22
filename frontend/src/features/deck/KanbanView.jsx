@@ -47,6 +47,8 @@ export default function KanbanView({ scope: page = EVERY_BOOK }) {
     [books, scope, showDone, showCancelled, showProvisional, showSubtasks, labelSplit, labelOrder, doneOrder, today],
   )
 
+  // on a page the band of the page's own row is not drawn: the head of the page says it
+  const isPageRow = (row) => page.rootId !== null && row?.id === page.rootId && row.book === page.book
   const hasRows = allBooks.some((book) => book.items.length > 0) || machines.some(({ books: theirs }) => theirs.some((book) => book.items.length > 0))
   const hasCards = !!board && board.bands.length > 0
 
@@ -83,12 +85,13 @@ export default function KanbanView({ scope: page = EVERY_BOOK }) {
                   {first && <MachineHeading machine={book.machine || null} t={t} />}
                   <div className="deck-kanban-book" data-testid="deck-kanban-book" data-book={book.name}>
                     {bands.map((band) => (
-                      <KanbanBand key={band.goal?.id ?? 'none'} band={band} open={band.goal ? isOpen(band.goal, pressed, openLevels) : true} onToggle={() => toggle(band.goal)} t={t}>
+                      <KanbanBand key={band.goal?.id ?? 'none'} band={band} open={band.goal ? isOpen(band.goal, pressed, openLevels) : true} bare={isPageRow(band.goal)} onToggle={() => toggle(band.goal)} t={t}>
                         {band.lanes.map((lane) => (
                           <KanbanLane
                             key={lane.key}
                             lane={lane}
-                            open={lane.project ? isOpen(lane.project, pressed, openLevels) : true}
+                            open={lane.project && !isPageRow(lane.project) ? isOpen(lane.project, pressed, openLevels) : true}
+                            bare={isPageRow(lane.project)}
                             onToggle={() => toggle(lane.project)}
                             withAgent={withAgent}
                             t={t}

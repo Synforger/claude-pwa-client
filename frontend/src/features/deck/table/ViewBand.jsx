@@ -9,8 +9,8 @@ import { GANTT, TABLE, groupFits, shownColumns, viewForKind } from './viewShape.
 
 const arrowOf = (direction) => (direction === 'asc' ? '↑' : '↓')
 
-/** @param {{ t: Function, kind: string, screen: string, onShow: (part: string) => void }} props `kind` is the kind of view the screen shows now (the table, "your turn" with `TURN_KIND`, the kanban or the gantt), `screen` the screen whose default preset the band names */
-export default function ViewBand({ t, kind, screen, onShow }) {
+/** @param {{ t: Function, kind: string, screen: string, onShow: (part: string) => void }} props `kind` is the kind of view the screen shows now (the table, "your turn" with `TURN_KIND`, the kanban or the gantt), `screen` the screen whose default preset the band names, `pageKind` the kind of the row the page stands in (null for the seat and "your turn") */
+export default function ViewBand({ t, kind, screen, pageKind = null, onShow }) {
   const display = viewForKind(useDisplay(), kind)
   const presets = usePresetState()
   // the gantt draws the table's rows, so it has the table's tags
@@ -18,7 +18,7 @@ export default function ViewBand({ t, kind, screen, onShow }) {
   const isTurn = kind === TURN_KIND
   const none = t('deck.band_none')
   const groups = (isTurn ? display.turnGroup : display.tableGroup.filter((group) => groupFits(group, display.rowKind)))
-  const tableOrder = effectiveSort(display.tableSort, shownColumns({ columns: display.columns, rowKind: display.rowKind, groups }), display.rowKind)
+  const tableOrder = effectiveSort(display.tableSort, shownColumns({ columns: display.columns, rowKind: display.rowKind, groups, pageKind }), display.rowKind)
   const order = isTurn ? display.turnSort.map((part) => `${t(`deck.turn_sort_${part.column}`)} ${arrowOf(part.direction)}`) : tableOrder.map((part) => `${t(`deck.view_column_${part.column}`)} ${arrowOf(part.direction)}`)
   const tags = [
     isTable && { part: 'row_kind', name: t('deck.band_row_kind'), text: t(`deck.view_row_kind_${display.rowKind}`) },

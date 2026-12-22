@@ -7,7 +7,7 @@ import { Radio } from './FaceInputs.jsx'
 import { InsideOrderChoice, LooseChoice, PlaceOrderChoice } from './OrderChoices.jsx'
 import StackEditor from './StackEditor.jsx'
 import { addSort, effectiveSort, moveSort, removeSort, sortChoices, turnSort } from './tableSort.js'
-import { ASC, COLUMNS, GROUP_KINDS, ROW_KINDS, groupFits, isSaidByHeadings, shownColumns, wantedColumns } from './viewShape.js'
+import { ASC, COLUMNS, GROUP_KINDS, ROW_KINDS, groupFits, isSaidByHeadings, isSaidByPage, shownColumns, wantedColumns } from './viewShape.js'
 
 /** The kind of row the table lists. A heading that does not fit the new kind (a PJ heading over PJs) is taken out with it. */
 export function RowKindPart({ display, t }) {
@@ -52,10 +52,10 @@ export function GroupPart({ display, t }) {
 }
 
 /** The order of the table, strongest first; the headings of the table press the same. */
-export function TableSortPart({ display, t }) {
+export function TableSortPart({ display, pageKind, t }) {
   const { tableSort } = display
   const groups = display.tableGroup.filter((group) => groupFits(group, display.rowKind))
-  const working = effectiveSort(tableSort, shownColumns({ columns: display.columns, rowKind: display.rowKind, groups }), display.rowKind)
+  const working = effectiveSort(tableSort, shownColumns({ columns: display.columns, rowKind: display.rowKind, groups, pageKind }), display.rowKind)
   const put = (next) => chooseDisplay({ tableSort: next })
   return (
     <>
@@ -77,8 +77,8 @@ export function TableSortPart({ display, t }) {
   )
 }
 
-/** The columns the table shows, in the order the list has them from the top (▲▼ move one). The column of the row kind (its title column) and the ones the headings say are not offered. "Back to the first columns" lets the row kind and the headings choose again, in the first order. */
-export function ColumnsPart({ display, t }) {
+/** The columns the table shows, in the order the list has them from the top (▲▼ move one). The column of the row kind (its title column), the ones the headings say and the ones the page says are not offered. "Back to the first columns" lets the row kind and the headings choose again, in the first order. */
+export function ColumnsPart({ display, pageKind, t }) {
   const groups = display.tableGroup.filter((group) => groupFits(group, display.rowKind))
   return (
     <div className="deck-display-part" data-part="columns" data-testid="deck-view-columns-part">
@@ -86,7 +86,7 @@ export function ColumnsPart({ display, t }) {
       <ColumnChoice
         all={COLUMNS}
         wanted={wantedColumns(display.columns)}
-        stateOf={(column) => ({ own: column === display.rowKind, said: isSaidByHeadings(column, groups) })}
+        stateOf={(column) => ({ own: column === display.rowKind, said: isSaidByHeadings(column, groups), page: isSaidByPage(column, pageKind) })}
         labelOf={(column) => t(`deck.view_column_${column}`)}
         testPrefix="deck-view-column"
         onChange={(columns) => chooseDisplay({ columns })}
@@ -94,7 +94,7 @@ export function ColumnsPart({ display, t }) {
       />
       <button type="button" className="deck-choice" disabled={display.columns === null} onClick={() => chooseDisplay({ columns: null })} data-testid="deck-view-columns-first">{t('deck.view_columns_first')}</button>
       <span className="deck-display-note">{t('deck.view_columns_note')}</span>
-      <PlaceOrderChoice display={display} groups={groups} t={t} />
+      <PlaceOrderChoice display={display} groups={groups} pageKind={pageKind} t={t} />
     </div>
   )
 }

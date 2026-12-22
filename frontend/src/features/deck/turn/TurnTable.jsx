@@ -17,9 +17,9 @@ import { buildTurnNodes } from './turnRows.js'
 import { TURN_PRESSABLE } from './turnShape.js'
 
 /**
- * @param {{ name: string, title: string, sources: object[], display: { turnGroup: string[], turnSort: object[] }, columns: string[], resolver: object, tabs: Record<string, object>, today: string | null, wide: boolean,
+ * @param {{ name: string, title: string | null, sources: object[], display: { turnGroup: string[], turnSort: object[] }, columns: string[], resolver: object, tabs: Record<string, object>, today: string | null, wide: boolean,
  *   headings: { show: boolean, order: (string | null)[] }, head?: boolean, renderRow: (row: object) => import('react').ReactNode, t: Function }} props
- *   `columns` are the columns after the title (`go` last, but for the table of the questions), `sources` what waits (`turnRowOf` makes a row of each), `head` whether the line of column names stands over the rows
+ *   `columns` are the columns after the title (`go` last, but for the table of the questions), `sources` what waits (`turnRowOf` makes a row of each), `head` whether the line of column names stands over the rows, `title` the small heading with the count over the table (null where the switch above already names the group and counts it: the questions, the dos)
  */
 export default function TurnTable({ name, title, sources, display, columns, resolver, tabs, today, wide, headings, head = true, renderRow, t }) {
   const containerRef = useRef(null)
@@ -39,7 +39,7 @@ export default function TurnTable({ name, title, sources, display, columns, reso
   )
   return (
     <section className="deck-group" ref={containerRef} data-testid={`deck-group-${name}`}>
-      <div className="deck-group-title">{title} ({sources.length})</div>
+      {title && <div className="deck-group-title">{title} ({sources.length})</div>}
       <TableContext.Provider value={context}>
         <div className="deck-table-frame">
         <div className={`deck-table deck-turn-table${wide ? '' : ' deck-table-narrow'}`} style={{ '--deck-table-template': templateOf(columns, TURN_COLUMN_WIDTH), '--deck-table-min': `${columnsFromPx(columns, TURN_COLUMN_WIDTH, laneCount)}px`, '--deck-lane-width': `${laneWidthPx(laneCount)}px` }} data-testid="deck-turn-table">
