@@ -18,6 +18,7 @@ import { resetOpenedPresets } from '../../../../src/features/deck/table/useViewP
 import { getSnapshot as getSeats, resetSeats } from '../../../../src/features/deck/seatState.js'
 import { resetSort } from '../../../../src/features/deck/sortState.js'
 import PageHost from '../../../../src/features/deck/pages/PageHost.jsx'
+import { resetListOrder } from '../../../../src/features/deck/listOrderState.js'
 import { closePage, getSnapshot as getPage, openPage } from '../../../../src/features/deck/pages/pageState.js'
 import { closeSheet, getSnapshot as getSheet } from '../../../../src/features/deck/sheetState.js'
 import { OUTLOOK_RESPONSE, TIER_DECK, TODAY, row } from '../sampleBoard.js'
@@ -74,7 +75,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
-  act(() => { closePage(); closeSheet(); resetBoard(); resetDeck(); resetSeats(); resetSort(); resetDisplay(); resetPresets(); resetOpenedPresets() })
+  act(() => { closePage(); closeSheet(); resetBoard(); resetDeck(); resetSeats(); resetSort(); resetDisplay(); resetPresets(); resetOpenedPresets(); resetListOrder() })
   vi.resetAllMocks()
   vi.unstubAllGlobals()
 })
@@ -82,9 +83,10 @@ afterEach(() => {
 describe('the page of a project', () => {
   it('says the way to it, what it is for and what it delivers, who holds it and the milestone it goes to, and is held up by its own state derived from below', async () => {
     await show({ kind: 'project', id: 2 })
-    expect(screen.getByTestId('deck-page-crumbs').textContent).toContain('Book')
-    expect(within(screen.getByTestId('deck-page-crumbs')).getAllByTestId('deck-page-crumb').map((node) => node.textContent)).toEqual(['Book', 'One place for rows'])
-    expect(text('deck-page-crumb-here')).toBe('Make Deck')
+    expect(screen.getByTestId('deck-page-crumbs').textContent).toContain('Stands in')
+    expect(within(screen.getByTestId('deck-page-crumbs')).getAllByTestId('deck-table-chip').map((node) => node.textContent)).toEqual(['One place for rows', 'Ship the rebuild'])
+    // one line for each parent of the PJ (a theme, a milestone), each ending in the page's own name
+    expect(screen.getAllByTestId('deck-page-crumb-here').map((node) => node.textContent)).toEqual(['Make Deck', 'Make Deck'])
     expect(text('deck-page-title')).toBe('Make Deck')
     const facts = Object.fromEntries(screen.getAllByTestId('deck-page-fact').map((node) => [node.dataset.fact, node.textContent]))
     expect(facts.purpose).toContain('Replace the tickets')
@@ -205,7 +207,7 @@ describe('the page of a project', () => {
     fireEvent.click(titleOf('Write to the calendar'))
     expect(getSheet().target).toEqual({ kind: 'row', book: 'personal', id: 4 })
     expect(getPage().page).toEqual({ kind: 'project', book: 'personal', id: 2 })
-    fireEvent.click(screen.getAllByTestId('deck-page-crumb')[1])
+    fireEvent.click(within(screen.getByTestId('deck-page-crumbs')).getAllByTestId('deck-table-chip')[0])
     expect(getPage().page).toEqual({ kind: 'goal', book: 'personal', id: 1 })
   })
 
@@ -224,6 +226,20 @@ describe('the page of a project', () => {
     expect(entries[0].textContent).toContain('Made 7.')
     expect(within(entries[0]).getByTestId('deck-page-timeline-refs').textContent).toContain('task check')
     expect(api.fetchTimeline).toHaveBeenCalledWith({ book: 'personal', id: 2 }, expect.anything())
+  })
+
+  it('turns the timeline round with the switch at its heading, the oldest day first, and keeps the choice for the next page', async () => {
+    api.fetchTimeline.mockResolvedValue([
+      { at: '2026-12-21T12:01:00+09:00', kind: 'done', item_id: 7, title: 'Answer the why', line: 'Made 7.', refs: [] },
+      { at: '2026-12-20T22:29:00+09:00', kind: 'answered', item_id: 4, title: 'Write to the calendar', line: 'Yes, measure first', refs: [] },
+    ])
+    await show({ kind: 'project', id: 2 })
+    await act(async () => {})
+    const toggle = within(screen.getByTestId('deck-page-timeline')).getByTestId('deck-order-toggle')
+    expect(toggle.textContent).toBe('Newest first ⇅')
+    fireEvent.click(toggle)
+    expect(toggle.textContent).toBe('Oldest first ⇅')
+    expect(screen.getAllByTestId('deck-page-timeline-day').map((node) => node.querySelector('h3').textContent)).toEqual(['12-20', '12-21'])
   })
 
   it('shows the timeline the door gave in its place, and folds what is past the first five', async () => {

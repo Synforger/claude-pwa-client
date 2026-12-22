@@ -86,7 +86,7 @@ describe('the face of the table', () => {
     press('deck-view-row-kind-project')
     expect(getDisplay().rowKind).toBe('project')
     expect(getDisplay().tableGroup).toEqual([])
-    expect(titles()).toEqual(['Deck table', 'Client app', 'Lonely'])
+    expect(titles()).toEqual(['Deck table', 'Client app', 'Lonely', 'Keep the servers'])
     expect(Array.from(screen.getByTestId('deck-view-group-add').options).map((option) => option.value)).toEqual(['', 'theme', 'milestone', 'assignee', 'state', 'due', 'label'])
   })
 
@@ -139,7 +139,7 @@ describe('the face of the table', () => {
 
   it('offers the hand\'s order and the columns above a row as places of the order', async () => {
     await open()
-    expect(Array.from(screen.getByTestId('deck-view-sort-add').options).map((option) => option.value)).toEqual(['', 'hand', 'name', 'theme', 'milestone', 'project', 'assignee', 'progress', 'estimate'])
+    expect(Array.from(screen.getByTestId('deck-view-sort-add').options).map((option) => option.value)).toEqual(['', 'hand', 'name', 'theme', 'milestone', 'project', 'assignee', 'deadline', 'progress', 'estimate'])
   })
 
   it('shows the columns by what is shown (the kind of the row and the ones the headings say are not offered), and a choice makes the list its own until the first columns are asked for', async () => {
@@ -154,7 +154,7 @@ describe('the face of the table', () => {
     expect(screen.getByTestId('deck-view-column-state').disabled).toBe(true)
     press('deck-view-column-estimate')
     press('deck-view-column-theme')
-    expect(getDisplay().columns).toEqual(['milestone', 'project', 'task', 'assignee', 'due', 'state', 'progress', 'marks', 'estimate'])
+    expect(getDisplay().columns).toEqual(['milestone', 'project', 'task', 'assignee', 'due', 'deadline', 'state', 'progress', 'marks', 'estimate'])
     expect(screen.queryByTestId('deck-table-heading-theme')).toBeNull()
     expect(screen.getByTestId('deck-table-heading-estimate')).toBeTruthy()
     press('deck-view-columns-first')
@@ -190,6 +190,47 @@ describe('the face of the table', () => {
     expect(screen.queryByTestId('deck-view-columns-part')).toBeNull()
     expect(screen.queryByTestId('deck-task-order')).toBeNull()
     for (const part of ['row_kind', 'group', 'sort', 'presets']) expect(screen.getByTestId(`deck-view-tag-${part}`)).toBeTruthy()
+  })
+})
+
+describe('the orders that were fixed and the face now chooses', () => {
+  it('has the five choices of order in the part each is about, with the values the table starts from, and the words under "Order" that say how a tie is settled', async () => {
+    await open()
+    expect(within(screen.getByTestId('deck-view-split-part')).getByTestId('deck-view-machine-order-first').checked).toBe(true)
+    expect(within(screen.getByTestId('deck-view-group-part')).getByTestId('deck-view-inside-order-headings').checked).toBe(true)
+    expect(within(screen.getByTestId('deck-view-columns-part')).getByTestId('deck-view-place-order-milestone').value).toBe('day')
+    expect(within(screen.getByTestId('deck-view-columns-part')).getByTestId('deck-view-place-order-theme').value).toBe('name')
+    expect(within(screen.getByTestId('deck-view-label-part')).getByTestId('deck-view-label-order').value).toBe('name')
+    expect(within(screen.getByTestId('deck-view-closed-part')).getByTestId('deck-view-done-order').value).toBe('newest')
+    expect(within(screen.getByTestId('deck-view-sort-part')).getByTestId('deck-view-sort-ties').textContent).toContain('the order of what to do')
+  })
+
+  it('keeps each choice on the device and puts it in the display the views read', async () => {
+    await open()
+    press('deck-view-machine-order-last')
+    press('deck-view-inside-order-rows')
+    pick('deck-view-place-order-theme', 'day')
+    pick('deck-view-label-order', 'open')
+    pick('deck-view-done-order', 'oldest')
+    expect(getDisplay()).toMatchObject({ machineOrder: 'last', insideOrder: 'rows', placeOrder: { theme: 'day', milestone: 'day' }, labelOrder: 'open', doneOrder: 'oldest' })
+    press('deck-view-reset')
+    expect(getDisplay()).toMatchObject({ machineOrder: 'first', insideOrder: 'headings', placeOrder: { theme: 'name', milestone: 'day' }, labelOrder: 'name', doneOrder: 'newest' })
+  })
+
+  it('puts the tasks that belong to no PJ in a table of PJs with a check, on at first, in the part of the kind of row', async () => {
+    await open()
+    press('deck-view-row-kind-project')
+    expect(within(screen.getByTestId('deck-view-row-kind-part')).getByTestId('deck-view-loose').checked).toBe(true)
+    await waitFor(() => expect(titles()).toContain('Keep the servers'))
+    press('deck-view-loose')
+    expect(getDisplay().showLoose).toBe(false)
+    await waitFor(() => expect(titles()).not.toContain('Keep the servers'))
+  })
+
+  it('says in the column order that the column a heading says is not in the table', async () => {
+    await open()
+    pick('deck-view-group-add', 'milestone')
+    expect(within(screen.getByTestId('deck-view-place-order-part')).getByText(/Milestone column is not in this table/i)).toBeTruthy()
   })
 })
 
@@ -231,7 +272,8 @@ describe('the presets of the screen', () => {
       name: 'By milestone', screen: 'tasks',
       view: {
         kind: 'table', filters: { book: ['personal'] }, row_kind: 'project', group: ['milestone'], sort: [{ column: 'state', direction: 'asc' }, { column: 'due', direction: 'asc' }, { column: 'name', direction: 'asc' }],
-        columns: ['theme', 'milestone', 'project', 'task', 'assignee', 'due', 'state', 'progress', 'marks', 'estimate'], closed_mode: 'bottom', show_requests: true, show_provisional: false, show_cancelled: false, label_split: true,
+        columns: ['theme', 'milestone', 'project', 'task', 'assignee', 'due', 'deadline', 'state', 'progress', 'marks', 'estimate'], closed_mode: 'bottom', show_requests: true, show_provisional: false, show_cancelled: false, label_split: true,
+        show_loose: true, inside_order: 'headings', place_order: { theme: 'name', milestone: 'day' }, label_order: 'name', done_order: 'newest', machine_order: 'first',
         open_levels: { goal: true, project: true, task: false }, requests_as_cards: true,
       },
     }])
@@ -334,8 +376,8 @@ describe('the order of the columns', () => {
 
   it('lists the columns that are drawn from the top in the order of the table, and the ones that are not after them', async () => {
     await open()
-    expect(listed()).toEqual(['theme', 'milestone', 'project', 'assignee', 'due', 'state', 'progress', 'marks'])
-    expect(headingIds()).toEqual(['name', 'theme', 'milestone', 'project', 'assignee', 'due', 'state', 'progress', 'marks'])
+    expect(listed()).toEqual(['theme', 'milestone', 'project', 'assignee', 'due', 'deadline', 'state', 'progress', 'marks'])
+    expect(headingIds()).toEqual(['name', 'theme', 'milestone', 'project', 'assignee', 'due', 'deadline', 'state', 'progress', 'marks'])
     expect(screen.getByTestId('deck-view-column-theme-up').disabled).toBe(true)
     expect(screen.getByTestId('deck-view-column-marks-down').disabled).toBe(true)
   })
@@ -344,9 +386,9 @@ describe('the order of the columns', () => {
     await open()
     press('deck-view-column-marks-up')
     press('deck-view-column-theme-down')
-    expect(listed()).toEqual(['milestone', 'theme', 'project', 'assignee', 'due', 'state', 'marks', 'progress'])
-    expect(headingIds()).toEqual(['name', 'milestone', 'theme', 'project', 'assignee', 'due', 'state', 'marks', 'progress'])
-    expect(getDisplay().columns).toEqual(['milestone', 'theme', 'project', 'task', 'assignee', 'due', 'state', 'marks', 'progress'])
+    expect(listed()).toEqual(['milestone', 'theme', 'project', 'assignee', 'due', 'deadline', 'state', 'marks', 'progress'])
+    expect(headingIds()).toEqual(['name', 'milestone', 'theme', 'project', 'assignee', 'due', 'deadline', 'state', 'marks', 'progress'])
+    expect(getDisplay().columns).toEqual(['milestone', 'theme', 'project', 'task', 'assignee', 'due', 'deadline', 'state', 'marks', 'progress'])
     press('deck-view-column-estimate')
     expect(headingIds().at(-1)).toBe('estimate')
     expect(screen.getByTestId('deck-view-column-estimate-down').disabled).toBe(true)
@@ -360,12 +402,12 @@ describe('the order of the columns', () => {
     press('deck-view-preset-save')
     await screen.findByText('Kept.')
     const [{ presets }] = api.putViewPresets.mock.calls[0]
-    expect(presets[0].view.columns).toEqual(['theme', 'milestone', 'due', 'project', 'task', 'assignee', 'state', 'progress', 'marks'])
+    expect(presets[0].view.columns).toEqual(['theme', 'milestone', 'due', 'project', 'task', 'assignee', 'deadline', 'state', 'progress', 'marks'])
     press('deck-view-columns-first')
-    expect(headingIds()).toEqual(['name', 'theme', 'milestone', 'project', 'assignee', 'due', 'state', 'progress', 'marks'])
+    expect(headingIds()).toEqual(['name', 'theme', 'milestone', 'project', 'assignee', 'due', 'deadline', 'state', 'progress', 'marks'])
     fireEvent.click(await screen.findByTestId('deck-view-preset-apply'))
     expect(getDisplay().columns).toEqual(presets[0].view.columns)
-    expect(headingIds()).toEqual(['name', 'theme', 'milestone', 'due', 'project', 'assignee', 'state', 'progress', 'marks'])
+    expect(headingIds()).toEqual(['name', 'theme', 'milestone', 'due', 'project', 'assignee', 'deadline', 'state', 'progress', 'marks'])
   })
 
   it('reads a preset kept in an order of its own as it is, and "the first columns" put the order back too', async () => {

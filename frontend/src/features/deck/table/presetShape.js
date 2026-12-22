@@ -28,6 +28,12 @@ export function presetViewOf({ kind, split, display }) {
     show_provisional: display.showProvisional,
     show_cancelled: display.showCancelled,
     label_split: display.labelSplit,
+    show_loose: display.showLoose,
+    inside_order: display.insideOrder,
+    place_order: { ...display.placeOrder },
+    label_order: display.labelOrder,
+    done_order: display.doneOrder,
+    machine_order: display.machineOrder,
     open_levels: { ...display.openLevels },
     requests_as_cards: display.showSubtasks,
   }
@@ -46,7 +52,7 @@ export function appliedOfPreset(view) {
     display: {
       ...readTableView({
         rowKind: view.row_kind, closedMode: view.closed_mode, showCancelled: view.show_cancelled, showProvisional: view.show_provisional, showRequests: view.show_requests,
-        labelSplit: view.label_split, columns: view.columns, tableSort: view.sort, tableGroup: view.group, groupChosen: true,
+        labelSplit: view.label_split, showLoose: view.show_loose, insideOrder: view.inside_order, placeOrder: view.place_order, labelOrder: view.label_order, doneOrder: view.done_order, machineOrder: view.machine_order, columns: view.columns, tableSort: view.sort, tableGroup: view.group, groupChosen: true,
       }),
       openLevels: Object.fromEntries(Object.entries(DEFAULT_OPEN_LEVELS).map(([level, open]) => [level, typeof levels[level] === 'boolean' ? levels[level] : open])),
       showSubtasks: view.requests_as_cards === true,

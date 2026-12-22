@@ -40,6 +40,8 @@
 
 .deck-sheet-record { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--border, #333); }
 .deck-sheet-record h3 { margin: 0; font-size: 13px; }
+.deck-sheet-record-head { display: flex; align-items: center; gap: 10px; }
+.deck-order-toggle { margin-left: auto; padding: 1px 10px; font-size: 11px; color: var(--text, #e6e6e6); background: #1e2127; border: 1px solid var(--border, #333); border-radius: 10px; cursor: pointer; white-space: nowrap; }
 .deck-sheet-record-lines { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .deck-sheet-record-lines li { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; }
 .deck-sheet-record-lines time { grid-row: span 2; font-size: 11px; color: var(--dim, #8a8f98); font-variant-numeric: tabular-nums; white-space: nowrap; }

@@ -76,7 +76,7 @@ describe('the lines of the gantt', () => {
 
   it('have a heading line for each heading the face stacks, with a bar that sums up the rows under it, and the rows under it when it is open', () => {
     const lines = linesOf({ groups: ['project'] })
-    expect(titles(lines)).toEqual(['# Core', 'Write', '  Sketch', 'Check', 'Idle', '# none', 'Late one'])
+    expect(titles(lines)).toEqual(['# Core', 'Write', '  Sketch', 'Check', 'Idle', 'Late one'])
     const [core] = lines
     expect(core).toMatchObject({ type: 'heading', depth: 0, open: true, level: 'project', guide: 'project' })
     expect(core.span).toMatchObject({ start: '2026-12-08', end: '2026-12-20' })
@@ -84,13 +84,13 @@ describe('the lines of the gantt', () => {
   })
 
   it('cut the tasks of a PJ under a heading for each label when the face asks for it, as the table does', () => {
-    expect(titles(linesOf({ groups: ['project'], labelSplit: true }))).toEqual(['# Core', '# a', 'Write', '  Sketch', 'Check', '# b', 'folded', '# none', 'Idle', '# none', 'Late one'])
+    expect(titles(linesOf({ groups: ['project'], labelSplit: true }))).toEqual(['# Core', '# a', 'Write', '  Sketch', 'Check', '# b', 'folded', '# none', 'Idle', 'Late one'])
   })
 
   it('leave out the lines under a heading that is folded and keep the heading\'s bar', () => {
     const open = linesOf({ groups: ['project'] })
     const folded = linesOf({ groups: ['project'], pressed: [[`0/${open[0].key}`, false]] })
-    expect(titles(folded)).toEqual(['# Core', '# none', 'Late one'])
+    expect(titles(folded)).toEqual(['# Core', 'Late one'])
     expect(folded[0]).toMatchObject({ open: false })
     expect(folded[0].span).toEqual(open[0].span)
     // an id that is not a heading's changes nothing
@@ -110,17 +110,17 @@ describe('the lines of the gantt', () => {
 
   it('put a heading inside a heading one step in, and give each line the levels of the headings above it for the lines at its left', () => {
     const lines = linesOf({ groups: ['project', 'label'] })
-    expect(lines.filter((line) => line.type === 'heading').map((line) => line.depth)).toEqual([0, 1, 1, 1, 0, 1])
+    expect(lines.filter((line) => line.type === 'heading').map((line) => line.depth)).toEqual([0, 1, 1, 1, 0])
     const tree = linesOf({ groups: ['theme', 'project'] })
     expect(tree.map((line) => [line.type === 'row' ? line.item.title : `# ${line.node.value?.title ?? 'none'}`, line.guides.join('>')])).toEqual([
       ['# Ship', ''], ['# Core', 'goal'], ['Write', 'goal>project'], ['Sketch', 'goal>project>task'], ['Check', 'goal>project'], ['Idle', 'goal>project'],
-      ['# Standing', ''], ['# none', 'goal'], ['Late one', 'goal>project'],
+      ['# Standing', ''], ['Late one', 'goal'],
     ])
   })
 
   it('put each heading of the first step, the milestones and each machine in a box of its own', () => {
     const boxes = (lines) => lines.map((line) => line.box)
-    expect(boxes(linesOf({ groups: ['theme', 'project'] }))).toEqual([0, 0, 0, 0, 0, 0, 1, 1, 1])
+    expect(boxes(linesOf({ groups: ['theme', 'project'] }))).toEqual([0, 0, 0, 0, 0, 0, 1, 1])
     expect(new Set(boxes(linesOf())).size).toBe(1)
     const withMilestones = linesOf({ groups: ['theme', 'project'], milestones: true })
     expect(withMilestones.filter((line) => line.level === 'milestone').map((line) => line.box)).toEqual([0])

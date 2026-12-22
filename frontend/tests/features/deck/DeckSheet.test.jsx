@@ -18,6 +18,7 @@ import { applyBoardRead, resetBoard } from '../../../src/features/deck/boardStat
 import { DeckApiError } from '../../../src/features/deck/deckApi.js'
 import { resetDeck } from '../../../src/features/deck/deckState.js'
 import { pressEvent } from '../../../src/features/deck/eventPress.js'
+import { resetListOrder } from '../../../src/features/deck/listOrderState.js'
 import { resetSeats } from '../../../src/features/deck/seatState.js'
 import { closeSheet, openRowSheet } from '../../../src/features/deck/sheetState.js'
 import en from '../../../src/i18n/en.json'
@@ -60,7 +61,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
-  act(() => { closeSheet(); resetBoard(); resetDeck(); resetSeats(); setSessions([]) })
+  act(() => { closeSheet(); resetBoard(); resetDeck(); resetSeats(); setSessions([]); resetListOrder() })
   vi.restoreAllMocks()
   vi.resetAllMocks()
 })
@@ -81,19 +82,26 @@ describe('the sheet of a row', () => {
     expect(fieldOf('purpose')).toBeNull()
   })
 
-  it('writes the record of the row, oldest first, one line for each thing that happened', async () => {
+  it('writes the record of the row, newest first, one line for each thing that happened, and turns it round with the switch at its heading', async () => {
     await show()
     act(() => openRowSheet('personal', 3))
     const lines = await screen.findAllByTestId('deck-sheet-record-line')
     expect(api.fetchRecord).toHaveBeenCalledWith({ book: 'personal', id: 3 }, expect.anything())
     expect(lines).toHaveLength(3)
-    expect(lines[0].textContent).toContain('Doors for the tabs')
+    expect(lines[2].textContent).toContain('Doors for the tabs')
     expect(lines[1].textContent).toMatch(/→/)
-    expect(lines[2].textContent).toContain('2026-12-18')
-    expect(lines[2].textContent).toContain('2026-12-20')
+    expect(lines[0].textContent).toContain('2026-12-18')
+    expect(lines[0].textContent).toContain('2026-12-20')
+    const toggle = within(screen.getByTestId('deck-sheet-record')).getByTestId('deck-order-toggle')
+    expect(toggle.textContent).toBe('Newest first ⇅')
+    fireEvent.click(toggle)
+    expect(toggle.textContent).toBe('Oldest first ⇅')
+    const turned = screen.getAllByTestId('deck-sheet-record-line')
+    expect(turned[0].textContent).toContain('Doors for the tabs')
+    expect(turned[2].textContent).toContain('2026-12-20')
   })
 
-  it('puts the entries of the log.md of the row among the lines of the record, marked as the log\'s, oldest first', async () => {
+  it('puts the entries of the log.md of the row among the lines of the record, marked as the log\'s, the newest first', async () => {
     api.fetchRecord.mockResolvedValue({
       ok: true, events: RECORD,
       work_log: [{ at: '2026-12-19T09:00:00+09:00', what: 'made the door', decided: 'one file', next: 'test it', body: null }],
@@ -108,7 +116,7 @@ describe('the sheet of a row', () => {
     expect(entry.textContent).toContain('one file')
     expect(entry.textContent).toContain('test it')
     expect(entry.querySelectorAll('[data-part]')).toHaveLength(3)
-    expect(lines.at(-1)).toBe(entry)
+    expect(lines[0]).toBe(entry)
   })
 
   it('writes the work done on a row with no folder under its own heading, newest first, and leaves it to the log.md for a row that has a folder', async () => {

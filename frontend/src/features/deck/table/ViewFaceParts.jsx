@@ -8,16 +8,18 @@ import { ORDERS, LIST } from '../sortData.js'
 import { chooseTreeOrder, useSortState } from '../sortState.js'
 import SplitBar from '../SplitBar.jsx'
 import { Check, Radio } from './FaceInputs.jsx'
+import { DoneOrderChoice, LabelOrderChoice, MachineOrderChoice } from './OrderChoices.jsx'
 import { TableSortPart } from './TableChoiceParts.jsx'
 import { CLOSED_MODES } from './viewShape.js'
 
 const OPEN_KINDS = Object.keys(DEFAULT_OPEN_LEVELS)
 
-export function SplitPart({ t }) {
+export function SplitPart({ display, t }) {
   return (
     <div className="deck-display-part deck-view-split" data-testid="deck-view-split-part">
       <strong>{t('deck.view_split')}</strong>
       <SplitBar t={t} testId="deck-task-split" />
+      <MachineOrderChoice display={display} t={t} />
     </div>
   )
 }
@@ -47,6 +49,7 @@ export function ClosedPart({ display, t }) {
       <strong>{t('deck.view_closed')}</strong>
       {CLOSED_MODES.map((mode) => <Radio key={mode} name="deck-view-closed" value={mode} checked={display.closedMode === mode} onChange={(closedMode) => chooseDisplay({ closedMode })} testId={`deck-view-closed-${mode}`}>{t(`deck.view_closed_${mode}`)}</Radio>)}
       <span className="deck-display-note">{t('deck.view_closed_note')}</span>
+      <DoneOrderChoice display={display} t={t} />
     </div>
   )
 }
@@ -66,6 +69,7 @@ export function LabelSplitPart({ display, t }) {
     <div className="deck-display-part" data-testid="deck-view-label-part">
       <strong>{t('deck.view_label_split')}</strong>
       <Check checked={display.labelSplit} onChange={(labelSplit) => chooseDisplay({ labelSplit })} testId="deck-view-label-split">{t('deck.view_label_split_check')}</Check>
+      <LabelOrderChoice display={display} t={t} />
     </div>
   )
 }

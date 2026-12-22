@@ -1,30 +1,25 @@
-// The cells of the columns that stand for a kind of row: for a kind above the row, the rows it stands in (the themes of a PJ, the milestones it works toward), as tags, one for each place, two lines at most then "N more",
-// each with the way up through its own kind in small type before it; for a kind below the row, how many of them are under it with how many are done, which a press opens as a list under the row.
+// The cells of the columns that stand for a kind of row: for a kind above the row, the rows it stands in (the themes of a PJ, the milestones it works toward), each as boxes in boxes (the way up through its own kind
+// round it), one line for each place in the order the face chose, two lines at most then "N more"; for a kind below the row, how many of them are under it with how many are done, which a press opens as a list under the row.
 
+import { useDisplay } from '../displayState.js'
 import { openRowTarget } from './openRowTarget.js'
-import PathText from './PathText.jsx'
+import PlaceBox from './PlaceBox.jsx'
+import { orderPlaces } from './placeOrder.js'
 import { useTableBook } from './TableContext.js'
 
 /** The places a cell lists before it says "N more". */
 const PLACES_SHOWN = 2
 
-const TONE_OF_KIND = { theme: 'goal', milestone: 'milestone', project: 'project', task: 'task' }
-
-/** The tag of a row: its title, pressed to open the row, in the colour of its kind. */
-export function Chip({ item, kind }) {
-  return <button type="button" className={`deck-table-chip deck-table-chip-${TONE_OF_KIND[kind]}`} onClick={() => openRowTarget(item)} data-testid="deck-table-chip" data-row-id={item.id}>{item.title}</button>
-}
-
 /** @param {{ row: object, kind: string }} props the rows of `kind` the row stands in */
 export function PlacesCell({ row, kind }) {
   const { t, wayOf } = useTableBook()
-  const places = row.places[kind]
+  const { placeOrder } = useDisplay()
+  const places = orderPlaces(row.places[kind], placeOrder[kind])
   return (
     <div className="deck-table-cell deck-table-places" data-column={kind} data-label={t(`deck.table_column_${kind}`)}>
       {places.slice(0, PLACES_SHOWN).map((place) => (
         <div key={place.id} className="deck-table-place" data-testid="deck-table-place">
-          <PathText way={wayOf(place)} t={t} />
-          <Chip item={place} kind={kind} />
+          <PlaceBox way={[...wayOf(place), place]} t={t} />
         </div>
       ))}
       {places.length > PLACES_SHOWN && (

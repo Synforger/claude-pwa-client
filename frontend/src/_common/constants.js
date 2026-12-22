@@ -45,6 +45,7 @@ export const LS_SESSION_ACTIVITY = 'cpc_session_activity'  // {session_id: {leng
 export const LS_DRAWER_DOCKED = 'cpc_drawer_docked'    // whether the tab list is kept open on a wide screen with a mouse (boolean; open when absent)
 export const LS_DECK_DISPLAY = 'cpc_deck_display'      // what the operator chose in the "Display" menu of the Deck bars (features/deck/displayState.js)
 export const LS_DECK_SPLIT = 'cpc_deck_split'          // what the operator chose in the three steps every Deck screen is split by ({machine, kind, tier}, see features/deck/splitScope.js)
+export const LS_DECK_LIST_ORDER = 'cpc_deck_list_order'  // which end of a list of times the operator reads first, for each list that has the switch "newest first ⇅" (features/deck/listOrderState.js)
 export const LS_DECK_SORT = 'cpc_deck_sort'            // what the operator chose in the order, the headings and the tree or flat of the list, your turn and the proposals (features/deck/sortState.js)
 // 旧キー (マイグレーション用)
 export const LS_LEGACY_ACTIVE_AGENT = 'cpc_active_agent'

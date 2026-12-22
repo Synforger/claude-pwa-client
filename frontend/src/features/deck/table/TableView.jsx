@@ -1,6 +1,6 @@
 // The table view: the rows of a page in a table with a column for each fact, and a column for each kind of row above or below the ones it lists. The face of the "Display ▾" button says which kind of row the
 // table lists (themes, milestones, PJs or tasks), the headings the rows stand under (any number stacked; a theme or a milestone heading nests), the order (any number stacked), the columns shown, how done, cancelled
-// and provisional rows show, whether requests are rows and whether a PJ's tasks are cut by label. The page is every book or one, or a row of it (the rows under that row are listed). The rows of all the books stand in one table (the book is where Deck keeps a row, not a division the operator reads); only the headings the face chose set them apart. A narrow screen (an iPhone) draws each row
+// and provisional rows show, whether requests are rows and whether a PJ's tasks are cut by label. The page is every book or one, or a row of it (the rows under that row are listed). The rows of all the books stand in one table (the book is where Deck keeps a row, not a division the operator reads); only the headings the face chose set them apart. A table of PJs also lists the tasks that belong to no PJ, after the PJs, unless the face leaves them out. A narrow screen (an iPhone) draws each row
 // as a card, the cells with their names. It has a zoom of its own (`ZoomPane.jsx`): the buttons stand at the right over the rows, and the rows are drawn larger and smaller; a table drawn larger turns to cards
 // sooner, and where the words are too small it leaves the cells out and keeps the titles (Table.css).
 
@@ -28,6 +28,7 @@ import { readsOf } from './readsOf.js'
 import { useHeadingFolds } from './useHeadingFolds.js'
 import { useTablePage } from './useTablePage.js'
 import { effectiveSort, pressHeading, sortableColumns } from './tableSort.js'
+import { headingDepth, laneWidthPx } from './laneRows.js'
 import { columnsFromPx, columnsSwitchPx, templateOf } from './tableWidth.js'
 import { EVERY_BOOK, HAND } from './viewShape.js'
 import './Table.css'
@@ -63,22 +64,24 @@ function RowsTable({ books, table, readOnly, view, today, withAgent, wide, onPro
   if (table.count === 0 && table.hiddenCount.done + table.hiddenCount.cancelled === 0) return null
   const hiddenWords = [table.hiddenCount.done > 0 && t('deck.table_hidden_done', { count: table.hiddenCount.done }), table.hiddenCount.cancelled > 0 && t('deck.table_hidden_cancelled', { count: table.hiddenCount.cancelled })].filter(Boolean)
   const machine = readOnly ? books[0]?.machine : undefined
+  const laneCount = headingDepth(table.nodes)
   return (
     <section className="deck-group deck-table-section" ref={containerRef} data-drag-container data-testid="deck-table-section" data-machine={machine}>
       <div className="deck-table-title-line">
         {/* the tag of the other machine whose rows these are (a book is not named: it is where Deck keeps a row) */}
         {readOnly && <span className="deck-tag deck-tag-machine" data-testid="deck-table-machine">{machineLabel(machine)}</span>}
         <span className="deck-table-note" data-testid="deck-table-note">
-          {t(`deck.table_count_${table.rowKind}`, { count: table.count })}
+          {t(`deck.table_count_${table.rowKind}`, { count: table.count - table.looseCount })}
+          {table.looseCount > 0 && ` + ${t('deck.table_count_task', { count: table.looseCount })}`}
           {hiddenWords.length > 0 && ` · ${t('deck.table_hidden', { what: hiddenWords.join(t('deck.table_hidden_join')) })}`}
         </span>
       </div>
       {table.count > 0 && (
         <TableContext.Provider value={context}>
           <div className="deck-table-frame" data-testid="deck-table-frame">
-          <div className={`deck-table${wide ? '' : ' deck-table-narrow'}`} style={{ '--deck-table-template': templateOf(table.columns), '--deck-table-min': `${columnsFromPx(table.columns)}px` }} data-testid="deck-table">
+          <div className={`deck-table${wide ? '' : ' deck-table-narrow'}`} style={{ '--deck-table-template': templateOf(table.columns), '--deck-table-min': `${columnsFromPx(table.columns, undefined, laneCount)}px`, '--deck-lane-width': `${laneWidthPx(laneCount)}px` }} data-testid="deck-table">
             {wide && <TableHead columns={table.columns} rowKind={table.rowKind} sort={effectiveSort(view.tableSort, table.columns, table.rowKind)} sortable={sortableColumns(table.columns, table.rowKind)} onPress={(column) => chooseDisplay({ tableSort: pressHeading(view.tableSort, column) })} t={t} />}
-            <TableBody nodes={table.nodes} columns={table.columns} />
+            <TableBody nodes={table.nodes} columns={table.columns} laneCount={laneCount} />
           </div>
           </div>
         </TableContext.Provider>
@@ -110,7 +113,7 @@ function TablePane({ page, view, widthRef }) {
   // The cells stand in columns from the width a row has after the zoom (`columnsSwitchPx`): drawn smaller the same frame holds a wider row, so a card turns into a table at a zoom. What the columns need beyond the
   // frame goes sideways inside it, the title staying at the left.
   const wide = useIsWide(widthRef, columnsSwitchPx(zoom))
-  const { loaded, today, peers, readFailure, reload, withAgent, headings, tables, hasRows, hasShown } = useTablePage(page, view)
+  const { loaded, today, peers, readFailure, reload, withAgent, headings, tables, hasRows, hasShown } = useTablePage(page, view, { loose: true })
   const [problem, setProblem] = useState(null)
   const common = { view, today, withAgent, wide, onProblem: setProblem, onRefused: reload, t }
 

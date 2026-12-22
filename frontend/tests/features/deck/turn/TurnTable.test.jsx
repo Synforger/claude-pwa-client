@@ -3,7 +3,7 @@
 // "Your turn" as the task table's own kind of table, over a book with the new kinds of rows: the headings of the places nest (a theme in a theme), a row in two themes is folded the second time and the fold goes to it, the
 // places stand as tags in their own columns, a heading or a column the face takes away is gone, and the face keeps the view as a preset of the screen `turn`, puts one back and opens with the one chosen as the default.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { render, cleanup, fireEvent, screen, act, waitFor, within } from '@testing-library/react'
+import { render, cleanup, fireEvent, screen, act, waitFor } from '@testing-library/react'
 
 const api = vi.hoisted(() => ({ fetchYourTurn: vi.fn(), fetchChanges: vi.fn(), fetchItems: vi.fn(), fetchViewPresets: vi.fn(), putViewPresets: vi.fn(), postOpenRowConversation: vi.fn(), postOpenTab: vi.fn() }))
 vi.mock('../../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
@@ -60,7 +60,15 @@ afterEach(() => {
 
 const press = (testId) => fireEvent.click(screen.getByTestId(testId))
 const rowOf = (title) => screen.getAllByTestId('deck-row').find((row) => row.textContent.includes(title))
-const chipsOf = (row, column) => [...row.querySelectorAll(`[data-column="${column}"] [data-testid="deck-table-chip"]`)].map((chip) => chip.textContent)
+// the innermost box of each place is the place itself
+const chipsOf = (row, column) => [...row.querySelectorAll(`[data-column="${column}"] .deck-box-leaf > .deck-box-label`)].map((chip) => chip.textContent)
+/** The rows of the lines that follow a heading, up to the next heading (the lines are drawn one after another). */
+const rowsUnder = (head) => {
+  const lines = [...document.querySelectorAll('[data-testid="deck-table-group"], [data-testid="deck-row"]')]
+  const from = lines.indexOf(head) + 1
+  const next = lines.findIndex((line, at) => at >= from && line.dataset.testid === 'deck-table-group')
+  return lines.slice(from, next < 0 ? undefined : next)
+}
 
 async function show() {
   render(<YourTurn />)
@@ -75,9 +83,9 @@ describe('the headings of the places', () => {
     act(() => chooseDisplay({ turnGroup: ['theme'] }))
     await show()
     const heads = screen.getAllByTestId('deck-table-group')
-    expect(heads.map((head) => [head.dataset.depth, head.querySelector('.deck-table-group-title').textContent.replace(/^Theme/, '')])).toEqual([['0', 'Enrich life'], ['1', 'Platform'], ['0', 'Upkeep']])
+    expect(heads.map((head) => [head.dataset.depth, head.querySelector('.deck-table-group-title').textContent])).toEqual([['0', 'Enrich life'], ['1', 'Platform'], ['0', 'Upkeep']])
     // both tasks of the PJ stand in Platform and in Upkeep; the nearest day (the one past) first
-    expect(within(heads[1].parentElement).getAllByTestId('deck-row').map((row) => row.dataset.item)).toEqual([String(DOORS), String(WRITE_TABLE)])
+    expect(rowsUnder(heads[1]).map((row) => row.dataset.item)).toEqual([String(DOORS), String(WRITE_TABLE)])
   })
 
   it('fold the second place of a row that stands in two themes, and open the heading that holds its own line when it is pressed', async () => {
@@ -93,12 +101,11 @@ describe('the headings of the places', () => {
     await waitFor(() => expect(screen.getAllByTestId('deck-row').map((row) => row.dataset.item)).toContain(String(WRITE_TABLE)))
   })
 
-  it('stand after the headings with no heading of their own when a row has no milestone, and the rows of a heading shut with it', async () => {
+  it('stand under a last heading of their own when a row has no milestone', async () => {
     act(() => chooseDisplay({ turnGroup: ['milestone'] }))
     await show()
     const words = screen.getAllByTestId('deck-table-group').map((head) => head.querySelector('.deck-table-group-title').textContent)
-    expect(words).toEqual(['MilestoneRelease 1.0', 'MilestoneBeta'])
-    expect(screen.queryByText('No milestone')).toBeNull()
+    expect(words).toEqual(['Release 1.0', 'Beta', 'No milestone'])
   })
 })
 

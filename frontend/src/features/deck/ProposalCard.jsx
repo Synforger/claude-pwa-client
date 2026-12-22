@@ -13,7 +13,7 @@
 import { useState } from 'react'
 import { applyBundleDecided, applyEntryDecided } from './deckState.js'
 import { DrawerToggle } from './RowDrawer.jsx'
-import { Chip } from './table/KindCells.jsx'
+import PlaceBox from './table/PlaceBox.jsx'
 import './table/Table.css'
 import { bundleKey, proposalEntryKey } from './proposalData.js'
 import { refusedEntries } from './refusedRows.js'
@@ -150,9 +150,9 @@ export default function ProposalCard({ bundle, tab, withAgent, bookRows, t }) {
               {t('deck.proposal_route')}
               {places.map(({ goal, projects }) => (
                 <span key={goal?.id ?? 'none'} className="deck-proposal-place">
-                  {goal && <Chip item={placeItem(goal, bundle)} kind="theme" />}
+                  {goal && <PlaceBox way={[placeItem(goal, bundle)]} t={t} />}
                   {goal && projects.length > 0 && ' › '}
-                  {projects.map((project) => <Chip key={project.id} item={placeItem(project, bundle)} kind="project" />)}
+                  {projects.map((project) => <PlaceBox key={project.id} way={[placeItem(project, bundle)]} t={t} />)}
                 </span>
               ))}
             </span>

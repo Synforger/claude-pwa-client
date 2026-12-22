@@ -34,7 +34,7 @@ export default function GanttHeading({ line, today, t }) {
   return (
     <div className={`deck-gantt-row deck-gantt-row-${type}${type === 'heading' ? ` deck-gantt-row-heading-${node.group}` : ''}`} data-testid={`deck-gantt-${type}`} data-line-id={type === 'folded' ? node.id : undefined} data-group={type === 'heading' ? node.id : undefined}>
       <div className="deck-gantt-title" style={guideStyle(line.guides, own)}>
-        {type === 'heading' && <TableHeading node={node} depth={0} open={line.open} />}
+        {type === 'heading' && <TableHeading node={node} open={line.open} />}
         {type === 'heading' && line.milestones.map((milestone) => <MilestoneTag key={milestone.id} milestone={milestone} t={t} today={today} testId="deck-gantt-milestone-tag" />)}
         {type === 'folded' && <FoldedLine node={node} />}
         {type === 'requests' && <RequestsLine line={line} />}

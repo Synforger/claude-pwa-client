@@ -20,7 +20,7 @@ export default function ViewFace({ t, faceRef, kind, screen, part = null }) {
   usePartCall(faceRef, part)
   return (
     <section className="deck-display-face deck-view-face" ref={faceRef} aria-label={t('deck.display')} data-testid="deck-display-face">
-      <SplitPart t={t} />
+      <SplitPart display={display} t={t} />
       {hasRows && <RowKindPart display={display} t={t} />}
       {hasRows && <GroupPart display={display} t={t} />}
       <SortPart isTable={hasRows} display={display} t={t} />

@@ -1,8 +1,10 @@
-// The questions the operator was asked below a project and what they answered, newest first: the title of the question (it opens its row over this page), when it was answered and the answer. They are read from
+// The questions the operator was asked below a project and what they answered (newest first, or the oldest by the switch at its heading): the title of the question (it opens its row over this page), when it was answered and the answer. They are read from
 // the questions table's door for the rows below the page that show a question (`pageFeed.js`). Used by `Page.jsx`.
 
 import { useCallback, useMemo } from 'react'
 import { clockOfTime, dayOfTime } from '../doneDay.js'
+import { inListOrder, useListOrder } from '../listOrderState.js'
+import OrderToggle from '../OrderToggle.jsx'
 import RefLine from '../RefLine.jsx'
 import { fetchQuestionsOf } from './pageApi.js'
 import { questionRowsOf } from './pageFeed.js'
@@ -15,12 +17,14 @@ export default function PageQuestions({ page, book, t }) {
   const rowsKey = rows.map((row) => row.id).join(',')
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `rowsKey` stands for `rows`: the same rows are not read again
   const read = useCallback((_row, signal) => fetchQuestionsOf(rows, signal), [rowsKey])
-  const { entries } = useFeed({ page, read })
+  const { entries: fetched } = useFeed({ page, read })
+  const order = useListOrder('page_questions')
+  const entries = inListOrder(fetched, order, 'newest')
   const byId = new Map(book.items.map((row) => [row.id, row]))
   const waiting = entries.filter((entry) => !entry.answer && entry.needs_human).length
   return (
     <section className="deck-page-questions" aria-label={t('deck.page_questions')} data-testid="deck-page-questions">
-      <p className="dim deck-page-note">{t('deck.page_questions_note', { count: waiting })}</p>
+      <div className="deck-page-feed-head"><p className="dim deck-page-note">{t('deck.page_questions_note', { count: waiting })}</p><OrderToggle list="page_questions" t={t} /></div>
       {entries.map((entry) => (
         <article key={entry.id} className="deck-page-question" data-testid="deck-page-question">
           <div className="deck-page-question-head">

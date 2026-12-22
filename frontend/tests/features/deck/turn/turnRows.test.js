@@ -38,9 +38,9 @@ describe('under the headings of the places', () => {
     expect(headingIds).toHaveLength(3)
   })
 
-  it('nest a milestone in a milestone, and stand a row with no place after the headings, under no heading', () => {
+  it('nest a milestone in a milestone, and stand a row with no place under a last heading of its own', () => {
     const { nodes } = build([sourceOf(KEEP_SERVERS), sourceOf(WRITE_TABLE)], ['milestone'])
-    expect(shape(nodes)).toEqual([{ heading: 'Release 1.0', nodes: [{ heading: 'Beta', nodes: ['Write the table'] }] }, 'Keep the servers'])
+    expect(shape(nodes)).toEqual([{ heading: 'Release 1.0', nodes: [{ heading: 'Beta', nodes: ['Write the table'] }] }, { heading: null, nodes: ['Keep the servers'] }])
   })
 
   it('keep the headings of one table apart from the headings of another when they are given another start', () => {
