@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 //
 // The table view: the rows of a page of the kind the face chose (the tasks of a book at first, or its themes, milestones or PJs), with a column for each kind above and below the row (tags with the way up
-// through their own kind, and "n (m done)" that opens the rows under it), the headings the face stacks (a theme or a milestone nests, a row in two places is folded the second time, a PJ's tasks are cut by label),
+// through their own kind, and "n (m done)" that opens the rows under it), the headings the face stacks (a theme or a milestone nests, a row in two places is whole in both, a PJ's tasks are cut by label),
 // a press on a heading orders the rows, the hand's order moves a row among its brothers, a theme and a milestone are closed from it, a deadline is moved from it, and a narrow screen draws a card for each row.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, fireEvent, screen, act, waitFor, within } from '@testing-library/react'
@@ -271,9 +271,9 @@ describe('the headings of the rows', () => {
     expect(platform.querySelector('.deck-table-group-count').textContent).toBe('2')
     expect(platform.dataset.depth).toBe('1')
     expect(within(platform).getByTestId('deck-table-theme-counts').textContent).toBe('5 open · 1 late')
-    expect(titles()).toEqual(['Client app', 'Deck table', 'Keep the servers', 'Lonely'])
+    expect(titles()).toEqual(['Client app', 'Deck table', 'Deck table', 'Keep the servers', 'Lonely'])
     fireEvent.click(within(platform).getByTestId('deck-table-fold'))
-    expect(titles()).toEqual(['Keep the servers', 'Lonely'])
+    expect(titles()).toEqual(['Deck table', 'Keep the servers', 'Lonely'])
     expect(within(screen.getAllByTestId('deck-table-group')[1]).getByTestId('deck-table-fold').getAttribute('aria-expanded')).toBe('false')
   })
 
@@ -296,23 +296,26 @@ describe('the headings of the rows', () => {
     ])
   })
 
-  it('show a row of two parents folded the second time, with a tag that opens the headings above its own place and goes there', async () => {
+  it('show a row of two parents whole under both, with a small mark that says how many places it has and goes nowhere', async () => {
     await mount(undefined, { rowKind: 'project', tableGroup: ['theme'] })
-    const folded = screen.getByTestId('deck-table-folded')
-    expect(folded.dataset.rowId).toBe(String(DECK_TABLE))
-    expect(within(folded).getByTestId('deck-table-other').textContent).toBe('Also in 1 other place(s)')
+    const places = screen.getAllByTestId('deck-table-row').filter((node) => node.dataset.rowId === String(DECK_TABLE))
+    expect(places).toHaveLength(2)
+    for (const place of places) expect(within(place).getByTestId('deck-places-mark').textContent).toBe('2 places')
+    expect(screen.queryByTestId('deck-table-folded')).toBeNull()
+    expect(screen.queryByTestId('deck-table-other')).toBeNull()
+    // a row in one place has no mark
+    expect(within(rowOf('Client app')).queryByTestId('deck-places-mark')).toBeNull()
+    // the first place shut: the row is still whole in the other
     fireEvent.click(within(screen.getAllByTestId('deck-table-group')[0]).getByTestId('deck-table-fold'))
-    expect(screen.queryAllByTestId('deck-table-row').map(titleOf)).toEqual(['Keep the servers', 'Lonely'])
-    fireEvent.click(within(folded).getByTestId('deck-table-other'))
-    expect(titles()).toEqual(['Client app', 'Deck table', 'Keep the servers', 'Lonely'])
-    await waitFor(() => expect(rowOf('Deck table').className).toContain('deck-table-flash'))
+    expect(screen.queryAllByTestId('deck-table-row').map(titleOf)).toEqual(['Deck table', 'Keep the servers', 'Lonely'])
   })
 
   it('cut the tasks of a PJ under a small heading for each label, the ones with none last, and take the cut off when the face says so', async () => {
     await mount(undefined, { tableGroup: ['project'] })
     expect(groups()).toEqual(['project:Deck table', '  label:#backend', '  label:#frontend', '  label:No label'])
-    expect(screen.getAllByTestId('deck-table-folded')).toHaveLength(1)
-    expect(within(screen.getAllByTestId('deck-table-folded')[0]).getByRole('button', { name: 'Doors for the presets' })).toBeTruthy()
+    const doors = screen.getAllByTestId('deck-table-row').filter((node) => titleOf(node) === 'Doors for the presets')
+    expect(doors).toHaveLength(2)
+    for (const place of doors) expect(within(place).getByTestId('deck-places-mark').textContent).toBe('2 places')
     act(() => chooseDisplay({ labelSplit: false }))
     expect(groups()).toEqual(['project:Deck table'])
   })

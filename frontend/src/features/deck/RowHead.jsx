@@ -2,9 +2,11 @@
 // belongs (its theme, milestone, PJ and task) is in the cells of the columns after it. The title is one button that goes to the counterpart tab's conversation when there is a tab to go to (`onGo`); the lines
 // under it stand beside that button, not in it, because they may hold buttons of their own (the recommendation) and a button holds no button.
 
-/** @param {{ row: object, onGo: (() => void) | null, lock?: string, children?: import('react').ReactNode }} props
+import PlacesMark from './table/PlacesMark.jsx'
+
+/** @param {{ row: object, onGo: (() => void) | null, lock?: string, places?: number, children?: import('react').ReactNode }} props
  *  `lock` is the words of the mark put before the title of a row only a human can finish; `children` are the lines under the title. */
-export default function RowHead({ row, onGo, lock, children }) {
+export default function RowHead({ row, onGo, lock, places = 1, children }) {
   const titleLine = (
     <span className="deck-turn-titleline">
       {lock && <span className="deck-turn-lock" role="img" aria-label={lock} title={lock} data-testid="deck-row-lock">🔒</span>}
@@ -17,6 +19,7 @@ export default function RowHead({ row, onGo, lock, children }) {
         {onGo
           ? <button type="button" className="deck-turn-head deck-turn-head-tap" onClick={onGo} data-testid="deck-row-head">{titleLine}</button>
           : <span className="deck-turn-head" data-testid="deck-row-head">{titleLine}</span>}
+        <PlacesMark count={places} />
         {children}
       </span>
     </div>

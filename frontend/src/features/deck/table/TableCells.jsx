@@ -21,6 +21,7 @@ import { ROW_MARK, STATE_MARK } from '../stateMarks.js'
 import { hasPage, openRowTarget } from './openRowTarget.js'
 import { CancelReason, LateTasks, WorkingChildren } from './NameNotes.jsx'
 import PlaceBox from './PlaceBox.jsx'
+import PlacesMark from './PlacesMark.jsx'
 import { parentKeyOf } from './dragParent.js'
 import { useBookReads, useTableBook } from './TableContext.js'
 import '../RowWrite.css'
@@ -93,13 +94,14 @@ export function TitleLine({ row }) {
 }
 
 /** The title cell: the level tag, the line of the title and, under a task that is not closed, what it does next and what it waits for. A request stands one step in. */
-export function NameCell({ row, request }) {
+export function NameCell({ row, request, places = 1 }) {
   const { item, kind } = row
   return (
     <div className="deck-table-cell deck-table-name" data-column="name">
       <KindTag row={row} />
       <span className="deck-table-title">
         <TitleLine row={row} />
+        <PlacesMark count={places} />
         {kind === 'task' && item.next_step && !isClosed(item) && <NextStep text={item.next_step} />}
         {(kind === 'task' || kind === 'request') && <Blockers item={item} />}
         {(kind === 'theme' || kind === 'project') && <LateTasks item={item} />}

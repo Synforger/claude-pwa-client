@@ -1,5 +1,5 @@
 // What every row and heading of a table reads from the table: the words, the day, whether an agent's name stands in front of a tier, the way up through the rows of a kind, the hand's drag, and the folds of
-// the headings with the jump to a row's own place. A table holds the rows of several books, so what is the book's (what holds a row back, the late tasks, the child tabs at work, the writes) is read through `bookOf`
+// the headings. A table holds the rows of several books, so what is the book's (what holds a row back, the late tasks, the child tabs at work, the writes) is read through `bookOf`
 // for the row. The table provides it, so a cell takes only its own row.
 
 import { createContext, useContext } from 'react'
@@ -18,7 +18,6 @@ import { createContext, useContext } from 'react'
  * @property {{ id: number } | null} drag the row being dragged
  * @property {Set<string>} shut the headings that are folded
  * @property {(id: string) => void} toggle fold or open a heading
- * @property {(homePath: string[], homeId: string) => void} jump open the headings above a row's own place and go there
  * @property {((line: object) => import('react').ReactNode) | undefined} renderLine what draws a line of the table when the screen's rows are not the table's own ("your turn")
  */
 

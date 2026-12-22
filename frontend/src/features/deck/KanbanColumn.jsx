@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 import KanbanCard from './KanbanCard.jsx'
-import KanbanFolded from './KanbanFolded.jsx'
 
 // How many done cards a cell shows before "N more".
 export const DONE_SHOWN = 3
@@ -14,7 +13,7 @@ export default function KanbanColumn({ cell, t }) {
   const cards = cut ? cell.cards.slice(0, DONE_SHOWN) : cell.cards
   return (
     <div className={`deck-kanban-cell deck-kanban-cell-${cell.state}`} aria-label={t(`deck.state_${cell.state}`)} data-state={cell.state} data-testid="deck-kanban-cell">
-      {cards.map((card) => (card.alsoIn ? <KanbanFolded key={card.key} card={card} t={t} /> : <KanbanCard key={card.key} card={card} t={t} />))}
+      {cards.map((card) => <KanbanCard key={card.key} card={card} t={t} />)}
       {cut && <button type="button" className="deck-kanban-more" onClick={() => setIsExpanded(true)} data-testid="deck-kanban-more">{t('deck.kanban_more', { count: cell.cards.length - DONE_SHOWN })}</button>}
     </div>
   )
