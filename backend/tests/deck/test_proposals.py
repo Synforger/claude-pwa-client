@@ -132,7 +132,7 @@ def test_a_change_that_cannot_be_recorded_is_refused_with_its_code(database: Dec
     assert code({"parent_id": 9999}) == ["not_found:parent"]
     assert code({"parent_id": None}) == ["missing_field:parent"]
     other_task = item_service.create_item(database, ALPHA, task(parent_id=ids["project"], title="other task", **ESTIMATES)).id or 0
-    assert code({"parent_id": other_task}) == ["parent_must_be:project_or_goal"]
+    assert code({"parent_id": other_task}) == ["parent_must_be:project_or_goal_or_milestone"]
     with pytest.raises(Refused) as refused:
         proposal_service.propose_change(database, ALPHA, 9999, {"title": "x"})
     assert refused.value.codes == ["not_found"]
@@ -341,7 +341,7 @@ def test_a_task_is_not_moved_to_no_parent_or_a_task_when_a_decision_writes_it(da
     other_task = item_service.create_item(database, ALPHA, task(parent_id=ids["project"], title="other task", **ESTIMATES)).id or 0
     with pytest.raises(Refused) as under_task:
         _reparent(database, ids["task"], other_task)
-    assert under_task.value.codes == ["parent_must_be:project_or_goal"]
+    assert under_task.value.codes == ["parent_must_be:project_or_goal_or_milestone"]
     _reparent(database, ids["task"], ids["goal"])
     assert read_service.get_item(database, ids["task"]).parent_id == ids["goal"]
 

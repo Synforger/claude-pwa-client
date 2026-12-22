@@ -3,7 +3,7 @@ and its parent and answers with the codes of what is wrong, an empty list when n
 `provisional` (and a cancelled one) may leave the required fields empty; the rest is still checked. A row put away as
 `someday` holds no due or deadline. A task or subtask is asked for its three estimates when it enters `doing` and for its
 three actuals when it enters `done` (`entry_value_problems`), not while it stays there; a standing row and a question of the
-operator's are not asked. A task is made, and moved, under a project or a theme, and a project under a theme or a milestone (`given_parent_problems`); a theme is made, and
+operator's are not asked. A task is made, and moved, under a project, a theme or a milestone, and a project under a theme or a milestone (`given_parent_problems`); a theme is made, and
 confirmed, with an owner (`given_owner_problems`), while an old theme with none stays as it is and may still be written and moved. Used by
 `service/item_service.py`, `service/item_insert.py` and `rules/state_moves.py`.
 """
@@ -19,12 +19,12 @@ from backend.deck.vocabulary import OPERATOR, Level, State
 
 # The levels a row of each level may sit under (by `parent_id`): a theme and a milestone under a theme (the first of its themes; the later ones are lines of
 # `LinkKind.THEME`), a project under a theme or a milestone (its first one; the later ones are lines of `LinkKind.THEME` and `LinkKind.MILESTONE`), a task under a
-# project or a theme, a subtask under a task.
+# project, a theme or a milestone (one parent, by `parent_id`; a task is never tied to a milestone by a line, which would count a task of a project twice), a subtask under a task.
 PARENT_LEVELS: dict[Level, tuple[Level, ...]] = {
     Level.MILESTONE: (Level.GOAL,),
     Level.GOAL: (Level.GOAL,),
     Level.PROJECT: (Level.GOAL, Level.MILESTONE),
-    Level.TASK: (Level.PROJECT, Level.GOAL),
+    Level.TASK: (Level.PROJECT, Level.GOAL, Level.MILESTONE),
     Level.SUBTASK: (Level.TASK,),
 }
 # The levels that may have no parent at all: a milestone and a theme stand on their own; a project and a task with no parent are the old rows, which stay as they are
@@ -88,7 +88,7 @@ def _placement_problems(item: Item, parent: Item | None) -> list[str]:
 
 def given_parent_problems(item: Item, parent: Item | None) -> list[str]:
     """The codes for the parent a row is made under or moved to: a task or a project with no parent is `missing_field:parent`, a task under a row that is
-    neither a project nor a theme is `parent_must_be:project_or_goal`, a project under a row that is neither a theme nor a milestone is
+    neither a project, a theme nor a milestone is `parent_must_be:project_or_goal_or_milestone`, a project under a row that is neither a theme nor a milestone is
     `parent_must_be:goal_or_milestone`; the other levels are as `item_problems` says. Asked of a new row and of a move to another parent, never of a row that stays."""
     if item.level in MUST_HAVE_PARENT and parent is None and item.parent_id is None:
         return ["missing_field:parent"]

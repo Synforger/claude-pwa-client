@@ -1,4 +1,4 @@
-"""The one question Deck puts to the operator on a milestone: every project tied to it (and to the milestones under it) is done or cancelled, so does the operator close it?
+"""The one question Deck puts to the operator on a milestone: every project tied to it and every task directly under it (and those of the milestones under it) is done or cancelled, so does the operator close it?
 It carries no recommendation, is asked by Deck, is taken back when a project opens again, is not asked again after "there is more work" until a project has moved since, and is
 answered by the operator's screen only: "済にする" closes the milestone in the same write."""
 from __future__ import annotations
@@ -20,7 +20,7 @@ from backend.tests.deck.builders import HUMAN, build_tree, milestone, project, t
 
 ALPHA = tab("alpha", "tab-alpha")
 MILESTONE = LinkKind.MILESTONE
-TITLE = "Releaseの PJ は全部済みました。まだ挙がっていない仕事はありますか。済にしますか"
+TITLE = "Releaseの PJ と直に付いたタスクは全部済みました。まだ挙がっていない仕事はありますか。済にしますか"
 
 
 def codes(call) -> list[str]:

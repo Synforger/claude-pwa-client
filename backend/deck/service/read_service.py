@@ -16,6 +16,7 @@ from backend.deck.rules.derived_progress import Derived, derive_all
 from backend.deck.rules.due_slips import due_slips
 from backend.deck.rules.health_advice import advised_health, late_tasks
 from backend.deck.rules.priority_order import RANKED_LEVELS, priority_order
+from backend.deck.rules.milestone_progress import MilestoneProgress, milestone_progress_all
 from backend.deck.rules.rows_under import rows_under
 from backend.deck.rules.situation import Situation, situation_all
 from backend.deck.rules.theme_counts import ThemeCounts, theme_counts_all
@@ -196,6 +197,14 @@ def situations_of_all(database: DeckDatabase, *, today: date | None = None) -> d
         everything = item_rows.list_all(connection)
         links = link_rows.list_all(connection)
     return situation_all(everything, links, today or database.today())
+
+
+def milestone_progress_of_all(database: DeckDatabase) -> dict[int, MilestoneProgress]:
+    """How many of its projects and how many of its direct tasks are done, of every milestone, by id (worked out from the rows; none is kept)."""
+    with database.reading() as connection:
+        everything = item_rows.list_all(connection)
+        links = link_rows.list_all(connection)
+    return milestone_progress_all(everything, links)
 
 
 def theme_counts_of_all(database: DeckDatabase, *, today: date | None = None) -> dict[int, ThemeCounts]:

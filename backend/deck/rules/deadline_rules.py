@@ -2,7 +2,7 @@
 puts, moves or removes one only on the operator's word (`rules/approval_line.py`: `needs_approval:deadline`); every write that puts a
 deadline names who it was promised to (`deadline_with`). A row that already holds a deadline with no `deadline_with` is left
 alone until a write touches its deadline. A project, task or subtask under a theme must hold a due day, and under a row that holds a start, a due day or a deadline it must hold a start and a due day, inside
-the span above it (`parent_date_problems`). Pure. Used by `rules/edit_rules.py` and `service/item_insert.py`.
+the span above it (`parent_date_problems`); a task directly under a milestone holds no due day after the milestone's (`task_after_milestone`). Pure. Used by `rules/edit_rules.py` and `service/item_insert.py`.
 """
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from typing import Sequence
 
 from backend.deck.item import Item
 from backend.deck.rules.approval_line import NEEDS_APPROVAL, has_grounds, is_own_proposal
-from backend.deck.rules.dates import is_valid_date
+from backend.deck.rules.dates import is_valid_date, parse_date
 from backend.deck.rules.required_fields import CHECKED_STATES, is_blank
 from backend.deck.vocabulary import OPERATOR, Level, State
 from backend.deck.writer import Writer
@@ -47,9 +47,10 @@ def parent_date_problems(before: Item | None, after: Item, ancestors: Sequence[I
     operator's (it has a due day but no start) and a standing row are not asked for what they lack."""
     if after.level in (Level.GOAL, Level.MILESTONE) or after.permanent_key is not None:
         return []
+    milestone_problems = _milestone_day_problems(before, after, ancestors)
     if before is not None and _span_of(before) == _span_of(after):
-        return []
-    problems: list[str] = []
+        return milestone_problems
+    problems: list[str] = milestone_problems
     ancestors = [above for above in ancestors if above.level is not Level.MILESTONE]
     dated = any(above.start_planned or above.due or above.deadline for above in ancestors)
     under_theme = any(above.level is Level.GOAL and above.permanent_key is None for above in ancestors)
@@ -69,6 +70,17 @@ def parent_date_problems(before: Item | None, after: Item, ancestors: Sequence[I
         if earliest_deadline and day > earliest_deadline:
             problems.append("due_after_parent_deadline" if name == "due" else "start_after_parent_deadline")
     return problems
+
+
+def _milestone_day_problems(before: Item | None, after: Item, ancestors: Sequence[Item]) -> list[str]:
+    """`task_after_milestone` for a task directly under a milestone that holds a due day after the milestone's. Asked of a task being made, moved to another parent and written with another due day;
+    a task that stays with its due day is left alone, so a milestone moved to an earlier day does not freeze the tasks under it."""
+    if after.level is not Level.TASK or not ancestors or ancestors[0].level is not Level.MILESTONE:
+        return []
+    if before is not None and before.parent_id == after.parent_id and before.due == after.due:
+        return []
+    task_day, milestone_day = parse_date(after.due), parse_date(ancestors[0].due)
+    return ["task_after_milestone"] if task_day is not None and milestone_day is not None and task_day > milestone_day else []
 
 
 def _span_of(item: Item) -> tuple[str | None, str | None, str | None]:

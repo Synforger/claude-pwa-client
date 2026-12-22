@@ -29,13 +29,14 @@ def read_rows(database: DeckDatabase, book: str) -> list[dict[str, Any]]:
     derived = read_service.derived_of_all(database)
     situations = read_service.situations_of_all(database)
     theme_counts = read_service.theme_counts_of_all(database)
+    milestone_progress = read_service.milestone_progress_of_all(database)
     links = read_service.list_links(database)
     event_titles = read_service.event_titles(database, [found.target for item in items if isinstance(found := parse_follow(item.due_follows), Follow) and found.kind == EVENT_KIND])
     return [{**row_json(book, item, labels.get(item.id or 0, ()), marks.get(item.id or 0, ()), ranks.get(item.id),
                         done_times.get(item.id or 0) if item.state is State.DONE else None),
              "why": why_json(item, by_id, company_book=database.is_company), "state_at": state_times.get(item.id or 0),
              "due_kind": due_kind_of(item), "due_follow": follow_json(item, by_id, event_titles),
-             **progress_fields(item.id or 0, derived, situations, theme_counts), **place_fields(item, by_id, links)}
+             **progress_fields(item.id or 0, derived, situations, theme_counts, milestone_progress), **place_fields(item, by_id, links)}
             for item in items]
 
 

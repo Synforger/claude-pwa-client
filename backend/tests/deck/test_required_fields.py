@@ -66,7 +66,7 @@ def test_levels_must_sit_under_their_own_parent_level() -> None:
     assert "parent_must_be:goal" in item_problems(goal(parent_id=9), project(id=9))
     assert item_problems(milestone(parent_id=9), goal(id=9)) == []
     assert "parent_must_be:goal" in item_problems(milestone(parent_id=9), project(id=9))
-    assert "parent_must_be:project_or_goal" in item_problems(task(), task(id=3))
+    assert "parent_must_be:project_or_goal_or_milestone" in item_problems(task(), task(id=3))
     assert "parent_must_be:task" in item_problems(subtask(), project(id=2))
     assert "parent_must_be:task" in item_problems(subtask(parent_id=None), None)
 
@@ -75,7 +75,7 @@ def test_a_task_is_given_a_project_or_a_theme_as_its_parent() -> None:
     assert given_parent_problems(task(), project(id=2)) == []
     assert given_parent_problems(task(parent_id=None), None) == ["missing_field:parent"]
     assert given_parent_problems(task(), goal(id=1)) == []
-    assert given_parent_problems(task(), task(id=3)) == ["parent_must_be:project_or_goal"]
+    assert given_parent_problems(task(), task(id=3)) == ["parent_must_be:project_or_goal_or_milestone"]
     assert given_parent_problems(task(), project(id=2)) == []
 
 

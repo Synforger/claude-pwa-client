@@ -98,7 +98,7 @@ def test_a_task_is_made_under_a_project_or_a_theme_and_under_nothing_else(databa
     ids = build_tree(database)
     under_theme = item_service.create_item(database, ALPHA, task(parent_id=ids["goal"], title="upkeep")).id or 0
     assert read_service.get_item(database, under_theme).parent_id == ids["goal"]
-    assert codes(lambda: item_service.create_item(database, ALPHA, task(parent_id=ids["task"], title="under a task"))) == ["parent_must_be:project_or_goal"]
+    assert codes(lambda: item_service.create_item(database, ALPHA, task(parent_id=ids["task"], title="under a task"))) == ["parent_must_be:project_or_goal_or_milestone"]
     assert codes(lambda: item_service.create_item(database, ALPHA, task(parent_id=None, title="no parent"))) == ["missing_field:parent"]
 
 

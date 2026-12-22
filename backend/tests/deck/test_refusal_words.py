@@ -43,6 +43,7 @@ def test_a_refusal_a_tab_cannot_get_past_by_itself_says_what_to_do(code: str, wo
 @pytest.mark.parametrize("code, status, words", [
     ("theme_link_not_for_task", 400, ["タスクと依頼", "theme"]),
     ("milestone_after_upper", 400, ["期日", "上のマイルストーン"]),
+    ("task_after_milestone", 400, ["期日", "親のマイルストーン"]),
     ("depends_same_level", 400, ["同じ段"]),
     ("theme_cycle", 409, ["輪"]),
     ("milestone_cycle", 409, ["輪"]),
