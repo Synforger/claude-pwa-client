@@ -139,6 +139,23 @@ describe('the headings', () => {
     expect(headingTitles()).toEqual(['PJCore', '#backend', 'No label'])
   })
 
+  it('draws a task under two labels whole under each, with its bar and a mark of its places, and no line that jumps', async () => {
+    const warn = vi.spyOn(console, 'error').mockImplementation(() => {})
+    respondWith(ITEMS.map((item) => (item.id === 3 ? { ...item, labels: ['backend', 'screens'] } : item)))
+    await show({ tableGroup: ['project'], labelSplit: true })
+    expect(headingTitles()).toEqual(['PJCore', '#backend', '#screens', 'No label'])
+    const places = screen.getAllByTestId('deck-gantt-row').filter((node) => node.dataset.rowId === '3')
+    expect(places).toHaveLength(2)
+    for (const place of places) {
+      expect(within(place).getByTestId('deck-places-mark').textContent).toBe('×2')
+      expect(within(place).getByTestId('deck-gantt-bar')).toBeTruthy()
+    }
+    expect(screen.queryByTestId('deck-gantt-folded')).toBeNull()
+    // two lines of one row must not share a key
+    expect(warn.mock.calls.filter((call) => String(call[0]).includes('same key'))).toEqual([])
+    warn.mockRestore()
+  })
+
   it('lower a line of dependence by the headings above the row it ends in', async () => {
     respondWith(ITEMS, LINKS)
     await show({ tableGroup: ['project'] })

@@ -358,20 +358,22 @@ describe('the labels of a project', () => {
     expect(sectionsOf('personal:2').map(nameOf)).toEqual(['#backend'])
   })
 
-  it('stands a task under two labels whole under the first and folded under the second, and counts it once', async () => {
+  it('stands a task under two labels whole under each, with a mark of its places, and counts it once in the band', async () => {
     api.fetchItems.mockResolvedValue(withRows(row(30, 'task', 2, 7, 'Across', { assignee: TIER_DECK, labels: ['screens', 'backend'] })))
     await show()
     const [backend, screens, none] = sectionsOf('personal:2')
     expect([backend, screens, none].map(nameOf)).toEqual(['#backend', '#screens', 'No label'])
     expect(titlesOfSection(backend)).toEqual(['Tables and rules', 'Doors for the tabs', 'Across'])
-    expect(within(screens).queryAllByTestId('deck-kanban-card')).toHaveLength(0)
-    const folded = within(screens).getByTestId('deck-kanban-folded')
-    expect(within(folded).getByTestId('deck-kanban-folded-open').textContent).toBe('Across')
-    expect(within(folded).getByTestId('deck-kanban-folded-note').textContent).toBe('Also under 1 more')
+    expect(titlesOfSection(screens)).toEqual(['Across'])
+    expect(within(screens).queryByTestId('deck-kanban-folded')).toBeNull()
+    for (const section of [backend, screens]) {
+      const card = within(section).getAllByTestId('deck-kanban-card').find((one) => one.dataset.rowId === '30')
+      expect(within(card).getByTestId('deck-places-mark').textContent).toBe('2 places')
+    }
     expect(within(backend).getByTestId('deck-kanban-section-count').textContent).toBe('3')
-    expect(within(screens).getByTestId('deck-kanban-section-count').textContent).toBe('0')
+    expect(within(screens).getByTestId('deck-kanban-section-count').textContent).toBe('1')
     expect(within(laneOf('Deck core')).getByTestId('deck-kanban-lane-count').textContent).toBe('6')
-    fireEvent.click(within(folded).getByTestId('deck-kanban-folded-open'))
+    fireEvent.click(within(within(screens).getByTestId('deck-kanban-card')).getByTestId('deck-kanban-open'))
     expect(press.pressRow).toHaveBeenCalledWith(expect.objectContaining({ id: 30 }))
   })
 

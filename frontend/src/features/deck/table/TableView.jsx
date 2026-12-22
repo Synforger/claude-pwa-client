@@ -35,9 +35,8 @@ import './Table.css'
 
 /** One machine's rows as one table: the rows of its books, under the headings the face chose. `readOnly` is a table of another machine's rows. */
 function RowsTable({ books, table, readOnly, view, today, withAgent, wide, onProblem, onRefused, t }) {
-  const containerRef = useRef(null)
   const { wayOf } = table
-  const folds = useHeadingFolds(containerRef)
+  const folds = useHeadingFolds()
   const bookByName = useMemo(() => new Map(books.map((book) => [book.name, book])), [books])
   // a heading cuts the rows of one parent apart, so the places a drag could put a row in are not the places of the parent: with headings the hand's order has no handle
   const canDrag = !readOnly && view.tableSort[0]?.column === HAND && !table.grouped
@@ -66,7 +65,7 @@ function RowsTable({ books, table, readOnly, view, today, withAgent, wide, onPro
   const machine = readOnly ? books[0]?.machine : undefined
   const laneCount = headingDepth(table.nodes)
   return (
-    <section className="deck-group deck-table-section" ref={containerRef} data-drag-container data-testid="deck-table-section" data-machine={machine}>
+    <section className="deck-group deck-table-section" data-drag-container data-testid="deck-table-section" data-machine={machine}>
       <div className="deck-table-title-line">
         {/* the tag of the other machine whose rows these are (a book is not named: it is where Deck keeps a row) */}
         {readOnly && <span className="deck-tag deck-tag-machine" data-testid="deck-table-machine">{machineLabel(machine)}</span>}

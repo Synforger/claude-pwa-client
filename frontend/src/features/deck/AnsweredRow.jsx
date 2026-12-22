@@ -20,7 +20,7 @@ export default function AnsweredRow({ turn, columns, today, t }) {
   const { go, opening, error } = useGoToConversation(here ? counterpart : null, here ? { book: row.book, id: row.id } : null, null, answeredPrefill(row, t))
   const [open, setOpen] = useState(false)
   return (
-    <div className="deck-table-row deck-turn-row" data-testid="deck-answered-row" data-line-id={`turn:${turn.key}`} data-book={row.book} data-item={row.id} data-machine={row.machine || undefined}>
+    <div className="deck-table-row deck-turn-row" data-testid="deck-answered-row" data-book={row.book} data-item={row.id} data-machine={row.machine || undefined}>
       <DrawerToggle open={open} onToggle={() => setOpen(!open)} title={row.title} t={t} />
       <RowHead row={row} onGo={go}>
         {row.answer && (

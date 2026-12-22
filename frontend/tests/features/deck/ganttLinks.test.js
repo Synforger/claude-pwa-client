@@ -34,6 +34,14 @@ describe('the line of a dependence', () => {
     expect(linesOf([dependsOn(1, 3, 2)], { groups: ['label'] })).toMatchObject([{ fromAt: 1, toAt: 2 }])
   })
 
+  it('draws one line for a row that stands in two places, from the first of its lines', () => {
+    // lines: the PJ (0), the label a (1), first (2), the label b (3), first again (4), then no label (5), then (6), inside (7): the line leaves the first of them
+    const labelled = ITEMS.map((item) => (item.id === 2 ? { ...item, labels: ['a', 'b'] } : item))
+    const links = linesOf([dependsOn(1, 3, 2)], { items: labelled, groups: ['project'] })
+    expect(links).toHaveLength(1)
+    expect(links[0].fromAt).toBe(2)
+  })
+
   it('is broken when the row that waits starts before the first is done', () => {
     const early = ITEMS.map((item) => (item.id === 3 ? { ...item, start_planned: '2026-12-13' } : item))
     expect(linesOf([dependsOn(1, 3, 2)], { items: early })[0].broken).toBe(true)

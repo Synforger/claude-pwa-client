@@ -39,7 +39,7 @@ const labelsOf = (card) => [...new Set(card.item.labels || [])].sort()
 
 /**
  * The cards of a project's band cut by label, one section for each label (by name) and last the section of the tasks with none (label null); null when no card of the band has a label. A card with several labels
- * stands whole in the section of the first of its labels, and in each other one as a folded card (`alsoIn` says in how many other sections it stands), so a task is counted once.
+ * stands whole in the section of each of its labels (`places` says in how many sections it stands); a section counts the cards it holds, and the lane and the columns count a task once.
  */
 function labelSections(lane, { labelOrder, doneOrder }) {
   const found = [...new Set(lane.cells.flatMap((cell) => cell.cards.flatMap(labelsOf)))].sort()
@@ -52,11 +52,11 @@ function labelSections(lane, { labelOrder, doneOrder }) {
     for (const card of cell.cards) {
       const own = labelsOf(card)
       const homes = own.length > 0 ? own : [null]
-      homes.forEach((label, at) => {
+      for (const label of homes) {
         const section = sectionOf(label)
-        section.cells.find((one) => one.state === cell.state).cards.push(at === 0 ? card : { ...card, key: `${card.key}:also:${label}`, alsoIn: homes.length - 1 })
-        if (at === 0) section.count += 1
-      })
+        section.cells.find((one) => one.state === cell.state).cards.push({ ...card, places: homes.length })
+        section.count += 1
+      }
     }
   }
   sections.forEach((section) => sortDone(section.cells, doneOrder))
@@ -66,7 +66,7 @@ function labelSections(lane, { labelOrder, doneOrder }) {
 /**
  * @typedef {import('./taskEntries.js').TaskEntry & {
  *   key: string, band: string, column: string, doneDay: string, isProvisional: boolean, subCount: number, isSubtask: boolean, parentTitle: string | null,
- *   asked: { count: number, first: string | null } }} KanbanCard
+ *   asked: { count: number, first: string | null }, places?: number }} KanbanCard
  *   `band` names the project band the card stands in
  * @typedef {{ state: string, cards: KanbanCard[] }} KanbanCell
  * @typedef {{ key: string, label: string | null, count: number, cells: KanbanCell[] }} KanbanSection

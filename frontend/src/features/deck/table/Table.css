@@ -107,12 +107,8 @@ button.deck-table-deadline { cursor: pointer; border-bottom: 1px dotted var(--di
 .deck-table-group-title { display: inline-flex; align-items: baseline; gap: 0 var(--deck-tag-gap); min-width: 0; max-width: 100%; }
 .deck-table-group-title .deck-table-title-button { min-width: 0; overflow-wrap: anywhere; }
 
-/* the folded line of a row that stands in a second place */
-.deck-table-folded { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px var(--deck-tag-gap); padding: 4px 12px 4px 28px; font-size: 12px; color: var(--dim, #8a8f98); border-top: 1px solid var(--border, #333); }
-.deck-table-fold-mark { color: var(--dim, #8a8f98); }
-.deck-table-other { padding: 0 7px; font-size: 11px; line-height: 18px; color: var(--text, #e6e6e6); background: #2c2c32; border: 1px solid var(--border, #333); border-radius: 10px; cursor: pointer; }
-.deck-table-flash { animation: deck-table-flash 1.6s ease-out; }
-@keyframes deck-table-flash { from { background: #3a3320; } to { background: transparent; } }
+/* the small mark beside the title of a row that stands in more than one place; it is only read */
+.deck-places-mark { flex: none; align-self: flex-start; padding: 0 7px; font-size: 11px; line-height: 18px; white-space: nowrap; color: var(--dim, #8a8f98); background: #2c2c32; border: 1px solid var(--border, #333); border-radius: 10px; }
 
 .deck-table-narrow .deck-table-row { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 8px 10px; }
 .deck-table-narrow .deck-table-mark, .deck-table-narrow .deck-table-handle { order: -2; width: 18px; }

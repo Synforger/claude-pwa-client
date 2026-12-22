@@ -84,7 +84,7 @@ describe('the lines of the gantt', () => {
   })
 
   it('cut the tasks of a PJ under a heading for each label when the face asks for it, as the table does', () => {
-    expect(titles(linesOf({ groups: ['project'], labelSplit: true }))).toEqual(['# Core', '# a', 'Write', '  Sketch', 'Check', '# b', 'folded', '# none', 'Idle', 'Late one'])
+    expect(titles(linesOf({ groups: ['project'], labelSplit: true }))).toEqual(['# Core', '# a', 'Write', '  Sketch', 'Check', '# b', 'Check', '# none', 'Idle', 'Late one'])
   })
 
   it('leave out the lines under a heading that is folded and keep the heading\'s bar', () => {
@@ -127,12 +127,16 @@ describe('the lines of the gantt', () => {
     expect(withMilestones.find((line) => line.type === 'heading').box).toBe(1)
   })
 
-  it('put a row that stands in two places under the first as a row and under the other as a folded line with no bar', () => {
+  it('put a row that stands in two places whole in both, with its bar, the number of its places and a line name of its own', () => {
     const lines = linesOf({ groups: ['label'] })
-    const folded = lines.filter((line) => line.type === 'folded')
-    expect(folded).toHaveLength(1)
-    expect(folded[0]).toMatchObject({ span: null, bar: null })
-    expect(folded[0].node.row.item.title).toBe('Check')
+    const checks = lines.filter((line) => line.type === 'row' && line.item.title === 'Check')
+    expect(checks).toHaveLength(2)
+    expect(checks.map((line) => line.places)).toEqual([2, 2])
+    expect(checks[0].bar).not.toBeNull()
+    expect(checks[1].bar).toEqual(checks[0].bar)
+    expect(checks.map((line) => line.key)).toEqual([checks[0].key, checks[0].key])
+    expect(new Set(lines.map((line) => `${line.type}:${line.id}`)).size).toBe(lines.length)
+    expect(lines.some((line) => line.type === 'folded')).toBe(false)
   })
 
   it('have a bar from the start to the due day, the deadline\'s place, and a late row\'s mark', () => {
