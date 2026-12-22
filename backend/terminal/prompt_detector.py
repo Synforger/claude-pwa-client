@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Optional
 
+from backend.permission_window.window_screen import ScreenKind, read_screen
 from backend.terminal.ansi_text import line_style_signatures
 
 
@@ -381,11 +382,30 @@ def _tier_b_inline_tui(snapshot: TailSnapshot) -> Optional[Verdict]:
         return None
     arrow_idx, all_opt = found
     clusters = _tier_b_clusterize(all_opt)
-    picked = _tier_b_select_picker(lines, clusters, arrow_idx, all_opt, styles)
+    picked = _tier_b_select_picker(
+        lines,
+        clusters,
+        arrow_idx,
+        all_opt,
+        styles,
+        input_box_shown=_claude_input_box_shown(snapshot.tail_text),
+    )
     if picked is None:
         return None
     picker, anchor = picked
     return _tier_b_build_verdict(snapshot, lines, picker, anchor)
+
+
+def _claude_input_box_shown(tail: str) -> bool:
+    """Claude Code の素の入力欄が、 status bar と一緒に画面の底に出ているか。
+
+    入力欄 = 最後の罫線 2 本が `❯` の行を挟む形 (= 権限の窓と同じ読み)。 本物の選択の問い
+    (/model・信頼の窓・権限の問い) は入力欄を置き換えて描かれ、 下に選択の footer を持つ。
+    入力欄が出ている間は、 画面のどこかにある `❯ N. …` は送った文の表示し直しか書きかけの
+    文で、 選択肢ではない。 罫線が `❯ 1. …` の選択肢を挟むだけの形は入力欄に見えるので、
+    Claude 自身の status bar が底に居ることも条件にする。
+    """
+    return read_screen(tail).kind is ScreenKind.INPUT and claude_tui_owns_screen(tail)
 
 
 def _tier_b_candidates(
@@ -440,6 +460,8 @@ def _tier_b_select_picker(
     arrow_idx: list[int],
     all_opt: list[int],
     styles: Optional[list[frozenset[str]]] = None,
+    *,
+    input_box_shown: bool = False,
 ) -> Optional[tuple[list[int], int]]:
     """picker cluster の選定 + 番号 run 分割 + anchor (= cursor 行) 確定。
 
@@ -447,9 +469,14 @@ def _tier_b_select_picker(
     選択カーソルが option 行に乗る picker (= /model, trust dialog) は `❯ 3. Fable` が
     arrow かつ option。 その arrow-option を含む cluster を優先採用する。 gap 併合で
     会話リストと 1 塊になっても、 後段の run 分割で会話側を切り落とす。
+
+    ただし素の入力欄が出ている間 (`input_box_shown`) は採らない。 送った文が番号で始まると
+    Claude Code が履歴に `❯ 3. …` と描き直し、 同じ形になるため。
     """
     arrow_set = set(arrow_idx)
-    picker = next((c for c in clusters if any(j in arrow_set for j in c)), None)
+    picker = None
+    if not input_box_shown:
+        picker = next((c for c in clusters if any(j in arrow_set for j in c)), None)
     if picker is None:
         # カーソルが option 行に乗らない dialog (= feedback の bare `❯ `) は、 bare arrow
         # の直近 (±2) に端がある cluster を採る。 複数あれば option 数最多。

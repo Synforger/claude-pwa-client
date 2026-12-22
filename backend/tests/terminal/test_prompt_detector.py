@@ -704,3 +704,119 @@ def test_update_pane_working_liveness():
     assert update_pane_working(st, None, now_sec=105.0) is False
     # 新しい turn のスピナー再開 (= 経過秒リセット) → 即 True
     assert update_pane_working(st, 1, now_sec=106.0) is True
+
+
+# ---------------------------------------------------------------------------
+# Tier B: 送った文の表示し直し (= Claude Code が送った文を `❯ <文>` で履歴に描き直す) が
+# 番号で始まる形を選択の問いと読まない。 本物の問い (/model・信頼の窓・権限の問い) は変えない。
+# ---------------------------------------------------------------------------
+
+_RULE = "─" * 48
+_STATUS_BAR = "[Opus 4.8] 5h:12%(3h40m) 7d:3% ctx:9%"
+# 素の入力欄 (= 上下の罫線 + 空の `❯ `) と、 その下の status bar。 Claude Code の通常画面の底。
+_INPUT_BOX_AND_STATUS = f"{_RULE}\n❯ \n{_RULE}\n  {_STATUS_BAR}"
+
+
+def test_tier_b_echo_of_a_sent_line_starting_with_a_number_is_not_inline_tui():
+    """送った文が `3. session.add_device() で…` で始まると、 Claude Code は履歴に
+    `❯ 3. session.add_device() で…` と描き直す。 その後ろに普通の文と素の入力欄が続く
+    画面は、 選択肢の無い通常画面で、 選択の問いではない。"""
+    tail = "\n".join([
+        "❯ 3. session.add_device() で何が足されるか: device の行が 1 本増えます",
+        "",
+        "⏺ add_device は device 表に 1 行足し、 session には触りません。",
+        "  普通の文が続きます。",
+        "",
+        _INPUT_BOX_AND_STATUS,
+    ])
+    verdict = analyze(_snap(tail), _new_state())
+    assert verdict.state != PromptState.INLINE_TUI, verdict.reason
+
+
+def test_tier_b_echo_while_claude_is_still_thinking_is_not_inline_tui():
+    """送った直後 (= 返事の前、 スピナーが回っている間) も同じ。"""
+    tail = "\n".join([
+        "❯ 3. session.add_device() で何が足されるか: device の行が 1 本増えます",
+        "",
+        "✻ Thinking… (4s · ↓ 120 tokens)",
+        "",
+        _INPUT_BOX_AND_STATUS,
+    ])
+    verdict = analyze(_snap(tail), _new_state())
+    assert verdict.state != PromptState.INLINE_TUI, verdict.reason
+
+
+def test_tier_b_echo_of_several_numbered_lines_is_not_inline_tui():
+    """番号の並ぶ文を複数行で送った時は、 `❯ 1. …` の下に `2. …`・`3. …` が続く。
+    文字だけでは本物の選択肢と同じ形だが、 その下に素の入力欄が出ている。"""
+    tail = "\n".join([
+        "❯ 1. clone する",
+        "  2. install する",
+        "  3. run する",
+        "",
+        "⏺ 3 手順を受け取りました。",
+        "",
+        _INPUT_BOX_AND_STATUS,
+    ])
+    verdict = analyze(_snap(tail), _new_state())
+    assert verdict.state != PromptState.INLINE_TUI, verdict.reason
+
+
+def test_tier_b_numbered_draft_in_the_input_box_is_not_inline_tui():
+    """まだ送っていない書きかけの文が番号で始まる時 (= 入力欄そのものが `❯ 3. …`)。"""
+    tail = "\n".join([
+        "⏺ 前の返事です。",
+        "",
+        f"{_RULE}\n❯ 3. session.add_device() で何が足されるか\n{_RULE}\n  {_STATUS_BAR}",
+    ])
+    verdict = analyze(_snap(tail), _new_state())
+    assert verdict.state != PromptState.INLINE_TUI, verdict.reason
+
+
+def test_tier_b_real_model_picker_with_status_bar_stays_inline_tui():
+    """(c) 本物の /model の選び。 履歴の `❯ /model` と、 下の status bar が一緒に写っても問い。"""
+    tail = "\n".join([
+        "❯ /model",
+        _RULE,
+        "  Select model",
+        "    1. Default    Opus 4.8",
+        "    2. Opus       Opus 4.8",
+        "  ❯ 3. Fable ✔   Fable 5",
+        "    4. Sonnet     Sonnet 5",
+        "  Enter to set as default · Esc to cancel",
+        f"  {_STATUS_BAR}",
+    ])
+    verdict = analyze(_snap(tail), _new_state())
+    assert verdict.state == PromptState.INLINE_TUI
+    assert verdict.options == ["1", "2", "3", "4"]
+
+
+def test_tier_b_trust_dialog_and_permission_dialog_with_status_bar_stay_inline_tui():
+    """(d) 信頼の窓と権限の問い。 罫線が 2 本ある形・status bar が写る形でも問い。"""
+    trust = "\n".join([
+        _RULE,
+        " ❯ 1. Yes, I trust this folder",
+        "   2. No, exit",
+        _RULE,
+        "  Enter to confirm · Esc to exit",
+        f"  {_STATUS_BAR}",
+    ])
+    permission = "\n".join([
+        "● Running the command",
+        "",
+        _RULE,
+        " Bash command",
+        "",
+        "   ls -la",
+        "",
+        " Do you want to proceed?",
+        " ❯ 1. Yes",
+        "   2. No",
+        "",
+        " Esc to cancel · Tab to amend",
+        f"  {_STATUS_BAR}",
+    ])
+    for tail in (trust, permission):
+        verdict = analyze(_snap(tail), _new_state())
+        assert verdict.state == PromptState.INLINE_TUI, tail
+        assert verdict.options == ["1", "2"]
