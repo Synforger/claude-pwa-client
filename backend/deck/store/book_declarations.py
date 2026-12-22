@@ -59,4 +59,4 @@ def read_declarations(folder: Path | None = None, *, home: Path | None = None) -
         except (OSError, UnicodeDecodeError) as error:
             problems.append(f"{path.name}: unreadable ({type(error).__name__})")
     parsed = parse_declarations(files, home if home is not None else Path.home())
-    return BookDeclarations(parsed.books, (*problems, *parsed.problems))
+    return BookDeclarations(parsed.books, (*problems, *parsed.problems), parsed.remote)

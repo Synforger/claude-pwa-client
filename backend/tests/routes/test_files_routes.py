@@ -541,10 +541,11 @@ def test_file_open_keeps_the_sandboxed_view_while_the_port_is_not_listening(tmp_
 def _page_client(tmp_path, monkeypatch, folder):
     from fastapi.testclient import TestClient  # noqa: PLC0415
     import backend.routes.files as files_mod  # noqa: PLC0415
+    from backend.tests.conftest import assembled_page_app  # noqa: PLC0415
     monkeypatch.setattr(files_mod, "HOME", tmp_path)
     monkeypatch.setattr(files_mod, "PAGE_STORE_DIR", tmp_path / "store")
     _with_page_origin(monkeypatch, folder)
-    return TestClient(files_mod.page_app), files_mod
+    return TestClient(assembled_page_app()), files_mod
 
 
 def test_file_open_sends_a_page_to_its_port_without_leaving_anything_behind(tmp_path, monkeypatch):

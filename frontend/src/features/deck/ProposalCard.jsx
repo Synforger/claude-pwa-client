@@ -23,6 +23,7 @@ import { touchIsKnown, touchOf, touchText } from './lastTouch.js'
 import ProposalForm, { hasForm } from './ProposalForm.jsx'
 import ProposalNote from './ProposalNote.jsx'
 import ProposalTree from './ProposalTree.jsx'
+import { openPreferringApp } from '../../_common/appLink.js'
 import { machineLabel } from './agentNames.js'
 import { parseTierId, tierLabel } from './tierId.js'
 import { errorText } from './YourTurnRow.jsx'
@@ -138,7 +139,7 @@ export default function ProposalCard({ bundle, tab, withAgent, bookRows, t }) {
         <span className="deck-proposal-title" data-testid="deck-proposal-title">{heading}</span>
         <span className="deck-proposal-actions" data-testid="deck-proposal-actions">
           {!bundle.machine && go && !loose && <button type="button" className="deck-turn-link" disabled={opening} onClick={go} data-testid="deck-proposal-go">{t('deck.turn_go')}</button>}
-          {bundle.machine && bundle.talk_url && <a className="deck-turn-link" href={bundle.talk_url} target="_blank" rel="noopener noreferrer" data-testid="deck-proposal-talk-there">{t('deck.turn_go')}</a>}
+          {bundle.machine && bundle.talk_url && <a className="deck-turn-link" href={bundle.talk_url} target="_blank" rel="noopener noreferrer" onClick={(event) => { event.preventDefault(); openPreferringApp(bundle.talk_url) }} data-testid="deck-proposal-talk-there">{t('deck.turn_go')}</a>}
           <button type="button" className="deck-turn-button deck-turn-button-primary" disabled={busy || nothingPasses} onClick={decide} data-testid="deck-proposal-decide">{t('deck.proposal_decide')}</button>
           {!loose && <button type="button" className="deck-turn-button" disabled={busy} onClick={withdraw} data-testid="deck-proposal-withdraw">{t('deck.proposal_withdraw')}</button>}
           {!loose && <ProposalNote value={note} busy={busy} onChange={setNote} t={t} />}
