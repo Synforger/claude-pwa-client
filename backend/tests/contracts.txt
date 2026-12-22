@@ -350,6 +350,7 @@ GET /sessions | backend/tests/routes/test_session_tier.py | Each tab row shows t
 GET /sessions | backend/tests/routes/test_sessions_account_on_wake.py | A sleeping tab's row shows the account it will wake on.
 GET /sessions/overview | backend/tests/routes/test_sessions_overview_get.py | The overview door returns the same content as the stream.
 backend/_common/state.py | backend/tests/routes/test_sessions_overview_membership.py | Adding or removing a tab updates every open list at once.
+backend/_common/tab_id.py | backend/tests/_common/test_tab_id.py | A tab's id is `ses_` and 12 lowercase hex digits, written in one file that imports only the standard library, and no other file of the backend writes that shape again.
 GET /sessions/{id}/subagents | backend/tests/routes/test_subagents_routes.py | Sub-agents and workflows of a tab are listed with their state and transcripts, and ids that leave the folder are refused.
 GET /tab-status | backend/tests/routes/test_tab_status_routes.py | A tab on this machine gets the counts of its own child tabs, and only a program on this machine may ask.
 backend/routes/tickets.py | backend/tests/routes/test_ticket_routes.py | The doors that read validate their forms and answer only this machine; every door that wrote answers that tickets moved to Deck.
