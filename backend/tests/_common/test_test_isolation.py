@@ -3,6 +3,7 @@
 test は backend.main を import するだけで log handler を付ける。 その先が repo の logs/ だと、
 test がわざと起こす例外が本番の backend.error.log に混ざる (= conftest.py が CPC_LOGS_DIR を
 使い捨ての folder に向けている)。 tmux も同じで、 本番の socket に session を作らない (= 試験の run ごとの socket)。
+xdist で並べた run では、 worker ごとに決める (= 同じ tmux server や folder を分け合わない)。
 """
 import logging
 import pathlib
@@ -50,3 +51,21 @@ def test_a_patched_config_name_does_not_reach_the_next_test_2_of_2():
     import backend._common.config as config
     assert "patched" not in config.AGENTS
     assert "AGENTS" not in vars(config)
+
+
+def test_a_parallel_worker_decides_its_own_what_the_controller_decided_and_keeps_what_the_person_gave(monkeypatch):
+    """pytest-xdist の worker は controller の環境変数を継ぐ。 controller が決めた tmux の socket・folder を worker が分け合わず、
+    run を起こした人が渡した物だけを継ぐ。"""
+    from backend.tests import conftest
+
+    monkeypatch.setenv("CPC_TMUX_SOCKET", "controllers")
+    monkeypatch.setenv("CPC_USER_DIR", "given")
+    monkeypatch.setenv(conftest._MADE_BY_RUN, "CPC_TMUX_SOCKET,CPC_LOGS_DIR")
+    monkeypatch.setenv("PYTEST_XDIST_WORKER", "gw0")
+    assert not conftest._is_given_from_outside("CPC_TMUX_SOCKET")   # controller's: the worker decides its own
+    assert conftest._is_given_from_outside("CPC_USER_DIR")          # the person's: kept
+    monkeypatch.delenv("PYTEST_XDIST_WORKER")
+    assert conftest._is_given_from_outside("CPC_TMUX_SOCKET")       # a run in one process has no controller to share with
+    monkeypatch.setenv("PYTEST_XDIST_WORKER", "gw0")
+    monkeypatch.delenv("CPC_USER_DIR")
+    assert not conftest._is_given_from_outside("CPC_USER_DIR")      # nothing set: the worker decides
