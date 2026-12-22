@@ -11,6 +11,10 @@
 .deck-display-part > strong { font-size: 13px; }
 .deck-display-check { display: flex; align-items: center; gap: 6px; cursor: pointer; }
 .deck-display-note { max-width: 24em; font-size: 11px; line-height: 1.5; color: var(--dim, #8a8f98); }
+.deck-display-choice { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; width: 100%; }
+.deck-display-choice > b { font-size: 12px; }
+.deck-display-choice select { max-width: 100%; padding: 4px 6px; font-size: 12px; color: var(--text); background: var(--surface, #1e2127); border: 1px solid var(--border, #333); border-radius: 6px; }
+.deck-display-choice-row { display: grid; grid-template-columns: minmax(7em, auto) minmax(0, 1fr); align-items: center; gap: 6px 8px; width: 100%; }
 .deck-display-order { display: flex; align-items: center; gap: 8px; }
 .deck-display-order > strong { font-size: 13px; }
 .deck-display-order select {
@@ -19,7 +23,7 @@
 
 /* The face of the task seat (table/ViewFace.jsx): its parts stand in columns as far as the width holds them, one column on a narrow screen. */
 .deck-view-face { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px 24px; }
-.deck-view-split .deck-split-bar { flex-direction: column; align-items: stretch; gap: 6px; }
+.deck-view-split .deck-split-bar { order: 0; flex: 0 0 auto; flex-direction: column; align-items: stretch; gap: 6px; }
 .deck-view-split .deck-split-choice { flex: 0 0 auto; max-width: none; display: grid; grid-template-columns: 6.5em minmax(0, 1fr); align-items: center; gap: 8px; }
 .deck-view-split .deck-split-choice select { width: 100%; min-width: 0; padding: 3px 6px; font-size: 12px; }
 .deck-display-part > select { padding: 4px 6px; font-size: 12px; color: var(--text); background: var(--surface, #1e2127); border: 1px solid var(--border, #333); border-radius: 6px; }

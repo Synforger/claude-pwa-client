@@ -7,6 +7,6 @@ import { viewForKind } from './viewShape.js'
 /** @returns {{ kind: string } & ReturnType<typeof import('./viewShape.js').readTableView>} */
 export function useCurrentView() {
   const { taskView } = useSeats()
-  const { rowKind, closedMode, showCancelled, showProvisional, showRequests, labelSplit, columns, tableSort, tableGroup } = viewForKind(useDisplay(), taskView)
-  return { kind: taskView, rowKind, closedMode, showCancelled, showProvisional, showRequests, labelSplit, columns, tableSort, tableGroup }
+  const { rowKind, closedMode, showCancelled, showProvisional, showRequests, labelSplit, showLoose, insideOrder, labelOrder, columns, tableSort, tableGroup } = viewForKind(useDisplay(), taskView)
+  return { kind: taskView, rowKind, closedMode, showCancelled, showProvisional, showRequests, labelSplit, showLoose, insideOrder, labelOrder, columns, tableSort, tableGroup }
 }

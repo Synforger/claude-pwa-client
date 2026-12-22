@@ -21,6 +21,7 @@ import { closePage, getSnapshot as getPage } from '../../../../src/features/deck
 import { closeSheet, getSnapshot as getSheet } from '../../../../src/features/deck/sheetState.js'
 import { getSnapshot as getSplit, resetSplit } from '../../../../src/features/deck/splitState.js'
 import RowsView from '../../../../src/features/deck/table/RowsView.jsx'
+import { laneWidthPx } from '../../../../src/features/deck/table/laneRows.js'
 import { COLUMNS_FROM_PX, columnsFromPx } from '../../../../src/features/deck/table/tableWidth.js'
 import { useCurrentView } from '../../../../src/features/deck/table/useCurrentView.js'
 import { DeckApiError } from '../../../../src/features/deck/deckApi.js'
@@ -61,7 +62,9 @@ const titleOf = (node) => node.querySelector('[data-testid="deck-table-open"]').
 const titles = () => screen.getAllByTestId('deck-table-row').map(titleOf)
 const rowOf = (title) => screen.getAllByTestId('deck-table-row').find((node) => titleOf(node) === title)
 const heading = (column) => screen.getByTestId(`deck-table-heading-${column}`)
-const chipsOf = (title, column) => [...rowOf(title).querySelectorAll(`[data-column="${column}"] [data-testid="deck-table-chip"]`)].map((node) => node.textContent)
+// the innermost box of each place is the place itself; the boxes round it are the way up
+const chipsOf = (title, column) => [...rowOf(title).querySelectorAll(`[data-column="${column}"] .deck-box-leaf > .deck-box-label`)].map((node) => node.textContent)
+const wayOfBox = (cell) => [...cell.querySelectorAll('.deck-box:not(.deck-box-leaf) > .deck-box-label')].map((node) => node.textContent)
 const groups = () => screen.getAllByTestId('deck-table-group').map((node) => `${'  '.repeat(Number(node.dataset.depth))}${node.dataset.groupKind}:${node.querySelector('[data-testid="deck-table-group-title"]').textContent.replace(/^(Theme|Milestone|PJ)/, '')}`)
 
 describe('the table of tasks of a book', () => {
@@ -70,20 +73,20 @@ describe('the table of tasks of a book', () => {
     expect(titles()).toEqual(['Doors for the presets', 'Keep the servers', 'Plain task', 'Write the table', 'Write the migration'])
     expect(rowOf('Write the migration').className).toContain('deck-table-request')
     expect([...screen.getByTestId('deck-table-head').querySelectorAll('.deck-table-heading')].map((node) => node.dataset.testid)).toEqual(
-      ['name', 'theme', 'milestone', 'project', 'assignee', 'due', 'state', 'progress', 'marks'].map((column) => `deck-table-heading-${column}`),
+      ['name', 'theme', 'milestone', 'project', 'assignee', 'due', 'deadline', 'state', 'progress', 'marks'].map((column) => `deck-table-heading-${column}`),
     )
     expect(heading('name').textContent).toContain('Task')
     expect(screen.getByTestId('deck-table-note').textContent).toBe('4 tasks · 1 done hidden (show them with Display ▾)')
   })
 
-  it('says where a task stands in tags: one for each parent, the way up through the kind in small type before it, and the project of a task in a theme as nothing', async () => {
+  it('says where a task stands in boxes: one for each parent, the boxes of the way up through the kind round it, and the project of a task in a theme as nothing', async () => {
     await mount()
     expect(chipsOf('Write the table', 'theme')).toEqual(['Platform', 'Upkeep'])
     expect(chipsOf('Write the table', 'milestone')).toEqual(['Beta'])
     expect(chipsOf('Write the table', 'project')).toEqual(['Deck table'])
-    const way = (title, column) => [...rowOf(title).querySelectorAll(`[data-column="${column}"] [data-testid="deck-table-way"]`)].map((node) => node.textContent.trim())
-    expect(way('Write the table', 'theme')).toEqual(['Enrich life ›'])
-    expect(way('Write the table', 'milestone')).toEqual(['Release 1.0 ›'])
+    const way = (title, column) => wayOfBox(rowOf(title).querySelector(`[data-column="${column}"]`))
+    expect(way('Write the table', 'theme')).toEqual(['Enrich life'])
+    expect(way('Write the table', 'milestone')).toEqual(['Release 1.0'])
     expect(chipsOf('Keep the servers', 'theme')).toEqual(['Upkeep'])
     expect(chipsOf('Keep the servers', 'project')).toEqual([])
   })
@@ -97,15 +100,15 @@ describe('the table of tasks of a book', () => {
     const cell = rowOf('Deep PJ').querySelector('[data-column="theme"]')
     expect(within(cell).getAllByTestId('deck-table-place')).toHaveLength(2)
     expect(within(cell).getByTestId('deck-table-more').textContent).toBe('1 more')
-    const way = within(cell).getAllByTestId('deck-table-way')[0]
-    expect(way.textContent.replace(/\s+/g, ' ').trim()).toBe('One › … › Four ›')
-    fireEvent.click(within(way).getByTestId('deck-table-way-more'))
-    expect(within(cell).getAllByTestId('deck-table-way')[0].textContent.replace(/\s+/g, ' ').trim()).toBe('One › Two › Three › Four ›')
+    const place = within(cell).getAllByTestId('deck-table-place')[0]
+    expect([...place.querySelectorAll('.deck-box-label')].map((node) => node.textContent)).toEqual(['One', '…', 'Five'])
+    fireEvent.click(within(place).getByTestId('deck-table-way-more'))
+    expect([...within(cell).getAllByTestId('deck-table-place')[0].querySelectorAll('.deck-box-label')].map((node) => node.textContent)).toEqual(['One', 'Two', 'Three', 'Four', 'Five'])
   })
 
   it('goes to the page of a theme, a milestone or a PJ that is pressed, and opens the sheet of a task over the page of its PJ', async () => {
     await mount()
-    fireEvent.click(within(rowOf('Write the table')).getAllByTestId('deck-table-chip')[0])
+    fireEvent.click(within(rowOf('Write the table')).getByText('Platform'))
     expect(getPage().page).toEqual({ kind: 'goal', book: 'personal', id: PLATFORM })
     fireEvent.click(within(rowOf('Write the table')).getByText('Beta'))
     expect(getPage().page).toEqual({ kind: 'milestone', book: 'personal', id: BETA })
@@ -195,9 +198,9 @@ describe('the table of another kind of row', () => {
     expect(within(rowOf('Platform')).queryByTestId('deck-table-state')).toBeNull()
     expect(screen.getByTestId('deck-table-note').textContent).toBe('3 themes')
     expect([...screen.getByTestId('deck-table-head').querySelectorAll('.deck-table-heading')].map((node) => node.dataset.testid.replace('deck-table-heading-', ''))).toEqual(
-      ['name', 'milestone', 'project', 'task', 'assignee', 'due', 'state', 'progress', 'marks'],
+      ['name', 'milestone', 'project', 'task', 'assignee', 'due', 'deadline', 'state', 'progress', 'marks'],
     )
-    expect(within(rowOf('Platform')).queryByTestId('deck-table-way')?.textContent.trim()).toBe('Enrich life ›')
+    expect(wayOfBox(rowOf('Platform'))).toEqual(['Enrich life'])
   })
 
   it('says on a theme that holds only proposals how many there are, and a press goes to the proposals of your turn', async () => {
@@ -229,7 +232,17 @@ describe('the table of another kind of row', () => {
     await mount(undefined, { rowKind: 'milestone' })
     expect(titles()).toEqual(['Beta', 'Release 1.0'])
     expect(within(rowOf('Beta')).getByTestId('deck-table-progress').textContent).toBe('PJs 0 / 1 done')
-    expect(within(rowOf('Beta').querySelector('[data-column="name"]')).getByTestId('deck-table-way').textContent.trim()).toBe('Release 1.0 ›')
+    expect(wayOfBox(rowOf('Beta').querySelector('[data-column="name"]'))).toEqual(['Release 1.0'])
+  })
+
+  it('puts the tasks that stand straight under a milestone under its PJs in the progress (a line each), with one bar for both', async () => {
+    const items = [...KINDS_RESPONSE.books[0].items, row(71, 'task', BETA, 5, 'A filing for Beta', { theme_ids: [], milestone_ids: [], state: 'done' }), row(72, 'task', BETA, 6, 'Another filing', { theme_ids: [], milestone_ids: [] })]
+    api.fetchItems.mockResolvedValue({ ...KINDS_RESPONSE, books: [{ ...KINDS_RESPONSE.books[0], items }] })
+    await mount(undefined, { rowKind: 'milestone' })
+    const beta = rowOf('Beta')
+    expect(within(beta).getByTestId('deck-table-progress').textContent).toBe('PJs 0 / 1 done')
+    expect(within(beta).getByTestId('deck-table-progress-tasks').textContent).toBe('Tasks 1 / 2 done')
+    expect(within(rowOf('Release 1.0')).queryByTestId('deck-table-progress-tasks')).toBeNull()
   })
 
   it('lists the PJs under a theme of a page, whatever kinds stand between', async () => {
@@ -256,23 +269,24 @@ describe('the headings of the rows', () => {
     expect(groups()).toEqual(['theme:Enrich life', '  theme:Platform', 'theme:Upkeep', 'theme:No theme'])
     const platform = screen.getAllByTestId('deck-table-group')[1]
     expect(platform.querySelector('.deck-table-group-count').textContent).toBe('2')
+    expect(platform.dataset.depth).toBe('1')
     expect(within(platform).getByTestId('deck-table-theme-counts').textContent).toBe('5 open · 1 late')
-    expect(titles()).toEqual(['Client app', 'Deck table', 'Lonely'])
+    expect(titles()).toEqual(['Client app', 'Deck table', 'Keep the servers', 'Lonely'])
     fireEvent.click(within(platform).getByTestId('deck-table-fold'))
-    expect(titles()).toEqual(['Lonely'])
+    expect(titles()).toEqual(['Keep the servers', 'Lonely'])
     expect(within(screen.getAllByTestId('deck-table-group')[1]).getByTestId('deck-table-fold').getAttribute('aria-expanded')).toBe('false')
   })
 
-  it('draw a milestone heading in the colour of milestones with its day, nest a milestone in its upper one, and put the PJs of none after them with no heading', async () => {
+  it('draw a milestone heading as a row in the colour of milestones with its day and the days left in the columns, nest a milestone in its upper one, and put the PJs of none after them with no heading', async () => {
     await mount(undefined, { rowKind: 'project', tableGroup: ['milestone'] })
     expect(groups()).toEqual(['milestone:Release 1.0', '  milestone:Beta'])
-    expect(titles()).toEqual(expect.arrayContaining(['Client app', 'Lonely']))
     expect(screen.queryByText('No milestone')).toBeNull()
+    expect(titles()).toEqual(expect.arrayContaining(['Client app', 'Lonely']))
     const beta = screen.getAllByTestId('deck-table-group')[1]
-    expect(beta.className).toContain('deck-table-group-milestone')
-    expect(within(beta).getByTestId('deck-table-group-due').textContent).toBe('12/20')
-    expect(within(beta).getByTestId('deck-table-group-left').textContent).toBe('8 days left')
-    expect(within(screen.getAllByTestId('deck-table-group')[0]).getByTestId('deck-table-group-due').textContent).toBe('12/28')
+    expect(beta.className).toContain('deck-table-heading-row-milestone')
+    expect(within(beta.querySelector('[data-column="due"]')).getByTestId('deck-table-due').textContent).toBe('12/20')
+    expect(within(beta).getByTestId('deck-table-left').textContent).toBe('8 days left')
+    expect(within(screen.getAllByTestId('deck-table-group')[0].querySelector('[data-column="due"]')).getByTestId('deck-table-due').textContent).toBe('12/28')
   })
 
   it('stack: the second kind goes inside each heading of the first', async () => {
@@ -288,19 +302,19 @@ describe('the headings of the rows', () => {
     expect(folded.dataset.rowId).toBe(String(DECK_TABLE))
     expect(within(folded).getByTestId('deck-table-other').textContent).toBe('Also in 1 other place(s)')
     fireEvent.click(within(screen.getAllByTestId('deck-table-group')[0]).getByTestId('deck-table-fold'))
-    expect(screen.queryAllByTestId('deck-table-row').map(titleOf)).toEqual(['Lonely'])
+    expect(screen.queryAllByTestId('deck-table-row').map(titleOf)).toEqual(['Keep the servers', 'Lonely'])
     fireEvent.click(within(folded).getByTestId('deck-table-other'))
-    expect(titles()).toEqual(['Client app', 'Deck table', 'Lonely'])
+    expect(titles()).toEqual(['Client app', 'Deck table', 'Keep the servers', 'Lonely'])
     await waitFor(() => expect(rowOf('Deck table').className).toContain('deck-table-flash'))
   })
 
   it('cut the tasks of a PJ under a small heading for each label, the ones with none last, and take the cut off when the face says so', async () => {
     await mount(undefined, { tableGroup: ['project'] })
-    expect(groups()).toEqual(['project:Deck table', '  label:#backend', '  label:#frontend', '  label:No label', 'project:No PJ'])
+    expect(groups()).toEqual(['project:Deck table', '  label:#backend', '  label:#frontend', '  label:No label'])
     expect(screen.getAllByTestId('deck-table-folded')).toHaveLength(1)
     expect(within(screen.getAllByTestId('deck-table-folded')[0]).getByRole('button', { name: 'Doors for the presets' })).toBeTruthy()
     act(() => chooseDisplay({ labelSplit: false }))
-    expect(groups()).toEqual(['project:Deck table', 'project:No PJ'])
+    expect(groups()).toEqual(['project:Deck table'])
   })
 
   it('say under a heading of a PJ how far it has come, the state Deck derived and how it is going, and say nothing when the row carries none', async () => {
@@ -308,9 +322,9 @@ describe('the headings of the rows', () => {
     api.fetchItems.mockResolvedValue({ ...KINDS_RESPONSE, books: [{ ...KINDS_RESPONSE.books[0], items: withSituation }] })
     await mount(undefined, { tableGroup: ['project'] })
     const [first] = screen.getAllByTestId('deck-table-group')
-    expect(within(first).getByTestId('deck-table-group-progress').textContent).toBe('Tasks 0 / 3 done')
-    expect(within(first).getByTestId('deck-table-group-state').dataset.state).toBe('doing')
-    expect(within(first).getByTestId('deck-table-group-situation').dataset.level).toBe('late')
+    expect(within(first).getByTestId('deck-table-progress').textContent).toBe('Tasks 0 / 3 done')
+    expect(within(first).getByTestId('deck-table-state').dataset.state).toBe('doing')
+    expect(within(first).getByTestId('deck-table-situation').dataset.level).toBe('late')
   })
 
   it('head by the holder and by the band of the due day, with the words of each', async () => {
@@ -321,6 +335,55 @@ describe('the headings of the rows', () => {
   it('leave out a heading that does not fit the row kind (a PJ is never headed by a PJ)', async () => {
     await mount(undefined, { rowKind: 'project', tableGroup: ['project'] })
     expect(screen.queryAllByTestId('deck-table-group')).toHaveLength(0)
+  })
+})
+
+describe('a heading as a row of the table', () => {
+  const laneClasses = (lined) => [...lined.querySelectorAll('.deck-table-lane')].map((lane) => lane.className.replace('deck-table-lane', '').trim())
+
+  it('stands in the columns of the rows under it with the values of its own row, so the columns of a heading are the columns of a line', async () => {
+    await mount(undefined, { tableGroup: ['project'] })
+    const projectHeading = screen.getAllByTestId('deck-table-group')[0]
+    expect(projectHeading.querySelector('[data-column="name"]')).not.toBeNull()
+    expect(projectHeading.querySelector('[data-column="state"]')).not.toBeNull()
+    expect(projectHeading.querySelector('[data-column="progress"]')).not.toBeNull()
+    expect(projectHeading.querySelector('[data-column="assignee"]')).not.toBeNull()
+    // the PJ column is the heading's own, so neither the line nor the heading has it
+    expect(projectHeading.querySelector('[data-column="project"]')).toBeNull()
+  })
+
+  it('has a lane for each heading it stands under at the left of the line, the outermost first, and keeps the colour line of the task in the row', async () => {
+    await mount(undefined, { tableGroup: ['milestone', 'project'], labelSplit: false })
+    const lined = screen.getAllByTestId('deck-table-lined')
+    expect(laneClasses(lined[0])).toEqual(['deck-table-lane-milestone deck-table-lane-start', 'deck-table-lane-off', 'deck-table-lane-off'])
+    const line = lined.find((node) => node.querySelector('[data-testid="deck-table-row"][data-row-id="' + DOORS + '"]'))
+    expect(laneClasses(line)).toEqual(['deck-table-lane-milestone', 'deck-table-lane-milestone', 'deck-table-lane-project'])
+    expect(within(line).getByTestId('deck-table-row').className).toContain('deck-table-level-task')
+    expect(screen.getByTestId('deck-table').style.getPropertyValue('--deck-lane-width')).toBe(`${laneWidthPx(3)}px`)
+  })
+
+  it('leaves no area of lanes in a table with no heading', async () => {
+    await mount()
+    expect(screen.queryAllByTestId('deck-table-lined').every((node) => node.querySelector('.deck-table-lanes') === null)).toBe(true)
+    expect(screen.getByTestId('deck-table').style.getPropertyValue('--deck-lane-width')).toBe('0px')
+  })
+})
+
+describe('the tasks that belong to no PJ', () => {
+  it('stand after the PJs of a table of PJs, with the tag "Task" and the green line, counted apart in the note, and are left out when the face says so', async () => {
+    await mount(undefined, { rowKind: 'project' })
+    expect(titles()).toEqual(['Client app', 'Deck table', 'Lonely', 'Keep the servers'])
+    const loose = rowOf('Keep the servers')
+    expect(loose.className).toContain('deck-table-level-task')
+    expect(within(loose).getByTestId('deck-list-level').textContent).toBe('Task')
+    expect(screen.getByTestId('deck-table-note').textContent).toMatch(/\+ 1 tasks/)
+    act(() => chooseDisplay({ showLoose: false }))
+    expect(titles()).toEqual(['Client app', 'Deck table', 'Lonely'])
+  })
+
+  it('are not asked for in a table of tasks or of themes', async () => {
+    await mount(undefined, { rowKind: 'theme' })
+    expect(titles()).toEqual(['Enrich life', 'Platform', 'Upkeep'])
   })
 })
 
@@ -413,7 +476,7 @@ describe('moving a deadline', () => {
   const openDeadline = async () => {
     withDeadline()
     await mount()
-    fireEvent.click(within(rowOf('Write the table')).getByTestId('deck-table-due'))
+    fireEvent.click(within(rowOf('Write the table')).getByTestId('deck-table-deadline'))
     return screen.getByTestId('deck-deadline-edit')
   }
 
@@ -421,7 +484,8 @@ describe('moving a deadline', () => {
     const dialog = await openDeadline()
     expect(within(dialog).getByTestId('deck-deadline-day').value).toBe('2026-12-24')
     expect(within(dialog).getByTestId('deck-deadline-who').value).toBe('the customer')
-    expect(within(rowOf('Doors for the presets')).getByTestId('deck-table-due').tagName).toBe('SPAN')
+    expect(within(rowOf('Doors for the presets')).queryByTestId('deck-table-deadline')).toBeNull()
+    expect(within(rowOf('Write the table')).getByTestId('deck-table-deadline').textContent).toBe('⚑ 12/24')
   })
 
   it('writes the day and whom it was promised to, or takes the deadline off with the person', async () => {
@@ -431,7 +495,7 @@ describe('moving a deadline', () => {
     fireEvent.click(within(dialog).getByTestId('deck-deadline-save'))
     await waitFor(() => expect(api.patchItem).toHaveBeenCalledWith({ book: 'personal', id: WRITE_TABLE, changes: { deadline: '2026-12-27', deadline_with: 'the customer' } }))
     await waitFor(() => expect(screen.queryByTestId('deck-deadline-edit')).toBeNull())
-    fireEvent.click(within(rowOf('Write the table')).getByTestId('deck-table-due'))
+    fireEvent.click(within(rowOf('Write the table')).getByTestId('deck-table-deadline'))
     fireEvent.click(within(screen.getByTestId('deck-deadline-edit')).getByTestId('deck-deadline-remove'))
     await waitFor(() => expect(api.patchItem).toHaveBeenCalledWith({ book: 'personal', id: WRITE_TABLE, changes: { deadline: null, deadline_with: null } }))
   })

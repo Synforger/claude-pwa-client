@@ -92,7 +92,7 @@ describe('the questions', () => {
     act(() => chooseDisplay({ turnGroup: ['milestone'] }))
     await showQuestions([asked(QUESTION, null, { milestones: [{ id: 4, title: 'Launch', due: '2026-12-31' }] }), DECISION, OPEN_TALK])
     expect(tableHeadingIds()).toEqual(['milestone::personal:4'])
-    expect(tableHeadingWords()).toEqual([['MilestoneLaunch', 1]])
+    expect(tableHeadingWords()).toEqual([['Launch', 1]])
     expect(idsOfRows()).toEqual([13, 23, 19])
   })
 

@@ -2,8 +2,12 @@
    (`Board.css`), so a goal, a project, a task and a request are told by colour on a page as in the list. */
 .deck-page { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .deck-page-crumbs { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; margin-bottom: 4px; font-size: 12px; color: var(--dim, #8a8f98); }
-.deck-page-crumbs button, .deck-page-link { padding: 0; font: inherit; color: var(--accent, #8fb4ff); text-align: left; background: none; border: none; cursor: pointer; overflow-wrap: anywhere; }
-.deck-page-crumbs button:hover, .deck-page-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.deck-page-crumbs-label { flex: none; }
+.deck-page-crumb-book { padding: 0; font: inherit; color: var(--accent, #8fb4ff); text-align: left; background: none; border: none; cursor: pointer; }
+.deck-page-crumb-book:hover { text-decoration: underline; text-underline-offset: 3px; }
+.deck-page-crumbs-ways { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 8px; min-width: 0; }
+.deck-page-link { padding: 0; font: inherit; color: var(--accent, #8fb4ff); text-align: left; background: none; border: none; cursor: pointer; overflow-wrap: anywhere; }
+.deck-page-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .deck-page-sec { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 18px 0 4px; font-size: 13px; font-weight: 600; color: var(--dim, #8a8f98); }
 .deck-page-note { margin: 6px 0 0; font-size: 12px; }
 
@@ -91,3 +95,8 @@ button.deck-page-chip { cursor: pointer; align-self: start; }
 .deck-zoom-pane[data-zoom-screen="page"][data-zoom-detail="dots"] .deck-page-facts,
 .deck-zoom-pane[data-zoom-screen="page"][data-zoom-detail="dots"] .deck-page-progress,
 .deck-zoom-pane[data-zoom-screen="page"][data-zoom-detail="dots"] .deck-page-remaining { display: none; }
+
+/* the switch "newest first ⇅" at the heading of the timeline and of the questions */
+.deck-page-feed-head { display: flex; align-items: center; gap: 10px; }
+.deck-page-feed-head > .deck-page-note { margin: 0; }
+.deck-page-feed-head > .deck-order-toggle { margin-left: auto; }

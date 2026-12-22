@@ -1,18 +1,21 @@
 // How wide the columns of the table are: each has the least width it is drawn at (px) and a share of what is left (0 for a column of a fixed width). The grid of a row is made of them and so is the width from which the
 // cells stand in columns (below it a row is a card), so the two cannot disagree. No screen, no request.
 
+import { laneWidthPx } from './laneRows.js'
+
 const COLUMN_WIDTH = {
-  name: { least: 150, share: 2 },
-  theme: { least: 92, share: 1.2 },
-  milestone: { least: 92, share: 1.2 },
-  project: { least: 92, share: 1.2 },
-  task: { least: 92, share: 1.2 },
-  assignee: { least: 80, share: 0 },
-  due: { least: 80, share: 0 },
-  state: { least: 100, share: 0 },
-  progress: { least: 92, share: 0 },
+  name: { least: 220, share: 2 },
+  theme: { least: 140, share: 1.6 },
+  milestone: { least: 140, share: 1.6 },
+  project: { least: 110, share: 1.2 },
+  task: { least: 96, share: 0.8 },
+  assignee: { least: 104, share: 0 },
+  due: { least: 84, share: 0 },
+  deadline: { least: 88, share: 0 },
+  state: { least: 140, share: 0 },
+  progress: { least: 140, share: 0 },
   estimate: { least: 104, share: 0 },
-  marks: { least: 84, share: 0 },
+  marks: { least: 96, share: 0 },
 }
 /** The widths "your turn" draws its columns at: its state, days, tab and way to the conversation are shorter words than the task table's, and it has the day of a ⚑ deadline, the tab that asks and the way to its conversation besides. */
 export const TURN_COLUMN_WIDTH = {
@@ -36,10 +39,10 @@ export function templateOf(columns, widths = COLUMN_WIDTH) {
   return `${MARK_PX}px ${parts.join(' ')}`
 }
 
-/** The width of the table below which its cells no longer fit in columns. */
-export function columnsFromPx(columns, widths = COLUMN_WIDTH) {
+/** The width of the table below which its cells no longer fit in columns (`laneCount` lanes of headings stand at its left). */
+export function columnsFromPx(columns, widths = COLUMN_WIDTH, laneCount = 0) {
   const all = ['name', ...columns]
-  return MARK_PX + PAD_PX + GAP_PX * all.length + all.reduce((sum, column) => sum + widths[column].least, 0)
+  return laneWidthPx(laneCount) + MARK_PX + PAD_PX + GAP_PX * all.length + all.reduce((sum, column) => sum + widths[column].least, 0)
 }
 
 /** The width a row has after the zoom from which its cells stand in columns, the same line the bars of the screens use to tell a card from a line (640 px). The columns the table draws need more than this (`columnsFromPx`), so what does not fit goes sideways inside the frame. */

@@ -96,6 +96,12 @@ describe('the board of the sample', () => {
 describe('the done column', () => {
   const doneRows = ['2026-12-12', '2026-12-14', '2026-12-13'].map((day, at) => row(40 + at, 'task', 2, 10 + at, `Done ${day}`, { state: 'done', done_at: `${day}T09:00:00+09:00` }))
 
+  it('runs from the one done first when the face says oldest first', () => {
+    const lane = lanesOf(boardOf([...PERSONAL_ITEMS, ...doneRows], null, { doneOrder: 'oldest' })).find((one) => one.project?.id === 2)
+    const done = lane.cells.find((cell) => cell.state === 'done').cards
+    expect(done.filter((card) => card.item.title.startsWith('Done ')).map((card) => card.doneDay)).toEqual(['2026-12-12', '2026-12-13', '2026-12-14'])
+  })
+
   it('runs from the task done last to the one done first, each card with the day it was done', () => {
     const lane = lanesOf(boardOf([...PERSONAL_ITEMS, ...doneRows])).find((one) => one.project?.id === 2)
     const done = lane.cells.find((cell) => cell.state === 'done').cards

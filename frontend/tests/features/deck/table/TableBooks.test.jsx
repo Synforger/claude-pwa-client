@@ -106,7 +106,7 @@ describe('what is written from a row', () => {
     await waitFor(() => expect(api.postState).toHaveBeenCalledWith({ book: 'company', id: 1, to: 'done' }))
     cleanup()
     await mount({ rowKind: 'task' })
-    fireEvent.click(within(rowOf('Send the report')).getByTestId('deck-table-due'))
+    fireEvent.click(within(rowOf('Send the report')).getByTestId('deck-table-deadline'))
     const dialog = screen.getByTestId('deck-deadline-edit')
     fireEvent.change(within(dialog).getByTestId('deck-deadline-day'), { target: { value: '2026-12-28' } })
     fireEvent.click(within(dialog).getByTestId('deck-deadline-save'))

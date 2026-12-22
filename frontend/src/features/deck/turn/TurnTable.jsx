@@ -9,6 +9,7 @@ import TableBody from '../table/TableBody.jsx'
 import { TableContext } from '../table/TableContext.js'
 import TableHead from '../table/TableHead.jsx'
 import { pressHeading } from '../table/tableSort.js'
+import { headingDepth, laneWidthPx } from '../table/laneRows.js'
 import { TURN_COLUMN_WIDTH, columnsFromPx, templateOf } from '../table/tableWidth.js'
 import { useHeadingFolds } from '../table/useHeadingFolds.js'
 import '../table/Table.css'
@@ -31,6 +32,7 @@ export default function TurnTable({ name, title, sources, display, columns, reso
     () => parts.map(({ machine, items }) => ({ machine, ...buildTurnNodes({ sources: items, resolver, tabs, groups: display.turnGroup, sort: display.turnSort, today, root: `h:${name}:${machine ?? ''}` }) })),
     [parts, resolver, tabs, display.turnGroup, display.turnSort, today, name],
   )
+  const laneCount = Math.max(0, ...built.map(({ nodes }) => headingDepth(nodes)))
   const context = useMemo(
     () => ({ t, today, withAgent: false, wayOf: resolver.chainOf, shut: folds.shut, toggle: folds.toggle, jump: folds.jump, renderLine: (line) => renderRow(line.row) }),
     [t, today, resolver.chainOf, folds.shut, folds.toggle, folds.jump, renderRow],
@@ -40,11 +42,11 @@ export default function TurnTable({ name, title, sources, display, columns, reso
       <div className="deck-group-title">{title} ({sources.length})</div>
       <TableContext.Provider value={context}>
         <div className="deck-table-frame">
-        <div className={`deck-table deck-turn-table${wide ? '' : ' deck-table-narrow'}`} style={{ '--deck-table-template': templateOf(columns, TURN_COLUMN_WIDTH), '--deck-table-min': `${columnsFromPx(columns, TURN_COLUMN_WIDTH)}px` }} data-testid="deck-turn-table">
+        <div className={`deck-table deck-turn-table${wide ? '' : ' deck-table-narrow'}`} style={{ '--deck-table-template': templateOf(columns, TURN_COLUMN_WIDTH), '--deck-table-min': `${columnsFromPx(columns, TURN_COLUMN_WIDTH, laneCount)}px`, '--deck-lane-width': `${laneWidthPx(laneCount)}px` }} data-testid="deck-turn-table">
           {wide && head && <TableHead columns={columns} rowKind="turn" sort={display.turnSort} sortable={TURN_PRESSABLE} onPress={(column) => chooseDisplay({ turnSort: pressHeading(display.turnSort, column) })} t={t} />}
           {built.map(({ machine, nodes }) => [
             headings.show && <MachineHeading key={`heading-${machine ?? ''}`} machine={machine} t={t} />,
-            <TableBody key={`body-${machine ?? ''}`} nodes={nodes} columns={columns} />,
+            <TableBody key={`body-${machine ?? ''}`} nodes={nodes} columns={columns} laneCount={laneCount} />,
           ])}
         </div>
         </div>

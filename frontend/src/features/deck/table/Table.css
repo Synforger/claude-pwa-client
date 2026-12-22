@@ -9,12 +9,24 @@
 .deck-table { display: flex; flex-direction: column; font-size: 13px; }
 .deck-table:not(.deck-table-narrow) { min-width: var(--deck-table-min, 0); }
 .deck-table-head, .deck-table-row { display: grid; grid-template-columns: var(--deck-table-template); align-items: start; gap: 4px 12px; padding: 8px 12px; }
-.deck-table-head { align-items: center; font-size: 11px; color: var(--dim, #8a8f98); background: #1c1c20; border-bottom: 1px solid var(--border, #333); }
+.deck-table-head { align-items: center; padding-left: calc(12px + var(--deck-lane-width, 0px)); font-size: 11px; color: var(--dim, #8a8f98); background: #1c1c20; border-bottom: 1px solid var(--border, #333); }
 .deck-table-heading { padding: 0; font: inherit; color: inherit; text-align: left; background: none; border: 0; }
 button.deck-table-heading { cursor: pointer; }
 .deck-table-heading-sorted { color: var(--text, #e6e6e6); }
 .deck-table-row { border-top: 1px solid var(--border, #333); border-left: 4px solid var(--deck-table-line, transparent); }
-.deck-table-head + .deck-table-row, .deck-table-head + .deck-table-body > .deck-table-group, .deck-table > .deck-table-row:first-child, .deck-table > .deck-table-body:first-child > .deck-table-group { border-top: 0; }
+.deck-table-head + .deck-table-lined > .deck-table-lined-body > :first-child, .deck-table > .deck-table-lined:first-child > .deck-table-lined-body > :first-child { border-top: 0; }
+
+/* The area of lanes at the left of a line: a thin line for each heading the line stands under, in the colour of the heading's kind, from the heading's own line to the last line under it. The lines of a row stand in one body, so a lane runs through them. */
+.deck-table-lined { display: flex; }
+.deck-table-lined-body { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.deck-table-lanes { flex: none; box-sizing: border-box; display: flex; gap: 3px; width: var(--deck-lane-width, 0); padding-left: 4px; align-self: stretch; }
+.deck-table-lane { flex: none; width: 2px; background: var(--deck-lane-color, var(--dim, #8a8f98)); }
+.deck-table-lane-off { background: none; }
+.deck-table-lane-theme { --deck-lane-color: var(--deck-level-goal); }
+.deck-table-lane-milestone { --deck-lane-color: var(--deck-level-milestone); }
+.deck-table-lane-project { --deck-lane-color: var(--deck-level-project); }
+.deck-table-lane-start { margin-top: 4px; border-radius: 1px 1px 0 0; }
+.deck-table-lane-end { margin-bottom: 4px; border-radius: 0 0 1px 1px; }
 .deck-table-level-goal { --deck-table-line: var(--deck-level-goal); }
 .deck-table-level-milestone { --deck-table-line: var(--deck-level-milestone); }
 .deck-table-level-project { --deck-table-line: var(--deck-level-project); }
@@ -41,18 +53,21 @@ button.deck-table-heading { cursor: pointer; }
 .deck-table-blocker { display: block; min-width: 0; font-size: 11px; font-weight: 400; color: var(--dim, #8a8f98); }
 .deck-table-next-open .deck-table-next-button { overflow: visible; white-space: normal; text-overflow: clip; }
 
-/* the way up through a kind (a theme in a theme) in small type before a title or a tag */
-.deck-table-way { font-size: 10px; font-weight: 400; color: var(--dim, #8a8f98); }
-.deck-table-way-button, .deck-table-way-more { padding: 0; font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
-.deck-table-way-button:hover, .deck-table-way-more:hover { text-decoration: underline; }
-
 .deck-table-places { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .deck-table-place { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 2px; max-width: 100%; }
-.deck-table-chip { max-width: 100%; padding: 0 7px; font-size: 11px; line-height: 18px; text-align: left; border: 1px solid transparent; border-radius: 10px; cursor: pointer; }
-.deck-table-chip-project { color: var(--deck-level-project); background: #16222e; border-color: #25425b; }
-.deck-table-chip-goal { color: var(--deck-level-goal); background: #2a2617; border-color: #4a3f1c; }
-.deck-table-chip-milestone { color: var(--deck-level-milestone); background: #2a1a22; border-color: #4a2a3a; }
-.deck-table-chip-task { color: var(--deck-level-task); background: #15261e; border-color: #1f4733; }
+/* the way up to a row as boxes in boxes (PlaceBox.jsx): the highest row's box holds the box of the row under it, each in the colour of its own kind */
+.deck-box { --deck-box-color: var(--deck-level-goal); --deck-box-border: #4a3f1c; --deck-box-fill: #2a2617; display: flex; flex-direction: column; gap: 2px; max-width: 100%; padding: 2px 3px 3px; font-size: 11px; font-weight: 400; line-height: 1.35; color: var(--deck-box-color); background: var(--deck-box-fill); border: 1px solid var(--deck-box-border); border-radius: 8px; }
+.deck-box .deck-box { background: rgba(255, 255, 255, 0.04); }
+.deck-box-milestone { --deck-box-color: var(--deck-level-milestone); --deck-box-border: #4a2a3a; --deck-box-fill: #2a1a22; }
+.deck-box-project { --deck-box-color: var(--deck-level-project); --deck-box-border: #25425b; --deck-box-fill: #16222e; }
+.deck-box-task { --deck-box-color: var(--deck-level-task); --deck-box-border: #1f4733; --deck-box-fill: #15261e; }
+.deck-box-subtask { --deck-box-color: var(--deck-level-subtask); --deck-box-border: #3a3552; --deck-box-fill: #211f2c; }
+.deck-box > .deck-box-label { padding: 0 4px; font: inherit; color: inherit; text-align: left; overflow-wrap: anywhere; background: none; border: 0; }
+button.deck-box-label { cursor: pointer; }
+button.deck-box-label:hover { text-decoration: underline; }
+.deck-box-leaf { padding: 0 7px; line-height: 18px; border-color: var(--deck-box-color); border-radius: 10px; }
+.deck-box-more > .deck-box-label { letter-spacing: 0.2em; }
+.deck-box-here > .deck-box-label { font-weight: 700; }
 .deck-table-more { font-size: 12px; color: var(--dim, #8a8f98); }
 .deck-table-none { color: var(--dim, #8a8f98); }
 .deck-table-below-button { padding: 0; font: inherit; color: var(--text, #e6e6e6); background: none; border: 0; border-bottom: 1px dotted var(--dim, #8a8f98); cursor: pointer; }
@@ -64,21 +79,33 @@ button.deck-table-heading { cursor: pointer; }
 .deck-table-theme-proposals { display: block; padding: 0; font: inherit; color: var(--accent); text-align: left; background: none; border: 0; cursor: pointer; }
 .deck-table-theme-proposals:hover { text-decoration: underline; }
 .deck-table-estimate-tag { margin-left: 4px; font-size: 10px; color: var(--dim, #8a8f98); }
+/* The counts of a progress cell are lines of their own (a milestone has two: its PJs and its tasks), so that none runs past the cell and the table. */
+.deck-table-cell[data-column="progress"] > span:not(.deck-table-meter) { display: block; }
 .deck-table-meter { display: inline-block; width: 84px; height: 6px; margin-left: 8px; vertical-align: middle; overflow: hidden; background: #2c2c32; border-radius: 3px; }
 .deck-table-meter > i { display: block; height: 100%; background: var(--deck-level-task); }
 .deck-table-meter-milestone > i { background: var(--deck-level-milestone); }
 .deck-table-meter-project > i { background: var(--deck-level-project); }
 
-/* a heading over a group of rows: one step further in for each heading it stands inside */
-.deck-table-group { display: flex; align-items: center; flex-wrap: wrap; gap: 4px var(--deck-tag-gap); padding: 8px 12px 8px calc(12px + var(--deck-table-depth, 0) * 18px); font-size: 13px; font-weight: 700; background: #1c1c20; border-top: 1px solid var(--border, #333); }
-.deck-table-group-milestone { background: #2a1a22; border-left: 4px solid var(--deck-level-milestone); padding-left: calc(8px + var(--deck-table-depth, 0) * 18px); }
+/* a heading is a row of the table: its tag and title in the title cell, and in the other cells the values of the row it stands for, on the colour of its kind */
+.deck-table-heading-row { background: #1f2026; }
+.deck-table-heading-row-theme { background: #2a2617; }
+.deck-table-heading-row-milestone { background: #2a1a22; }
+.deck-table-heading-row-project { background: #16222e; }
+.deck-table-heading-row .deck-table-name { font-weight: 700; }
+.deck-table-fold { padding: 0 2px; font: inherit; color: var(--dim, #8a8f98); background: none; border: 0; cursor: pointer; }
+.deck-table-group-count { margin-left: 4px; font-size: 11px; font-weight: 400; color: var(--dim, #8a8f98); }
+.deck-table-group-late { display: block; min-width: 0; font-size: 11px; font-weight: 400; color: var(--dim, #8a8f98); overflow-wrap: anywhere; }
+.deck-table-left { display: block; font-size: 11px; color: var(--dim, #8a8f98); }
+.deck-table-due-estimate { opacity: 0.6; }
+.deck-table-deadline { padding: 0; font: inherit; color: inherit; background: none; border: 0; }
+button.deck-table-deadline { cursor: pointer; border-bottom: 1px dotted var(--dim, #8a8f98); }
+.deck-table-cell .deck-situation { margin-left: 6px; }
+
+/* the heading in the title column of the gantt (TableHeading.jsx): the fold, the tag and title, the count; the gantt's own rules (Gantt.css) fit it to one line */
+.deck-table-group { display: flex; align-items: center; flex-wrap: wrap; gap: 4px var(--deck-tag-gap); font-size: 13px; font-weight: 700; }
 /* The tag of a heading and its title stand in a line with the space a row puts between its tag and its title (`--deck-tag-gap`); a long title wraps inside its own room. */
 .deck-table-group-title { display: inline-flex; align-items: baseline; gap: 0 var(--deck-tag-gap); min-width: 0; max-width: 100%; }
 .deck-table-group-title .deck-table-title-button { min-width: 0; overflow-wrap: anywhere; }
-.deck-table-fold { padding: 0 2px; font: inherit; color: var(--dim, #8a8f98); background: none; border: 0; cursor: pointer; }
-.deck-table-group-count { font-size: 11px; font-weight: 400; color: var(--dim, #8a8f98); }
-.deck-table-group-late { flex-basis: 100%; min-width: 0; font-size: 11px; font-weight: 400; color: var(--dim, #8a8f98); overflow-wrap: anywhere; }
-.deck-table-group-facts { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin-left: auto; font-size: 12px; font-weight: 400; }
 
 /* the folded line of a row that stands in a second place */
 .deck-table-folded { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px var(--deck-tag-gap); padding: 4px 12px 4px 28px; font-size: 12px; color: var(--dim, #8a8f98); border-top: 1px solid var(--border, #333); }
@@ -94,7 +121,6 @@ button.deck-table-heading { cursor: pointer; }
 .deck-table-narrow .deck-table-cell[data-label]:not(:empty)::before { content: attr(data-label) " "; font-size: 10px; color: var(--dim, #8a8f98); }
 .deck-table-narrow .deck-table-places { flex: 1 1 100%; }
 .deck-table-narrow .deck-table-below-list { padding-left: 24px; }
-.deck-table-narrow .deck-table-group { padding-left: calc(10px + var(--deck-table-depth, 0) * 14px); }
 
 .deck-table-state { white-space: normal; }
 .deck-table-state-doing, .deck-table-state-done_ready { color: var(--text, #e6e6e6); }
@@ -110,7 +136,6 @@ button.deck-table-heading { cursor: pointer; }
 .deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="dots"] .deck-table-meter,
 .deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="dots"] .deck-table-estimate-tag,
 .deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="dots"] .deck-table-head,
-.deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="dots"] .deck-table-group-facts,
 .deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="dots"] .deck-table-group-late,
 .deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="dots"] .deck-table-note-line,
 .deck-zoom-pane[data-zoom-screen="table"][data-zoom-detail="dots"] .deck-table-below-list,

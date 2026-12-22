@@ -4,23 +4,10 @@
 import { useState } from 'react'
 import { rowKey } from '../boardData.js'
 import { parentKeyOf } from './dragParent.js'
-import { isAbove } from './rowRelations.js'
-import { BelowCell, BelowList, PlacesCell } from './KindCells.jsx'
-import MarksCell from './MarksCell.jsx'
-import { DueCell, EstimateCell, HolderCell, MarkCell, NameCell, ProgressCell, StateCell } from './TableCells.jsx'
+import { BelowList } from './KindCells.jsx'
+import RowCell from './RowCell.jsx'
+import { MarkCell, NameCell } from './TableCells.jsx'
 import { useTableBook } from './TableContext.js'
-
-const FACT_CELLS = { assignee: HolderCell, due: DueCell, state: StateCell, progress: ProgressCell, estimate: EstimateCell, marks: MarksCell }
-
-/** The cell of a column for a row: a kind above the row's lists where it stands, a kind below it counts what is under it (and a request, which stands under its task, has none of them). */
-function CellOf({ column, row, request, open, onToggle }) {
-  if (FACT_CELLS[column]) {
-    const Cell = FACT_CELLS[column]
-    return <Cell row={row} />
-  }
-  if (request) return <div className="deck-table-cell" data-column={column} />
-  return isAbove(column, row.kind) ? <PlacesCell row={row} kind={column} /> : <BelowCell row={row} kind={column} open={open} onToggle={onToggle} />
-}
 
 function Line({ lineId, row, request, columns, draggable, openKind, onToggle }) {
   const { item } = row
@@ -37,7 +24,7 @@ function Line({ lineId, row, request, columns, draggable, openKind, onToggle }) 
     >
       <MarkCell row={row} draggable={draggable} />
       <NameCell row={row} request={request} />
-      {columns.map((column) => <CellOf key={column} column={column} row={row} request={request} open={openKind === column} onToggle={() => onToggle(column)} />)}
+      {columns.map((column) => <RowCell key={column} column={column} row={row} request={request} open={openKind === column} onToggle={() => onToggle(column)} />)}
     </div>
   )
 }

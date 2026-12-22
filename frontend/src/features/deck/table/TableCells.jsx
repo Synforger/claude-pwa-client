@@ -13,13 +13,14 @@ import { doneDayOf } from '../doneDay.js'
 import { holderOf, holderText } from '../holderLabel.js'
 import { isEstimateDue } from '../dueKind.js'
 import { dayText, pctText } from '../listFormat.js'
+import { milestoneLeftText } from '../milestoneData.js'
 import { openProposals } from '../seatState.js'
 import { chooseSplit } from '../splitState.js'
 import { BELOW, tierChoiceOf } from '../splitScope.js'
 import { ROW_MARK, STATE_MARK } from '../stateMarks.js'
 import { hasPage, openRowTarget } from './openRowTarget.js'
 import { CancelReason, LateTasks, WorkingChildren } from './NameNotes.jsx'
-import PathText from './PathText.jsx'
+import PlaceBox from './PlaceBox.jsx'
 import { parentKeyOf } from './dragParent.js'
 import { useBookReads, useTableBook } from './TableContext.js'
 import '../RowWrite.css'
@@ -78,15 +79,15 @@ export function KindTag({ row }) {
   return <LevelTag level={LEVEL_OF_KIND[row.kind]} />
 }
 
-/** The line of a title that the table and the gantt share: the way up through the row's own kind (a theme in a theme) and the title pressed to open the row. */
+/** The line of a title that the table and the gantt share: the title pressed to open the row, inside the boxes of the way up through the row's own kind (a theme in a theme). */
 export function TitleLine({ row }) {
   const { t, wayOf } = useTableBook()
   const { item, kind } = row
   const way = NESTING_KINDS.has(kind) ? wayOf(item) : []
+  const title = <OpenButton item={item} className="deck-table-title-button">{item.title}</OpenButton>
   return (
     <span className="deck-table-title-line">
-      <PathText way={way} t={t} />
-      <OpenButton item={item} className="deck-table-title-button">{item.title}</OpenButton>
+      {way.length > 0 ? <PlaceBox way={way} leaf={title} leafTone={LEVEL_OF_KIND[kind]} here t={t} /> : title}
     </span>
   )
 }
@@ -126,26 +127,38 @@ export function HolderCell({ row }) {
   )
 }
 
-/** The due day, pale when it is only an estimate and red when it has passed. A row that is closed has none to come. */
+/** The due day, pale when it is only an estimate and red when it has passed; a milestone says under it how many days are left. A row that is closed has none to come. */
 export function DueCell({ row }) {
   const { t, today } = useTableBook()
-  const ask = useBookReads(row.item)?.ask
   const info = describeRow(row.item)
-  const day = row.item.deadline || info.due
-  const moveable = ask && row.item.deadline && !isClosed(row.item)
+  const left = row.kind === 'milestone' ? milestoneLeftText(row.item, t, today) : ''
   return (
     <div className="deck-table-cell" data-column="due" data-label={t('deck.table_column_due')}>
-      {day && !isClosed(row.item) && moveable && (
-        <button type="button" className={`deck-table-due deck-table-deadline${info.dueMark ? ` deck-row-due-${info.dueMark}` : ''}`} aria-label={t('deck.deadline_open', { title: row.item.title, date: row.item.deadline })} onClick={() => ask.moveDeadline(row.item)} data-testid="deck-table-due">
-          {dayText(day, today)}
-        </button>
-      )}
-      {day && !isClosed(row.item) && !moveable && (
-        <span className={`deck-table-due${info.dueMark ? ` deck-row-due-${info.dueMark}` : ''}`} data-testid="deck-table-due">
-          {dayText(day, today)}
+      {info.due && !isClosed(row.item) && (
+        <span className={`deck-table-due${info.dueMark ? ` deck-row-due-${info.dueMark}` : ''}${isEstimateDue(row.item) ? ' deck-table-due-estimate' : ''}`} data-testid="deck-table-due">
+          {dayText(info.due, today)}
           {isEstimateDue(row.item) && <span className="deck-table-estimate-tag">{t('deck.table_due_estimate')}</span>}
         </span>
       )}
+      {left && <small className="deck-table-left" data-testid="deck-table-left">{left}</small>}
+    </div>
+  )
+}
+
+/** The ⚑ deadline day, which the operator moves with a press (a book of another machine only reads it). A row that is closed has none to come. */
+export function DeadlineCell({ row }) {
+  const { t, today } = useTableBook()
+  const ask = useBookReads(row.item)?.ask
+  const { item } = row
+  const info = describeRow(item)
+  const label = t('deck.table_column_deadline')
+  if (!item.deadline || isClosed(item)) return <div className="deck-table-cell" data-column="deadline" data-label={label} />
+  const mark = info.dueMark ? ` deck-row-due-${info.dueMark}` : ''
+  return (
+    <div className="deck-table-cell" data-column="deadline" data-label={label}>
+      {ask
+        ? <button type="button" className={`deck-table-deadline${mark}`} aria-label={t('deck.deadline_open', { title: item.title, date: item.deadline })} onClick={() => ask.moveDeadline(item)} data-testid="deck-table-deadline">{t('deck.list_deadline', { date: dayText(item.deadline, today) })}</button>
+        : <span className={`deck-table-deadline${mark}`} data-testid="deck-table-deadline">{t('deck.list_deadline', { date: dayText(item.deadline, today) })}</span>}
     </div>
   )
 }
@@ -165,26 +178,34 @@ export function StateCell({ row }) {
   const label = t(state === 'done_ready' ? 'deck.state_done_ready' : `deck.state_${state}`)
   const doneDay = item.state === 'done' ? dayText(doneDayOf(item), today) : ''
   const waiting = state === 'waiting' && item.waiting_on ? t('deck.table_waiting_on', { who: item.waiting_on }) : ''
+  const { situation } = item
+  const going = row.kind === 'project' && situation && situation.level !== 'on_track' && !isClosed(item) ? situation : null
   return (
     <div className="deck-table-cell" data-column="state" data-label={t('deck.table_column_state')}>
       <span className={`deck-table-state deck-table-state-${state}`} data-testid="deck-table-state" data-state={state}>
         {STATE_MARK[state]} {waiting || label}{doneDay && ` ${doneDay}`}
       </span>
+      {going && <span className={`deck-situation deck-situation-${going.level}`} title={going.why.join('\n')} data-testid="deck-table-situation" data-level={going.level}>{t(`deck.situation_${going.level}`)}</span>}
     </div>
   )
 }
 
-/** "PJ done 1 / 5" with a bar for a milestone, "Tasks …" for a PJ, "Requests …" for a task that has some; nothing for a row with none under it. */
+/** "PJ done 1 / 5" with a bar for a milestone (and "Tasks done 0 / 1" on a line of its own under it when tasks stand straight under it), "Tasks …" for a PJ, "Requests …" for a task that has some; nothing for a row with none under it. */
 export function ProgressCell({ row }) {
   const { t } = useTableBook()
   const { progress, kind } = row
-  const empty = <div className="deck-table-cell" data-column="progress" data-label={t('deck.table_column_progress')} />
+  const label = t('deck.table_column_progress')
+  const empty = <div className="deck-table-cell" data-column="progress" data-label={label} />
   if (!progress || kind === 'request' || kind === 'theme') return empty
-  if (progress.total === 0) return kind === 'milestone' || kind === 'project' ? <div className="deck-table-cell" data-column="progress" data-label={t('deck.table_column_progress')}>—</div> : empty
+  const tasks = kind === 'milestone' && progress.tasks?.total > 0 ? progress.tasks : null
+  if (progress.total === 0 && !tasks) return kind === 'milestone' || kind === 'project' ? <div className="deck-table-cell" data-column="progress" data-label={label}>—</div> : empty
+  const total = progress.total + (tasks?.total ?? 0)
+  const done = progress.done + (tasks?.done ?? 0)
   return (
-    <div className="deck-table-cell" data-column="progress" data-label={t('deck.table_column_progress')}>
-      <span data-testid="deck-table-progress">{t(`deck.table_progress_${kind}`, { done: progress.done, total: progress.total })}</span>
-      {kind !== 'task' && <span className={`deck-table-meter deck-table-meter-${kind}`} aria-hidden="true"><i style={{ width: `${Math.round((progress.done / progress.total) * 100)}%` }} /></span>}
+    <div className="deck-table-cell" data-column="progress" data-label={label}>
+      {progress.total > 0 && <span data-testid="deck-table-progress">{t(`deck.table_progress_${kind}`, { done: progress.done, total: progress.total })}</span>}
+      {tasks && <span data-testid="deck-table-progress-tasks">{t('deck.table_progress_milestone_tasks', { done: tasks.done, total: tasks.total })}</span>}
+      {kind !== 'task' && <span className={`deck-table-meter deck-table-meter-${kind}`} aria-hidden="true"><i style={{ width: `${Math.round((done / total) * 100)}%` }} /></span>}
     </div>
   )
 }

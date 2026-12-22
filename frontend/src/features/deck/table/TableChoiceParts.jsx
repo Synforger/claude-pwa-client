@@ -1,9 +1,10 @@
-// The parts of the face that choose how the table is laid out: the kind of row it lists, the headings (stacked, strongest outermost), the order (stacked, strongest first) and the columns it shows. Each is a block with
-// its heading; the choices go to the display state (displayState.js), which the table reads.
+// The parts of the face that choose how the table is laid out: the kind of row it lists (and whether the tasks that belong to no PJ stand with PJs), the headings (stacked, strongest outermost, and what stands first inside one),
+// the order (stacked, strongest first, and how a tie is settled) and the columns it shows (and how the boxes of a cell stand). Each is a block with its heading; the choices go to the display state (displayState.js), which the table reads.
 
 import { chooseDisplay } from '../displayState.js'
 import ColumnChoice from './ColumnChoice.jsx'
 import { Radio } from './FaceInputs.jsx'
+import { InsideOrderChoice, LooseChoice, PlaceOrderChoice } from './OrderChoices.jsx'
 import StackEditor from './StackEditor.jsx'
 import { addSort, effectiveSort, moveSort, removeSort, sortChoices, turnSort } from './tableSort.js'
 import { ASC, COLUMNS, GROUP_KINDS, ROW_KINDS, groupFits, isSaidByHeadings, shownColumns, wantedColumns } from './viewShape.js'
@@ -20,6 +21,7 @@ export function RowKindPart({ display, t }) {
       <strong>{t('deck.view_row_kind')}</strong>
       {ROW_KINDS.map((kind) => <Radio key={kind} name="deck-view-row-kind" value={kind} checked={display.rowKind === kind} onChange={choose} testId={`deck-view-row-kind-${kind}`}>{t(`deck.view_row_kind_${kind}`)}</Radio>)}
       <span className="deck-display-note">{t('deck.view_row_kind_note')}</span>
+      <LooseChoice display={display} t={t} />
     </div>
   )
 }
@@ -44,6 +46,7 @@ export function GroupPart({ display, t }) {
         t={t}
       />
       <span className="deck-display-note">{t('deck.view_group_note')}</span>
+      <InsideOrderChoice display={display} t={t} />
     </div>
   )
 }
@@ -69,6 +72,7 @@ export function TableSortPart({ display, t }) {
         t={t}
       />
       <span className="deck-display-note">{t('deck.view_sort_note')}</span>
+      <span className="deck-display-note" data-testid="deck-view-sort-ties">{t('deck.view_sort_ties')}</span>
     </>
   )
 }
@@ -90,6 +94,7 @@ export function ColumnsPart({ display, t }) {
       />
       <button type="button" className="deck-choice" disabled={display.columns === null} onClick={() => chooseDisplay({ columns: null })} data-testid="deck-view-columns-first">{t('deck.view_columns_first')}</button>
       <span className="deck-display-note">{t('deck.view_columns_note')}</span>
+      <PlaceOrderChoice display={display} groups={groups} t={t} />
     </div>
   )
 }

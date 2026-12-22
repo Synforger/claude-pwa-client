@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { appliedOfPreset, presetViewOf } from '../../../../src/features/deck/table/presetShape.js'
-import { DEFAULT_TABLE_VIEW } from '../../../../src/features/deck/table/viewShape.js'
+import { DEFAULT_TABLE_VIEW, readTableView } from '../../../../src/features/deck/table/viewShape.js'
 
 describe('the view a preset keeps', () => {
   const display = {
@@ -31,5 +31,20 @@ describe('the view a preset keeps', () => {
     expect(appliedOfPreset(null)).toBeNull()
     expect(appliedOfPreset({ kind: 'cards' })).toBeNull()
     expect(appliedOfPreset({ kind: 'tree' })).toBeNull()
+  })
+})
+
+describe('the orders a preset keeps', () => {
+  const orders = { showLoose: false, insideOrder: 'rows', placeOrder: { theme: 'day', milestone: 'name' }, labelOrder: 'open', doneOrder: 'oldest', machineOrder: 'last' }
+  const display = { ...readTableView({}), ...orders, openLevels: { goal: true, project: true, task: false }, showSubtasks: false }
+  const split = { agent: 'all', machine: 'all', kind: 'all', tier: 'all' }
+
+  it('are written as lists of words and put back the same, and a preset kept before them starts from the first values', () => {
+    const saved = presetViewOf({ kind: 'table', split, display })
+    expect(saved).toMatchObject({ show_loose: false, inside_order: 'rows', place_order: { theme: 'day', milestone: 'name' }, label_order: 'open', done_order: 'oldest', machine_order: 'last' })
+    expect(appliedOfPreset(saved).display).toMatchObject(orders)
+    const older = { ...saved }
+    for (const key of ['show_loose', 'inside_order', 'place_order', 'label_order', 'done_order', 'machine_order']) delete older[key]
+    expect(appliedOfPreset(older).display).toMatchObject({ showLoose: true, insideOrder: 'headings', placeOrder: { theme: 'name', milestone: 'day' }, labelOrder: 'name', doneOrder: 'newest', machineOrder: 'first' })
   })
 })

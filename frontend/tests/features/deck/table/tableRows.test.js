@@ -48,13 +48,13 @@ describe('the rows a table lists', () => {
 
 describe('the columns of a table', () => {
   it('are the four kinds without the one a row is, and the facts, at first', () => {
-    expect(build().columns).toEqual(['theme', 'milestone', 'project', 'assignee', 'due', 'state', 'progress', 'marks'])
-    expect(build({ rowKind: 'theme' }).columns).toEqual(['milestone', 'project', 'task', 'assignee', 'due', 'state', 'progress', 'marks'])
-    expect(build({ rowKind: 'project' }).columns).toEqual(['theme', 'milestone', 'task', 'assignee', 'due', 'state', 'progress', 'marks'])
+    expect(build().columns).toEqual(['theme', 'milestone', 'project', 'assignee', 'due', 'deadline', 'state', 'progress', 'marks'])
+    expect(build({ rowKind: 'theme' }).columns).toEqual(['milestone', 'project', 'task', 'assignee', 'due', 'deadline', 'state', 'progress', 'marks'])
+    expect(build({ rowKind: 'project' }).columns).toEqual(['theme', 'milestone', 'task', 'assignee', 'due', 'deadline', 'state', 'progress', 'marks'])
   })
 
   it('leave out the kind and the holder or state the headings use, and keep what the face chose', () => {
-    expect(build({ groups: ['milestone', 'state'] }).columns).toEqual(['theme', 'project', 'assignee', 'due', 'progress', 'marks'])
+    expect(build({ groups: ['milestone', 'state'] }).columns).toEqual(['theme', 'project', 'assignee', 'due', 'deadline', 'progress', 'marks'])
     expect(build({ columns: ['project', 'estimate', 'task'] }).columns).toEqual(['project', 'estimate'])
   })
 })
@@ -130,13 +130,12 @@ describe('the headings of a table', () => {
       '    > Doors for the presets (also 1)',
       '  # none (1)',
       '    Plain task',
-      '# none (1)',
-      '  Keep the servers',
+      'Keep the servers',
     ])
   })
 
   it('do not cut by label when the face takes the cut off, and cut once when a label heading is already asked for', () => {
-    expect(outline(build({ groups: ['project'], labelSplit: false }).nodes)).toEqual(['# Deck table (3)', '  Doors for the presets', '  Plain task', '  Write the table', '    - Write the migration', '# none (1)', '  Keep the servers'])
+    expect(outline(build({ groups: ['project'], labelSplit: false }).nodes)).toEqual(['# Deck table (3)', '  Doors for the presets', '  Plain task', '  Write the table', '    - Write the migration', 'Keep the servers'])
     expect(outline(build({ groups: ['project', 'label'] }).nodes).filter((line) => line.includes('# backend'))).toHaveLength(1)
     expect(outline(build({ groups: ['label', 'project'] }).nodes).filter((line) => line.includes('# backend'))).toHaveLength(1)
     expect(outline(build({ groups: ['project', 'state', 'label'] }).nodes).filter((line) => line.includes('# backend'))).toHaveLength(1)
@@ -195,5 +194,65 @@ describe('what the split lets through', () => {
     const scope = { ...parseTierId(TIER_DECK), only: false }
     expect(outline(build({ rowKind: 'project', scope }).nodes)).toEqual(['Deck table'])
     expect(outline(build({ rowKind: 'theme', scope }).nodes)).toEqual(['Enrich life', 'Platform', 'Upkeep'])
+  })
+})
+
+describe('the headings on a page', () => {
+  const OTHER = 23
+  /** The book with a second milestone beside Beta that the PJ "Deck table" works toward too, and a second milestone Release 1.0 stands beside. */
+  const withSideParent = (milestoneIds) => {
+    const items = [...KINDS_ITEMS.map((item) => (item.id === DECK_TABLE ? { ...item, milestone_ids: milestoneIds } : item)), itemRow(OTHER, 'milestone', null, 5, 'Other', { due: '2026-12-29', theme_ids: [], milestone_ids: [] })]
+    return { ...KINDS_BOOK, items }
+  }
+
+  it('leave the row of the page and the rows above it out of the headings: a row tied only to them stands without a heading', () => {
+    expect(outline(build({ rootId: PLATFORM, rowKind: 'project', groups: ['theme'] }).nodes)).toEqual(['Client app', 'Deck table'])
+    expect(outline(build({ rootId: RELEASE, rowKind: 'project', groups: ['milestone'] }).nodes)).toEqual(['# Beta (1)', '  Deck table'])
+    expect(outline(build({ rootId: BETA, rowKind: 'project', groups: ['milestone'] }).nodes)).toEqual(['Deck table'])
+  })
+
+  it('make no heading of a parent outside the page, above it or beside it, and give the row no folded line there either', () => {
+    const book = withSideParent([BETA, OTHER])
+    expect(outline(build({ books: [book], rootId: RELEASE, rowKind: 'project', groups: ['milestone'] }).nodes)).toEqual(['# Beta (1)', '  Deck table'])
+    const first = withSideParent([OTHER, BETA])
+    expect(outline(build({ books: [first], rootId: RELEASE, rowKind: 'project', groups: ['milestone'] }).nodes)).toEqual(['# Beta (1)', '  Deck table'])
+    // the theme page of Platform: the PJ stands in Upkeep too, which is beside the page, and Enrich life is above it
+    expect(outline(build({ rootId: PLATFORM, rowKind: 'project', groups: ['theme'] }).nodes)).not.toContain('# Upkeep (1)')
+  })
+
+  it('stand the rows tied directly to the page after the headings, the bigger first (headings, then PJs, then tasks), or before them when the rows come first', () => {
+    const tasks = outline(build({ rootId: UPKEEP, rowKind: 'project', groups: ['theme'], loose: true }).nodes)
+    expect(tasks).toEqual(['Deck table', 'Keep the servers'])
+  })
+})
+
+describe('the tasks that belong to no PJ in a table of PJs', () => {
+  it('stand after the PJs with the sort of the face when the table asks for them, and are counted apart', () => {
+    const table = build({ rowKind: 'project', loose: true })
+    expect(outline(table.nodes)).toEqual(['Client app', 'Deck table', 'Lonely', 'Keep the servers'])
+    expect(table.count).toBe(4)
+    expect(table.looseCount).toBe(1)
+    expect(outline(build({ rowKind: 'project' }).nodes)).toEqual(['Client app', 'Deck table', 'Lonely'])
+  })
+
+  it('stand after the PJs under each heading, the folded PJ before them, with no heading of "no PJ"', () => {
+    const lines = outline(build({ rowKind: 'project', loose: true, groups: ['theme'], sort: [{ column: 'name', direction: 'desc' }] }).nodes)
+    expect(lines).toEqual(['# Enrich life (2)', '  # Platform (2)', '    Deck table', '    Client app', '# Upkeep (2)', '  > Deck table (also 1)', '  Keep the servers', '# none (1)', '  Lonely'])
+  })
+})
+
+describe('the orders the face chooses', () => {
+  it('put the rows tied directly before the headings when the face says so, and after them at first', () => {
+    const book = { ...KINDS_BOOK, items: [...KINDS_ITEMS, itemRow(61, 'task', UPKEEP, 2, 'A task of Upkeep', {}), itemRow(62, 'project', ENRICH, 9, 'A PJ of Enrich', { theme_ids: [ENRICH], milestone_ids: [] })] }
+    const first = outline(build({ books: [book], rowKind: 'project', loose: true, groups: ['theme'] }).nodes)
+    expect(first.indexOf('# Platform (2)')).toBeLessThan(first.indexOf('  A PJ of Enrich'))
+    const rows = outline(build({ books: [book], rowKind: 'project', loose: true, groups: ['theme'], insideOrder: 'rows' }).nodes)
+    expect(rows.indexOf('  A PJ of Enrich')).toBeLessThan(rows.indexOf('  # Platform (2)'))
+  })
+
+  it('put the headings of labels by name, or the label with the most open tasks first, the "no label" heading always last', () => {
+    const names = (labelOrder) => outline(build({ groups: ['project'], labelOrder }).nodes).filter((line) => line.startsWith('  # ')).map((line) => line.replace(/^ {2}# (.*) \(\d+\)$/, '$1'))
+    expect(names('name')).toEqual(['backend', 'frontend', 'none'])
+    expect(names('open')).toEqual(['frontend', 'backend', 'none'])
   })
 })

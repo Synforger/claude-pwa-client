@@ -108,7 +108,7 @@ describe('a request', () => {
 
 describe('the count of a heading', () => {
   it('holds a folded line as one, so a heading with only folded lines does not read as empty', async () => {
-    await mount({ rowKind: 'project', tableGroup: ['theme'] })
+    await mount({ rowKind: 'project', tableGroup: ['theme'], showLoose: false })
     const upkeep = screen.getAllByTestId('deck-table-group').find((node) => node.dataset.group.endsWith(`theme:personal:${UPKEEP}`))
     expect(upkeep.querySelector('.deck-table-group-count').textContent).toBe('1')
     expect(screen.getAllByTestId('deck-table-folded').length).toBeGreaterThan(0)

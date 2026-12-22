@@ -110,7 +110,6 @@ a.deck-turn-link { text-decoration: none; }
 .deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="dots"] .deck-turn-tab-note,
 .deck-zoom-pane[data-zoom-screen="turn"][data-zoom-detail="dots"] .deck-turn-table .deck-table-cell:not([data-column="name"]),
 .deck-zoom-pane[data-zoom-screen="turn"][data-zoom-detail="dots"] .deck-turn-table .deck-table-head,
-.deck-zoom-pane[data-zoom-screen="turn"][data-zoom-detail="dots"] .deck-turn-table .deck-table-group-facts,
 .deck-zoom-pane[data-zoom-screen="turn"][data-zoom-detail="dots"] .deck-turn-table .deck-do-actions,
 .deck-zoom-pane[data-zoom-screen="proposals"][data-zoom-detail="dots"] .deck-proposal-meta,
 .deck-zoom-pane[data-zoom-screen="proposals"][data-zoom-detail="dots"] .deck-proposal-reason,

@@ -462,9 +462,9 @@ describe('the proposals', () => {
     await waitFor(() => expect(getBoardSnapshot().loaded).toBe(true))
     expect(textOf(card(), 'deck-proposal-title')).toBe('Put a map screen under Deck core and tidy three of its tasks')
     expect(textOf(card(), 'deck-proposal-counts')).toBe('add 1 · move 1 · cancel 1 · change 1')
-    // the places it goes to are tags of the theme and the PJ, the same tags as the table's cells
+    // the places it goes to are boxes of the theme and the PJ, the same boxes as the table's cells
     expect(textOf(card(), 'deck-proposal-route')).toContain('Goes to:')
-    expect([...part(card(), 'deck-proposal-route').querySelectorAll('[data-testid="deck-table-chip"]')].map((chip) => [chip.className.match(/deck-table-chip-(\w+)/)[1], chip.textContent])).toEqual([['goal', 'Ship Deck'], ['project', 'Deck core'], ['project', 'Deck views']])
+    expect([...part(card(), 'deck-proposal-route').querySelectorAll('[data-testid="deck-table-chip"]')].map((chip) => [chip.closest('.deck-box').className.match(/deck-box-(goal|project|milestone|task)/)[1], chip.textContent])).toEqual([['goal', 'Ship Deck'], ['project', 'Deck core'], ['project', 'Deck views']])
     expect(textOf(card(), 'deck-proposal-by')).toBe('AP / Deck · Deck tab')
     expect(textOf(card(), 'deck-proposal-reason')).toBe('Why: The week needs a map of the screens')
     expect(textOf(card(), 'deck-proposal-context')).toBe('From the conversation: operator: "the week has no map of the screens"\nthe tab saw three tasks that no longer fit')
@@ -700,7 +700,7 @@ describe('the proposals', () => {
     api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, proposals: [withBlocked(['parent_must_be:project_or_goal', 'missing_field:purpose'])] })
     await openCard()
     expect(textOf(card(), 'deck-proposal-blocked')).toBe('1 entries cannot be passed. The bundle is not in the count until the tab that put it forward mends them')
-    expect(textOf(entryOf('Week on a phone'), 'deck-proposal-entry-blocked')).toMatch(/^This entry cannot be passed: .*Purpose.*the parent it goes under does not fit \(a task goes under a PJ or a theme, a PJ under a theme or a milestone\)$/)
+    expect(textOf(entryOf('Week on a phone'), 'deck-proposal-entry-blocked')).toMatch(/^This entry cannot be passed: .*Purpose.*the parent it goes under does not fit \(a task goes under a PJ, a theme or a milestone, a PJ under a theme or a milestone\)$/)
     expect(part(entryOf('Week on a phone'), 'deck-proposal-confirm')).toBeNull()
     expect(part(entryOf('Tables and rules'), 'deck-proposal-confirm')).not.toBeNull()
     expect(part(entryOf('Tables and rules'), 'deck-proposal-entry-blocked')).toBeNull()

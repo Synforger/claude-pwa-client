@@ -2,18 +2,20 @@
 // machine's name (as the operator reads it: `machine_display_name` of its settings, else `machine_name`) when the machine step of the split is "all" and another machine is named. The gantt and the calendar draw all rows by one rule
 // and keep the machine as the tag of a row. No request.
 
+import { useDisplay } from './displayState.js'
 import { useSplit } from './splitState.js'
 import { machineLabel } from './agentNames.js'
 import { ALL, machineChoice } from './splitScope.js'
 
 /**
- * Whether the headings show and the order the machines stand in: this machine first, then the others in the order the configuration names them.
+ * Whether the headings show and the order the machines stand in: this machine first and then the others in the order the configuration names them, or the others first and this one last (the face's choice).
  * @param {string[]} names the other machines the configuration names (`peers.machines`)
  * @returns {{ show: boolean, order: (string | null)[] }} `null` stands for this machine
  */
 export function useMachineHeadings(names) {
   const { split } = useSplit()
-  return { show: names.length > 0 && machineChoice(split, names) === ALL, order: [null, ...names] }
+  const { machineOrder } = useDisplay()
+  return { show: names.length > 0 && machineChoice(split, names) === ALL, order: machineOrder === 'last' ? [...names, null] : [null, ...names] }
 }
 
 /**

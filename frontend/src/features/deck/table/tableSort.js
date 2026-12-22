@@ -54,6 +54,7 @@ function keyOf(row, column) {
     case 'project': return row.places[column][0]?.title ?? null
     case 'assignee': return row.holder ?? null
     case 'due': return row.item.deadline || row.item.due || null
+    case 'deadline': return row.item.deadline || null
     case 'state': {
       const at = STATE_ORDER.indexOf(row.state)
       return at < 0 ? STATE_ORDER.length : at

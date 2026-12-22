@@ -3,6 +3,8 @@
 // The choices the face keeps on the device (`DEFAULT_TABLE_VIEW`, read by the views); the form a preset keeps them in is presetShape.js. Each value is taken only when it has the right shape. No screen, no request.
 
 import { readColumnList } from './columnOrder.js'
+import { DONE_ORDERS, INSIDE_ORDERS, LABEL_ORDERS, MACHINE_ORDERS } from './orderChoices.js'
+import { DEFAULT_PLACE_ORDER, PLACE_ORDERS } from './placeOrder.js'
 import { MILESTONE, PROJECT, ROW_KINDS, TASK, THEME, isAbove } from './rowRelations.js'
 
 export const TABLE = 'table'
@@ -19,10 +21,10 @@ export { ROW_KINDS }
 /** The columns that hold the rows above or below a row, the kinds in the order of their height. */
 export const KIND_COLUMNS = ROW_KINDS
 /** The columns of a row's own facts. */
-export const FACT_COLUMNS = ['assignee', 'due', 'state', 'progress', 'estimate', 'marks']
+export const FACT_COLUMNS = ['assignee', 'due', 'deadline', 'state', 'progress', 'estimate', 'marks']
 export const COLUMNS = [...KIND_COLUMNS, ...FACT_COLUMNS]
 /** The columns shown when the choice is not made: the facts a row of any kind has an answer for. */
-export const DEFAULT_FACT_COLUMNS = ['assignee', 'due', 'state', 'progress', 'marks']
+export const DEFAULT_FACT_COLUMNS = ['assignee', 'due', 'deadline', 'state', 'progress', 'marks']
 /** What the rows can be headed by: a kind above the row's (or its own kind, for a theme in a theme and a milestone in a milestone), the holder, the state, the band of the due day, the label. A task is never a heading. */
 export const GROUP_KINDS = [THEME, MILESTONE, PROJECT, 'assignee', 'state', 'due', 'label']
 /** The headings whose column says the same thing, so the column goes while the heading is there. */
@@ -33,6 +35,8 @@ export const HAND = 'hand'
 export const CLOSED_MODES = ['hide', 'bottom', 'flow']
 export const ASC = 'asc'
 export const DESC = 'desc'
+/** The choices of an order that was fixed before: what stands first inside a heading, how the boxes of a cell stand (see placeOrder.js), how the headings of labels stand, how the done column of the kanban runs, which machine's rows stand first. */
+export { DONE_ORDERS, INSIDE_ORDERS, LABEL_ORDERS, MACHINE_ORDERS, PLACE_ORDERS }
 
 /** The words a heading was kept under in a value saved before the kinds of row, read as the headings of today. */
 const OLDER_GROUP = { goal: THEME, project: PROJECT, tier: 'assignee', state: 'state' }
@@ -44,6 +48,13 @@ export const DEFAULT_TABLE_VIEW = Object.freeze({
   showProvisional: false,
   showRequests: true,
   labelSplit: true,
+  // whether a table of PJs lists the tasks that belong to no PJ after them
+  showLoose: true,
+  insideOrder: INSIDE_ORDERS[0],
+  placeOrder: DEFAULT_PLACE_ORDER,
+  labelOrder: LABEL_ORDERS[0],
+  doneOrder: DONE_ORDERS[0],
+  machineOrder: MACHINE_ORDERS[0],
   columns: null,
   tableSort: Object.freeze([Object.freeze({ column: 'state', direction: ASC }), Object.freeze({ column: 'due', direction: ASC })]),
   tableGroup: Object.freeze([]),
@@ -80,6 +91,12 @@ export function readSort(value) {
   return kept
 }
 
+/** The order of the boxes of the cells of the theme and the milestone columns, each taken only when it is one of the orders. */
+export function readPlaceOrder(value) {
+  const given = value && typeof value === 'object' ? value : {}
+  return Object.freeze(Object.fromEntries(Object.entries(DEFAULT_PLACE_ORDER).map(([kind, first]) => [kind, isOneOf(PLACE_ORDERS, given[kind]) ? given[kind] : first])))
+}
+
 /** The columns the choice names, each once, in the order the choice names them (null is "the ones the row kind and the headings leave"). */
 export const readColumns = (value) => readColumnList(value, COLUMNS)
 
@@ -94,6 +111,12 @@ export function readTableView(saved) {
     showProvisional: asBoolean(given.showProvisional, DEFAULT_TABLE_VIEW.showProvisional),
     showRequests: asBoolean(given.showRequests, DEFAULT_TABLE_VIEW.showRequests),
     labelSplit: asBoolean(given.labelSplit, DEFAULT_TABLE_VIEW.labelSplit),
+    showLoose: asBoolean(given.showLoose, DEFAULT_TABLE_VIEW.showLoose),
+    insideOrder: isOneOf(INSIDE_ORDERS, given.insideOrder) ? given.insideOrder : DEFAULT_TABLE_VIEW.insideOrder,
+    placeOrder: readPlaceOrder(given.placeOrder),
+    labelOrder: isOneOf(LABEL_ORDERS, given.labelOrder) ? given.labelOrder : DEFAULT_TABLE_VIEW.labelOrder,
+    doneOrder: isOneOf(DONE_ORDERS, given.doneOrder) ? given.doneOrder : DEFAULT_TABLE_VIEW.doneOrder,
+    machineOrder: isOneOf(MACHINE_ORDERS, given.machineOrder) ? given.machineOrder : DEFAULT_TABLE_VIEW.machineOrder,
     columns: readColumns(given.columns),
     tableSort: readSort(given.tableSort),
     tableGroup: readGroups(given.tableGroup),
