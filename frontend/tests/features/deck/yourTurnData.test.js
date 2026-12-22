@@ -157,6 +157,14 @@ describe('peersOf', () => {
     expect(peersOf({ peer_machines: 'home', peer_down: [1] })).toEqual({ machines: [], down: {} })
     expect(peersOf({ peer_machines: ['home'], peer_down: { home: 3 } })).toEqual({ machines: ['home'], down: {} })
   })
+
+  it('tells a machine whose book was left out of a read by the line of that machine, and lets `peer_down` say it first', () => {
+    const left = { book: 'personal', machine: 'home', why: 'asleep', last_seen: '2026-12-23T01:00:00Z' }
+    expect(peersOf({ peer_machines: ['home'], unreachable_books: [left] })).toEqual({ machines: ['home'], down: { home: { reason: 'asleep', last_seen: '2026-12-23T01:00:00Z' } } })
+    expect(peersOf({ peer_machines: ['home'], peer_down: { home: { reason: 'backend_stopped', last_seen: null } }, unreachable_books: [left] }).down.home.reason).toBe('backend_stopped')
+    expect(peersOf({ unreachable_books: [{ book: 'personal' }, null, 'x', { machine: 'home', why: 3 }] })).toEqual({ machines: [], down: {} })
+    expect(peersOf({ unreachable_books: [{ ...left, why: 'not_given', last_seen: null }] }).down).toEqual({ home: { reason: 'not_given', last_seen: null } })
+  })
 })
 
 const NEWS_LINE = (book, eventId, extra = {}) => ({ event_id: eventId, at: `2026-12-1${eventId % 10}T08:00:00+09:00`, writer_id: 'tab-deck', item: { id: eventId, book, level: 'task', title: 'Asked for' }, ...extra })

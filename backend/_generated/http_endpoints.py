@@ -990,6 +990,7 @@ class GetDeckBooksResponse(BaseModel):
 class GetDeckItemsResponse(BaseModel):
     """GET /deck/items response"""
     model_config = ConfigDict(extra="forbid")
+    unreachable_books: Optional[list[dict[str, Any]]] = None  # the books of the read that the machine keeping them did not answer for (asleep, its backend stopped, or a version with no door for it), each with the machine, why (`asleep`, `backend_stopped`, `not_given`) and when it was last seen; the answer holds the books kept here only for them. Present only when the read names a book kept on the other machine (`peer:<machine>`)
     ok: bool
     books: list[str]
     items: list[dict[str, Any]]
@@ -1025,6 +1026,7 @@ class GetDeckItemsBookItemTotalsResponse(BaseModel):
 class GetDeckMineResponse(BaseModel):
     """GET /deck/mine response"""
     model_config = ConfigDict(extra="forbid")
+    unreachable_books: Optional[list[dict[str, Any]]] = None  # the books of the read that the machine keeping them did not answer for (asleep, its backend stopped, or a version with no door for it), each with the machine, why (`asleep`, `backend_stopped`, `not_given`) and when it was last seen; the answer holds the books kept here only for them. Present only when the read names a book kept on the other machine (`peer:<machine>`)
     ok: bool
     tier: str  # the tier id the rows are held by
     books: list[str]
@@ -1039,6 +1041,7 @@ class GetDeckMineResponse(BaseModel):
 class GetDeckOrderResponse(BaseModel):
     """GET /deck/order response"""
     model_config = ConfigDict(extra="forbid")
+    unreachable_books: Optional[list[dict[str, Any]]] = None  # the books of the read that the machine keeping them did not answer for (asleep, its backend stopped, or a version with no door for it), each with the machine, why (`asleep`, `backend_stopped`, `not_given`) and when it was last seen; the answer holds the books kept here only for them. Present only when the read names a book kept on the other machine (`peer:<machine>`)
     ok: bool
     books: list[str]
     items: list[dict[str, Any]]
@@ -1048,6 +1051,7 @@ class GetDeckOrderResponse(BaseModel):
 class GetDeckReviewResponse(BaseModel):
     """GET /deck/review response"""
     model_config = ConfigDict(extra="forbid")
+    unreachable_books: Optional[list[dict[str, Any]]] = None  # the books of the read that the machine keeping them did not answer for (asleep, its backend stopped, or a version with no door for it), each with the machine, why (`asleep`, `backend_stopped`, `not_given`) and when it was last seen; the answer holds the books kept here only for them. Present only when the read names a book kept on the other machine (`peer:<machine>`)
     ok: bool
     books: list[str]
     items: list[dict[str, Any]]
@@ -1056,6 +1060,7 @@ class GetDeckReviewResponse(BaseModel):
 class GetDeckMarksResponse(BaseModel):
     """GET /deck/marks response"""
     model_config = ConfigDict(extra="forbid")
+    unreachable_books: Optional[list[dict[str, Any]]] = None  # the books of the read that the machine keeping them did not answer for (asleep, its backend stopped, or a version with no door for it), each with the machine, why (`asleep`, `backend_stopped`, `not_given`) and when it was last seen; the answer holds the books kept here only for them. Present only when the read names a book kept on the other machine (`peer:<machine>`)
     ok: bool
     marks: list[dict[str, Any]]
 
@@ -1385,6 +1390,7 @@ class PostDeckProposalsBookProposalEntriesEntryConfirmResponse(BaseModel):
 class GetDeckProposalsResponse(BaseModel):
     """GET /deck/proposals response"""
     model_config = ConfigDict(extra="forbid")
+    unreachable_books: Optional[list[dict[str, Any]]] = None  # the books of the read that the machine keeping them did not answer for (asleep, its backend stopped, or a version with no door for it), each with the machine, why (`asleep`, `backend_stopped`, `not_given`) and when it was last seen; the answer holds the books kept here only for them. Present only when the read names a book kept on the other machine (`peer:<machine>`)
     ok: bool
     proposals: list[dict[str, Any]]  # each bundle as `GET /deck/operator/your-turn` gives it (entries with `problems`, the bundle with `blocked`)
     check: bool  # whether only the entries that would be refused are in `proposals`
@@ -1393,6 +1399,7 @@ class GetDeckProposalsResponse(BaseModel):
 class GetDeckProposalsMissingSummaryCountResponse(BaseModel):
     """GET /deck/proposals/missing-summary-count response"""
     model_config = ConfigDict(extra="forbid")
+    unreachable_books: Optional[list[dict[str, Any]]] = None  # the books of the read that the machine keeping them did not answer for (asleep, its backend stopped, or a version with no door for it), each with the machine, why (`asleep`, `backend_stopped`, `not_given`) and when it was last seen; the answer holds the books kept here only for them. Present only when the read names a book kept on the other machine (`peer:<machine>`)
     ok: bool
     count: int
 
@@ -1474,6 +1481,7 @@ class PostDeckLabelsBookResponse(BaseModel):
 class GetDeckOutlookResponse(BaseModel):
     """GET /deck/outlook response"""
     model_config = ConfigDict(extra="forbid")
+    unreachable_books: Optional[list[dict[str, Any]]] = None  # the books of the read that the machine keeping them did not answer for (asleep, its backend stopped, or a version with no door for it), each with the machine, why (`asleep`, `backend_stopped`, `not_given`) and when it was last seen; the answer holds the books kept here only for them. Present only when the read names a book kept on the other machine (`peer:<machine>`)
     ok: bool
     accounts: list[dict[str, Any]]
     today: str  # the day on this machine, YYYY-MM-DD
@@ -1609,6 +1617,38 @@ class GetAgentMessagesDeckDecidedDecisionIdResponse(BaseModel):
     note: str
 
 
+class PostAgentMessagesDeckRelayRequest(BaseModel):
+    """POST /agent-messages/deck/relay request body"""
+    model_config = ConfigDict(extra="forbid")
+    relay_id: str  # the id the sending machine wrote the call down under (uuid4 hex), which this machine asks back
+    book: str
+    method: Literal["GET", "POST", "PATCH", "PUT", "DELETE"]
+    path: str  # the door: `/deck/...` for a tab's call, `/deck/operator/...` for the screen's
+    query: dict[str, Any]  # the query of the call, text to text
+    body: Optional[Any] = None  # the body of the call (null for none)
+    caller: dict[str, Any]
+    operator_words: Optional[dict[str, Any]] = None  # the operator's words a tab's write rests on, as the sending machine read them from its record of the tab's conversation
+
+
+class PostAgentMessagesDeckRelayResponse(BaseModel):
+    """POST /agent-messages/deck/relay response"""
+    model_config = ConfigDict(extra="forbid")
+    pass
+
+
+class GetAgentMessagesDeckRelayedRelayIdResponse(BaseModel):
+    """GET /agent-messages/deck/relayed/{relay_id} response"""
+    model_config = ConfigDict(extra="forbid")
+    relay_id: str
+    book: str
+    method: str
+    path: str
+    query: dict[str, Any]
+    body: Optional[Any] = None  # the body carried
+    caller: dict[str, Any]
+    operator_words: Optional[dict[str, Any]] = None
+
+
 class PostAgentMessagesDeckNoticeRequest(BaseModel):
     """POST /agent-messages/deck/notice request body"""
     model_config = ConfigDict(extra="forbid")
@@ -1642,6 +1682,7 @@ class GetAgentMessagesDeckNoticeSentBookNoticeIdResponse(BaseModel):
 class GetDeckOperatorYourTurnResponse(BaseModel):
     """GET /deck/operator/your-turn response"""
     model_config = ConfigDict(extra="forbid")
+    unreachable_books: Optional[list[dict[str, Any]]] = None  # the books of the read that the machine keeping them did not answer for (asleep, its backend stopped, or a version with no door for it), each with the machine, why (`asleep`, `backend_stopped`, `not_given`) and when it was last seen; the answer holds the books kept here only for them. Present only when the read names a book kept on the other machine (`peer:<machine>`)
     ok: bool
     open: list[dict[str, Any]]  # not done and not cancelled, in the one order of what to do: sorted by `order_key` (a blocked row below every row that is not blocked, a row with a deadline within 3 days above the rest, then the hand order of its own book, then the nearer due day, the name of the book and the id), whatever the book; a row put away for someday has no place in its book and comes last. The open rows of the other machines' books that have no boundary are in it too, each with `item.machine` and an `order_key` that ends with the machine
     answered: list[dict[str, Any]]  # answered within the last 7 days, newest first, with the answer in the row (the screen shows them under `answered`): a request done (counted from its last move to done) and a task whose question was answered (counted from the line of the record that wrote the answer). The answered rows of the other machines' books that have no boundary are in it too, each with `item.machine`
@@ -1663,6 +1704,7 @@ class GetDeckOperatorYourTurnResponse(BaseModel):
 class GetDeckOperatorChangesResponse(BaseModel):
     """GET /deck/operator/changes response"""
     model_config = ConfigDict(extra="forbid")
+    unreachable_books: Optional[list[dict[str, Any]]] = None  # the books of the read that the machine keeping them did not answer for (asleep, its backend stopped, or a version with no door for it), each with the machine, why (`asleep`, `backend_stopped`, `not_given`) and when it was last seen; the answer holds the books kept here only for them. Present only when the read names a book kept on the other machine (`peer:<machine>`)
     ok: bool
     changes: list[dict[str, Any]]  # the lines marked `review` that no `reviewed` line names yet, newest first
 
@@ -1688,6 +1730,7 @@ class PostDeckOperatorChangesSeenResponse(BaseModel):
 class GetDeckOperatorItemsResponse(BaseModel):
     """GET /deck/operator/items response"""
     model_config = ConfigDict(extra="forbid")
+    unreachable_books: Optional[list[dict[str, Any]]] = None  # the books of the read that the machine keeping them did not answer for (asleep, its backend stopped, or a version with no door for it), each with the machine, why (`asleep`, `backend_stopped`, `not_given`) and when it was last seen; the answer holds the books kept here only for them. Present only when the read names a book kept on the other machine (`peer:<machine>`)
     ok: bool
     today: str  # the day on this machine, YYYY-MM-DD
     books: list[dict[str, Any]]
@@ -1732,6 +1775,7 @@ class GetDeckOperatorItemsBookItemTimelineResponseItem(BaseModel):
 class GetDeckOperatorOutlookResponse(BaseModel):
     """GET /deck/operator/outlook response"""
     model_config = ConfigDict(extra="forbid")
+    unreachable_books: Optional[list[dict[str, Any]]] = None  # the books of the read that the machine keeping them did not answer for (asleep, its backend stopped, or a version with no door for it), each with the machine, why (`asleep`, `backend_stopped`, `not_given`) and when it was last seen; the answer holds the books kept here only for them. Present only when the read names a book kept on the other machine (`peer:<machine>`)
     ok: bool
     accounts: list[dict[str, Any]]
     today: str  # the day on this machine, YYYY-MM-DD
@@ -1740,6 +1784,7 @@ class GetDeckOperatorOutlookResponse(BaseModel):
 class GetDeckOperatorLabelsResponse(BaseModel):
     """GET /deck/operator/labels response"""
     model_config = ConfigDict(extra="forbid")
+    unreachable_books: Optional[list[dict[str, Any]]] = None  # the books of the read that the machine keeping them did not answer for (asleep, its backend stopped, or a version with no door for it), each with the machine, why (`asleep`, `backend_stopped`, `not_given`) and when it was last seen; the answer holds the books kept here only for them. Present only when the read names a book kept on the other machine (`peer:<machine>`)
     ok: bool
     labels: list[dict[str, Any]]  # by name, once each, in the order the names sort
 
@@ -1772,6 +1817,7 @@ class PutDeckOperatorViewPresetsResponse(BaseModel):
 class GetDeckOperatorCalendarResponse(BaseModel):
     """GET /deck/operator/calendar response"""
     model_config = ConfigDict(extra="forbid")
+    unreachable_books: Optional[list[dict[str, Any]]] = None  # the books of the read that the machine keeping them did not answer for (asleep, its backend stopped, or a version with no door for it), each with the machine, why (`asleep`, `backend_stopped`, `not_given`) and when it was last seen; the answer holds the books kept here only for them. Present only when the read names a book kept on the other machine (`peer:<machine>`)
     events: list[dict[str, Any]]  # id, color, title, start, end, all_day, the book each is of and what the calendar holds of it: location, description, guests, calendar_name, html_link, organizer, meeting_url, attachments (as in GET /deck/calendar)
     unread_calendars: int  # the calendars that could not be read, over the books
     books: list[dict[str, Any]]  # one line for each book read: how many of its calendars could not be read, and the code its read failed with (null when it was read)
@@ -2469,6 +2515,8 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "POST", "/agent-messages/deck/change-notices"): "agent",
     ("main", "POST", "/agent-messages/deck/decide"): "operator",
     ("main", "GET", "/agent-messages/deck/decided/{decision_id}"): "operator",
+    ("main", "POST", "/agent-messages/deck/relay"): "operator",
+    ("main", "GET", "/agent-messages/deck/relayed/{relay_id}"): "operator",
     ("main", "POST", "/agent-messages/deck/notice"): "agent",
     ("main", "GET", "/agent-messages/deck/notice-sent/{book}/{notice_id}"): "agent",
     ("main", "GET", "/deck/operator/your-turn"): "operator",

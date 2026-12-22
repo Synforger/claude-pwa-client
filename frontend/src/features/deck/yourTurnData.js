@@ -45,11 +45,21 @@ const newsKey = (line) => `${line.item.machine || ''}:${line.item.book}:${line.e
 const readableProposals = (list) => (Array.isArray(list) ? list.filter((bundle) => bundle && typeof bundle.book === 'string' && Array.isArray(bundle.entries)) : [])
 const oldestFirst = (a, b) => (a.created_at || '').localeCompare(b.created_at || '') || (a.machine || '').localeCompare(b.machine || '') || a.book.localeCompare(b.book)
 
-/** The other machines an answer names (`peer_machines`) and the ones that gave no picture (`peer_down`, by machine). A malformed answer has none. */
+/**
+ * The other machines an answer names (`peer_machines`) and the ones that gave no picture (`peer_down`, by machine). A machine that keeps a book this one reads
+ * as its own (`unreachable_books`: the book of a `peer:` declaration, which the doors left out because the machine did not answer) is told the same way, by the
+ * line of that machine, unless `peer_down` already says it. A malformed answer has none.
+ */
 export function peersOf(response) {
   const machines = Array.isArray(response.peer_machines) ? response.peer_machines.filter((name) => typeof name === 'string') : []
   const reported = response.peer_down && typeof response.peer_down === 'object' && !Array.isArray(response.peer_down) ? response.peer_down : {}
   const down = Object.fromEntries(Object.entries(reported).filter(([, why]) => why && typeof why.reason === 'string'))
+  const books = Array.isArray(response.unreachable_books) ? response.unreachable_books : []
+  for (const found of books) {
+    if (found && typeof found.machine === 'string' && typeof found.why === 'string' && !(found.machine in down)) {
+      down[found.machine] = { reason: found.why, last_seen: typeof found.last_seen === 'string' ? found.last_seen : null }
+    }
+  }
   return { machines, down }
 }
 

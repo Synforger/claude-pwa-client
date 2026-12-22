@@ -1218,6 +1218,13 @@ export interface GetDeckBooksResponse {
 
 /** GET /deck/items response */
 export interface GetDeckItemsResponse {
+  /** the books of the read that the machine keeping them did not answer for (asleep, its backend stopped, or a version with no door for it), each with the machine, why (`asleep`, `backend_stopped`, `not_given`) and when it was last seen; the answer holds the books kept here only for them. Present only when the read names a book kept on the other machine (`peer:<machine>`) */
+  unreachable_books?: ({
+      book: string
+      machine: string
+      why?: string | null
+      last_seen?: string | null
+    })[]
   ok: boolean
   books: string[]
   items: ({
@@ -1584,6 +1591,13 @@ export interface GetDeckItemsBookItemTotalsResponse {
 
 /** GET /deck/mine response */
 export interface GetDeckMineResponse {
+  /** the books of the read that the machine keeping them did not answer for (asleep, its backend stopped, or a version with no door for it), each with the machine, why (`asleep`, `backend_stopped`, `not_given`) and when it was last seen; the answer holds the books kept here only for them. Present only when the read names a book kept on the other machine (`peer:<machine>`) */
+  unreachable_books?: ({
+      book: string
+      machine: string
+      why?: string | null
+      last_seen?: string | null
+    })[]
   ok: boolean
   /** the tier id the rows are held by */
   tier: string
@@ -1768,6 +1782,13 @@ export interface GetDeckMineResponse {
 
 /** GET /deck/order response */
 export interface GetDeckOrderResponse {
+  /** the books of the read that the machine keeping them did not answer for (asleep, its backend stopped, or a version with no door for it), each with the machine, why (`asleep`, `backend_stopped`, `not_given`) and when it was last seen; the answer holds the books kept here only for them. Present only when the read names a book kept on the other machine (`peer:<machine>`) */
+  unreachable_books?: ({
+      book: string
+      machine: string
+      why?: string | null
+      last_seen?: string | null
+    })[]
   ok: boolean
   books: string[]
   items: ({
@@ -1919,6 +1940,13 @@ export interface GetDeckOrderResponse {
 
 /** GET /deck/review response */
 export interface GetDeckReviewResponse {
+  /** the books of the read that the machine keeping them did not answer for (asleep, its backend stopped, or a version with no door for it), each with the machine, why (`asleep`, `backend_stopped`, `not_given`) and when it was last seen; the answer holds the books kept here only for them. Present only when the read names a book kept on the other machine (`peer:<machine>`) */
+  unreachable_books?: ({
+      book: string
+      machine: string
+      why?: string | null
+      last_seen?: string | null
+    })[]
   ok: boolean
   books: string[]
   items: ({
@@ -2072,6 +2100,13 @@ export interface GetDeckReviewResponse {
 
 /** GET /deck/marks response */
 export interface GetDeckMarksResponse {
+  /** the books of the read that the machine keeping them did not answer for (asleep, its backend stopped, or a version with no door for it), each with the machine, why (`asleep`, `backend_stopped`, `not_given`) and when it was last seen; the answer holds the books kept here only for them. Present only when the read names a book kept on the other machine (`peer:<machine>`) */
+  unreachable_books?: ({
+      book: string
+      machine: string
+      why?: string | null
+      last_seen?: string | null
+    })[]
   ok: boolean
   marks: ({
       book: string
@@ -4027,6 +4062,13 @@ export interface PostDeckProposalsBookProposalEntriesEntryConfirmResponse {
 
 /** GET /deck/proposals response */
 export interface GetDeckProposalsResponse {
+  /** the books of the read that the machine keeping them did not answer for (asleep, its backend stopped, or a version with no door for it), each with the machine, why (`asleep`, `backend_stopped`, `not_given`) and when it was last seen; the answer holds the books kept here only for them. Present only when the read names a book kept on the other machine (`peer:<machine>`) */
+  unreachable_books?: ({
+      book: string
+      machine: string
+      why?: string | null
+      last_seen?: string | null
+    })[]
   ok: boolean
   /** each bundle as `GET /deck/operator/your-turn` gives it (entries with `problems`, the bundle with `blocked`) */
   proposals: (Record<string, unknown>)[]
@@ -4036,6 +4078,13 @@ export interface GetDeckProposalsResponse {
 
 /** GET /deck/proposals/missing-summary-count response */
 export interface GetDeckProposalsMissingSummaryCountResponse {
+  /** the books of the read that the machine keeping them did not answer for (asleep, its backend stopped, or a version with no door for it), each with the machine, why (`asleep`, `backend_stopped`, `not_given`) and when it was last seen; the answer holds the books kept here only for them. Present only when the read names a book kept on the other machine (`peer:<machine>`) */
+  unreachable_books?: ({
+      book: string
+      machine: string
+      why?: string | null
+      last_seen?: string | null
+    })[]
   ok: boolean
   count: number
 }
@@ -4129,6 +4178,13 @@ export interface PostDeckLabelsBookResponse {
 
 /** GET /deck/outlook response */
 export interface GetDeckOutlookResponse {
+  /** the books of the read that the machine keeping them did not answer for (asleep, its backend stopped, or a version with no door for it), each with the machine, why (`asleep`, `backend_stopped`, `not_given`) and when it was last seen; the answer holds the books kept here only for them. Present only when the read names a book kept on the other machine (`peer:<machine>`) */
+  unreachable_books?: ({
+      book: string
+      machine: string
+      why?: string | null
+      last_seen?: string | null
+    })[]
   ok: boolean
   accounts: ({
       account: string
@@ -4776,6 +4832,47 @@ export interface GetAgentMessagesDeckDecidedDecisionIdResponse {
   note: string
 }
 
+/** POST /agent-messages/deck/relay request body */
+export interface PostAgentMessagesDeckRelayRequest {
+  /** the id the sending machine wrote the call down under (uuid4 hex), which this machine asks back */
+  relay_id: string
+  book: string
+  method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE"
+  /** the door: `/deck/...` for a tab's call, `/deck/operator/...` for the screen's */
+  path: string
+  /** the query of the call, text to text */
+  query: Record<string, unknown>
+  /** the body of the call (null for none) */
+  body?: unknown
+  caller: {
+    /** the tab of the sending machine, null for its operator at the screen */
+    tab?: string | null
+    tier?: string | null
+    machine: string
+  }
+  /** the operator's words a tab's write rests on, as the sending machine read them from its record of the tab's conversation */
+  operator_words?: {
+    kind?: "said" | "quote"
+    text?: string
+  } | null
+}
+
+/** POST /agent-messages/deck/relay response */
+export type PostAgentMessagesDeckRelayResponse = Record<string, unknown>
+
+/** GET /agent-messages/deck/relayed/{relay_id} response */
+export interface GetAgentMessagesDeckRelayedRelayIdResponse {
+  relay_id: string
+  book: string
+  method: string
+  path: string
+  query: Record<string, unknown>
+  /** the body carried */
+  body?: unknown
+  caller: Record<string, unknown>
+  operator_words?: Record<string, unknown> | null
+}
+
 /** POST /agent-messages/deck/notice request body */
 export interface PostAgentMessagesDeckNoticeRequest {
   /** the book the notice is about */
@@ -4815,6 +4912,13 @@ export interface GetAgentMessagesDeckNoticeSentBookNoticeIdResponse {
 
 /** GET /deck/operator/your-turn response */
 export interface GetDeckOperatorYourTurnResponse {
+  /** the books of the read that the machine keeping them did not answer for (asleep, its backend stopped, or a version with no door for it), each with the machine, why (`asleep`, `backend_stopped`, `not_given`) and when it was last seen; the answer holds the books kept here only for them. Present only when the read names a book kept on the other machine (`peer:<machine>`) */
+  unreachable_books?: ({
+      book: string
+      machine: string
+      why?: string | null
+      last_seen?: string | null
+    })[]
   ok: boolean
   /** not done and not cancelled, in the one order of what to do: sorted by `order_key` (a blocked row below every row that is not blocked, a row with a deadline within 3 days above the rest, then the hand order of its own book, then the nearer due day, the name of the book and the id), whatever the book; a row put away for someday has no place in its book and comes last. The open rows of the other machines' books that have no boundary are in it too, each with `item.machine` and an `order_key` that ends with the machine */
   open: ({
@@ -5545,6 +5649,13 @@ export interface GetDeckOperatorYourTurnResponse {
 
 /** GET /deck/operator/changes response */
 export interface GetDeckOperatorChangesResponse {
+  /** the books of the read that the machine keeping them did not answer for (asleep, its backend stopped, or a version with no door for it), each with the machine, why (`asleep`, `backend_stopped`, `not_given`) and when it was last seen; the answer holds the books kept here only for them. Present only when the read names a book kept on the other machine (`peer:<machine>`) */
+  unreachable_books?: ({
+      book: string
+      machine: string
+      why?: string | null
+      last_seen?: string | null
+    })[]
   ok: boolean
   /** the lines marked `review` that no `reviewed` line names yet, newest first */
   changes: ({
@@ -5733,6 +5844,13 @@ export interface PostDeckOperatorChangesSeenResponse {
 
 /** GET /deck/operator/items response */
 export interface GetDeckOperatorItemsResponse {
+  /** the books of the read that the machine keeping them did not answer for (asleep, its backend stopped, or a version with no door for it), each with the machine, why (`asleep`, `backend_stopped`, `not_given`) and when it was last seen; the answer holds the books kept here only for them. Present only when the read names a book kept on the other machine (`peer:<machine>`) */
+  unreachable_books?: ({
+      book: string
+      machine: string
+      why?: string | null
+      last_seen?: string | null
+    })[]
   ok: boolean
   /** the day on this machine, YYYY-MM-DD */
   today: string
@@ -6166,6 +6284,13 @@ export type GetDeckOperatorItemsBookItemTimelineResponse = GetDeckOperatorItemsB
 
 /** GET /deck/operator/outlook response */
 export interface GetDeckOperatorOutlookResponse {
+  /** the books of the read that the machine keeping them did not answer for (asleep, its backend stopped, or a version with no door for it), each with the machine, why (`asleep`, `backend_stopped`, `not_given`) and when it was last seen; the answer holds the books kept here only for them. Present only when the read names a book kept on the other machine (`peer:<machine>`) */
+  unreachable_books?: ({
+      book: string
+      machine: string
+      why?: string | null
+      last_seen?: string | null
+    })[]
   ok: boolean
   accounts: ({
       account: string
@@ -6194,6 +6319,13 @@ export interface GetDeckOperatorOutlookResponse {
 
 /** GET /deck/operator/labels response */
 export interface GetDeckOperatorLabelsResponse {
+  /** the books of the read that the machine keeping them did not answer for (asleep, its backend stopped, or a version with no door for it), each with the machine, why (`asleep`, `backend_stopped`, `not_given`) and when it was last seen; the answer holds the books kept here only for them. Present only when the read names a book kept on the other machine (`peer:<machine>`) */
+  unreachable_books?: ({
+      book: string
+      machine: string
+      why?: string | null
+      last_seen?: string | null
+    })[]
   ok: boolean
   /** by name, once each, in the order the names sort */
   labels: ({
@@ -6252,6 +6384,13 @@ export interface PutDeckOperatorViewPresetsResponse {
 
 /** GET /deck/operator/calendar response */
 export interface GetDeckOperatorCalendarResponse {
+  /** the books of the read that the machine keeping them did not answer for (asleep, its backend stopped, or a version with no door for it), each with the machine, why (`asleep`, `backend_stopped`, `not_given`) and when it was last seen; the answer holds the books kept here only for them. Present only when the read names a book kept on the other machine (`peer:<machine>`) */
+  unreachable_books?: ({
+      book: string
+      machine: string
+      why?: string | null
+      last_seen?: string | null
+    })[]
   /** id, color, title, start, end, all_day, the book each is of and what the calendar holds of it: location, description, guests, calendar_name, html_link, organizer, meeting_url, attachments (as in GET /deck/calendar) */
   events: (Record<string, unknown>)[]
   /** the calendars that could not be read, over the books */

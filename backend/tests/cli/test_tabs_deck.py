@@ -817,3 +817,15 @@ def test_add_with_a_name_not_on_the_list_is_refused_and_makes_no_row_against_the
     code, _, err = _run(call, capsys, *_task_options("backend,nowhere"), "--parent", parent)
     assert code == 1 and "label_not_listed:nowhere" in err
     assert _run(call, capsys, "list", "--state", "all")[1] == before
+
+
+def test_a_book_the_other_machine_keeps_that_does_not_answer_is_said_in_one_line_with_the_machine_why_and_when(deck_env, monkeypatch, capsys) -> None:
+    monkeypatch.setenv("PWA_SID", "ses_a")
+    refused = {"detail": {"code": "deck_book_unreachable", "message": "x", "params": {"book": "personal", "machine": "home", "why": "asleep", "last_seen": "2026-12-23T01:00:00Z", "sent": False}}}
+    code, out, err = _run(lambda *args, **kwargs: (503, refused), capsys, "add", "task", "T", "--parent", "1")
+    assert code == 1 and out == "" and err.count("\n") == 1
+    assert "[deck_book_unreachable]" in err and "personal" in err and "home" in err and "眠っています" in err and "2026-12-23T01:00:00Z" in err and "打ち直して" in err
+    read = {"ok": True, "tier": "t", "books": ["company"], "items": [], "provisional_count": 0, "back_marked": [], "missing_summary": [], "off_rule": [], "changes": [],
+            "unreachable_books": [{"book": "personal", "machine": "home", "why": "backend_stopped", "last_seen": None}]}
+    code, out, _ = _run(lambda *args, **kwargs: (200, read), capsys, "mine")
+    assert code == 0 and "帳面 personal は home の機械に在り、 backend が止まっています。 手元の分だけを出しました" in out

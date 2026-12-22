@@ -12,7 +12,11 @@ is shown.
 A row of the other machine carries `machine` (the name this machine's configuration gives it; the rows of this machine have none),
 `open_url` (the page of that row in the other machine's client, which opens the row's sheet there) and `talk_url` (the page that takes the operator to the
 row's conversation in that client, which the screen opens for "Talk ›"; the row's title is in it, for the field of the conversation). In "your turn" its
-`order_key` ends with the machine, so rows of the same place in two machines stand in a fixed order. Used by `routes/deck_operator.py`.
+`order_key` ends with the machine, so rows of the same place in two machines stand in a fixed order.
+
+A book this machine declares as kept on that machine (`peer:<machine>`, `RemoteBook`) is not read here: the screen reads it through the same doors as a book kept here
+(`routes/deck_operator.py` joins the answer, `deck/relay/relay_join.py`), so its rows are shown once, as this machine's own, with no mark of a machine. `merge_own_your_turn`
+puts such rows in "your turn". Used by `routes/deck_operator.py`.
 """
 from __future__ import annotations
 
@@ -22,6 +26,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from backend._common import config as _config
+from backend.deck.store.book_declarations import read_declarations
 from backend.peers import peer_health, peer_health_store
 from backend.deck.doors.agent_names import machine_name_of, table_of
 from backend.peers.peer_call import PEER_LIST_TIMEOUT_SEC, call_peer
@@ -110,12 +115,17 @@ def _row_of(machine: str, row: object) -> dict | None:
             "talk_url": talk_url(machine, row["book"], row["id"], row.get("title") if isinstance(row.get("title"), str) else None)}
 
 
-def _entries(machine: str, entries: object, *, ordered: bool) -> list[dict]:
-    """The entries of "your turn" the other machine gave that are well formed, each with its row marked (`ordered`: with an `order_key`)."""
+def kept_there(machine: str) -> frozenset[str]:
+    """The names of the books this machine declares as kept on `machine`: they are read through the doors of the books kept here, so the other machine's picture is not read for them."""
+    return frozenset(book.name for book in read_declarations().remote if book.machine == machine)
+
+
+def _entries(machine: str, entries: object, *, ordered: bool, skip: frozenset[str] = frozenset()) -> list[dict]:
+    """The entries of "your turn" the other machine gave that are well formed, each with its row marked (`ordered`: with an `order_key`); not those of the books in `skip`."""
     taken: list[dict] = []
     for entry in entries if isinstance(entries, list) else []:
         item = _row_of(machine, entry.get("item")) if isinstance(entry, dict) else None
-        if item is None or not isinstance(entry.get("path"), list):
+        if item is None or not isinstance(entry.get("path"), list) or item["book"] in skip:
             continue
         shown = {**entry, "item": item}
         if ordered:
@@ -144,11 +154,11 @@ def _problems_of(entry: dict) -> dict:
     return {}
 
 
-def _bundles(machine: str, bundles: object) -> list[dict]:
+def _bundles(machine: str, bundles: object, skip: frozenset[str] = frozenset()) -> list[dict]:
     """The proposals the other machine gave that are well formed (an entry's `problems` is read when it is a list of codes, and the bundle's `blocked` is counted here from them, so a machine of an older version that gives none has no mark), each marked with the machine (and, with an id, the page of its conversation there), its entries' rows marked as that machine's rows."""
     taken: list[dict] = []
     for bundle in bundles if isinstance(bundles, list) else []:
-        if not isinstance(bundle, dict) or not isinstance(bundle.get("book"), str) or not isinstance(bundle.get("entries"), list):
+        if not isinstance(bundle, dict) or not isinstance(bundle.get("book"), str) or not isinstance(bundle.get("entries"), list) or bundle["book"] in skip:
             continue
         entries = []
         for entry in bundle["entries"]:
@@ -172,13 +182,29 @@ def merge_your_turn(own: dict, found: PeerRead) -> dict:
     answered ones newest first, the proposals oldest first. A proposal of another machine is read here and decided there. The changes and the count are this machine's own."""
     opened, answered, proposals = list(own["open"]), list(own["answered"]), list(own["proposals"])
     for machine, body in found.answers.items():
-        opened += _entries(machine, body.get("open"), ordered=True)
-        answered += _entries(machine, body.get("answered"), ordered=False)
-        proposals += _bundles(machine, body.get("proposals"))
-    opened.sort(key=lambda entry: entry["order_key"])
-    answered.sort(key=lambda entry: entry["item"].get("updated_at") or "", reverse=True)
-    proposals.sort(key=lambda bundle: (bundle.get("created_at") or "", bundle.get("machine") or "", bundle["book"]))
-    return {**own, "open": opened, "answered": answered, "proposals": proposals, **found.meta()}
+        skip = kept_there(machine)
+        opened += _entries(machine, body.get("open"), ordered=True, skip=skip)
+        answered += _entries(machine, body.get("answered"), ordered=False, skip=skip)
+        proposals += _bundles(machine, body.get("proposals"), skip)
+    return {**own, **_in_order(opened, answered, proposals), **found.meta()}
+
+
+def _in_order(opened: list[dict], answered: list[dict], proposals: list[dict]) -> dict[str, list[dict]]:
+    """"Your turn" in its one order: the open rows by `order_key`, the answered ones newest first, the proposals oldest first."""
+    return {"open": sorted(opened, key=lambda entry: list(entry["order_key"])),
+            "answered": sorted(answered, key=lambda entry: entry["item"].get("updated_at") or "", reverse=True),
+            "proposals": sorted(proposals, key=lambda bundle: (bundle.get("created_at") or "", bundle.get("machine") or "", bundle["book"]))}
+
+
+def merge_own_your_turn(own: dict, answers: list[dict]) -> dict:
+    """This machine's "your turn" with the rows of the books the other machine keeps (`answers`: that machine's own "your turn" of those books): the rows are this machine's own
+    (no mark of a machine, so the screen reads and writes them as the rows kept here), in the one order of the rows kept here."""
+    opened, answered, proposals = list(own["open"]), list(own["answered"]), list(own["proposals"])
+    for answer in answers:
+        opened += answer.get("open") or []
+        answered += answer.get("answered") or []
+        proposals += answer.get("proposals") or []
+    return {**own, **_in_order(opened, answered, proposals)}
 
 
 def _book_of(machine: str, book: object) -> dict | None:
@@ -193,6 +219,7 @@ def merge_items(own: dict, found: PeerRead) -> dict:
     reads them with every row marked."""
     machines = []
     for machine, body in found.answers.items():
-        books = [shown for shown in (_book_of(machine, book) for book in body.get("books") or []) if shown is not None]
+        skip = kept_there(machine)
+        books = [shown for shown in (_book_of(machine, book) for book in body.get("books") or [] if not (isinstance(book, dict) and book.get("name") in skip)) if shown is not None]
         machines.append({"machine": machine, "books": books})
     return {**own, "machines": machines, **found.meta()}

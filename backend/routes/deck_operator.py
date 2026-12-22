@@ -16,15 +16,21 @@ from backend._common import config as _config
 from backend._common.errors import raise_error
 from backend._common.local_door import LOCAL_ONLY_MESSAGE, from_this_machine_or_its_screen
 from backend.deck import calendar_door
-from backend.deck.book_declaration import BookDeclaration
+from backend.deck.book_declaration import BookDeclaration, RemoteBook
 from backend.deck.doors.agent_names import agent_names, machine_display_name
 from backend.deck.doors import actual_fill, answer_door, book_reader, deck_wake, decision_door, notice_sender, peer_books, peer_carry, proposal_conversation, question_history, row_conversation, tab_opener
 from backend.deck.doors.changes_view import read_changes
 from backend.deck.doors.caller import OPERATOR_WRITER
+from backend.deck.writer import Writer
 from backend.deck.doors.book_picture import book_picture
 from backend.deck.doors.open_books import database_of
 from backend.deck.doors.outlook import read_outlook
 from backend.deck.doors.timeline_view import read_timeline
+from backend.deck.relay import relay_merge, remote_conversation
+from backend.deck.relay.book_names import names_of, remote_named
+from backend.deck.relay.relay_join import joined
+from backend.deck.relay.relay_route import RelayRequired, RelayRoute
+from backend.deck.relay.relayed_caller import relayed_caller_of
 from backend.deck.doors.refusal import raise_refused
 from backend.deck.doors import work_door
 from backend.deck.rules.due_follows import with_operator_follow
@@ -47,7 +53,7 @@ from backend._generated.http_endpoints import (
     PostDeckOperatorProposalsBookProposalDecideRequest, PostDeckOperatorProposalsBookProposalEntriesEntryConfirmRequest,
     PostDeckOperatorProposalsBookProposalWithdrawRequest, PutDeckOperatorViewPresetsRequest)
 
-router = APIRouter()
+router = APIRouter(route_class=RelayRoute)
 Result = TypeVar("Result")
 BOOK_SEPARATOR = ","
 
@@ -65,13 +71,26 @@ async def _in_thread(work: Callable[..., Result], *args: Any) -> Result:
         raise_refused(error)
 
 
+def _writer(request: Request) -> Writer:
+    """Who writes what the screen asks: the operator, or the operator at the other machine's screen when the call was carried here (`operator@<machine>`)."""
+    carried = relayed_caller_of(request)
+    return carried.writer if carried is not None else OPERATOR_WRITER
+
+
+def _remote_books(names: str | None) -> list[RemoteBook]:
+    """The books a read names (every one the other machine keeps when it names none) that the other machine keeps: the door joins its own answer with the same door of that machine."""
+    return remote_named(read_declarations(), names_of(names))
+
+
 def _declared(names: str | None) -> list[BookDeclaration]:
-    """The declared books a read names (`a,b`), every declared book when left out. `deck_unknown_book` for one not declared."""
+    """The declared books a read names (`a,b`), every declared book when left out, that are kept here (`_remote_books` are the other machine's). `deck_unknown_book` for one not declared."""
     declared = read_declarations()
     if not names:
         return list(declared.books)
     chosen: list[BookDeclaration] = []
     for name in dict.fromkeys(part.strip() for part in names.split(BOOK_SEPARATOR) if part.strip()):
+        if declared.find_remote(name) is not None:
+            continue
         book = declared.find(name)
         if book is None:
             raise_error(404, "deck_unknown_book", f"その帳面はありません: {name}", book=name)
@@ -85,7 +104,10 @@ def _read_books(names: str | None) -> list[tuple[BookDeclaration, DeckDatabase]]
 
 
 def _written_book(name: str) -> tuple[BookDeclaration, DeckDatabase]:
-    """The one book a write goes into (its file is made when it is not there yet)."""
+    """The one book a write goes into (its file is made when it is not there yet). A book the other machine keeps gives the call up (`RelayRequired`)."""
+    remote = read_declarations().find_remote(name)
+    if remote is not None:
+        raise RelayRequired(remote)
     chosen = _declared(name)
     if len(chosen) != 1:
         raise_error(404, "deck_unknown_book", f"その帳面はありません: {name}", book=name)
@@ -114,7 +136,7 @@ async def get_books(request: Request) -> dict:
     _from_the_operators_screen(request)
     declared = read_declarations()
     return {"ok": True, "problems": list(declared.problems),
-            "books": [{"name": book.name, "boundary": book.boundary} for book in declared.books]}
+            "books": [{"name": book.name, "boundary": book.boundary} for book in declared.books] + [{"name": book.name, "boundary": None} for book in declared.remote]}
 
 
 def _names() -> dict[str, Any]:
@@ -130,8 +152,10 @@ async def get_your_turn(request: Request, book: str | None = None) -> dict:
     own, found = await asyncio.gather(asyncio.to_thread(read_your_turn, [(declaration.name, database) for declaration, database in books]),
                                       peer_books.read(peer_books.PEER_YOUR_TURN_PATH))
     merged = peer_books.merge_your_turn(own, found)
+    declared = read_declarations()
     # which of the books is the company's and which personal, so that the screen splits what it read by it (the rows of another machine are personal: only such books leave it)
-    return {**merged, "book_kinds": {declaration.name: declaration.kind for declaration in _declared(None)}, **_names()}
+    kinds = {declaration.name: declaration.kind for declaration in (*declared.books, *declared.remote)}
+    return {**await joined(request, None, merged, _remote_books(book), peer_books.merge_own_your_turn), "book_kinds": kinds, **_names()}
 
 
 @router.get("/deck/operator/changes")
@@ -139,7 +163,8 @@ async def get_changes(request: Request, book: str | None = None) -> dict:
     """The changes a tab made on its own that the operator has not seen, one line of the record each, newest first."""
     _from_the_operators_screen(request)
     books = await asyncio.to_thread(_read_books, book)
-    return {"ok": True, "changes": await asyncio.to_thread(read_changes, [(declaration.name, database) for declaration, database in books])}
+    local = {"ok": True, "changes": await asyncio.to_thread(read_changes, [(declaration.name, database) for declaration, database in books])}
+    return await joined(request, None, local, _remote_books(book), relay_merge.merge_changes)
 
 
 @router.post("/deck/operator/changes/seen")
@@ -147,7 +172,7 @@ async def post_changes_seen(request: Request, body: PostDeckOperatorChangesSeenR
     """The operator saw the changes named (or put them back first): they are marked seen and leave the list and the count, and the tab that wrote them is told when the operator wrote a sentence or put them back."""
     _from_the_operators_screen(request)
     declaration, database = await asyncio.to_thread(_written_book, body.book)
-    looked = await _write(declaration, lambda: review_service.look_at_changes(database, OPERATOR_WRITER, body.event_ids, how=body.decision or "seen", note=body.note, label=body.label))
+    looked = await _write(declaration, lambda: review_service.look_at_changes(database, _writer(request), body.event_ids, how=body.decision or "seen", note=body.note, label=body.label))
     # a tab that is gone is not told (as a proposal taken back is not)
     alive = tuple(notice for notice in looked.notices if notice_sender.tab_for(notice.to) is not None)
     return {"ok": True, "seen": looked.marked, "told": notice_sender.tell(declaration.name, database, alive)}
@@ -164,7 +189,8 @@ async def get_items(request: Request, book: str | None = None) -> dict:
     _from_the_operators_screen(request)
     books = await asyncio.to_thread(_read_books, book)
     pictures, found = await asyncio.gather(asyncio.to_thread(_book_pictures, books), peer_books.read(peer_books.PEER_ITEMS_PATH))
-    return {**peer_books.merge_items({"ok": True, "today": date.today().isoformat(), "books": pictures}, found), **_names()}
+    merged = peer_books.merge_items({"ok": True, "today": date.today().isoformat(), "books": pictures}, found)
+    return {**await joined(request, None, merged, _remote_books(book), relay_merge.merge_pictures), **_names()}
 
 
 @router.get("/deck/operator/items/{book}/{item}/record")
@@ -212,6 +238,8 @@ async def post_open_row_conversation(request: Request, book: str, item: int) -> 
     tab opens it, and for a row whose tab is gone or that has none, the tab of the tier that holds the row, which takes the row
     over (`taken_over`). `deck_no_conversation` (409) only when this machine has no tab, no tier above and no agent of the book to hold it."""
     _from_the_operators_screen(request)
+    if (remote := read_declarations().find_remote(book)) is not None:
+        return await remote_conversation.open_row_conversation(remote, item)
     declaration, database = await asyncio.to_thread(_written_book, book)
     try:
         result = await row_conversation.open_row_conversation(declaration, database, item)
@@ -226,6 +254,8 @@ async def post_row_message(request: Request, book: str, item: int, body: PostDec
     """Send what the operator wrote in the open sheet of a row to the tab that holds it, as the operator's words (`row_conversation.send_row_message`). The guard closes this
     prefix to the tabs, so no tab can send words as the operator's. `deck_message_empty` (400), `deck_row_gone` (404), `deck_no_conversation` (409)."""
     _from_the_operators_screen(request)
+    if (remote := read_declarations().find_remote(book)) is not None:
+        return await remote_conversation.send_row_message(remote, item, body.text)
     declaration, database = await asyncio.to_thread(_written_book, book)
     return await row_conversation.send_row_message(declaration, database, item, body.text)
 
@@ -235,6 +265,8 @@ async def post_open_proposal_conversation(request: Request, book: str, proposal:
     """Open the conversation a proposal is talked about in, so that the screen moves to it: the tab that put it forward (a sleeping one is
     woken). For a proposal whose tab is gone, the tab of the tier that put it forward (`deck_no_conversation`, 409, only when this machine has none to hold it); the proposal is given to no tab."""
     _from_the_operators_screen(request)
+    if (remote := read_declarations().find_remote(book)) is not None:
+        return await remote_conversation.open_proposal_conversation(remote, proposal)
     declaration, database = await asyncio.to_thread(_written_book, book)
     return await proposal_conversation.open_proposal_conversation(declaration, database, proposal)
 
@@ -246,7 +278,7 @@ async def post_withdraw_proposal(request: Request, book: str, proposal: int, bod
     the operator wrote with it (a line of the record of each row it took back)."""
     _from_the_operators_screen(request)
     declaration, database = await asyncio.to_thread(_written_book, book)
-    return await decision_door.withdraw(declaration, database, OPERATOR_WRITER, proposal, body.note if body else None)
+    return await decision_door.withdraw(declaration, database, _writer(request), proposal, body.note if body else None)
 
 
 @router.get("/deck/operator/outlook")
@@ -254,7 +286,8 @@ async def get_outlook(request: Request, book: str | None = None) -> dict:
     """Each account's 7-day window and what the rows due in it add up to, over the books."""
     _from_the_operators_screen(request)
     books = await asyncio.to_thread(_read_books, book)
-    return await asyncio.to_thread(read_outlook, [(declaration.name, database) for declaration, database in books], date.today())
+    local = await asyncio.to_thread(read_outlook, [(declaration.name, database) for declaration, database in books], date.today())
+    return await joined(request, None, local, _remote_books(book), relay_merge.merge_outlook)
 
 
 @router.get("/deck/operator/labels")
@@ -264,7 +297,8 @@ async def get_labels(request: Request, book: str | None = None) -> dict:
     books = await asyncio.to_thread(_read_books, book)
     listed = await asyncio.to_thread(lambda: [label for _, database in books for label in label_service.list_labels(database)])
     notes = {label.name: label.note for label in reversed(listed)}
-    return {"ok": True, "labels": [{"name": name, "note": notes[name]} for name in sorted(notes)]}
+    local = {"ok": True, "labels": [{"name": name, "note": notes[name]} for name in sorted(notes)]}
+    return await joined(request, None, local, _remote_books(book), relay_merge.merge_labels)
 
 
 def _presets_answer(presets: ViewPresets, kept: dict[str, Any]) -> dict[str, Any]:
@@ -295,7 +329,8 @@ async def get_calendar(request: Request, response: Response, time_from: str = Qu
     _from_the_operators_screen(request)
     declared = _declared(book)
     books = [(declaration, await asyncio.to_thread(database_of, declaration)) for declaration in declared]
-    return await calendar_door.read_calendars(response, books, time_from, time_to)
+    local = await calendar_door.read_calendars(response, books, time_from, time_to)
+    return await joined(request, None, local, _remote_books(book), relay_merge.merge_calendars)
 
 
 # --- writing, as the operator ---
@@ -321,7 +356,7 @@ async def post_answer(request: Request, body: PostDeckOperatorAnswerRequest) -> 
             answer = (body.text or "").strip()
             if not answer:
                 raise_error(400, "deck_empty", "答えが空です")
-        return answer_door.answer(database, declaration, OPERATOR_WRITER, body.item_id, answer).change
+        return answer_door.answer(database, declaration, _writer(request), body.item_id, answer).change
 
     result = await _write(declaration, work)
     told = notice_sender.tell(declaration.name, database, result.notices)
@@ -333,7 +368,7 @@ async def post_confirm(request: Request, body: PostDeckOperatorConfirmRequest) -
     """The operator confirms a provisional row: it moves to todo."""
     _from_the_operators_screen(request)
     declaration, database = await asyncio.to_thread(_written_book, body.book)
-    return await decision_door.confirm_row(declaration, database, OPERATOR_WRITER, body.item_id)
+    return await decision_door.confirm_row(declaration, database, _writer(request), body.item_id)
 
 
 @router.post("/deck/operator/proposals/{book}/{proposal}/decide")
@@ -342,7 +377,7 @@ async def post_decide_proposal(request: Request, book: str, proposal: int, body:
     operator wrote with it is kept in the record of each row it settled and told to the tab that put the proposal forward."""
     _from_the_operators_screen(request)
     declaration, database = await asyncio.to_thread(_written_book, book)
-    return await decision_door.decide(declaration, database, OPERATOR_WRITER, proposal, body.note if body else None)
+    return await decision_door.decide(declaration, database, _writer(request), proposal, body.note if body else None)
 
 
 @router.post("/deck/operator/proposals/{book}/{proposal}/entries/{entry}/confirm")
@@ -351,7 +386,7 @@ async def post_confirm_entry(request: Request, book: str, proposal: int, entry: 
     """The operator decides one entry of a proposal (with the sentence they wrote, when they wrote one)."""
     _from_the_operators_screen(request)
     declaration, database = await asyncio.to_thread(_written_book, book)
-    return await decision_door.decide_entry(declaration, database, OPERATOR_WRITER, proposal, entry, body.note if body else None)
+    return await decision_door.decide_entry(declaration, database, _writer(request), proposal, entry, body.note if body else None)
 
 
 @router.post("/deck/operator/peers/{machine}/decide")
@@ -371,8 +406,8 @@ async def post_item(request: Request, body: PostDeckOperatorItemsRequest) -> dic
     def work() -> ChangeResult:
         if body.source:
             name, source_id = split_source_key(body.source)
-            return item_service.upsert_by_source(database, OPERATOR_WRITER, name, source_id, body.fields, at=body.at)
-        return item_service.make_item(database, OPERATOR_WRITER, item_service.item_from_fields(with_operator_follow(with_operator_owner(body.fields), said_by_operator=True)), at=body.at)
+            return item_service.upsert_by_source(database, _writer(request), name, source_id, body.fields, at=body.at)
+        return item_service.make_item(database, _writer(request), item_service.item_from_fields(with_operator_follow(with_operator_owner(body.fields), said_by_operator=True)), at=body.at)
 
     result = await _write(declaration, work)
     notice_sender.tell(declaration.name, database, result.notices)
@@ -384,7 +419,7 @@ async def patch_item(request: Request, book: str, item: int, body: PatchDeckOper
     """The operator changes fields of a row."""
     _from_the_operators_screen(request)
     declaration, database = await asyncio.to_thread(_written_book, book)
-    result = await _write(declaration, lambda: item_service.update_item(database, OPERATOR_WRITER, item, with_operator_follow(body.changes, said_by_operator=True), at=body.at))
+    result = await _write(declaration, lambda: item_service.update_item(database, _writer(request), item, with_operator_follow(body.changes, said_by_operator=True), at=body.at))
     notice_sender.tell(declaration.name, database, result.notices)
     return {"ok": True, "item": await _in_thread(_row, declaration, database, item)}
 
@@ -395,13 +430,13 @@ async def post_state(request: Request, book: str, item: int, body: PostDeckOpera
     _from_the_operators_screen(request)
     declaration, database = await asyncio.to_thread(_written_book, book)
     def move() -> ChangeResult:
-        return item_service.move_state(database, OPERATOR_WRITER, item, State(body.to), reason=body.reason, evidence=body.evidence,
+        return item_service.move_state(database, _writer(request), item, State(body.to), reason=body.reason, evidence=body.evidence,
                                        due=body.due, at=body.at)
 
     def done() -> ChangeResult:
         if body.due is not None:
             raise Refused(["due_not_with_done"])
-        return actual_fill.done_with_fill(database, OPERATOR_WRITER, item, evidence=body.evidence, at=body.at)
+        return actual_fill.done_with_fill(database, _writer(request), item, evidence=body.evidence, at=body.at)
 
     result = await _write(declaration, lambda: move() if State(body.to) is not State.DONE else done())
     told = notice_sender.tell(declaration.name, database, result.notices)
@@ -413,7 +448,7 @@ async def post_link(request: Request, body: PostDeckOperatorLinksRequest) -> dic
     """The operator ties two rows with a line (a project to a milestone it works toward, or a dependency, a relation, a duplicate)."""
     _from_the_operators_screen(request)
     declaration, database = await asyncio.to_thread(_written_book, body.book)
-    link = await _write(declaration, lambda: link_service.add_link(database, OPERATOR_WRITER, body.item_id, body.kind, body.other_id, at=body.at))
+    link = await _write(declaration, lambda: link_service.add_link(database, _writer(request), body.item_id, body.kind, body.other_id, at=body.at))
     return {"ok": True, "book": declaration.name, "link": link_json(link)}
 
 
@@ -422,7 +457,7 @@ async def delete_link(request: Request, book: str, link: int, at: str | None = N
     """The operator cuts a line."""
     _from_the_operators_screen(request)
     declaration, database = await asyncio.to_thread(_written_book, book)
-    notices = await _write(declaration, lambda: link_service.remove_link(database, OPERATOR_WRITER, link, at=at))
+    notices = await _write(declaration, lambda: link_service.remove_link(database, _writer(request), link, at=at))
     return {"ok": True, "told": notice_sender.tell(declaration.name, database, notices)}
 
 
@@ -431,6 +466,6 @@ async def post_reorder(request: Request, book: str, body: PostDeckOperatorItemsB
     """The operator puts the rows under a parent in a new order."""
     _from_the_operators_screen(request)
     declaration, database = await asyncio.to_thread(_written_book, book)
-    moved = await _write(declaration, lambda: item_service.reorder_children(database, OPERATOR_WRITER, body.parent_id, body.ids))
+    moved = await _write(declaration, lambda: item_service.reorder_children(database, _writer(request), body.parent_id, body.ids))
     rows = {row["id"]: row for row in await _in_thread(book_reader.read_rows, database, declaration.name)}
     return {"ok": True, "items": [rows[found.id or 0] for found in moved]}

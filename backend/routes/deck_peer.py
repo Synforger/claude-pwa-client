@@ -6,12 +6,17 @@ the rows next to its own (`backend/deck/doors/peer_books.py`). They are under `/
 Two doors are about the operator's decision of a proposal on the other machine's screen (`docs/reference/deck.md`, "もう 1 台の提案を決める"): `POST decide` takes the decision
 that machine carried and writes it in a book given here (`peer_take.py`), and `GET decided/<id>` answers its ask-back with what this machine wrote down when it carried a decision there
 (`peers/decided_store.py`). Both answer the configured other machine's address only.
+
+Two doors are about a book of this machine that the other machine declares as kept here (`peer:<this machine>`, `docs/reference/deck.md`, "もう 1 台に在る帳面"): `POST relay` takes a call of a
+door of the tabs or of the screen that the other machine carried, and runs this machine's own door for it with the carried caller (`deck/relay/relay_take.py`), and `GET relayed/<id>` answers
+its ask-back with what this machine wrote down when it carried a call there (`deck/relay/relay_store.py`). Both answer the configured other machine's address only.
 """
 from __future__ import annotations
 
 import asyncio
 
 from fastapi import APIRouter, Body, Request
+from fastapi.responses import JSONResponse
 
 from backend._common import config as _config
 from backend._common.errors import raise_error
@@ -19,6 +24,8 @@ from backend.deck.doors import change_notice, peer_given, peer_take
 from backend.deck.doors.agent_names import agent_names, machine_display_name
 from backend.deck.doors.peer_books import PEER_ITEMS_PATH, PEER_YOUR_TURN_PATH
 from backend.deck.doors.peer_carry import PEER_DECIDE_PATH, PEER_DECIDED_PATH
+from backend.deck.relay import relay_take
+from backend.deck.relay.relay_send import RELAY_PATH, RELAYED_PATH
 from backend.routes.agent_messages import require_peer
 
 router = APIRouter()
@@ -64,4 +71,21 @@ async def get_peer_decided(request: Request, decision_id: str) -> dict:
     row = peer_take.answer_for(machine, decision_id)
     if row is None:
         raise_error(404, "deck_peer_decision_unknown", "その決めは運んでいません")
+    return row
+
+
+@router.post(RELAY_PATH)
+async def post_peer_relay(request: Request, body: dict = Body(...)) -> JSONResponse:
+    """A call of a door of Deck (the tabs' or the screen's) for a book of this machine, carried from the other machine: run by this machine's own door with the carried caller, answered as that door answered."""
+    machine, peer = require_peer(request)
+    return await relay_take.take(request.app, machine, peer, body)
+
+
+@router.get(RELAYED_PATH + "/{relay_id}")
+async def get_peer_relayed(request: Request, relay_id: str) -> dict:
+    """What this machine wrote down when it carried the call `relay_id` to the calling machine, for that machine to ask back before it writes anything."""
+    machine, _ = require_peer(request)
+    row = relay_take.answer_for(machine, relay_id)
+    if row is None:
+        raise_error(404, "deck_relay_unknown", "その呼びは運んでいません")
     return row

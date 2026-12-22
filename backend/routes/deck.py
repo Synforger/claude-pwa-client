@@ -17,7 +17,7 @@ from fastapi import APIRouter, Query, Request, Response
 from backend._common.errors import raise_error
 from backend._common.local_door import require_this_machine
 from backend.deck import calendar_door
-from backend.deck.book_declaration import BookDeclaration
+from backend.deck.book_declaration import BookDeclaration, RemoteBook
 from backend.deck.doors import actual_fill, answer_door, book_reader, change_notice, deck_wake, notice_sender, work_door
 from backend.deck.doors.assignee_book import refuse_assignee_who_cannot_read
 from backend.deck.doors.book_access import chosen_books, default_book_name, readable_books
@@ -30,6 +30,12 @@ from backend.deck.doors.proposal_view import proposals_json, proposals_of_caller
 from backend.deck.doors.refusal import raise_refused
 from backend.deck.doors.row_view import event_json, link_json, log_entry_json, note_json, row_json, totals_json
 from backend.deck.doors.write_check import check_write
+from backend.deck.relay import relay_merge
+from backend.deck.relay.book_names import local_names, names_of, remote_named
+from backend.deck.relay.relay_join import joined
+from backend.deck.relay.relay_route import RelayRequired, RelayRoute
+from backend.deck.relay.relayed_caller import RelayedCaller, relayed_caller_of
+from backend.deck.relay.said_words import checked_words
 from backend.deck.item import Item
 from backend.deck.proposal import ProposalWords
 from backend.deck.writer import Writer
@@ -54,7 +60,7 @@ from backend._generated.http_endpoints import (
     PostDeckItemsBookItemLogRequest, PostDeckItemsBookItemStateRequest, PostDeckItemsBookItemWorkRequest, PostDeckItemsBookReorderRequest,
     PostDeckItemsRequest, PostDeckLabelsBookRequest, PostDeckLinksRequest)
 
-router = APIRouter()
+router = APIRouter(route_class=RelayRoute)
 Result = TypeVar("Result")
 OPEN = "open"
 ALL = "all"
@@ -73,18 +79,29 @@ async def _in_thread(work: Callable[..., Result], *args: Any) -> Result:
 
 
 async def _serve(request: Request, tab: str) -> Caller:
-    """Let a call in: from this machine, by a tab that is there."""
+    """Let a call in: from this machine, by a tab that is there (or by a tab of the other machine whose call was carried here: its caller is on the call)."""
     _from_this_machine(request)
-    return caller_of(tab)
+    carried = relayed_caller_of(request)
+    return carried if carried is not None else caller_of(tab)
 
 
 async def _books(caller: Caller, names: str | None) -> list[tuple[BookDeclaration, DeckDatabase]]:
-    """The books a read names (`a,b`, the default book when left out), opened; each one the tab may read."""
-    return [(book, await asyncio.to_thread(database_of, book)) for book in await chosen_books(caller, names)]
+    """The books a read names (`a,b`, the default book when left out) that are kept here, opened; each one the tab may read. The ones the other machine keeps are `_remote_books`."""
+    wanted = names_of(names) or [default_book_name(caller)]
+    kept = local_names(read_declarations(), wanted)
+    return [(book, await asyncio.to_thread(database_of, book)) for book in (await chosen_books(caller, ",".join(kept)) if kept else [])]
+
+
+def _remote_books(caller: Caller, names: str | None) -> list[RemoteBook]:
+    """The books a read names (the default book when left out) that the other machine keeps: the door joins its own answer with the same door of that machine."""
+    return remote_named(read_declarations(), names_of(names) or [default_book_name(caller)])
 
 
 async def _book(caller: Caller, name: str) -> tuple[BookDeclaration, DeckDatabase]:
-    """The one book a door names (in its path, or in the body of a write). Several are not one: `deck_unknown_book`."""
+    """The one book a door names (in its path, or in the body of a write). Several are not one: `deck_unknown_book`. A book the other machine keeps gives the call up (`RelayRequired`)."""
+    remote = read_declarations().find_remote(name)
+    if remote is not None:
+        raise RelayRequired(remote, caller)
     chosen = await _books(caller, name)
     if len(chosen) != 1:
         raise_error(404, "deck_unknown_book", f"その帳面はありません: {name}", book=name)
@@ -126,7 +143,7 @@ async def get_books(request: Request, tab: str) -> dict:
     declared = read_declarations()
     books = await readable_books(caller, declared)
     return {"ok": True, "default": default_book_name(caller), "problems": list(declared.problems),
-            "books": [{"name": book.name, "boundary": book.boundary} for book in books]}
+            "books": [{"name": book.name, "boundary": book.boundary} for book in books] + [{"name": book.name, "boundary": None} for book in declared.remote]}
 
 
 @router.get("/deck/items")
@@ -136,7 +153,8 @@ async def get_items(request: Request, tab: str, book: str | None = None, assigne
     one state; `parent` (one book) names the rows just under a row."""
     caller = await _serve(request, tab)
     chosen = await _books(caller, book)
-    if parent is not None and len(chosen) != 1:
+    remotes = _remote_books(caller, book)
+    if parent is not None and len(chosen) + len(remotes) != 1:
         raise_error(400, "deck_parent_needs_one_book", "parent は帳面を 1 つに決めた時だけ使えます")
     wanted = with_parties_resolved({"assignee": assignee}, caller)["assignee"] if assignee else None
     items: list[dict[str, Any]] = []
@@ -144,7 +162,7 @@ async def get_items(request: Request, tab: str, book: str | None = None, assigne
         for row in await asyncio.to_thread(_rows, declaration, database):
             if _matches(row, wanted, level, state, parent, label):
                 items.append(row)
-    return {"ok": True, "books": [declaration.name for declaration, _ in chosen], "items": items}
+    return await joined(request, caller, {"ok": True, "books": [declaration.name for declaration, _ in chosen], "items": items}, remotes, relay_merge.merge_items)
 
 
 def _matches(row: dict[str, Any], assignee: str | None, level: str | None, state: str, parent: int | None,
@@ -221,9 +239,10 @@ async def get_mine(request: Request, tab: str, book: str | None = None) -> dict:
         items.extend({**rows[found.id], "held_by": [kind.value for kind in held_by]} for found, held_by in mine)
         provisional_count += await asyncio.to_thread(read_service.count_provisional_mine, database, caller.tier_id)
     changes = [note.as_json() for note in await asyncio.to_thread(change_notice.unread_for, caller.tab_id)] if caller.tab_id else []
-    return {"ok": True, "tier": caller.tier_id, "books": [declaration.name for declaration, _ in chosen], "items": items,
-            "provisional_count": provisional_count, "back_marked": back_marked,
-            "missing_summary": missing_summary, "off_rule": off_rule, "changes": changes}
+    local = {"ok": True, "tier": caller.tier_id, "books": [declaration.name for declaration, _ in chosen], "items": items,
+             "provisional_count": provisional_count, "back_marked": back_marked,
+             "missing_summary": missing_summary, "off_rule": off_rule, "changes": changes}
+    return await joined(request, caller, local, _remote_books(caller, book), relay_merge.merge_mine)
 
 
 def _bundles_without_summary(caller: Caller, book: str, database: DeckDatabase) -> list[dict[str, Any]]:
@@ -244,7 +263,8 @@ async def get_order(request: Request, tab: str, book: str | None = None) -> dict
         ranked = [row for row in await asyncio.to_thread(_rows, declaration, database) if row["rank"] is not None]
         items.extend(sorted(ranked, key=lambda row: row["rank"]))
         provisional_count += await asyncio.to_thread(read_service.count_provisional_open, database)
-    return {"ok": True, "books": [declaration.name for declaration, _ in chosen], "items": items, "provisional_count": provisional_count}
+    local = {"ok": True, "books": [declaration.name for declaration, _ in chosen], "items": items, "provisional_count": provisional_count}
+    return await joined(request, caller, local, _remote_books(caller, book), relay_merge.merge_order)
 
 
 @router.get("/deck/review")
@@ -257,7 +277,7 @@ async def get_review(request: Request, tab: str, book: str | None = None) -> dic
         rows = {row["id"]: row for row in await asyncio.to_thread(_rows, declaration, database)}
         for found, marks in await asyncio.to_thread(read_service.review, database):
             items.append({"item": rows[found.id or 0], "marks": [mark.value for mark in marks]})
-    return {"ok": True, "books": [declaration.name for declaration, _ in chosen], "items": items}
+    return await joined(request, caller, {"ok": True, "books": [declaration.name for declaration, _ in chosen], "items": items}, _remote_books(caller, book), relay_merge.merge_review)
 
 
 @router.get("/deck/marks")
@@ -269,7 +289,7 @@ async def get_marks(request: Request, tab: str, book: str | None = None) -> dict
         for item_id, marks in (await asyncio.to_thread(read_service.marks_of_all, database)).items():
             if marks:
                 found.append({"book": declaration.name, "item_id": item_id, "marks": [mark.value for mark in marks]})
-    return {"ok": True, "marks": found}
+    return await joined(request, caller, {"ok": True, "marks": found}, _remote_books(caller, book), relay_merge.merge_marks)
 
 
 @router.get("/deck/outlook")
@@ -277,7 +297,8 @@ async def get_outlook(request: Request, tab: str, book: str | None = None) -> di
     """Each account's 7-day window and what the rows due in it add up to, over the books the tab may read."""
     caller = await _serve(request, tab)
     chosen = await _books(caller, book)
-    return await asyncio.to_thread(read_outlook, [(declaration.name, database) for declaration, database in chosen], date.today())
+    local = await asyncio.to_thread(read_outlook, [(declaration.name, database) for declaration, database in chosen], date.today())
+    return await joined(request, caller, local, _remote_books(caller, book), relay_merge.merge_outlook)
 
 
 @router.get("/deck/calendar")
@@ -296,20 +317,13 @@ async def get_calendar(request: Request, response: Response, tab: str, time_from
 async def _writer_on_words(caller: Caller, last_said: bool | None, quote: str | None) -> tuple[Writer, str | None]:
     """The writer of a write and the operator's words it carries. With `operator_quote` the backend looks for the quote in the
     conversation of the tab (`operator_quote_not_found` when it is not there); with `operator_said` it reads what the operator last
-    typed there (`no_operator_words` when it holds none). The tab cannot make the words up: both are read from the record.
+    typed there (`no_operator_words` when it holds none). The tab cannot make the words up: both are read from the record. A call carried from
+    the other machine brings the words that machine read from its record of the tab (`relay_take.py` asked it back first).
     The writer knows which of the two it was, since only a quote answers a row that needs a human's answer."""
-    quoted = quote is not None and bool(quote.strip())
-    if quoted:
-        if not await asyncio.to_thread(operator_quote_is_said, caller.tab_id, quote):
-            raise_refused(Refused(["operator_quote_not_found"]))
-        words: str | None = quote.strip()
-    elif last_said:
-        words = await asyncio.to_thread(operator_words_of, caller.tab_id)
-        if words is None:
-            raise_refused(Refused(["no_operator_words"]))
-    else:
+    words = caller.operator_words if isinstance(caller, RelayedCaller) else await checked_words(caller.tab_id, last_said, quote, quote_is_said=operator_quote_is_said, last_words=operator_words_of)
+    if words is None:
         return caller.writer, None
-    return caller.writer.with_operator_said(words, quoted=quoted), words
+    return caller.writer.with_operator_said(words.text, quoted=words.quoted), words.text
 
 
 async def _fields_of(fields: dict[str, Any], caller: Caller, declaration: BookDeclaration) -> dict[str, Any]:
@@ -669,7 +683,7 @@ async def get_proposals(request: Request, tab: str, book: str | None = None, che
         found += await _in_thread(_proposals_of, caller, declaration.name, database)
     if check:
         found = [{**bundle, "entries": [entry for entry in bundle["entries"] if entry["problems"]]} for bundle in found if bundle["blocked"]]
-    return {"ok": True, "proposals": found, "check": check}
+    return await joined(request, caller, {"ok": True, "proposals": found, "check": check}, _remote_books(caller, book), relay_merge.merge_proposals)
 
 
 @router.get("/deck/proposals/missing-summary-count")
@@ -679,7 +693,7 @@ async def get_missing_summary_count(request: Request, tab: str) -> dict:
     counted = 0
     for declaration in await readable_books(caller):
         counted += await _in_thread(_count_without_summary, await asyncio.to_thread(database_of, declaration))
-    return {"ok": True, "count": counted}
+    return await joined(request, caller, {"ok": True, "count": counted}, remote_named(read_declarations(), None), relay_merge.merge_missing_summary_count)
 
 
 def _count_without_summary(database: DeckDatabase) -> int:
