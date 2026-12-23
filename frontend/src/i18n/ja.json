@@ -39,6 +39,7 @@
   "voice.talking_elsewhere": "{title} で会話中",
   "voice.input_tab_closed": "始めたタブが閉じたので止めました",
   "voice.input_elsewhere": "別の画面で音声入力を始めたので止めました",
+  "voice.mic_stopped": "マイクが止まりました。🎙 をもう一度押してください",
   "voice.input_target_closed": "行き先のタブが閉じたので捨てました",
   "topbar.plan_approval": "plan 承認",
   "topbar.plan_approval_label": "plan 承認待ち",

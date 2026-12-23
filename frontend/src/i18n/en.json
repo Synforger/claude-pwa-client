@@ -39,6 +39,7 @@
   "voice.talking_elsewhere": "Talking in {title}",
   "voice.input_tab_closed": "Stopped: the tab it was started in was closed",
   "voice.input_elsewhere": "Stopped: voice input was started on another screen",
+  "voice.mic_stopped": "The microphone stopped. Press 🎙 again",
   "voice.input_target_closed": "Dropped: the tab it was meant for was closed",
   "topbar.plan_approval": "Plan approval",
   "topbar.plan_approval_label": "Plan approval pending",

@@ -13,12 +13,16 @@ import { createSmartTurn, judgedPart } from './turn/smartTurn.js'
 import { SAMPLE_RATE } from './turn/whisperFeatures.js'
 import { createTurnTaker, isUnfinished } from './turnTaker.js'
 import { encodeWav } from './wav.js'
+import { within } from './within.js'
 import { createWordPeek } from './wordPeek.js'
 
 // Pipecat の既定 (= 声が始まったと見なす長さ、 声の前に付けて送る長さ。
 // pipecat の vad_analyzer.py と base_smart_turn.py)
 export const VAD_START_MS = 200
 export const PRE_SPEECH_MS = 500
+// 声の区間の検出の部品を止める・壊すのを待つ上限。 どちらも待つ相手の無い後始末なので、 これだけ掛かる時は、 止まった
+// マイクや音の上で返らなくなっていると見なして先へ進む
+export const PARTS_WAIT_MS = 1000
 
 
 const assetBase = () => (typeof __VOICE_ASSET_BASE__ === 'string' ? __VOICE_ASSET_BASE__ : '/')
@@ -46,10 +50,11 @@ function smartTurnFor(url, fetchModel) {
 //   isSpeaking() / subscribeSpeaking(listener) -> unsubscribe    返事が鳴っているか
 //   interrupt()                          返事を止める (= 返事が鳴っている間に、 人が話し始めた)
 //   stopTurn() -> Promise                タブの turn の実行中なら止める (= 話している途中に言葉が取れた。 wordPeek.js)
+//   onPiece()                            音の断片が届くたび (= 聞いている間。 マイクが止まったかの手掛かり。 省略可)
 //   onPhase(phase) / onError(error)
 export async function openConversation({
   audioContext, stream, turnModelUrl, settings, fetchModel, transcribe, send, isSpeaking, subscribeSpeaking,
-  interrupt, stopTurn, onPhase, onError,
+  interrupt, stopTurn, onPiece, onPhase, onError,
 }) {
   const {
     pause_ms: pauseMs, wait_ms: waitMs, resume_ms: resumeMs = 0, unfinished_endings: endings, interrupt: interrupts,
@@ -98,7 +103,10 @@ export async function openConversation({
       peek?.start()
       taker.speechStart()
     },
-    onFrameProcessed: (_, frame) => peek?.frame(frame),
+    onFrameProcessed: (_, frame) => {
+      onPiece?.()
+      peek?.frame(frame)
+    },
     // 声が VAD_START_MS 続いた (= 物音ではなく人の声)。 返事が鳴っていれば止める
     onSpeechRealStart: () => { if (interrupts && isSpeaking()) interrupt() },
     onSpeechEnd: (audio) => {
@@ -137,14 +145,15 @@ export async function openConversation({
     unsubscribe()
     peek?.end()
     taker.close()
-    try { await vad.destroy() } catch { /* 閉じかけの部品を閉じ直しても何も起きない */ }
+    try { await within(vad.destroy(), PARTS_WAIT_MS) } catch { /* 閉じかけの部品を閉じ直しても何も起きない */ }
   }
   return {
     close,
     async finish() {
       if (closed) return
       try {
-        await vad.pause()   // 話している途中の声は、 ここで 1 つの区間になる (= submitUserSpeechOnPause)
+        // 話している途中の声は、 ここで 1 つの区間になる (= submitUserSpeechOnPause)
+        await within(vad.pause(), PARTS_WAIT_MS)
         await taker.flush()
       } finally {
         await close()

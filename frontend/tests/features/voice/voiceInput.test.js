@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+//
 // The input-only listening: where the words go, how it stops, and what it leaves alone.
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 
