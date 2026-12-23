@@ -1,8 +1,9 @@
 import Foundation
 
-/// app と extension (= ウィジェット・画面の配信) が話す backend。
+/// app と extension (= ウィジェット・画面の配信) が話す backend (= **主の先**)。
 ///
-/// `npx cap sync` が capacitor.config.json の server.url に書いた所 (= 画面を読み込む所と同じ)。 extension は同じ
+/// `npx cap sync` が capacitor.config.json の server.url に書いた所 (= `CPC_SHELL_SERVERS` の 1 番目か
+/// `CPC_SHELL_SERVER_URL`)。 app の画面は別の先へ移れる (= `ServersPlugin`) が、 ここは主の先のまま。 extension は同じ
 /// file を自分の bundle に持つ (= project で app の file を extension の Resources にも入れている)。
 enum ServerAddress {
     static func base() -> URL? {
@@ -16,7 +17,7 @@ enum ServerAddress {
     /// backend の path の URL (= 例 `/sessions`)。
     static func url(_ path: String, scheme: String? = nil) throws -> URL {
         guard let base = base(), var parts = URLComponents(url: base, resolvingAgainstBaseURL: false) else {
-            throw ServerAddressError("the app does not know its server; build it with CPC_SHELL_SERVER_URL")
+            throw ServerAddressError("the app does not know its server; build it with CPC_SHELL_SERVERS or CPC_SHELL_SERVER_URL")
         }
         if let scheme { parts.scheme = scheme }
         parts.path = path

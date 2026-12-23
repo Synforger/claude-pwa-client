@@ -81,6 +81,8 @@ public class BackgroundVoicePlugin: CAPPlugin, CAPBridgedPlugin {
     private var connectedMic: Bool?
     /// 接続の番号 (= つなぐ・切るたびに増やす。 待っている間に増えた接続は古い)
     private var generation = 0
+    /// 画面の頼み (= start と stop) の番号 (= 許可を訊いている間に切られたか頼み直されたら、 前の頼みは掛けない)
+    private var requests = 0
 
     @objc func start(_ call: CAPPluginCall) {
         guard let raw = call.getString("url"), let url = URL(string: raw) else {
@@ -89,21 +91,33 @@ public class BackgroundVoicePlugin: CAPPlugin, CAPBridgedPlugin {
         }
         let mic = call.getBool("mic") ?? true
         let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
-        callURL = url
-        micOn = mic
-        speechOn = query.first { $0.name == "speech" }?.value != "0"
-        volume = query.first { $0.name == "volume" }?.value.flatMap(Double.init)
-        requestMicrophone { [weak self] granted in
-            guard let self else { return }
-            guard granted else {
-                self.notify("error", message: "microphone denied")
-                call.reject("microphone denied")
-                return
-            }
-            Task { @MainActor in
-                // マイクは今の値でつなぐ (= 許可を訊いている間に 🎙 が押されていたら、 その値)
-                await self.connect(url, mic: self.micOn)
-                call.resolve()
+        Task { @MainActor in
+            Self.current = self
+            self.requests += 1
+            let mine = self.requests
+            self.callURL = url
+            self.micOn = mic
+            self.speechOn = query.first { $0.name == "speech" }?.value != "0"
+            self.volume = query.first { $0.name == "volume" }?.value.flatMap(Double.init)
+            self.requestMicrophone { [weak self] granted in
+                Task { @MainActor in
+                    guard let self else { return }
+                    guard mine == self.requests else {
+                        call.resolve()
+                        return
+                    }
+                    guard granted else {
+                        self.notify("error", message: "microphone denied")
+                        await self.abandon()
+                        call.reject("microphone denied")
+                        return
+                    }
+                    // 訊いている間に前の通話が切れて片付くと、 URL が消えている
+                    self.callURL = url
+                    // マイクは今の値でつなぐ (= 許可を訊いている間に 🎙 が押されていたら、 その値)
+                    await self.connect(url, mic: self.micOn)
+                    call.resolve()
+                }
             }
         }
     }
@@ -183,10 +197,11 @@ public class BackgroundVoicePlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     /// 画面は読み込み直されると通話を忘れるが、 この plugin は通話を持ち続ける (= 画面ではマイクが切れて見えるのに
-    /// 聞き取りが続く)。 画面は立ち上がった時にここで訊いて、 表示を今の通話に合わせる。
+    /// 聞き取りが続く)。 画面は立ち上がった時にここで訊いて、 表示を今の通話に合わせる。 別の先の画面は、 始める前に
+    /// ここで訊く (= 掛け直しや端末の操作で外している間も、 通話は在ると答える。 答えないと、 始めて切ってしまう)。
     @objc func status(_ call: CAPPluginCall) {
         Task { @MainActor in
-            guard self.client != nil, let url = self.callURL else {
+            guard let url = self.callURL else {
                 call.resolve([:])
                 return
             }
@@ -196,6 +211,7 @@ public class BackgroundVoicePlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func stop(_ call: CAPPluginCall) {
         Task { @MainActor in
+            self.requests += 1
             self.callURL = nil
             self.pausing = false
             self.generation += 1
@@ -240,6 +256,12 @@ public class BackgroundVoicePlugin: CAPPlugin, CAPBridgedPlugin {
                 transportParams: SmallWebRTCTransportConnectionParams(webrtcRequestParams: APIRequest(endpoint: url)))
             // つながる間に後の操作が来た: この接続はもう切られている (= 何も書き換えない)
             guard mine == generation, self.client === client else { return }
+            // 途中で切れても Pipecat は error を投げずに返る事があり、 掛け直しの間は切れた知らせも受けない
+            if client.state == .disconnected {
+                notify("disconnected")
+                await abandon()
+                return
+            }
             if let picture {
                 picture.setMic(mic)
             } else if let screen = bridge?.webView {

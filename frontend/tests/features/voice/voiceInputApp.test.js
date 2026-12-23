@@ -28,6 +28,7 @@ const { getSnapshot: spokenOf, takeSpoken } = await import('../../../src/state/s
 const { setSessions, setActiveId } = await import('../../../src/state/sessions.js')
 const { _resetForTest: resetVoice } = await import('../../../src/state/voice.js')
 const { tRaw } = await import('../../../src/i18n/t.js')
+const { callUrl } = await import('../../../src/features/voice/nativeCall.js')
 
 const CONVERSATION = { pause_ms: 700, wait_ms: 3000, unfinished_endings: ['、'], interrupt: true }
 const ok = (body = {}) => ({ ok: true, status: 200, json: async () => body })
@@ -190,6 +191,39 @@ describe('inside the app', () => {
     expect(isVoiceInputOn()).toBe(false)
     expect(spokenOf()).toEqual({ a: ['聞こえた文'] })
     expect(inputOf().reason).toBe(tRaw(line))
+  })
+
+  it.each([
+    ['another backend', () => 'https://other.example/sessions/x/voice/call', () => tRaw('voice.talking_elsewhere', { title: '自宅' })],
+    ['this backend', () => callUrl('x'), () => tRaw('voice.input_call_running')],
+  ])('names the server of the call that keeps it off (%s)', async (_, url, line) => {
+    app.startError = 'call_running'
+    window.Capacitor.isPluginAvailable = (name) => name === 'Servers'
+    window.Capacitor.Plugins.BackgroundVoice = {
+      addListener: vi.fn(),
+      status: async () => ({ url: url(), mic: true }),
+    }
+    window.Capacitor.Plugins.Servers = {
+      list: async () => ({ servers: [{ name: '自宅', url: 'https://other.example' }], current: 1 }),
+    }
+    startVoiceInput('a')
+    await vi.waitFor(() => expect(inputOf().reason).toBe(line()))
+    expect(isVoiceInputOn()).toBe(false)
+  })
+
+  it('the stop resolves once the last words are in and the app has closed the microphone', async () => {
+    let closed
+    app.stop = vi.fn(() => new Promise((resolve) => { closed = resolve }))
+    await listening()
+    await hear(0.5, SPEECH_PIECES)
+    let done = false
+    stopVoiceInput().then(() => { done = true })
+    await settle()
+    expect(done).toBe(false)
+    closed()
+    await settle()
+    expect(done).toBe(true)
+    expect(spokenOf()).toEqual({ a: ['聞こえた文'] })
   })
 
   it('closes the microphone again when stopped before the app had opened it', async () => {

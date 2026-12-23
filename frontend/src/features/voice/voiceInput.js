@@ -27,7 +27,7 @@ import { appendSpoken } from '../../state/spokenText.js'
 import { isApiTab } from '../../_common/apiTab.js'
 import { tRaw } from '../../i18n/t.js'
 import {
-  MIC, dropVoiceInput, fetchModel, holdVoiceInput, refreshVoiceAvailable, transcribe, turnModelOf,
+  MIC, callElsewhere, dropVoiceInput, fetchModel, holdVoiceInput, refreshVoiceAvailable, transcribe, turnModelOf,
 } from './voice.js'
 import { appMicPlugin, createAppMic, reportAppMic } from './appMic.js'
 import { createPieceClock, isSeen, reportReturn, stoppedSigns, watchReturn } from './micReturn.js'
@@ -89,7 +89,7 @@ export function startVoiceInput(sid) {
   const started = {
     sid, target: sid, closed: false, stopping: false, endedBy: null,
     handle: null, stream: null, track: null, audioContext: null, settings: null, parts: 0, app: null, flowing: false,
-    opening: null, lastWords: null, pieces: createPieceClock(), looking: false, away: 0,
+    stopped: null, opening: null, lastWords: null, pieces: createPieceClock(), looking: false, away: 0,
     unwatch: null, unwatchReturn: null,
   }
   run = started
@@ -109,22 +109,28 @@ export function startVoiceInput(sid) {
       onAway: () => { started.away += 1 },
     })
   }
-  started.opening = listen(started).catch((error) => {
+  started.opening = listen(started).catch(async (error) => {
     if (started.closed) return
     console.warn('[voice] could not start the input-only listening:', error)
     if (started.app) reportAppMic('refused', error?.code || error?.message || String(error))
-    fail(started, openFailureText(error))
+    const reason = await openFailureText(error)
+    if (!started.closed) fail(started, reason)
   })
 }
 
-// Stop listening. Speech that was going on is written out and added before the listening closes.
+// Stop listening. Speech that was going on is written out and added before the listening closes. Resolves once the
+// words are added and the listening is closed (at once when nothing was listening).
 export function stopVoiceInput() {
   const stopping = run
-  if (!stopping || stopping.stopping) return
+  if (!stopping) return Promise.resolve()
+  if (stopping.stopping) return stopping.stopped
   stopping.stopping = true
-  if (!stopping.handle && !stopping.lastWords) { release(stopping); return }
+  // the microphone of the app is closed once the app has answered
+  const closeApp = () => stopping.app?.stop()
+  if (!stopping.handle && !stopping.lastWords) { release(stopping); return Promise.resolve(closeApp()) }
   setVoiceInputPhase(stopping.sid, 'hearing')
-  closeParts(stopping).finally(() => release(stopping))
+  stopping.stopped = closeParts(stopping).then(closeApp).finally(() => release(stopping))
+  return stopping.stopped
 }
 
 // Neither stopped by the person nor released
@@ -399,8 +405,12 @@ function shownTab(fallback) {
 const micRefusedText = (error) => tRaw('voice.mic_refused', { reason: error?.message || String(error) })
 
 // The line for a listening that could not start: the app's reasons, a refused microphone of the browser, or the error.
-function openFailureText(error) {
-  if (error?.code === 'call_running') return tRaw('voice.input_call_running')
+// A call of another backend is named by its server.
+async function openFailureText(error) {
+  if (error?.code === 'call_running') {
+    const other = await callElsewhere().catch(() => null)
+    return other ? tRaw('voice.talking_elsewhere', { title: other.name }) : tRaw('voice.input_call_running')
+  }
   if (error?.code === 'denied') return tRaw('voice.mic_denied_app')
   if (error?.name === 'NotAllowedError' || error?.name === 'NotFoundError') return micRefusedText(error)
   return error?.message || String(error)

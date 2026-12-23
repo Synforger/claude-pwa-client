@@ -28,7 +28,8 @@ let latest = 0
 // Gives:
 //   pieces(listener) -> unsubscribe    each piece of sound, as a Float32Array
 //   start() -> Promise                 open the microphone; rejects with `code` 'denied' or 'call_running'
-//   stop()                             close it and drop the listeners; safe to call again
+//   stop() -> Promise                  close it and drop the listeners; resolves once the app has closed it, and safe
+//                                      to call again
 export function createAppMic(plugin, { onState }) {
   const listeners = new Set()
   // the app closes the microphone when nobody listens for the pieces, so the listeners come before `start`
@@ -39,7 +40,7 @@ export function createAppMic(plugin, { onState }) {
     }),
     plugin.addListener('state', (event) => onState(event)),
   ]
-  let stopped = false
+  let closing = null
   latest += 1
   const mine = latest
   return {
@@ -51,14 +52,14 @@ export function createAppMic(plugin, { onState }) {
       await plugin.start()
       // stopped while the app was opening it (the question about the microphone, say): close it again, unless a newer
       // listening holds it now
-      if (stopped && mine === latest) await plugin.stop()
+      if (closing && mine === latest) await plugin.stop()
     },
     stop() {
-      if (stopped) return
-      stopped = true
+      if (closing) return closing
       listeners.clear()
-      plugin.stop().catch((error) => console.warn('[voice] could not close the microphone of the app:', error))
+      closing = plugin.stop().catch((error) => console.warn('[voice] could not close the microphone of the app:', error))
       for (const handle of added) Promise.resolve(handle).then((found) => found?.remove?.()).catch(() => {})
+      return closing
     },
   }
 }

@@ -72,7 +72,7 @@ struct TabsConfiguration: WidgetConfigurationIntent {
     var tabs: [TabEntity]?
 
     static var parameterSummary: some ParameterSummary {
-        When(\.$show, .equalTo, .chosen) {
+        When(\TabsConfiguration.$show, .equalTo, .chosen) {
             Summary { \.$show; \.$tabs }
         } otherwise: {
             Summary { \.$show }
