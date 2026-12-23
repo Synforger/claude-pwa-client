@@ -66,7 +66,7 @@ describe('the one table of the four groups', () => {
   it('has the line of column names over every table, with the way to the conversation only where a row has no line of actions for it', async () => {
     await show()
     expect(ofEveryTable(headsOf)).toEqual({
-      open: COLUMNS, answered: [...COLUMNS, 'go'], do: [...COLUMNS.filter((column) => column !== 'assignee'), 'go'], proposals: COLUMNS, news: [...COLUMNS, 'go'], changed: COLUMNS,
+      open: COLUMNS, answered: [...COLUMNS, 'go'], do: COLUMNS.filter((column) => column !== 'assignee'), proposals: COLUMNS, news: COLUMNS, changed: COLUMNS,
     })
   })
 
@@ -104,7 +104,7 @@ describe('the one table of the four groups', () => {
   it('shows the columns chosen in every table, once', async () => {
     await show()
     act(() => chooseDisplay({ turnColumns: ['tab'] }))
-    expect(ofEveryTable(headsOf)).toEqual({ open: ['name', 'tab'], answered: ['name', 'tab', 'go'], do: ['name', 'tab', 'go'], proposals: ['name', 'tab'], news: ['name', 'tab', 'go'], changed: ['name', 'tab'] })
+    expect(ofEveryTable(headsOf)).toEqual({ open: ['name', 'tab'], answered: ['name', 'tab', 'go'], do: ['name', 'tab'], proposals: ['name', 'tab'], news: ['name', 'tab'], changed: ['name', 'tab'] })
   })
 
   it('reads a proposal and a card of changes as having no day: under the bands of days they stand under no heading', async () => {

@@ -98,15 +98,16 @@ function TurnPane() {
   const changedRows = useMemo(() => changedSources(cardsOf(shown.changes), { t, resolver }), [shown.changes, t, resolver])
   // the columns after the title, one choice for every table: a row with a line of actions that holds the way to the conversation has no column for it
   const [goColumns, lineColumns, doColumns] = useMemo(() => {
-    const withGo = shownTurnColumns({ columns: display.turnColumns, groups: display.turnGroup })
+    const line = shownTurnColumns({ columns: display.turnColumns, groups: display.turnGroup, go: false })
     // a do is a request made for the operator (`is_open_do` in the backend), so who holds every row of the table of the dos is the same one: the column of the holder is not drawn there
-    return [withGo, shownTurnColumns({ columns: display.turnColumns, groups: display.turnGroup, go: false }), withGo.filter((column) => column !== 'assignee')]
+    return [shownTurnColumns({ columns: display.turnColumns, groups: display.turnGroup }), line, line.filter((column) => column !== 'assignee')]
   }, [display.turnColumns, display.turnGroup])
   // the table is laid in columns when a row of the pane has 640 px after the zoom (drawn smaller the same pane holds a wider row), else each row is a card; the columns that do not fit go sideways
   const tableWide = useIsWide(paneRef, columnsSwitchPx(zoom))
   const renderRow = useCallback((turnRow, places) => {
     const Row = ROW_OF[turnRow.turnKind]
-    const columns = { [QUESTION_ROW]: lineColumns, [PROPOSAL_ROW]: lineColumns, [CHANGED_ROW]: lineColumns, [DO_ROW]: doColumns }[turnRow.turnKind] ?? goColumns
+    // only the rows answered have no line of actions, so only their table has the column of the way to the conversation
+    const columns = { [ANSWERED_ROW]: goColumns, [DO_ROW]: doColumns }[turnRow.turnKind] ?? lineColumns
     return <Row key={turnRow.key} turn={turnRow} places={places} columns={columns} today={today} t={t} />
   }, [goColumns, lineColumns, doColumns, today, t])
   // with every machine chosen the rows stand under the name of the machine they are of
@@ -154,7 +155,7 @@ function TurnPane() {
         {view === TURN_WATCH && (
           <WatchView
             seeAll={<SeeAll news={news} changes={shown.changes} t={t} />}
-            newsTable={looks.length > 0 ? table('news', t('deck.watch_news'), looks, goColumns) : null}
+            newsTable={looks.length > 0 ? table('news', t('deck.watch_news'), looks, lineColumns) : null}
             changedTable={changedRows.length > 0 ? table('changed', t('deck.inbox_changed'), changedRows, lineColumns, NO_HEADINGS) : null}
             loaded={loaded} t={t}
           />

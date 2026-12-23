@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 //
 // The order and the headings of "your turn": the rows by the nearest day under the bands of days at first (the day of a ⚑ deadline, a question's own day), a row with no day last under no heading, by who has waited longest, under the
-// state or the milestone, chosen in the face of the table (or by pressing the name of a column). One choice holds in every group; where the chosen order leaves rows level, the proposals stand by who has waited longest (one that no
-// entry passes last).
+// state or the milestone, chosen in the face of the table (or by pressing the name of a column). One choice holds in every group; where the chosen order leaves rows level, the proposals stand by who has waited longest (one with an
+// entry that cannot be passed last).
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, fireEvent, screen, act, waitFor } from '@testing-library/react'
 
@@ -181,9 +181,9 @@ describe('the proposals', () => {
     await screen.findAllByTestId('deck-proposal')
   }
 
-  it('stand by who has waited longest where the chosen order leaves them level (they have no day), one that no entry passes last', async () => {
+  it('stand by who has waited longest where the chosen order leaves them level (they have no day), one with an entry that cannot be passed last', async () => {
     await showProposals()
-    expect(bundleIds()).toEqual([7, 6, 4, 5])
+    expect(bundleIds()).toEqual([6, 4, 5, 7])
     expect(tableHeadingIds()).toEqual([])
   })
 
@@ -199,7 +199,7 @@ describe('the proposals', () => {
     act(() => chooseDisplay({ turnGroup: ['assignee'] }))
     await showProposals()
     expect(tableHeadingWords().map(([, count]) => count)).toEqual([1, 3])
-    expect(bundleIds()).toEqual([6, 7, 4, 5])
+    expect(bundleIds()).toEqual([6, 4, 5, 7])
   })
 
   it('have no button of an order of their own', async () => {

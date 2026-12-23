@@ -15,10 +15,10 @@ import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetSeats } from '../../../src/features/deck/seatState.js'
 import { resetSort } from '../../../src/features/deck/sortState.js'
 import { chooseDisplay, resetDisplay } from '../../../src/features/deck/displayState.js'
-import { ITEMS_WITH_PEER, MACHINE, TURN_PEER_ASLEEP, TURN_PEER_STOPPED, TURN_WITH_PEER, talkPageOf } from './samplePeers.js'
+import { ITEMS_WITH_PEER, MACHINE, TURN_PEER_ASLEEP, TURN_PEER_STOPPED, TURN_WITH_PEER, peerEntry, talkPageOf } from './samplePeers.js'
 import { OUTLOOK_RESPONSE } from './sampleBoard.js'
 import { applyBoardRead } from '../../../src/features/deck/boardState.js'
-import { SAMPLE_RESPONSE } from './sampleYourTurn.js'
+import { QUESTION, SAMPLE_RESPONSE } from './sampleYourTurn.js'
 import { setSessions } from '../../../src/state/sessions.js'
 import { PEER_POLL_MS } from '../../../src/features/deck/usePeerPoll.js'
 
@@ -65,6 +65,19 @@ describe('the other machine\'s rows', () => {
     expect(part(rowOf('Which seat does home buy?'), 'deck-row-go')).toBeNull()
     expect(part(rowOf('Where do the books live?'), 'deck-row-go').textContent).toBe('Talk ›')
     expect(part(rowOf('Where do the books live?'), 'deck-row-talk-there')).toBeNull()
+  })
+
+  it('have their one "Talk ›" in the line of actions on a thing to do and on the news, as a row of this machine does', async () => {
+    const todo = { ...peerEntry(QUESTION, 81, 'Home wants a key made'), kind: 'do' }
+    const news = { event_id: 90, at: '2026-12-13T08:00:00+09:00', writer_id: 'tab-of-home', item: { ...todo.item, id: 82, title: 'Home wrote the note', state: 'done' }, path: [] }
+    api.fetchYourTurn.mockResolvedValue({ ...TURN_WITH_PEER, open: [todo], news: [news] })
+    await show()
+    for (const [view, rowId, actionsId] of [['dos', 'deck-do-row', 'deck-do-actions'], ['watch', 'deck-news-row', 'deck-news-actions']]) {
+      fireEvent.click(screen.getByTestId(`deck-switch-${view}`))
+      const found = screen.getByTestId(rowId)
+      expect(found.querySelectorAll('[data-testid="deck-row-talk-there"]')).toHaveLength(1)
+      expect(part(part(found, actionsId), 'deck-row-talk-there')).not.toBeNull()
+    }
   })
 
   it('open the other machine\'s page through the shared app link when "Talk ›" is pressed, which is a new window off an iPhone', async () => {

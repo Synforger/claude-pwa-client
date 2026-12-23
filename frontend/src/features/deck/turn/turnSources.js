@@ -1,8 +1,8 @@
 // What waits for the operator, as the rows the table of "your turn" is made from (turnRows.js `turnRowOf`): one source for each question, do, row answered and look, one for each proposal and one for each card of changes.
 // A proposal and a card are not one row of a book, so what the columns say of them is worked out here: where they belong is every place their entries land in, each once; who holds them is the tier that put them forward
-// or wrote them; and the order of the ones the chosen order leaves level is the proposal that has waited longest first (one that no entry passes last) and the newest first for the rest. No screen, no request.
+// or wrote them; and the order of the ones the chosen order leaves level is the proposal that has waited longest first (one with an entry that cannot be passed last) and the newest first for the rest. No screen, no request.
 
-import { bundleKey, nothingPasses } from '../proposalData.js'
+import { blockedCount, bundleKey } from '../proposalData.js'
 import { actionOf, headingOf, routeOf } from '../proposalTree.js'
 import { cardKey } from '../changesTree.js'
 import { parseTierId } from '../tierId.js'
@@ -74,7 +74,7 @@ export const proposalSources = (bundles, { t, resolver, books, machines }) => bu
   },
   places: placesUnion(bundle.entries.map((entry) => landingOf(bundle, entry, bookRowsOf(bundle, books, machines), resolver)), resolver.keyOf),
   tier: parseTierId(bundle.tier),
-  tie: [nothingPasses(bundle) ? 1 : 0, timeOf(bundle.created_at)],
+  tie: [blockedCount(bundle) > 0 ? 1 : 0, timeOf(bundle.created_at)],
 }))
 
 /**

@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { markSeen } from './changedActions.js'
 import { applyNewsSeen } from './deckState.js'
 import { DrawerToggle } from './RowDrawer.jsx'
-import RowCells from './RowCells.jsx'
+import RowCells, { TalkThere } from './RowCells.jsx'
 import RowHead from './RowHead.jsx'
 import ProposalNote from './ProposalNote.jsx'
 import { newsPrefill } from './talkPrefill.js'
@@ -48,12 +48,14 @@ export default function NewsRow({ turn, columns, today, t }) {
       </RowHead>
       <RowCells row={row} columns={columns} places={turn.places} counterpart={counterpart} t={t} onGo={null} stateKey="deck.state_done" stateWhen={stampText(line.at)} />
       <div className="deck-do-actions" data-testid="deck-news-actions">
-        {here && (
+        {here ? (
           <>
             {go && <button type="button" className="deck-turn-link" disabled={opening} onClick={go} data-testid="deck-news-go">{t('deck.turn_go')}</button>}
             <button type="button" className="deck-turn-button deck-turn-button-primary" disabled={seeing} onClick={seen} data-testid="deck-news-seen">{t('deck.changed_seen')}</button>
             <ProposalNote value={note} busy={seeing} onChange={setNote} t={t} />
           </>
+        ) : (
+          <TalkThere row={row} t={t} />
         )}
       </div>
       {open && (
