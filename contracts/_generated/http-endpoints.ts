@@ -5635,7 +5635,7 @@ export interface GetDeckOperatorYourTurnResponse {
     })[]
   /** how many sittings the changes a tab made on its own and the operator has not seen make (one for each tab and day: the pairs of `writer_id` and the day on this machine of `at` (the time moved to the machine's own zone, as the name of a bundle is) over `GET /deck/operator/changes`) */
   changed_count: number
-  /** how many things wait on this machine: its rows in `open`, the bundles in `proposals` that have no entry with `problems`, the sittings in `changed_count` and the rows in `news` (the number on the screen's band; the other machines' rows are not counted) */
+  /** how many things wait on this machine for the operator to act: its rows in `open` and the bundles in `proposals` that have no entry with `problems` (the number on the screen's band; `changed_count` and `news` are only looked at and are not in it, and the other machines' rows are not counted) */
   count: number
   /** by the name of every declared book of this machine: `company` for a book that declares a boundary, `personal` for one that declares none (the screen splits the rows and the proposals by it; every row of another machine is of a book with no boundary, so personal) */
   book_kinds: Record<string, "company" | "personal">
@@ -6188,6 +6188,8 @@ export interface GetDeckOperatorItemsResponse {
           working_children?: Record<string, number>
         })[]
     })[]
+  /** as `book_kinds` of `GET /deck/operator/your-turn`: by the name of every declared book of this machine, the books kept on another machine included (one that does not answer too, so that `books` being short of a book does not change what the screen splits by) */
+  book_kinds: Record<string, "company" | "personal">
   /** every other machine this machine's configuration names (`agent_message_peers`), whether it answered or not; empty when there is none */
   peer_machines: string[]
   /** the machines that gave no picture this time (the rows of such a machine are not shown, whatever was read from it before), as the tickets name them */

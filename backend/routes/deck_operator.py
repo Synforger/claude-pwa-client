@@ -144,6 +144,13 @@ def _names() -> dict[str, Any]:
     return {"machine": _config.MACHINE_NAME, "machine_display_name": machine_display_name(), "agents": agent_names()}
 
 
+def _book_kinds() -> dict[str, str]:
+    """Which of this machine's declared books is the company's and which personal, the books kept on another machine included, by name: the screen splits
+    what it read by it, and offers the split only when it has both (the rows of another machine are personal: only such books leave it)."""
+    declared = read_declarations()
+    return {declaration.name: declaration.kind for declaration in (*declared.books, *declared.remote)}
+
+
 @router.get("/deck/operator/your-turn")
 async def get_your_turn(request: Request, book: str | None = None) -> dict:
     """What waits for the operator in the books, what they answered, and the rows to confirm."""
@@ -152,10 +159,7 @@ async def get_your_turn(request: Request, book: str | None = None) -> dict:
     own, found = await asyncio.gather(asyncio.to_thread(read_your_turn, [(declaration.name, database) for declaration, database in books]),
                                       peer_books.read(peer_books.PEER_YOUR_TURN_PATH))
     merged = peer_books.merge_your_turn(own, found)
-    declared = read_declarations()
-    # which of the books is the company's and which personal, so that the screen splits what it read by it (the rows of another machine are personal: only such books leave it)
-    kinds = {declaration.name: declaration.kind for declaration in (*declared.books, *declared.remote)}
-    return {**await joined(request, None, merged, _remote_books(book), peer_books.merge_own_your_turn), "book_kinds": kinds, **_names()}
+    return {**await joined(request, None, merged, _remote_books(book), peer_books.merge_own_your_turn), "book_kinds": _book_kinds(), **_names()}
 
 
 @router.get("/deck/operator/changes")
@@ -190,7 +194,7 @@ async def get_items(request: Request, book: str | None = None) -> dict:
     books = await asyncio.to_thread(_read_books, book)
     pictures, found = await asyncio.gather(asyncio.to_thread(_book_pictures, books), peer_books.read(peer_books.PEER_ITEMS_PATH))
     merged = peer_books.merge_items({"ok": True, "today": date.today().isoformat(), "books": pictures}, found)
-    return {**await joined(request, None, merged, _remote_books(book), relay_merge.merge_pictures), **_names()}
+    return {**await joined(request, None, merged, _remote_books(book), relay_merge.merge_pictures), "book_kinds": _book_kinds(), **_names()}
 
 
 @router.get("/deck/operator/items/{book}/{item}/record")

@@ -1,6 +1,7 @@
 // The four choices every screen of Deck is split by, in one line under the bar of a seat: which agent (by the name the settings give it, agentNames.js), which machine, the company's
 // books or the personal ones, and which tier (a tier "and below", or "only" that tier; the tiers are those of the chosen agent that the rows left by the machine and books steps
 // stand in, and every agent's with "all"). Every choice has "all". The choice is shared by all the screens and kept on the device (splitState.js); what each choice lets through is in splitScope.js.
+// The machine and the books choices are drawn only when there is something to choose (`splitOffers`), and neither before the rows are read, so that they do not come and go.
 
 import { useMemo } from 'react'
 import { tierChoices } from './rowScope.js'
@@ -22,7 +23,7 @@ function Choice({ label, value, onChange, testId, children }) {
 /** @param {{ t: Function, testId?: string }} props `testId` is the one of the bar; the four choices are `<testId>-agent`, `-machine`, `-kind` and `-tier` */
 export default function SplitBar({ t, testId = 'deck-split' }) {
   const { books, machines, peers } = useBoard()
-  const { split, choose } = useSplit()
+  const { split, offers, choose } = useSplit()
   const names = machineNames(peers)
   const machine = machineChoice(split, names)
   const agents = useMemo(() => agentChoices(books, machines), [books, machines])
@@ -40,16 +41,20 @@ export default function SplitBar({ t, testId = 'deck-split' }) {
         <option value={ALL}>{t('deck.split_all')}</option>
         {agents.map((id) => <option key={id} value={id}>{agentName(id)}</option>)}
       </Choice>
-      <Choice label={t('deck.split_machine')} value={machine} onChange={(value) => choose({ machine: value })} testId={`${testId}-machine`}>
-        <option value={ALL}>{t('deck.split_all')}</option>
-        <option value={HERE}>{t('deck.split_here')}</option>
-        {names.map((name) => <option key={name} value={name}>{machineLabel(name)}</option>)}
-      </Choice>
-      <Choice label={t('deck.split_kind')} value={split.kind} onChange={(value) => choose({ kind: value })} testId={`${testId}-kind`}>
-        <option value={ALL}>{t('deck.split_all')}</option>
-        <option value={COMPANY}>{t('deck.split_company')}</option>
-        <option value={PERSONAL}>{t('deck.split_personal')}</option>
-      </Choice>
+      {offers?.machine && (
+        <Choice label={t('deck.split_machine')} value={machine} onChange={(value) => choose({ machine: value })} testId={`${testId}-machine`}>
+          <option value={ALL}>{t('deck.split_all')}</option>
+          <option value={HERE}>{t('deck.split_here')}</option>
+          {names.map((name) => <option key={name} value={name}>{machineLabel(name)}</option>)}
+        </Choice>
+      )}
+      {offers?.kind && (
+        <Choice label={t('deck.split_kind')} value={split.kind} onChange={(value) => choose({ kind: value })} testId={`${testId}-kind`}>
+          <option value={ALL}>{t('deck.split_all')}</option>
+          <option value={COMPANY}>{t('deck.split_company')}</option>
+          <option value={PERSONAL}>{t('deck.split_personal')}</option>
+        </Choice>
+      )}
       <Choice label={t('deck.split_tier')} value={tierValue} onChange={(value) => choose({ tier: value })} testId={`${testId}-tier`}>
         <option value={ALL}>{t('deck.split_all')}</option>
         {tiers.map((tier) => {

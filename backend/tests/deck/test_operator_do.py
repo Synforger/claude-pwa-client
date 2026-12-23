@@ -122,7 +122,7 @@ def test_a_request_the_operator_asked_for_that_someone_else_did_is_news_until_se
     item_service.move_state(database, ALPHA, asked, State.DOING)
     item_service.move_state(database, ALPHA, asked, State.DONE, evidence="Written https://example.test/proof")
     (news,) = read_your_turn([("personal", database)])["news"]
-    assert news["item"]["id"] == asked and read_your_turn([("personal", database)])["count"] == 1
+    assert news["item"]["id"] == asked and read_your_turn([("personal", database)])["count"] == 0, "a row done is only looked at"
     review_service.look_at_changes(database, HUMAN, [news["event_id"]], how="seen")
     assert read_your_turn([("personal", database)])["news"] == []
 

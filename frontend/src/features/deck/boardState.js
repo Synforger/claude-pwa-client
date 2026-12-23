@@ -5,7 +5,7 @@
 import { createStore } from '../../state/_store.js'
 import { applyOrder } from './boardData.js'
 import { resetAgentNames, takeAgentNames } from './agentNames.js'
-import { peersOf } from './yourTurnData.js'
+import { kindsOf, peersOf } from './yourTurnData.js'
 
 const INITIAL = {
   loaded: false,        // the first read of the rows has come back
@@ -16,6 +16,7 @@ const INITIAL = {
   outlookFailed: false, // the outlook could not be read though the rows could
   machines: [],         // [{ machine, books }]: the books of the other machines that gave their picture, read only
   peers: { machines: [], down: {} }, // the other machines the last read named, and why one gave no picture
+  kinds: {},            // by the name of every declared book of this machine, one that did not answer too: `company` or `personal`
 }
 
 const store = createStore(INITIAL, { name: 'deck-board' })
@@ -47,6 +48,7 @@ export function applyBoardRead({ items, outlook }) {
     outlookFailed: outlook === undefined,
     machines: machinesOf(items),
     peers: peersOf(items),
+    kinds: kindsOf(items, prev.kinds),
     readFailure: null,
   }))
 }

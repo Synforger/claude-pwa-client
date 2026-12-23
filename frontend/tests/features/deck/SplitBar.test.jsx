@@ -17,7 +17,7 @@ import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetDeck } from '../../../src/features/deck/deckState.js'
 import { resetFolds } from '../../../src/features/deck/foldState.js'
 import { choose as chooseSeat, resetSeats } from '../../../src/features/deck/seatState.js'
-import { getSnapshot as getSplit } from '../../../src/features/deck/splitState.js'
+import { chooseSplit, getSnapshot as getSplit, resetSplit } from '../../../src/features/deck/splitState.js'
 import { setSessions } from '../../../src/state/sessions.js'
 import { LS_DECK_SPLIT } from '../../../src/_common/constants.js'
 import { CALENDAR_RESPONSE, ITEMS_RESPONSE, OUTLOOK_RESPONSE, TIER_DECK, row } from './sampleBoard.js'
@@ -99,6 +99,7 @@ describe('what the bar offers', () => {
     expect(labels(AGENT)).toEqual(['All', 'Alpha', 'Gamma'])
     expect(labels(MACHINE_CHOICE)).toEqual(['All', 'This machine', MACHINE])
     expect(labels(KIND)).toEqual(['All', 'Company', 'Personal'])
+    expect(screen.getByTestId('deck-view-split-part').querySelector('strong').textContent).toBe('Filters (4)')
     // two agents hold rows, so a tier's name has its agent's name (never its id) in front and each agent's own folder is a choice
     expect(labels(TIER)).toEqual([
       'All', 'Alpha and below', 'Alpha only', 'Alpha · AP and below', 'Alpha · AP only', 'Alpha · AP / Client and below', 'Alpha · AP / Deck and below',
@@ -265,10 +266,67 @@ describe('what is chosen', () => {
   it('shows "All" again for a machine or a tier that is gone, and lets every row through', async () => {
     await show()
     pick(MACHINE_CHOICE, MACHINE)
-    api.fetchItems.mockResolvedValue({ ...ITEMS, machines: [], peer_machines: [] })
+    api.fetchItems.mockResolvedValue({ ...ITEMS, machines: [{ ...ITEMS.machines[0], machine: 'spare' }], peer_machines: ['spare'] })
     cleanup()
     await showAgain()
     expect(screen.getByTestId(MACHINE_CHOICE).value).toBe('all')
-    expect(shown.books()).toEqual(['personal', 'company'])
+    expect(shown.books()).toEqual(['personal', 'company', 'spare/personal'])
+  })
+})
+
+// one machine with personal books only, and what a device that was used elsewhere may still hold
+const ALONE = { ...ITEMS, books: [ITEMS.books[0]], machines: [], peer_machines: [], book_kinds: { personal: 'personal' } }
+const KEPT = { agent: 'all', machine: MACHINE, kind: 'company', tier: 'all' }
+
+describe('a screen with nothing to choose between', () => {
+  // the store reads the device once, so the kept choice is put in through it
+  const keep = () => act(() => chooseSplit(KEPT))
+  beforeEach(() => api.fetchItems.mockResolvedValue(ALONE))
+  afterEach(() => act(() => resetSplit()))
+
+  it('has neither the machine nor the books choice, nor the order of the machines in the face', async () => {
+    await show()
+    expect([...screen.getByTestId('deck-task-split').querySelectorAll('select')].map((node) => node.dataset.testid)).toEqual([AGENT, TIER])
+    expect(screen.getByTestId('deck-view-split-part').querySelector('strong').textContent).toBe('Filters (2)')
+    expect(screen.queryByTestId('deck-view-machine-order-part')).toBeNull()
+  })
+
+  it('reads a kept machine and kind as "All" on the table, the kanban, the gantt and the calendar, and leaves them on the device', async () => {
+    keep()
+    await show()
+    expect(shown.books()).toEqual(['personal'])
+    fireEvent.click(screen.getByTestId('deck-task-view-kanban'))
+    await screen.findByTestId('deck-kanban-board')
+    expect(shown.kanban()).toContain('Tables and rules')
+    fireEvent.click(screen.getByTestId('deck-task-view-gantt'))
+    await screen.findByTestId('deck-gantt-chart')
+    expect(shown.gantt().length).toBeGreaterThan(0)
+    cleanup()
+    render(<CalendarSeat />)
+    await screen.findByTestId('deck-week-events')
+    await vi.waitFor(() => expect(screen.getByTestId('deck-week-events').textContent).toContain('Review'))
+    expect(screen.queryByTestId('deck-calendar-split-machine')).toBeNull()
+    expect(screen.queryByTestId('deck-calendar-split-kind')).toBeNull()
+    expect(JSON.parse(localStorage.getItem(LS_DECK_SPLIT))).toEqual(KEPT)
+  })
+
+  it('draws neither choice before the rows are read, so that they do not come and go', () => {
+    api.fetchItems.mockReturnValue(new Promise(() => {}))
+    render(<CalendarSeat />)
+    expect(screen.getByTestId('deck-calendar-split-agent')).toBeTruthy()
+    expect(screen.queryByTestId('deck-calendar-split-machine')).toBeNull()
+    expect(screen.queryByTestId('deck-calendar-split-kind')).toBeNull()
+  })
+
+  it('keeps the books choice when a declared book is of the other kind though its machine gives none of its rows now', async () => {
+    api.fetchItems.mockResolvedValue({ ...ALONE, books: [COMPANY_BOOK], peer_machines: [MACHINE], book_kinds: { company: 'company', personal: 'personal' } })
+    await show()
+    expect(labels(KIND)).toEqual(['All', 'Company', 'Personal'])
+  })
+
+  it('has the books choice when only the other machine\'s books are of the second kind', async () => {
+    api.fetchItems.mockResolvedValue({ ...ITEMS, books: [COMPANY_BOOK], book_kinds: { company: 'company' } })
+    await show()
+    expect(labels(KIND)).toEqual(['All', 'Company', 'Personal'])
   })
 })

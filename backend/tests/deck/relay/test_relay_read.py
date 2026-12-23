@@ -85,6 +85,16 @@ def test_the_screens_list_and_your_turn_show_a_row_of_that_book_once_and_as_one_
     assert ("human", "operator@company") in {(event["writer_kind"], event["writer_id"]) for event in record}
 
 
+def test_a_book_kept_on_the_other_machine_is_read_and_written_also_where_the_screen_shows_no_other_machine(machines):
+    ids = _tree_with_a_question(machines)
+    machines.guard.configure(deck_show_other_machines=False)
+    turn = machines.screen.get("/deck/operator/your-turn").json()
+    assert [entry["item"]["id"] for entry in turn["open"]] == [ids["task"]] and turn["peer_machines"] == [] and turn["unreachable_books"] == []
+    assert not machines.machines.calls_to("/agent-messages/deck/your-turn"), "the other machine's own picture is not asked for"
+    answered = machines.screen.post("/deck/operator/answer", json={"book": "personal", "item_id": ids["task"], "text": "A"})
+    assert answered.status_code == 200 and answered.json()["item"]["state"] != "waiting"
+
+
 def test_the_screen_names_the_book_it_could_not_read_and_leaves_the_others_be(machines):
     _tree_with_a_question(machines)
     machines.machines.down.add("home")

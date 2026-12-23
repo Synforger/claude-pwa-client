@@ -2,8 +2,8 @@
 made for them with a recommendation, the form a question had before it moved to the task) and the dos (a request made for them with none: what they do with
 their own hands), each with its `kind` and its way from the goal, when it began to wait for the operator (`waiting_since`, from its record) and the milestones its project works toward (`milestones`), and in the one order of what to do
 (`rules/priority_order.py`, put together over the books by `order_key`); the answered ones of the last week, which stay with their answer and the dos made under them (`dos`); the rows they asked for that were done by someone else and that they have not marked seen (`news`); and the rows that
-are put forward by the tabs for the operator to decide (`proposals`, see `doors/proposal_view.py`). The count on the band also holds the sittings of the changes a tab
-made on its own that the operator has not seen (`changed_count`, `rules/review_lines.py`). Reads only. Used by `routes/deck_operator.py` and by the `deck` channel (the count on the band).
+are put forward by the tabs for the operator to decide (`proposals`, see `doors/proposal_view.py`). The count on the band holds only what is left to do (the open rows and the
+bundles); what is only to be looked at, the news and the sittings of the changes a tab made on its own that the operator has not seen (`changed_count`, `rules/review_lines.py`), is not in it. Reads only. Used by `routes/deck_operator.py` and by the `deck` channel (the count on the band).
 """
 from __future__ import annotations
 
@@ -117,7 +117,7 @@ def _bundle_touch(bundle: dict[str, Any], by_id: dict[int | None, Item], records
 
 
 def read_your_turn(books: Sequence[tuple[str, DeckDatabase]]) -> dict[str, Any]:
-    """`{open, answered, proposals, news, changed_count, count}` over the books (each row of `open` says `recheck` when the tab that made the request is checking whether it is still needed: it is open past its due day and was asked about, `rules/request_recheck.py`); `count` is what waits for the operator: the open rows (questions and dos), the bundles of proposals (a bundle that holds an entry the rules would refuse now, `blocked`, waits for its tab to mend it and is not counted) the sittings of unseen changes and the news of rows done. `open` is in the one order of what to do, each row with its
+    """`{open, answered, proposals, news, changed_count, count}` over the books (each row of `open` says `recheck` when the tab that made the request is checking whether it is still needed: it is open past its due day and was asked about, `rules/request_recheck.py`); `count` is what waits for the operator to act: the open rows (questions and dos) and the bundles of proposals (a bundle that holds an entry the rules would refuse now, `blocked`, waits for its tab to mend it and is not counted). The sittings of unseen changes (`changed_count`) and the news of rows done are only looked at and are not counted. `open` is in the one order of what to do, each row with its
     `order_key` (the screen puts the rows of books it read at different times together by the same key). `answered` is the rows answered
     within the last `ANSWERED_KEEP_DAYS` days (`rules/answered_window.py`), newest first."""
     open_rows: list[dict[str, Any]] = []
@@ -162,4 +162,4 @@ def read_your_turn(books: Sequence[tuple[str, DeckDatabase]]) -> dict[str, Any]:
     answered.sort(key=lambda row: row["item"]["updated_at"], reverse=True)
     news.sort(key=lambda line: (line["at"], line["event_id"]), reverse=True)
     return {"ok": True, "open": open_rows, "answered": answered, "proposals": proposals, "news": news, "changed_count": changed_count,
-            "count": len(open_rows) + sum(1 for bundle in proposals if not bundle.get("blocked")) + changed_count + len(news)}
+            "count": len(open_rows) + sum(1 for bundle in proposals if not bundle.get("blocked"))}

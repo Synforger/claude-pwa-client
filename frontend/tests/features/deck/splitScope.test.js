@@ -2,7 +2,7 @@
 // through, the tier the third takes (a tier "and below" or "only" that tier), what a row of another machine is, and the books of several machines in one list.
 import { describe, it, expect } from 'vitest'
 import {
-  ALL, BELOW, COMPANY, HERE, NO_SPLIT, ONLY, PERSONAL, agentChoice, agentChoices, flatBooks, kindOfBook, machineBookName, machineChoice, parseTierChoice, readSplit, resolveScope, resolveTier, rowStays, shownBooks, splitBooks, tierChoiceOf,
+  ALL, BELOW, COMPANY, HERE, NO_SPLIT, ONLY, PERSONAL, agentChoice, agentChoices, flatBooks, kindOfBook, machineBookName, machineChoice, parseTierChoice, readSplit, resolveScope, resolveTier, rowStays, shownBooks, splitBooks, splitInForce, splitOffers, tierChoiceOf,
 } from '../../../src/features/deck/splitScope.js'
 import { isInScope, parseTierId, tierResolver } from '../../../src/features/deck/tierId.js'
 import { TIER_CLIENT, TIER_DECK, row } from './sampleBoard.js'
@@ -136,5 +136,39 @@ describe('the agent, the first step', () => {
     expect(resolveScope({ ...NO_SPLIT, agent: 'company_agent', tier: tierChoiceOf(BELOW, TIER_DECK) }, left, AGENTS)).toMatchObject({ agent: 'company_agent', names: [] })
     // an agent that is gone cuts nothing
     expect(resolveScope({ ...NO_SPLIT, agent: 'gone' }, left, AGENTS)).toBeNull()
+  })
+})
+
+const UNREAD = { loaded: false, books: [], machines: [], peers: { machines: [] }, kinds: {} }
+const read = (more) => ({ ...UNREAD, loaded: true, ...more })
+const TURN = { loaded: false, peers: { machines: [] }, kinds: {} }
+
+describe('what the machine and the books steps have to choose between', () => {
+  it('is not said while neither picture was read', () => {
+    expect(splitOffers(UNREAD, TURN)).toBeNull()
+  })
+
+  it('is the machine step only with another machine, and the books step only with books of both kinds', () => {
+    expect(splitOffers(read({ books: [book('personal', PERSONAL)] }), TURN)).toEqual({ machine: false, kind: false })
+    expect(splitOffers(UNREAD, { loaded: true, peers: { machines: ['home'] }, kinds: { a: COMPANY, b: PERSONAL } })).toEqual({ machine: true, kind: true })
+    expect(splitOffers(read({ kinds: { a: COMPANY } }), TURN)).toEqual({ machine: false, kind: false })
+  })
+
+  it('counts the books another machine gave as personal', () => {
+    expect(splitOffers(read({ kinds: { a: COMPANY }, machines: THEIRS, peers: { machines: ['home'] } }), TURN)).toEqual({ machine: true, kind: true })
+  })
+})
+
+describe('what a chosen step is read as', () => {
+  const chosen = { ...NO_SPLIT, machine: HERE, kind: COMPANY }
+
+  it('is "all" for a step with nothing to choose, and what was chosen for the others', () => {
+    expect(splitInForce(chosen, { machine: false, kind: false })).toEqual({ ...chosen, machine: ALL, kind: ALL })
+    expect(splitInForce(chosen, { machine: true, kind: false })).toEqual({ ...chosen, kind: ALL })
+  })
+
+  it('is what was chosen when both steps are offered, or while nothing was read', () => {
+    expect(splitInForce(chosen, { machine: true, kind: true })).toBe(chosen)
+    expect(splitInForce(chosen, null)).toBe(chosen)
   })
 })

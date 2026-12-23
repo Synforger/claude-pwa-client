@@ -1703,7 +1703,7 @@ class GetDeckOperatorYourTurnResponse(BaseModel):
     news: list[dict[str, Any]]  # the rows the operator asked for (they keep the words of the request, `request_text`) that were done by someone else within the last 14 days and that the operator has not marked seen, newest first (the screen shows them in the watch group of your turn; seeing one takes it off)
     proposals: list[dict[str, Any]]  # what the tabs put forward for the operator to decide: a bundle for each tab and name, with its live entries (a row that is still provisional, a change not decided yet); a bundle with nothing left is not here
     changed_count: int  # how many sittings the changes a tab made on its own and the operator has not seen make (one for each tab and day: the pairs of `writer_id` and the day on this machine of `at` (the time moved to the machine's own zone, as the name of a bundle is) over `GET /deck/operator/changes`)
-    count: int  # how many things wait on this machine: its rows in `open`, the bundles in `proposals` that have no entry with `problems`, the sittings in `changed_count` and the rows in `news` (the number on the screen's band; the other machines' rows are not counted)
+    count: int  # how many things wait on this machine for the operator to act: its rows in `open` and the bundles in `proposals` that have no entry with `problems` (the number on the screen's band; `changed_count` and `news` are only looked at and are not in it, and the other machines' rows are not counted)
     book_kinds: dict[str, Any]  # by the name of every declared book of this machine: `company` for a book that declares a boundary, `personal` for one that declares none (the screen splits the rows and the proposals by it; every row of another machine is of a book with no boundary, so personal)
     peer_machines: list[str]  # every other machine this machine's configuration names (`agent_message_peers`), whether it answered or not; empty when there is none
     peer_unreachable: list[str]  # the machines that gave no picture this time (the rows of such a machine are not shown, whatever was read from it before), as the tickets name them
@@ -1749,6 +1749,7 @@ class GetDeckOperatorItemsResponse(BaseModel):
     today: str  # the day on this machine, YYYY-MM-DD
     books: list[dict[str, Any]]
     machines: list[dict[str, Any]]  # a block for each other machine that gave its picture this time, read each time the screen asks and kept nowhere; read only (the screen offers no write for these rows)
+    book_kinds: dict[str, Any]  # as `book_kinds` of `GET /deck/operator/your-turn`: by the name of every declared book of this machine, the books kept on another machine included (one that does not answer too, so that `books` being short of a book does not change what the screen splits by)
     peer_machines: list[str]  # every other machine this machine's configuration names (`agent_message_peers`), whether it answered or not; empty when there is none
     peer_unreachable: list[str]  # the machines that gave no picture this time (the rows of such a machine are not shown, whatever was read from it before), as the tickets name them
     peer_down: dict[str, Any]  # by machine in `peer_unreachable`: why it gave no picture

@@ -82,7 +82,7 @@ def test_the_operators_own_writes_and_a_tab_on_their_word_leave_nothing_to_see(d
     assert review_service.unseen_changes(database) == []
 
 
-def test_the_changes_come_with_their_row_and_count_on_the_band_as_sittings(database: DeckDatabase) -> None:
+def test_the_changes_come_with_their_row_and_as_sittings_that_the_band_does_not_count(database: DeckDatabase) -> None:
     ids = build_tree(database)
     made = tab_project(database, ALPHA, parent_id=ids["goal"], title="tab's project")
     item_service.update_item(database, ALPHA, made, {"title": "renamed"})
@@ -93,6 +93,6 @@ def test_the_changes_come_with_their_row_and_count_on_the_band_as_sittings(datab
     assert {(change["writer_id"], change["item"]["book"]) for change in changes} == {("tab-alpha", "personal"), ("tab-beta", "personal")}
     assert all(change["payload"]["review"] is True and change["item"]["id"] == change["item_id"] for change in changes)
     picture = read_your_turn([("personal", database)])
-    assert (picture["changed_count"], picture["count"]) == (2, 2)
+    assert (picture["changed_count"], picture["count"]) == (2, 0)
     review_service.mark_seen(database, HUMAN, [change["event_id"] for change in changes if change["writer_id"] == "tab-alpha"])
     assert read_your_turn([("personal", database)])["changed_count"] == 1

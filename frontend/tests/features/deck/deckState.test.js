@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { applyAnswered, applyChangesRead, applyChangesSeen, applyDeckFrame, applyRead, getSnapshot, resetDeck } from '../../../src/features/deck/deckState.js'
+import { applyAnswered, applyChangesRead, applyChangesSeen, applyDeckFrame, applyNewsSeen, applyRead, getSnapshot, resetDeck } from '../../../src/features/deck/deckState.js'
 import { CHANGES, QUESTION, SAMPLE_RESPONSE, answeredVersionOf } from './sampleYourTurn.js'
 
 beforeEach(() => resetDeck())
@@ -22,6 +22,18 @@ describe('the deck channel', () => {
     }
     expect(getSnapshot().count).toBe(2)
     expect(getSnapshot().revisions).toEqual({ personal: 4 })
+  })
+})
+
+describe('what is only looked at, once seen', () => {
+  it('leaves "your turn" and the count of the band as it is, since the band holds neither the news nor the changes (one press on "Seen all" goes through both)', () => {
+    const line = { event_id: 9, at: '2026-12-13T09:00:00', writer_id: 'tab', item: { id: 3, book: 'personal' } }
+    applyDeckFrame({ revisions: { personal: 4 }, your_turn: 2 })
+    applyRead(null, { personal: 4 }, { ...SAMPLE_RESPONSE, news: [line] })
+    applyChangesSeen([{ book: 'personal', eventId: 7 }])
+    applyNewsSeen([{ book: 'personal', eventId: 9 }])
+    expect(getSnapshot().turn.news).toEqual([])
+    expect(getSnapshot().count).toBe(2)
   })
 })
 
