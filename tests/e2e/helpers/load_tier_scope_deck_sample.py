@@ -35,14 +35,14 @@ def _day(offset: int) -> str:
 def build_tier_scope_sample(database: DeckDatabase) -> None:
     """Fill an empty file (see the module docstring)."""
     make = row_maker(database)
-    goal = make(OPERATOR_WRITER, level=Level.GOAL, title="Company goal with its rows", deadline=_day(20), deadline_with="自分", due=_day(18),
+    goal = make(OPERATOR_WRITER, level=Level.GOAL, owner=GUARD_TIER, title="Company goal with its rows", deadline=_day(20), deadline_with="自分", due=_day(18),
                 done_condition="the guard runs")
     project = make(OPERATOR_WRITER, level=Level.PROJECT, origin="https://example.test/talk", parent_id=goal, title="Guard project", owner=GUARD_TIER, deliverable="the guard",
                    done_condition="the guard is on", purpose="keep the line", due=_day(14))
     for title, offset in (("Guard task one", 1), ("Guard task two", 2)):
         make(TAB_WRITER, level=Level.TASK, parent_id=project, title=title, assignee=GUARD_TIER, done_condition=f"{title} is done", due=_day(offset))
 
-    empty_looking = make(OPERATOR_WRITER, level=Level.GOAL, title="Company goal that holds only proposals", deadline=_day(30), deadline_with="自分",
+    empty_looking = make(OPERATOR_WRITER, level=Level.GOAL, owner=GUARD_TIER, title="Company goal that holds only proposals", deadline=_day(30), deadline_with="自分",
                          due=_day(28), done_condition="the rows are decided")
     words = ProposalWords(reason="nothing is under the goal yet", summary="Put two projects under the goal", context="The tab saw an empty goal",
                           since_last="The goal was made and nobody has put a project under it", now_state="The goal holds no row",

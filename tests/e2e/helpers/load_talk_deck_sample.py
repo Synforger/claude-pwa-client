@@ -36,7 +36,7 @@ def _day(offset: int) -> str:
 def build_talk_sample(database: DeckDatabase, tabs: list[str]) -> None:
     """Fill an empty file: one question for each of `tabs`, in this order."""
     make = row_maker(database)
-    goal = make(OPERATOR_WRITER, level=Level.GOAL, title="会話へ行ける", deadline=_day(20), deadline_with="自分", due=_day(18), done_condition="押せば会話に移る")
+    goal = make(OPERATOR_WRITER, level=Level.GOAL, owner=TIER, title="会話へ行ける", deadline=_day(20), deadline_with="自分", due=_day(18), done_condition="押せば会話に移る")
     project = make(OPERATOR_WRITER, level=Level.PROJECT, origin="https://example.test/talk", parent_id=goal, title="会話の口", owner=TIER, deliverable="口", done_condition="動く",
                    purpose="話せる", due=_day(14))
     task = make(OPERATOR_WRITER, level=Level.TASK, parent_id=project, title="押したら移る", assignee=TIER, done_condition="移る", due=_day(5))

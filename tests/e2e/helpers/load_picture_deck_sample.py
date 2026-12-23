@@ -47,7 +47,7 @@ def _next_year_day() -> str:
 def build_picture_sample(database: DeckDatabase) -> None:
     """Fill an empty file (see the module docstring)."""
     make = lambda writer, **fields: item_service.create_item(database, writer, Item(**fields)).id or 0  # noqa: E731
-    goal = make(OPERATOR_WRITER, level=Level.GOAL, title="目標: 絵を撮る", deadline=_day(GOAL_END_DAYS + 10), deadline_with="自分", due=_day(GOAL_END_DAYS), done_condition="絵が揃う")
+    goal = make(OPERATOR_WRITER, level=Level.GOAL, owner=DECK, title="目標: 絵を撮る", deadline=_day(GOAL_END_DAYS + 10), deadline_with="自分", due=_day(GOAL_END_DAYS), done_condition="絵が揃う")
     project = make(OPERATOR_WRITER, level=Level.PROJECT, origin="https://example.test/talk", parent_id=goal, title="PJ: 絵の行", owner=DECK, deliverable="絵", done_condition="絵が揃う", purpose="形を見る",
                    start_planned=_day(-40), due=_day(PROJECT_END_DAYS))
 
