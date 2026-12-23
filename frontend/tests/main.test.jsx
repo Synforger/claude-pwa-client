@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 //
 // What the entry of the screen tells the update check to wait for: the screen is not reloaded to a new build while the
-// input-only listening runs, from its start until the last words are written out.
+// input-only listening may hold words, and is while it only waits for speech.
 import { describe, it, expect, vi } from 'vitest'
 
 let unsent   // what main.jsx hands to the update check
@@ -21,8 +21,13 @@ vi.mock('../src/transport/http.ts', () => ({
   }),
 }))
 let finished   // ends the writing out of the last words
+let phase      // what the listening says it does now
 vi.mock('../src/features/voice/conversation.js', () => ({
-  openConversation: async () => ({ close: async () => {}, finish: () => new Promise((resolve) => { finished = resolve }) }),
+  openConversation: async ({ onPhase }) => {
+    phase = onPhase
+    onPhase('listening')
+    return { close: async () => {}, finish: () => new Promise((resolve) => { finished = resolve }) }
+  },
 }))
 
 await import('../src/main.jsx')
@@ -32,7 +37,7 @@ const { getSnapshot: inputOf } = await import('../src/state/voiceInput.js')
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 describe('the reload to a new build and the input-only listening', () => {
-  it('waits from the start of the listening until the last words are written out, and is told when it ends', async () => {
+  it('waits while words may be on their way, not while the microphone is only left on, and is told of each change', async () => {
     globalThis.AudioContext = class { close() { return Promise.resolve() } }
     vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [] }) } })
     const told = vi.fn()
@@ -42,8 +47,17 @@ describe('the reload to a new build and the input-only listening', () => {
     startVoiceInput('a')
     expect(inputOf().phase).toBe('starting')
     expect(unsent.hasAny()).toBe(true)
-    await settle()
-    expect(unsent.hasAny()).toBe(true)
+    await vi.waitFor(() => expect(inputOf().phase).toBe('listening'))
+    expect(unsent.hasAny()).toBe(false)
+
+    for (const busy of ['talking', 'judging', 'hearing']) {
+      phase(busy)
+      expect(unsent.hasAny()).toBe(true)
+    }
+    told.mockClear()
+    phase('listening')
+    expect(unsent.hasAny()).toBe(false)
+    expect(told).toHaveBeenCalled()
 
     stopVoiceInput()
     await settle()
