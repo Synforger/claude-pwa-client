@@ -11,7 +11,9 @@ vi.mock('../../../src/features/voice/conversation.js', () => ({ openConversation
 const { apiFetch } = await import('../../../src/transport/http.ts')
 const { openConversation } = await import('../../../src/features/voice/conversation.js')
 const voiceInput = await import('../../../src/features/voice/voiceInput.js')
-const { startVoiceInput, stopVoiceInput, isVoiceInputOn, LAST_WORDS_WAIT_MS, REOPEN_WAIT_MS } = voiceInput
+const {
+  startVoiceInput, stopVoiceInput, isVoiceInputOn, HELD_WATCHES, LAST_WORDS_WAIT_MS, REOPENED_WATCHES, REOPENS, REOPEN_WAIT_MS,
+} = voiceInput
 const { PIECE_WAIT_MS } = await import('../../../src/features/voice/micReturn.js')
 const { _resetForTest: resetTalk } = await import('../../../src/features/voice/voice.js')
 const { getSnapshot: inputOf, subscribe: onInput } = await import('../../../src/state/voiceInput.js')
@@ -76,7 +78,7 @@ beforeEach(() => {
   })
   globalThis.AudioContext = class {
     constructor() { this.state = 'running'; this.closed = false; contexts.push(this) }
-    resume() { return Promise.resolve() }
+    resume() { this.woken = (this.woken || 0) + 1; return Promise.resolve() }
     close() { this.closed = true; return Promise.resolve() }
   }
   vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: () => (nextMic ? nextMic() : Promise.resolve(microphone())) } })
@@ -124,13 +126,16 @@ function comeBack() {
 
 const records = () => apiFetch.mock.calls.filter(([path]) => path === '/log/sw').map(([, opts]) => opts.jsonBody)
 const resumes = () => apiFetch.mock.calls.filter(([path, opts]) => path.endsWith('/voice/input') && opts.jsonBody.resume)
-// long enough for a look, the reopening and the second wait for pieces
-const WHOLE_LOOK_MS = PIECE_WAIT_MS * 2 + 500
+// how long the microphone held at the return is watched before it is given up, and one that was opened again
+const HELD_MS = PIECE_WAIT_MS * HELD_WATCHES
+const REOPENED_MS = PIECE_WAIT_MS * REOPENED_WATCHES
+// long enough for a look that opens again as often as it may
+const WHOLE_LOOK_MS = HELD_MS + REOPENED_MS * REOPENS + 500
 
 // Come back and wait until the parts have been opened again.
 async function comeBackToReopen() {
   comeBack()
-  await pass(PIECE_WAIT_MS)
+  await pass(HELD_MS)
   await vi.waitFor(() => expect(opened).toHaveLength(2))
 }
 
@@ -149,7 +154,7 @@ describe('the microphone runs', () => {
     expect(inputOf().reason).toBeNull()
     expect(records()).toEqual([{
       stage: 'voice-input:return', trigger: 'foreground', readyState: 'live', muted: false, audioContext: 'running',
-      readyStateAfterWait: 'live', mutedAfterWait: false, stoppedBy: [],
+      readyStateAfterWait: 'live', mutedAfterWait: false, stoppedBy: [], watched: 1,
       reopened: false, result: 'alive', ms: expect.any(Number),
     }])
   })
@@ -164,6 +169,52 @@ describe('the microphone runs', () => {
     await pass(400)
     expect(streams).toHaveLength(1)
     expect(records()).toEqual([expect.objectContaining({ muted: true, mutedAfterWait: false, result: 'alive' })])
+  })
+})
+
+describe('the system gives the microphone back some time after the return', () => {
+  it('the one held is woken and kept when its pieces come only at the second watch', async () => {
+    await listening()
+    leave()
+    streams[0].track.muted = true
+    comeBack()
+    await pass(PIECE_WAIT_MS)
+    streams[0].track.muted = false
+    flow(0)
+    await pass(PIECE_WAIT_MS + 100)
+    expect(streams).toHaveLength(1)
+    expect(contexts[0].woken).toBe(2)
+    expect(records()).toEqual([expect.objectContaining({ watched: 2, reopened: false, result: 'alive' })])
+  })
+
+  it('one opened again is woken and kept when its pieces come only at the second watch', async () => {
+    await listening()
+    await comeBackToReopen()
+    streams[1].track.muted = true
+    await pass(PIECE_WAIT_MS)
+    streams[1].track.muted = false
+    flow(1)
+    await pass(PIECE_WAIT_MS + 100)
+    expect(streams).toHaveLength(2)
+    expect(contexts[1].woken).toBe(2)
+    expect(isVoiceInputOn()).toBe(true)
+    expect(records()).toEqual([expect.objectContaining({ opens: 1, watchedAfter: 2, result: 'reopened' })])
+  })
+
+  it('is opened a second time when the first one opened again stays stopped', async () => {
+    await listening()
+    await comeBackToReopen()
+    streams[1].track.muted = true
+    await pass(REOPENED_MS)
+    await vi.waitFor(() => expect(opened).toHaveLength(3))
+    expect(inputOf().phase).not.toBeNull()
+    flow(2)
+    await pass(PIECE_WAIT_MS + 100)
+    expect(streams[1].track.stopped).toBe(true)
+    expect(contexts[1].closed).toBe(true)
+    expect(isVoiceInputOn()).toBe(true)
+    expect(inputOf().reason).toBeNull()
+    expect(records()).toEqual([expect.objectContaining({ opens: 2, result: 'reopened' })])
   })
 })
 
@@ -201,10 +252,11 @@ describe('what counts once it opened again', () => {
     ['ended', (track) => { track.readyState = 'ended' }],
   ])('a track that is %s stops the listening with the line, although pieces arrive', async (sign, happen) => {
     await listening()
-    await comeBackToReopen()
-    happen(streams[1].track)
+    nextMic = async () => { const stream = microphone(); happen(stream.track); return stream }
     flow(1)
-    await pass(PIECE_WAIT_MS + 100)
+    flow(2)
+    comeBack()
+    await pass(WHOLE_LOOK_MS)
     expect(isVoiceInputOn()).toBe(false)
     expect(inputOf().reason).toBe(tRaw('voice.mic_stopped'))
     expect(records()).toEqual([expect.objectContaining({ result: 'still-stopped', stoppedByAfter: [sign] })])
@@ -226,7 +278,7 @@ describe('the words and the button while it opens again', () => {
     const stopWatching = onInput(() => phases.push(inputOf().phase))
     leave()
     comeBack()
-    await pass(PIECE_WAIT_MS)
+    await pass(HELD_MS)
     await vi.waitFor(() => expect(opened).toHaveLength(2))
     flow(1)
     await pass(PIECE_WAIT_MS + 100)
@@ -251,7 +303,7 @@ describe('the words and the button while it opens again', () => {
     leave()
     comeBack()
     first.deps.onPiece(SOUND)
-    await pass(PIECE_WAIT_MS)
+    await pass(HELD_MS)
     await vi.waitFor(() => expect(opened).toHaveLength(2))
   })
 
@@ -259,7 +311,7 @@ describe('the words and the button while it opens again', () => {
     const first = await listening()
     first.handle.finish.mockImplementation(never)
     comeBack()
-    await pass(PIECE_WAIT_MS + LAST_WORDS_WAIT_MS + 100)
+    await pass(HELD_MS + LAST_WORDS_WAIT_MS + 100)
     expect(opened).toHaveLength(2)
   })
 
@@ -267,7 +319,7 @@ describe('the words and the button while it opens again', () => {
     await listening()
     holding = async () => { throw new TypeError('Load failed') }
     comeBack()
-    await pass(PIECE_WAIT_MS)
+    await pass(HELD_MS)
     await vi.waitFor(() => expect(opened).toHaveLength(2))
     expect(isVoiceInputOn()).toBe(true)
   })
@@ -284,17 +336,20 @@ describe('opening again does not work', () => {
     await listening()
     comeBack()
     await pass(WHOLE_LOOK_MS)
-    expect(opened).toHaveLength(2)
+    expect(opened).toHaveLength(1 + REOPENS)
     stoppedWithTheLine()
-    expect(opened[1].handle.close).toHaveBeenCalled()
-    expect(records()).toEqual([expect.objectContaining({ result: 'still-stopped', stoppedByAfter: ['no-pieces'] })])
+    expect(opened.slice(1).every(({ handle }) => handle.close.mock.calls.length > 0)).toBe(true)
+    expect(contexts.every((context) => context.closed)).toBe(true)
+    expect(records()).toEqual([expect.objectContaining({
+      opens: REOPENS, watchedAfter: REOPENED_WATCHES, result: 'still-stopped', stoppedByAfter: ['no-pieces'],
+    })])
   })
 
   it('the microphone is refused: stops with the line', async () => {
     await listening()
     nextMic = () => Promise.reject(Object.assign(new Error('denied'), { name: 'NotAllowedError' }))
     comeBack()
-    await pass(PIECE_WAIT_MS + 100)
+    await pass(HELD_MS + 100)
     stoppedWithTheLine()
     expect(records()).toEqual([expect.objectContaining({ result: 'refused', error: 'NotAllowedError' })])
   })
@@ -304,7 +359,7 @@ describe('opening again does not work', () => {
     let answer
     nextMic = () => new Promise((resolve) => { answer = resolve })
     comeBack()
-    await pass(PIECE_WAIT_MS + REOPEN_WAIT_MS + 100)
+    await pass(HELD_MS + REOPEN_WAIT_MS + 100)
     stoppedWithTheLine()
     const late = microphone()
     answer(late)
@@ -350,7 +405,7 @@ describe('the person presses the button while it opens again', () => {
     let answer
     nextMic = () => new Promise((resolve) => { answer = resolve })
     comeBack()
-    await pass(PIECE_WAIT_MS + 100)
+    await pass(HELD_MS + 100)
     stopVoiceInput()
     await pass(100)
     expect(isVoiceInputOn()).toBe(false)
@@ -367,7 +422,7 @@ describe('the person presses the button while it opens again', () => {
     let answer
     openConversation.mockImplementation(() => new Promise((resolve) => { answer = resolve }))
     comeBack()
-    await pass(PIECE_WAIT_MS + 100)
+    await pass(HELD_MS + 100)
     stopVoiceInput()
     await pass(100)
     const handle = { close: vi.fn(async () => {}), finish: vi.fn(async () => {}) }
@@ -386,7 +441,7 @@ describe('the person presses the button while it opens again', () => {
       first.deps.send('戻る前の文')
     })
     comeBack()
-    await pass(PIECE_WAIT_MS + 100)
+    await pass(HELD_MS + 100)
     stopVoiceInput()
     written()
     await pass(200)
@@ -400,7 +455,7 @@ describe('when it looks', () => {
     await listening()
     flow(0)
     streams[0].track.end()
-    await pass(PIECE_WAIT_MS)
+    await pass(HELD_MS)
     await vi.waitFor(() => expect(opened).toHaveLength(2))
     flow(1)
     await pass(PIECE_WAIT_MS + 100)
@@ -436,20 +491,20 @@ describe('when it looks', () => {
     await pass(PIECE_WAIT_MS - 100)
     expect(streams).toHaveLength(1)
     expect(records()).toEqual([expect.objectContaining({ result: 'hidden' })])
-    await pass(PIECE_WAIT_MS)
+    await pass(HELD_MS)
     await vi.waitFor(() => expect(opened).toHaveLength(2))
   })
 
   it('does not stop when the screen goes away while it opens again, and opens at the next return', async () => {
     await listening()
     comeBack()
-    await pass(PIECE_WAIT_MS)
+    await pass(HELD_MS)
     await vi.waitFor(() => expect(opened).toHaveLength(2))
     leave()
     await pass(PIECE_WAIT_MS + 100)
     expect(isVoiceInputOn()).toBe(true)
     comeBack()
-    await pass(PIECE_WAIT_MS)
+    await pass(HELD_MS)
     await vi.waitFor(() => expect(opened).toHaveLength(3))
     flow(2)
     await pass(PIECE_WAIT_MS + 100)

@@ -8,7 +8,8 @@
 // The system may take the microphone away while the screen is out of sight and leave the button lit. So each time the
 // screen is seen again, and when the track of the microphone ends while it is seen, the microphone is watched for a
 // moment (micReturn.js); when it has stopped, what was heard is written out and the microphone and the sound are opened
-// again.
+// again. The system gives the microphone and the sound back over some seconds, not at the return, so each is woken and
+// watched more than once before it is given up.
 //
 // The words go to the tab that was on the screen when the end of the speech was sent to be written out; when no tab
 // with an input field was, to the tab it was started from, whose listening door and settings it uses.
@@ -36,6 +37,13 @@ export const LAST_WORDS_WAIT_MS = 2000
 // How long opening the microphone and the sound again may take. The parts are already loaded; the length is for a
 // question of the system about the microphone to be read and answered.
 export const REOPEN_WAIT_MS = 10_000
+// How often the microphone is watched (PIECE_WAIT_MS each) before it counts as stopped: the one held at the return, and
+// one that was opened again; and how often it is opened again. On an iPhone a microphone was still unmuting one second
+// after the return and one opened at that moment stayed muted, while one opened five seconds after the return ran:
+// together these waits reach past that.
+export const HELD_WATCHES = 2
+export const REOPENED_WATCHES = 2
+export const REOPENS = 2
 
 // The listening that runs, or the one writing out its last words:
 //   sid, target          the tab it was started from / the tab the next words go to
@@ -178,6 +186,24 @@ function closeParts(started) {
   return Promise.resolve(started.lastWords)
 }
 
+// Wake the sound and watch the microphone, up to `watches` times, until it runs. A track that ended never comes back, and
+// nothing can be told while the screen is away, so those end it at once. `silence`: whether pieces of exact silence count
+// as stopped. Gives the signs of the last watch (none: it runs) and how often it watched.
+async function watchMicrophone(started, away, { watches, silence }) {
+  let stoppedBy = []
+  let watched = 0
+  while (watched < watches) {
+    // allowed without a press while the page holds a microphone (WebKit)
+    started.audioContext?.resume?.()?.catch(() => {})
+    const heard = await started.pieces.watch()
+    watched += 1
+    stoppedBy = stoppedSigns({ ...heard, silent: silence && heard.silent }, started.track)
+    if (!stoppedBy.length || stoppedBy.includes('ended')) break
+    if (isOver(started) || !isSeen() || started.away !== away) break
+  }
+  return { stoppedBy, watched }
+}
+
 // The screen was seen again, or the track ended while it was seen: when the microphone has stopped, open again. One
 // look at a time, so the two events of one return make one.
 async function look(started, trigger) {
@@ -194,11 +220,11 @@ async function look(started, trigger) {
   const judge = async () => {
     await started.opening   // still loading: look once the parts are open
     if (isOver(started)) return { result: started.endedBy || 'stopped' }
-    const heard = await started.pieces.watch()
+    const { stoppedBy, watched } = await watchMicrophone(started, away, { watches: HELD_WATCHES, silence: true })
     if (isOver(started)) return { result: started.endedBy || 'stopped' }
-    const stoppedBy = stoppedSigns(heard, started.track)
     const waited = {
-      readyStateAfterWait: started.track?.readyState ?? null, mutedAfterWait: started.track?.muted ?? null, stoppedBy,
+      readyStateAfterWait: started.track?.readyState ?? null, mutedAfterWait: started.track?.muted ?? null,
+      stoppedBy, watched,
     }
     if (!stoppedBy.length) return { ...waited, result: 'alive' }
     if (!isSeen() || started.away !== away) return { ...waited, result: 'hidden' }
@@ -211,9 +237,9 @@ async function look(started, trigger) {
   if (!isOver(started) && started.away !== away && isSeen()) look(started, trigger)
 }
 
-// Write out what was heard, make sure this screen still holds the place, and open the microphone and the sound again.
-// Once per return: what does not work stops the listening. The answer is for the record (`reopened`: it got as far as
-// asking for the microphone).
+// Write out what was heard, make sure this screen still holds the place, and open the microphone and the sound again, up
+// to REOPENS times. What does not work then stops the listening. The answer is for the record (`reopened`: it got as far
+// as asking for the microphone; `opens`: how often).
 async function reopen(started, away) {
   const stopped = () => ({ result: started.endedBy || 'stopped' })
   setVoiceInputPhase(started.sid, 'starting')
@@ -232,38 +258,49 @@ async function reopen(started, away) {
   }
   if (isOver(started)) return stopped()
 
-  let failure = null
-  const asked = (result) => ({ reopened: true, ...result })
+  const isAway = () => !isSeen() || started.away !== away
+  let tried = null
+  for (let opens = 1; opens <= REOPENS; opens += 1) {
+    if (opens > 1) {
+      setVoiceInputPhase(started.sid, 'starting')
+      closeParts(started)
+      started.audioContext?.close().catch(() => {})
+    }
+    tried = { reopened: true, opens, ...await openAgain(started, away) }
+    if (isOver(started)) return { ...tried, ...stopped() }
+    if (tried.result !== 'still-stopped' || isAway()) break
+  }
+  if (tried.result === 'reopened') return tried
+  tried.audioContextAfter = started.audioContext?.state ?? null
+  // out of sight again, nothing can be told about the microphone: the next return looks once more
+  if (isAway()) {
+    if (!started.handle) closeParts(started)
+    return { ...tried, result: 'hidden' }
+  }
+  fail(started, tRaw('voice.mic_stopped'))
+  return tried
+}
+
+// Open the microphone and the sound once and watch whether they run: 'reopened', 'still-stopped', 'refused' or
+// 'timed-out'. Meaningless once the listening is over, which the caller looks at.
+async function openAgain(started, away) {
   const { parts } = started   // read now: a microphone that answers late must not count as the current one
   try {
     openMicrophone(started)
-    // a sound made outside a press may start suspended
-    started.audioContext.resume?.()?.catch(() => {})
     const handle = await within(started.stream.then(() => openParts(started, parts)), REOPEN_WAIT_MS)
-    if (handle === LATE) failure = { result: 'timed-out' }
-    else if (handle && !isOver(started)) started.handle = handle
+    if (handle === LATE) return { result: 'timed-out' }
+    if (handle && !isOver(started)) started.handle = handle
     else handle?.close()
   } catch (error) {
     console.warn('[voice] could not open the microphone again:', error)
-    failure = { result: 'refused', error: error?.name || 'Error' }
+    return { result: 'refused', error: error?.name || 'Error' }
   }
-  if (isOver(started)) return asked(stopped())
-  if (!failure) {
-    const heard = await started.pieces.watch()
-    if (isOver(started)) return asked(stopped())
-    // silence alone does not count here: a quiet room may give exact zeros, and what opened again is not stopped for it
-    const stoppedByAfter = stoppedSigns({ ...heard, silent: false }, started.track)
-    if (!stoppedByAfter.length) return asked({ result: 'reopened' })
-    failure = { result: 'still-stopped', stoppedByAfter }
-  }
-  const after = { audioContextAfter: started.audioContext?.state ?? null }
-  // out of sight again, nothing can be told about the microphone: the next return looks once more
-  if (!isSeen() || started.away !== away) {
-    if (!started.handle) closeParts(started)
-    return asked({ ...failure, ...after, result: 'hidden' })
-  }
-  fail(started, tRaw('voice.mic_stopped'))
-  return asked({ ...failure, ...after })
+  if (isOver(started)) return {}
+  // silence alone does not count here: a quiet room may give exact zeros, and what opened again is not stopped for it
+  const { stoppedBy, watched } = await watchMicrophone(started, away, { watches: REOPENED_WATCHES, silence: false })
+  return stoppedBy.length
+    ? { result: 'still-stopped', stoppedByAfter: stoppedBy, watchedAfter: watched }
+    : { result: 'reopened', watchedAfter: watched }
 }
 
 async function listen(started) {
