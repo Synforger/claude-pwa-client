@@ -5,6 +5,8 @@ a test that is tied to a path by a row and one that spells a path, and the two p
 """
 from __future__ import annotations
 
+import subprocess
+
 import pytest
 
 from scripts.ci import related_tests
@@ -104,6 +106,54 @@ def test_a_json_file_of_the_screen_runs_the_related_tests_and_those_that_read_it
                                 lambda: facts()._replace(frontend_tests=frozenset(texts), test_texts=texts))
     assert plan.frontend_related_to == ("src/i18n/en.json", "tests/deck/view.test.jsx", "tests/i18n/parity.test.js")
     assert not plan.frontend_all and plan.backend_files == ()
+
+
+WORDS = "frontend/src/i18n/en.json"
+WORDS_TESTS = {"frontend/tests/i18n/parity.test.js": "path.join(SRC, 'i18n', 'en.json')",
+               "frontend/tests/voice/input.test.js": "expect(reason).toBe(tRaw('voice.mic_stopped'))",
+               "frontend/tests/voice/refused.test.js": "refusal(409, 'mic_stopped')",
+               "frontend/tests/chat/send.test.jsx": "import { send } from '../../src/chat/send'"}
+
+
+def test_words_that_only_gained_keys_run_the_tests_that_read_the_file_or_spell_a_gained_key():
+    plan = related_tests.choose((WORDS,), RULES, lambda: facts()._replace(
+        frontend_tests=frozenset(WORDS_TESTS), test_texts=WORDS_TESTS, gained_keys={WORDS: frozenset({"voice.mic_stopped"})}))
+    assert plan.frontend_related_to == ("tests/i18n/parity.test.js", "tests/voice/input.test.js", "tests/voice/refused.test.js")
+
+
+@pytest.mark.parametrize(("after", "gained"), [
+    ({"a": "1", "b": "2", "c": "3"}, frozenset({"c"})),
+    ({"b": "2", "a": "1"}, frozenset()),      # only the order differs
+    ({"a": "1", "b": "9", "c": "3"}, None),   # a word was changed
+    ({"a": "1", "c": "3"}, None),             # a word was removed
+])
+def test_only_words_that_kept_every_key_count_as_having_gained(after, gained):
+    assert related_tests.gained_keys({"a": "1", "b": "2"}, after) == gained
+
+
+def test_the_gained_keys_are_read_against_the_commit_the_change_starts_from(tmp_path, monkeypatch):
+    from scripts.ci import run_tests
+
+    def git(*words: str) -> str:
+        return subprocess.run(["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@example.com",
+                               "-c", "core.hooksPath=/dev/null", *words], check=True, capture_output=True, text=True).stdout.strip()
+
+    folder = tmp_path / related_tests.WORDS_FOLDER
+    folder.mkdir(parents=True)
+    for name in ("en", "ja", "broken"):
+        (folder / f"{name}.json").write_text('{"a": "1"}', encoding="utf-8")
+    git("init", "-q")
+    git("add", ".")
+    git("commit", "-qm", "words")
+    base = git("rev-parse", "HEAD")
+    (folder / "en.json").write_text('{"a": "1", "b": "2"}', encoding="utf-8")
+    (folder / "ja.json").write_text('{"a": "9", "b": "2"}', encoding="utf-8")
+    (folder / "broken.json").write_text("{", encoding="utf-8")
+    (folder / "new.json").write_text('{"a": "1"}', encoding="utf-8")
+    assert run_tests.read_gained_keys(tmp_path, base) == {WORDS: frozenset({"b"})}
+    assert run_tests.read_gained_keys(tmp_path, None) == {}
+    monkeypatch.setenv("TEST_BASE", base)
+    assert run_tests.read_base_commit(tmp_path) == base
 
 
 def test_a_document_a_table_and_a_scenario_run_no_test():
