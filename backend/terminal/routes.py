@@ -49,7 +49,7 @@ from backend.terminal.runner import (
     wipe_input_line,
     write_pty,
 )
-from backend._common.state import is_voice_open, sessions_meta, stream_states
+from backend._common.state import is_read_aloud, sessions_meta, stream_states
 from backend._common.tab_landing import note_landed
 from backend._common.busy_mark import lower_busy_at_interrupt
 from backend.permission_window import answer_words, window_answer, window_hold, window_state
@@ -71,7 +71,7 @@ from backend.terminal.confirm import (
 )
 from backend.terminal.connect_snapshot import send_connect_snapshot
 from backend.terminal.first_message import hold_while_launching, launch_with_first_message
-from backend.speech.speech import VOICE_INPUT_MARK, mark_voice_input
+from backend.speech.speech import CONVERSATION, VOICE_VALUES, mark_voice_input, without_input_marks
 from backend.terminal.input_ready import launching, wait_ready
 from backend.terminal.pane_order import in_typing_order
 from backend.terminal.pty_discover import claude_in_pane
@@ -442,7 +442,7 @@ _send_locks: dict[str, asyncio.Lock] = {}
 
 
 async def _send_body(session_id: str, text: str, key: str | None = None, *, caller: Caller = Caller.COMMAND,
-                     releasing: bool = False) -> dict:
+                     releasing: bool = False, voice: str | None = None) -> dict:
     """本文 1 通を claude の入力欄へ打ち、 届いたかを確かめる (= text 経路 / 添付経路 / タブどうしの連絡の共通部)。
 
     ⚠ **同じ session への本文は 1 通ずつ通す。** 打つ手順は「入力欄を消す → 貼る → 待つ → Enter」 で、 途中に
@@ -457,8 +457,9 @@ async def _send_body(session_id: str, text: str, key: str | None = None, *, call
 
     単発の key (= Escape で停止 / quick-reply) はここを通らない ― 停止を本文の後ろに並ばせない。
 
-    声の発話 (= 頭に `[voice]` の印) は、 turn の実行中なら先に止めてから、 入力欄を消さずに後ろへ打つ
-    (= `_escape_for_voice`。 claude が入力欄へ戻した前の発話と 1 つになって届く)。
+    声の会話の発話 (= `voice` が `conversation`) は、 turn の実行中なら先に止めてから、 入力欄を消さずに後ろへ打つ
+    (= `_escape_for_voice`。 claude が入力欄へ戻した前の発話と 1 つになって届く)。 止めるかは `voice` だけで決め、
+    本文の頭の印は見ない。
 
     返り値には打つ前の記録の位置 (`pos`) とその記録 (`record`) を載せる (= 記録の無いタブ・打てなかった時は載せない)。
 
@@ -471,10 +472,12 @@ async def _send_body(session_id: str, text: str, key: str | None = None, *, call
     lock = _send_locks.setdefault(session_id, asyncio.Lock())
     async with lock:
         # 話している途中に先に止めていたら、 その形で打つ (= もう一度 Escape を打たない。 claude が入力欄へ戻した
-        # 文の上で打つと、 その文が消える)。 声でない本文が来たら、 先に止めた形は捨てる
+        # 文の上で打つと、 その文が消える)。 会話の発話でない本文が来たら、 先に止めた形は捨てる
         early = _voice_escapes.pop(session_id, None)
-        voice = text.startswith(VOICE_INPUT_MARK)
-        escaped = early if voice and early is not None else await _escape_for_voice(session_id, text)
+        if voice == CONVERSATION and early is not None:
+            escaped = early
+        else:
+            escaped = await _escape_for_voice(session_id, voice)
         jsonl_path = jsonl_path_for_session(session_id)
         initial_pos = 0
         if jsonl_path is not None:
@@ -488,12 +491,12 @@ async def _send_body(session_id: str, text: str, key: str | None = None, *, call
         was_busy = bool(_st_send and _st_send.busy) and not (escaped and (escaped.stopped or escaped.restored))
         # 2 段送信 protocol (= C-u wipe → paste → Enter、 詳細 = runner.send_text_two_stage docstring)。
         # queue に既に積まれた過去 message には触れない (= C-u は入力欄のみ)。 Escape を打った声の発話は消さずに
-        # 後ろへ打つ (= 戻された前の発話とは空白 1 つで区切り、 声の印は前の発話の頭の 1 つだけにする)。
+        # 後ろへ打つ (= 戻された前の発話とは空白 1 つで区切り、 印は前の発話の頭の物だけにする)。
         check = window_answer.check_before_typing(session_id, caller, releasing=releasing)
         if escaped is None:
             typing = send_text_two_stage(session_id, text, key=key, window_check=check)
         else:
-            tail = " " + text[len(VOICE_INPUT_MARK):].lstrip() if escaped.restored else text
+            tail = " " + without_input_marks(text).lstrip() if escaped.restored else text
             typing = send_text_two_stage(session_id, tail, key=key, wipe=False, window_check=check)
         try:
             ok = await _type_to_the_enter(typing)
@@ -609,15 +612,15 @@ def _note_turn_interrupted(session_id: str, *, restored: bool) -> None:
     note_turn_ended(session_id)
 
 
-async def _escape_for_voice(session_id: str, text: str) -> _Escaped | None:
-    """声の発話が turn の実行中に届いたら、 Escape で turn を止める (= 止めなければ None)。
+async def _escape_for_voice(session_id: str, voice: str | None) -> _Escaped | None:
+    """声の会話の発話が turn の実行中に届いたら、 Escape で turn を止める (= 止めなければ None)。
 
     声で話している間に agent が先へ進み続けないように、 声の発話は turn を止めてから届ける (= 「やっぱりやめよう」
     も会話として読める)。 本文は入力欄を消さずに後ろへ打つ (= `_send_body`): claude が入力欄へ戻した前の発話
     (= 途中の間で「言い終えた」 と判定されて先に送られた区間) と、 1 つの発話になって届く。 停止ボタン (= 止めて、
     入力欄も消す) とは別の動きで、 停止の印 (= user_stopped) は付けない。
     """
-    if not text.startswith(VOICE_INPUT_MARK):
+    if voice != CONVERSATION:
         return None
     return await _escape_running(session_id)
 
@@ -690,16 +693,17 @@ async def pty_send_from_person(
 ) -> dict:
     """人が打った / 話した入力の口 (= 画面と app の通話)。 本文の中身と送り方は `pty_send`。
 
-    そのタブの会話がどこかで開いている間 (= どれかの画面で 🔊 か 🎙 が入っている / app の通話がつながっている、
-    `state.is_voice_open`)、 本文の頭に声で聞いている印を付けてから渡す。 打った画面の 🔊 が切れていても、 別の
-    画面や app の通話で開いていれば付く。 別のタブからの連絡と自動の入れ替えは `pty_send` を直に呼ぶので、 印は
-    付かない (= 印は turn を止めて打つ合図も兼ねる)。
+    A message's `voice` says how its words were put in: `conversation` (= a spoken turn of a voice conversation: the
+    running turn is stopped before it is typed) or `input` (= a draft filled by voice: nothing is stopped); both get
+    `[voice]` at the head. While the tab's replies are read aloud anywhere (`state.is_read_aloud`) the message gets
+    `[aloud]`. 別のタブからの連絡と自動の入れ替えは `pty_send` を直に呼ぶので、 印も `voice` も付かない。
 
     A message (= text + enter that answers nothing) also decides the VS Code window the tab reaches: the one its
     `ide_window` names, or none (`ide/operator_send.py`). One sent from a connected window gets its line at its end.
     """
     text = payload.get("text")
     answers_choice = payload.get("answers_choice") is True
+    voice = _voice_of(payload.get("voice"))
     ide_window = operator_send.named_window(payload.get("ide_window"))
     is_message = isinstance(text, str) and bool(text) and bool(payload.get("enter")) and not answers_choice
     added = None
@@ -712,12 +716,11 @@ async def pty_send_from_person(
         added = await _ide_line_to_add(session_id, ide_window, text)
         if added is not None:
             text = f"{text.rstrip()} {added}"
-        if is_voice_open(session_id):
-            text = mark_voice_input(text)
-        payload = {**payload, "text": text}
+        payload = {**payload, "text": _with_input_marks(session_id, text, voice)}
     started_at = time.time()
     was_busy = _is_in_a_turn(session_id)
-    result = await pty_send(session_id, payload, idempotency_key, hold=True, answers_choice=answers_choice)
+    result = await pty_send(session_id, payload, idempotency_key, hold=True, answers_choice=answers_choice,
+                            voice=voice if is_message else None)
     if payload.get("text") and payload.get("enter"):
         _note_operator_send(session_id, result)
         if not answers_choice and _is_queued_words(payload["text"], result, was_busy or _is_in_a_turn(session_id)):
@@ -725,6 +728,16 @@ async def pty_send_from_person(
     if is_message:
         operator_send.note_sent(session_id, ide_window, result)
     return operator_send.with_ide_line(result, ide_window, added)
+
+
+def _voice_of(value: object) -> str | None:
+    """The `voice` field of a send, or None when it names no way of putting words in by voice."""
+    return value if isinstance(value, str) and value in VOICE_VALUES else None
+
+
+def _with_input_marks(session_id: str, text: str, voice: str | None) -> str:
+    """The operator's message `text` with the marks the agent reads it by."""
+    return mark_voice_input(text, spoken=voice is not None, aloud=is_read_aloud(session_id))
 
 
 async def _ide_line_to_add(session_id: str, ide_window: str | None, text: str) -> str | None:
@@ -776,7 +789,7 @@ def _note_operator_send(session_id: str, result: dict) -> None:
 
 async def pty_send(session_id: str, payload: dict, idempotency_key: str | None = None, *, hold: bool = False,
                    sender: str | None = None, answers_choice: bool = False, releasing: bool = False,
-                   send_id: str | None = None, hold_id: str | None = None) -> dict:
+                   send_id: str | None = None, hold_id: str | None = None, voice: str | None = None) -> dict:
     """入力を tmux session に送る (= send-keys 経路、 PTY attach 不要)。 人の入力は `pty_send_from_person` から、
     別のタブからの連絡と自動の入れ替えは直に来る。
 
@@ -785,6 +798,7 @@ async def pty_send(session_id: str, payload: dict, idempotency_key: str | None =
     口座の移し・client の知らせ・子の最初の発話・`tabs ask`) は預からず `{"ok": False, "reason": "window_open"}` で断り、 呼び手は
     それを「頼んだ」 に数えない。 `answers_choice` (= 問い・計画への人の答え) は人の口 (`pty_send_from_person`) だけが付ける。
     `sender` は預けた別のタブ (= 届かなかった時に知らせる先)、 `releasing` は預かった本文を放す打ち直し (= `window_hold`)。
+    `voice` は人の口だけが渡す、 文を声で入れた形 (= `_send_body`)。 預かる本文と一緒に持ち、 放す打ち直しにも付ける。
     `send_id` は画面の送りの id (= 預かった本文が届かなかった時に、 その吹き出しへ知らせる。 既定は idempotency_key)。
     起動待ちの預かり (= `first_message.py`) の答え `launched` は、 預かった本文の `hold_id` を載せる。 起動を諦めた後の送り直しは、
     元の `hold_id` を渡す (= 預かりの中の同じ件として扱う)。
@@ -838,7 +852,7 @@ async def pty_send(session_id: str, payload: dict, idempotency_key: str | None =
     # 本文 (= text + enter) は、 同じ session の他の本文と重ならないように 1 通ずつ打って確かめる。
     if text and enter:
         return await _send_message(session_id, text, key, hold=hold, sender=sender, answers_choice=answers_choice,
-                                   releasing=releasing, send_id=send_id or idempotency_key)
+                                   releasing=releasing, send_id=send_id or idempotency_key, voice=voice)
     # 停止ボタン (= 本文の無い Escape): 止めて、 入力欄に戻された文も消す。
     if key == "Escape" and not text and not enter:
         return {"ok": await _stop(session_id)}
@@ -864,13 +878,14 @@ async def pty_send(session_id: str, payload: dict, idempotency_key: str | None =
 
 
 async def _send_message(session_id: str, text: str, key: str | None, *, hold: bool, sender: str | None,
-                        answers_choice: bool, releasing: bool, send_id: str | None) -> dict:
+                        answers_choice: bool, releasing: bool, send_id: str | None,
+                        voice: str | None = None) -> dict:
     """本文 (= text + enter) 1 通を、 窓の見張りつきで打つ (= `pty_send` と添付つきの送りの共通部)。 預かった本文が在れば
     その後ろ (= 画面が入力欄を 2 回続けて見せていれば、 先に放す)。 窓が出ていれば呼び手の決まりのとおり預かる / 断る。"""
     caller = Caller.CHOICE_ANSWER if answers_choice else Caller.MESSAGE if hold else Caller.COMMAND
     if caller is Caller.MESSAGE and not releasing and window_hold.has_kept(session_id):
         if window_state.input_looks(session_id) < INPUT_LOOKS_TO_RELEASE:
-            return _keep(session_id, text, send_id, sender)
+            return _keep(session_id, text, send_id, sender, voice)
         await window_hold.release(session_id)
     # 本文送信は claude が打鍵を受け取れるようになるまで待つ (= restart 直後の
     # 「tmux は在るが claude はまだ端末を読んでいない」 窓に打つと、 本文と Enter が
@@ -879,17 +894,19 @@ async def _send_message(session_id: str, text: str, key: str | None, *, hold: bo
     # 詳細 = `backend/terminal/input_ready.py`。
     if not await wait_ready(session_id):
         return {"ok": False, "reason": "not_ready"}
-    result = await _send_body(session_id, text, key, caller=caller, releasing=releasing)
+    result = await _send_body(session_id, text, key, caller=caller, releasing=releasing, voice=voice)
     action = result.get("in_the_way")
     if action is None:
         return result
     if action is Action.HOLD:
-        return {"ok": True, "held": window_hold.HELD} if releasing else _keep(session_id, text, send_id, sender)
+        if releasing:
+            return {"ok": True, "held": window_hold.HELD}
+        return _keep(session_id, text, send_id, sender, voice)
     return {"ok": False, "reason": "window_open"}
 
 
-def _keep(session_id: str, text: str, send_id: str | None, sender: str | None) -> dict:
-    window_hold.keep(session_id, text, send_id, sender)
+def _keep(session_id: str, text: str, send_id: str | None, sender: str | None, voice: str | None) -> dict:
+    window_hold.keep(session_id, text, send_id, sender, voice)
     return {"ok": True, "held": window_hold.HELD}
 
 
@@ -946,6 +963,7 @@ async def pty_send_with_files(
     files: list[UploadFile] = File(default=[]),
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     ide_window: str | None = Form(default=None),
+    voice: str | None = Form(default=None),
 ) -> dict:
     """添付ファイル付きで text を tmux session に送る。 file は uploads/tmp に保存して
     保存先 path を本文末尾に追記する形で claude に投入する (= claude が Read tool で
@@ -957,6 +975,7 @@ async def pty_send_with_files(
         text  (str):              本文
         files (list[UploadFile]): 添付ファイル群 (画像 / テキスト / その他何でも)
         ide_window (str, optional): the VS Code window it was sent from (= as in `pty_send_from_person`)
+        voice (str, optional): how the words were put in (= as in `pty_send_from_person`)
     """
     ide_window = operator_send.named_window(ide_window)
     _require_session(session_id)
@@ -982,16 +1001,17 @@ async def pty_send_with_files(
     added = await _ide_line_to_add(session_id, ide_window, full_text)
     if added is not None:
         full_text = f"{full_text} {added}"
-    # 声で聞いている印は、 本文と添付の行を並べた後に付ける (= 写真だけの発話にも付く。 決まりは pty_send_from_person)
-    if is_voice_open(session_id):
-        full_text = mark_voice_input(full_text)
-    result = await _send_with_attachments(session_id, full_text, idempotency_key)
+    # 印は、 本文と添付の行を並べた後に付ける (= 写真だけの発話にも付く。 決まりは pty_send_from_person)
+    spoken = _voice_of(voice)
+    full_text = _with_input_marks(session_id, full_text, spoken)
+    result = await _send_with_attachments(session_id, full_text, idempotency_key, voice=spoken)
     operator_send.note_sent(session_id, ide_window, result)
     saved_files = [{"name": s["name"], "path": s["path"]} for s in saved]
     return operator_send.with_ide_line({**result, "saved_files": saved_files}, ide_window, added)
 
 
-async def _send_with_attachments(session_id: str, text: str, idempotency_key: str | None) -> dict:
+async def _send_with_attachments(session_id: str, text: str, idempotency_key: str | None, *,
+                                 voice: str | None) -> dict:
     """Send the text of a message with attachments, the way its tab takes it now."""
     if (held := hold_while_launching(session_id, text, idempotency_key)) is not None:
         return held
@@ -1001,6 +1021,6 @@ async def _send_with_attachments(session_id: str, text: str, idempotency_key: st
     # text 経路と同じ共通部 (= 1 通ずつ、 2 段送信、 到達確認、 窓の見張り)。 添付経路は本文が長い (= path 追記で伸びる)
     # ので paste / Enter 競合の懸念はむしろ大きい。
     result = await _send_message(session_id, text, None, hold=True, sender=None, answers_choice=False,
-                                 releasing=False, send_id=idempotency_key)
+                                 releasing=False, send_id=idempotency_key, voice=voice)
     _note_operator_send(session_id, result)
     return result

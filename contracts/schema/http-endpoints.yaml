@@ -1037,6 +1037,7 @@ endpoints:
         key:   { type: string, description: "send-keys 経由の特殊キー名" }
         enter: { type: boolean, description: "末尾 Enter 送信" }
         ide_window: { type: string, description: "the id of the VS Code window the screen runs in (= the side panel of the editor extension); left out by every other screen" }
+        voice: { type: string, enum: [conversation, input], description: "how the words were put in by voice: conversation = a spoken turn of a voice conversation (a running turn is stopped), input = a draft filled by voice; left out for typed words" }
     response:
       type: object
       properties:
@@ -1054,8 +1055,8 @@ endpoints:
       - "text と key は択一"
       - "delivered = JSONL line count 増分で判定 (= confirm.py)"
       - "15s timeout で incomplete=true"
-      - "そのタブの会話がどこかで開いている間 (= どれかの画面が op=voice で宣言している / app の通話がつながっている) は、 本文 (= text + enter) の頭に [voice] の印を付けてから打つ。 / ! # で始まる本文と、 印の付いた本文はそのまま。 別のタブからの連絡と自動の入れ替えは backend の中から印の無い経路で打つ"
-      - "頭に [voice] の印が付いた本文は、 turn の実行中なら先に Escape で止め、 claude が中断の行を書くか入力欄へ前の発話を戻すのを見届けてから (= 上限 3 秒、 過ぎても打つ)、 入力欄を消さずに後ろへ打つ (= 戻された発話と空白 1 つで区切り、 1 つの発話になる)。 停止の印 (= user_stopped) は付けない"
+      - "本文 (= text + enter) の頭に印を付けてから打つ: voice が conversation か input なら [voice]、 そのタブの返事の声が点いている間 (= どれかの画面の op=voice の speakers / 返事を声にしている app の通話) は [aloud]。 両方なら [voice] [aloud] 本文 の順。 / ! # で始まる本文には付けず、 頭に在る印は重ねない。 別のタブからの連絡と自動の入れ替えは backend の中から印の無い経路で打つ"
+      - "voice が conversation の本文だけは、 turn の実行中なら先に Escape で止め、 claude が中断の行を書くか入力欄へ前の発話を戻すのを見届けてから (= 上限 3 秒、 過ぎても打つ)、 入力欄を消さずに後ろへ打つ (= 戻された発話と空白 1 つで区切り、 後の本文の頭の印は外して 1 つの発話にする)。 停止の印 (= user_stopped) は付けない。 止めるかは voice の欄だけで決め、 本文の印は見ない。 窓の間に預かった本文も欄を持ち、 放す時に同じ決まりで打つ"
       - "本文の無い key=Escape は停止ボタン: すぐ打って返り、 claude が受け終えるのを見届けてから、 本文の送信と順番に入力欄を消す"
       - "a message with ide_window gets one line at its end, after one space, `[VS Code <window name>: <path from home>:<start>-<end> 選択中]`, `[VS Code <window name>: <path from home> 見ている行 <start>-<end>]`, `[VS Code <window name>: <path from home> プレビュー]` (a Markdown preview of that file is in front) or, when no file is known, `[VS Code <window name>]`, only when all of these hold: it has text and enter, it is no answer (answers_choice, or a word that answers a permission window), the text does not begin with / ! #, it is not the message that starts the tab's conversation, and the window is connected now. The line holds no content of the file, and the operator's words are read without it"
       - "a message (text and enter, no answer) that went in (ok, not deduped; a kept one included) decides the window the tab reaches: the one ide_window names, or none when it names none. A key, an answer, text without enter, a repeat and a failed send leave it as it was; another tab's message and the client's own messages do not come through this door"
@@ -1066,7 +1067,7 @@ endpoints:
     description: "ファイル添付込みテキスト送信 (= multipart)"
     request_body:
       type: object
-      description: "multipart/form-data: text + files[] + ide_window (optional, as in /pty/{sid}/send)"
+      description: "multipart/form-data: text + files[] + ide_window and voice (both optional, as in /pty/{sid}/send)"
     response:
       type: object
       properties:
@@ -1081,7 +1082,7 @@ endpoints:
     invariants:
       - "保存先 = uploads/tmp 配下"
       - "saved_files は backend 保存後の path 配列"
-      - "会話が開いている間は、 本文と [添付ファイル: ...] の行を並べた後の頭に [voice] の印を付ける (= 写真だけの送信にも付く。 決まりは /pty/{sid}/send と同じ)"
+      - "印は、 本文と [添付ファイル: ...] の行を並べた後の頭に付ける (= 写真だけの送信にも付く。 印と voice の欄の決まりは /pty/{sid}/send と同じ)"
       - "ide_window works as in /pty/{sid}/send; the line goes after the [添付ファイル: ...] line"
     implementation: backend/terminal/routes.py
 
@@ -1545,7 +1546,7 @@ endpoints:
       - "通話は 1 つのタブに 1 本で、 後から申し込んだ方が残る。 申し込みが来たら同じタブの前の通話は閉じ、 待っている間に同じタブへ後の申し込みが来た申し込みは、 通話を立てずに 409 voice_call_superseded"
       - "会話は通話ごとに別の process で動く (= backend 本体の他の仕事で音の送り出しを遅らせない)。 その process が answer を返せなければ 502 voice_call_failed (= params に reason)"
       - "電話が実際につながった時に、 その電話がタブの会話の持ち主になる (= 画面の会話と同じ決まり。 後から開いた画面が持てば、 電話は次の発話で切れる。 つながらないまま捨てられた申し込みは、 会話を取らない)"
-      - "人の発話は、 声で聞いている印を付けて、 画面で打った時と同じ口でタブへ送る。 タブの返事は、 画面の声と同じ決まりで声にして電話へ返す"
+      - "人の発話は、 欄 voice=conversation を付けて、 画面で打った時と同じ口でタブへ送る。 タブの返事は、 画面の声と同じ決まりで声にして電話へ返す"
     implementation: backend/routes/voice_call.py
 
   - method: POST
@@ -1566,6 +1567,27 @@ endpoints:
     caller: operator
     invariants:
       - "volume が数でない / 0 〜 2 の外なら 400 voice_bad_request"
+
+  - method: PUT
+    path: /sessions/{sid}/voice/call/speech
+    description: "そのタブの通話が返事を声にしているかを受ける (= 通話の process が、 通話の始まりと声の入 / 切のたびに呼ぶ)"
+    request_body:
+      type: object
+      properties:
+        "on": { type: boolean, description: "返事の声が点いているか" }
+      required: ["on"]
+    response:
+      type: object
+      properties:
+        ok: { type: boolean }
+      required: [ok]
+    response_kind: json
+    auth: tailnet
+    caller: operator
+    invariants:
+      - "on が真偽値でなければ 400 voice_bad_request"
+      - "タブごとに持ち、 そのタブの通話が全部終わると消える。 通話がつながっている間だけ、 [aloud] の印の判定に使う"
+    implementation: backend/routes/voice_call.py
 
   - method: PATCH
     path: /sessions/{sid}/voice/call
@@ -4820,7 +4842,7 @@ endpoints:
     caller: agent
     invariants:
       - "127.0.0.1 / ::1 以外は 403"
-      - "UserPromptSubmit: そのタブの会話がどこかで開いていて、 発話の頭に [voice] の印が無ければ (= 別のタブからの連絡・自動の入れ替え・裏の作業の知らせ)、 context に [voice-open] で始まる 1 行を返す"
+      - "UserPromptSubmit: そのタブの返事の声が点いていて、 発話の頭に [voice] も [aloud] も無ければ (= 別のタブからの連絡・自動の入れ替え・裏の作業の知らせ)、 context に [aloud] で始まる 1 行を返す"
       - "reply=text: 応答は text/plain で context の文だけ (= 無ければ空)"
       - "Host header allowlist (= ADR-012 DNS rebinding 防御) で localhost 名指定のみ通す"
     implementation: backend/routes/hooks.py
@@ -5014,19 +5036,22 @@ endpoints:
         op:   { enum: [jsonl, view, voice, stop, subagents] }
         sid:  { type: string, nullable: true }
         sids: { type: array }
+        speakers: { type: array, description: "op=voice: the tabs whose 🔊 is on in this screen" }
+        mics: { type: array, description: "op=voice: the tabs whose 🎙 is on in this screen" }
     response:
       type: object
       properties:
         ok: { type: boolean }
         subscribed: { type: array }
-        voice: { type: array }
+        speakers: { type: array }
+        mics: { type: array }
     response_kind: json
     auth: tailnet
     caller: operator
     invariants:
       - "op=jsonl: sids=[{sid,from}] で購読 set 差替、 追加 sid は PTY ensure + from からの差分 replay を同一接続へ流す"
       - "op=view: views_by_conn 更新 (= 通知抑制判定)、 sid=null で解除"
-      - "op=voice: sids=[sid] でこの画面が会話 (= 🔊 か 🎙) を開いているタブを差替 (= voices_by_conn。 [] で解除、 切断で消える)。 声で聞いている印の判定に使う"
+      - "op=voice: speakers=[sid] と mics=[sid] で、 この画面で 🔊 の点いたタブと 🎙 の点いたタブを差替 (= speakers_by_conn・mics_by_conn。 [] で解除、 切断で消える)。 speakers は [aloud] の印と合成の engine を起こす判定に使う。 古い画面の sids=[sid] は、 両方が点いているとして読む"
       - "op=stop: user_stopped 権威記録 + busy 強制 false (= 旧 /views/ws stop メッセージと同義)"
       - "op=subagents: watch 対象 sid 切替 (= null で停止)、 対象 1 接続 1 sid"
       - "不明 conn は 404 (= 接続が先、 制御が後)"

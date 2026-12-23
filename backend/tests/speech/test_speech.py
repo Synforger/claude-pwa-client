@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import pytest
 
+from backend.speech import speech
 from backend.speech.speech import utterances
 
 MARKS = ("calm", "happy", "soft", "firm")
@@ -209,3 +210,27 @@ def test_a_sources_line_inside_a_code_block_does_not_end_what_is_spoken():
 
 def test_sources_in_the_middle_of_a_line_is_text():
     assert said("この話の出典: 気象庁。") == [("calm", "この話の出典: 気象庁。")]
+
+
+@pytest.mark.parametrize("text, spoken, aloud, marked", [
+    ("聞こえる？", True, False, "[voice] 聞こえる？"),
+    ("聞こえる？", False, True, "[aloud] 聞こえる？"),
+    ("聞こえる？", True, True, "[voice] [aloud] 聞こえる？"),
+    ("聞こえる？", False, False, "聞こえる？"),
+    ("[voice] 聞こえる？", True, True, "[voice] [aloud] 聞こえる？"),
+    ("[aloud] 聞こえる？", True, False, "[voice] [aloud] 聞こえる？"),
+    ("[voice] [aloud] 聞こえる？", True, True, "[voice] [aloud] 聞こえる？"),
+    ("/clear", True, True, "/clear"),
+    ("!ls", True, True, "!ls"),
+    ("#memo", True, True, "#memo"),
+    ("  ", True, True, "  "),
+])
+def test_the_marks_go_to_the_head_once_each_in_one_order(text, spoken, aloud, marked):
+    assert speech.mark_voice_input(text, spoken=spoken, aloud=aloud) == marked
+
+
+def test_the_marks_of_the_head_are_taken_off_in_any_order_and_no_other():
+    assert speech.without_input_marks("[aloud] [voice] 本文 [voice] の話") == "本文 [voice] の話"
+    assert speech.without_input_marks("[voices] 別の語") == "[voices] 別の語"
+    assert speech.has_input_mark("[aloud] x") and not speech.has_input_mark("印は [aloud] と書く")
+

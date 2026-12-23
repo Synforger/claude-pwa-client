@@ -40,7 +40,7 @@ MOVED = "moved"
 LIMIT_STOP = "limit_stop"
 TURN_NOT_CLEAN = "turn_not_clean"
 SHORT_OF_MEMORY = "short_of_memory"
-VOICE_OPEN = "voice_open"
+READ_ALOUD = "read_aloud"
 TYPING = "typing"
 MAIL_WAITING = "mail_waiting"
 TYPED_RECENTLY = "typed_recently"
@@ -81,7 +81,7 @@ class WarmFacts:
     pinned: bool = False
     moved: bool = False
     short_of_memory: bool = False
-    voice_open: bool = False
+    read_aloud: bool = False
     input_box: str | None = ""
     mail_waiting: bool = False
 
@@ -116,7 +116,7 @@ def reasons(facts: WarmFacts) -> tuple[str, ...]:
         (record.limit_stop is not None or record.continuation_owed is not None, LIMIT_STOP),
         (not record.last_turn_clean or record.error_stop is not None, TURN_NOT_CLEAN),
         (facts.short_of_memory, SHORT_OF_MEMORY),
-        (facts.voice_open, VOICE_OPEN),
+        (facts.read_aloud, READ_ALOUD),
         (facts.input_box is None or facts.input_box.strip() != "", TYPING),
         (facts.mail_waiting, MAIL_WAITING),
         (facts.minutes_since_typed is not None and facts.minutes_since_typed < facts.config.minutes, TYPED_RECENTLY),

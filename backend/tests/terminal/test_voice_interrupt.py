@@ -1,7 +1,7 @@
-"""声の発話は、 turn の実行中なら先に止めてから届ける (= `routes._escape_for_voice`)。 停止ボタンは止めて消す。
+"""声の会話の発話は、 turn の実行中なら先に止めてから届ける (= `routes._escape_for_voice`)。 停止ボタンは止めて消す。
 
-声で長く話している間に agent が先へ進み続けないように、 頭に `[voice]` の印が付いた発話は、 turn の実行中なら
-Escape で止め、 claude がそれを受け終えるのを見届けてから、 入力欄を消さずに後ろへ打つ。 claude は、 何も書き出す
+声で長く話している間に agent が先へ進み続けないように、 欄 `voice` が `conversation` の発話は、 turn の実行中なら
+Escape で止め (= 本文の頭の印では決めない)、 claude がそれを受け終えるのを見届けてから、 入力欄を消さずに後ろへ打つ。 claude は、 何も書き出す
 前の turn を Escape で取り消すと、 送った文を入力欄へ戻す: 消さずに打てば、 前の発話と 1 つになって届く。
 停止ボタン (= 止めて、 待っている入力も捨てる) は、 戻された文を消す。
 
@@ -66,7 +66,7 @@ def keys(pane):  # noqa: F811
 
 
 def test_a_voice_turn_stops_the_running_turn_before_it_is_typed(pane, claude):  # noqa: F811
-    result = together(send("ses_a", "[voice] やっぱりやめよう"))[0]
+    result = together(send("ses_a", "[voice] やっぱりやめよう", "conversation"))[0]
     assert result["ok"] is True
     assert keys(pane) == ["key:Escape", "marker", "paste:[voice] やっぱりやめよう", "enter"]
     assert pane["delivered"] == [("ses_a", "[voice] やっぱりやめよう")]
@@ -82,20 +82,20 @@ def test_a_typed_turn_does_not_stop_the_running_turn(pane, claude):  # noqa: F81
 
 def test_a_voice_turn_to_an_idle_agent_is_only_typed(pane, claude):  # noqa: F811
     claude["busy"].busy = False
-    together(send("ses_a", "[voice] こんにちは"))
+    together(send("ses_a", "[voice] こんにちは", "conversation"))
     assert keys(pane) == ["wipe", "paste:[voice] こんにちは", "enter"]
 
 
 def test_a_voice_turn_after_the_stop_button_is_only_typed(pane, claude):  # noqa: F811
     claude["busy"].user_stopped = True
-    together(send("ses_a", "[voice] こんにちは"))
+    together(send("ses_a", "[voice] こんにちは", "conversation"))
     assert "key:Escape" not in keys(pane)
 
 
 def test_a_voice_turn_is_typed_even_when_no_stop_is_seen(pane, claude, monkeypatch):  # noqa: F811
     claude["on_escape"] = "nothing"
     monkeypatch.setattr(routes, "VOICE_INTERRUPT_WAIT_SEC", 0.2)
-    together(send("ses_a", "[voice] 聞こえる？"))
+    together(send("ses_a", "[voice] 聞こえる？", "conversation"))
     assert keys(pane) == ["key:Escape", "paste:[voice] 聞こえる？", "enter"]
     assert pane["delivered"] == [("ses_a", "[voice] 聞こえる？")]
 
@@ -105,10 +105,10 @@ def test_a_voice_turn_joins_the_turn_it_cancelled(pane, claude):  # noqa: F811
     # 取り消された前半は入力欄へ戻る。 入力欄を消していた間は、 前半がそこで消え、 agent は後半しか読まなかった
     # (= 2026-10-15、 一晩に 9 回)
     claude["busy"].busy = False
-    together(send("ses_a", "[voice] うーん、モデル自体は小さい"))
+    together(send("ses_a", "[voice] うーん、モデル自体は小さい", "conversation"))
     claude["busy"].busy = True
     claude["on_escape"] = "restore"
-    together(send("ses_a", "[voice] まあでもそりゃそうか"))
+    together(send("ses_a", "[voice] まあでもそりゃそうか", "conversation"))
     assert keys(pane)[3:] == ["key:Escape", "restore", "paste: まあでもそりゃそうか", "enter"]
     assert pane["delivered"][-1] == ("ses_a", "[voice] うーん、モデル自体は小さい まあでもそりゃそうか")
 
@@ -164,7 +164,7 @@ def test_the_input_box_is_read_between_the_last_two_rules():
 
 def test_words_heard_while_speaking_stop_the_running_turn_and_the_turn_is_typed_after(pane, claude):  # noqa: F811
     assert together(routes.interrupt_for_voice("ses_a"))[0] is True
-    together(send("ses_a", "[voice] やっぱりやめよう"))
+    together(send("ses_a", "[voice] やっぱりやめよう", "conversation"))
     # Escape は話している途中の 1 回だけ (= 送る時に打ち直さない)
     assert keys(pane) == ["key:Escape", "marker", "paste:[voice] やっぱりやめよう", "enter"]
     assert pane["delivered"] == [("ses_a", "[voice] やっぱりやめよう")]
@@ -175,11 +175,11 @@ def test_words_heard_while_speaking_join_the_turn_the_stop_put_back(pane, claude
     # 前の発話に agent が何も書き出す前に話し始めた: claude は前の発話を入力欄へ戻す。 送る時に Escape を打ち直すと、
     # 戻された文の上で打つことになり、 その文が消える
     claude["busy"].busy = False
-    together(send("ses_a", "[voice] うーん、モデル自体は小さい"))
+    together(send("ses_a", "[voice] うーん、モデル自体は小さい", "conversation"))
     claude["busy"].busy = True
     claude["on_escape"] = "restore"
     assert together(routes.interrupt_for_voice("ses_a"))[0] is True
-    together(send("ses_a", "[voice] まあでもそりゃそうか"))
+    together(send("ses_a", "[voice] まあでもそりゃそうか", "conversation"))
     assert keys(pane)[3:] == ["key:Escape", "restore", "paste: まあでもそりゃそうか", "enter"]
     assert pane["delivered"][-1] == ("ses_a", "[voice] うーん、モデル自体は小さい まあでもそりゃそうか")
 
@@ -199,3 +199,56 @@ def test_a_typed_turn_after_an_early_stop_is_typed_as_usual_and_drops_the_stop(p
     together(send("ses_a", "続けて"))
     assert keys(pane) == ["key:Escape", "marker", "wipe", "paste:続けて", "enter"]
     assert routes._voice_escapes == {}
+
+
+# --- the field `voice`, not the mark, decides ---------------------------------------------------------------------------
+
+@pytest.fixture
+def read_aloud(monkeypatch):
+    lit = {"on": False}
+    monkeypatch.setattr(routes, "is_read_aloud", lambda _sid: lit["on"])
+    return lit
+
+
+def from_the_person(text: str, voice: str | None = None):
+    payload = {"text": text, "enter": True, **({"voice": voice} if voice else {})}
+    return routes.pty_send_from_person("ses_a", payload, None)
+
+
+@pytest.mark.parametrize("voice, busy, stops, typed", [
+    ("conversation", True, True, "[voice] 待って"),
+    ("conversation", False, False, "[voice] 待って"),
+    ("input", True, False, "[voice] 待って"),
+    ("input", False, False, "[voice] 待って"),
+    (None, True, False, "待って"),
+    (None, False, False, "待って"),
+])
+def test_only_a_turn_of_the_conversation_stops_a_running_turn(pane, claude, read_aloud, voice, busy, stops,  # noqa: F811
+                                                              typed):
+    claude["busy"].busy = busy
+    together(from_the_person("待って", voice))
+    assert ("key:Escape" in keys(pane)) is stops
+    assert pane["delivered"] == [("ses_a", typed)]
+
+
+def test_a_mark_in_the_text_does_not_stop_a_running_turn(pane, claude):  # noqa: F811
+    together(send("ses_a", "[voice] と書いて送った"))
+    assert "key:Escape" not in keys(pane)
+
+
+def test_the_joined_turn_keeps_only_the_marks_of_its_head(pane, claude, read_aloud):  # noqa: F811
+    read_aloud["on"] = True
+    claude["busy"].busy = False
+    together(from_the_person("うーん、モデル自体は小さい", "conversation"))
+    claude["busy"].busy = True
+    claude["on_escape"] = "restore"
+    together(from_the_person("まあでもそりゃそうか", "conversation"))
+    assert pane["delivered"][-1] == ("ses_a", "[voice] [aloud] うーん、モデル自体は小さい まあでもそりゃそうか")
+
+
+@pytest.mark.parametrize("voice", ["input", None])
+def test_words_that_are_no_turn_of_the_conversation_drop_the_early_stop(pane, claude, voice):  # noqa: F811
+    together(routes.interrupt_for_voice("ses_a"))
+    together(send("ses_a", "下書き", voice))
+    assert routes._voice_escapes == {}
+    assert keys(pane) == ["key:Escape", "marker", "wipe", "paste:下書き", "enter"]

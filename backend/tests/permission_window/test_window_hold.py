@@ -55,6 +55,19 @@ def test_the_file_is_read_again_when_the_backend_starts(recorder, monkeypatch):
         ("first", "send-1", None), ("second", None, "ses_other")]
 
 
+def test_the_voice_field_survives_a_restart_and_an_older_file_has_none(recorder, monkeypatch):
+    hold.keep(SID, "spoken", None, None, "conversation")
+    hold.keep(SID, "typed", None, None)
+    stored = json.loads(hold.WINDOW_HOLD_PATH.read_text())
+    del stored[SID][1]["voice"]
+    hold.WINDOW_HOLD_PATH.write_text(json.dumps(stored))
+    monkeypatch.setattr(hold, "_kept", {})
+    hold.load()
+    see(screens.idle(), 2)
+    run(patrol_and_wait())
+    assert recorder.typed == [("spoken", None), ("typed", None)] and recorder.voices == ["conversation", None]
+
+
 def test_a_file_that_cannot_be_read_starts_with_nothing(recorder, monkeypatch):
     hold.WINDOW_HOLD_PATH.write_text("{ not json")
     monkeypatch.setattr(hold, "_kept", {})

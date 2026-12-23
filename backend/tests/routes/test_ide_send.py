@@ -48,7 +48,7 @@ def typed(monkeypatch) -> _Typed:
         return False
 
     monkeypatch.setattr(routes, "pty_send", pty_send)
-    monkeypatch.setattr(routes, "is_voice_open", lambda _sid: False)
+    monkeypatch.setattr(routes, "is_read_aloud", lambda _sid: False)
     monkeypatch.setattr(routes, "uses_launcher", lambda _sid: False)
     monkeypatch.setattr(routes.window_answer, "answer_with_word", no_window_answered)
     return got
@@ -344,7 +344,7 @@ def attached(monkeypatch) -> list[str]:
     monkeypatch.setattr(routes, "launch_with_first_message", not_launched)
     monkeypatch.setattr(routes, "_send_body", send_body)
     monkeypatch.setattr(routes, "uses_launcher", lambda _sid: False)
-    monkeypatch.setattr(routes, "is_voice_open", lambda _sid: True)
+    monkeypatch.setattr(routes, "is_read_aloud", lambda _sid: True)
     return bodies
 
 
@@ -352,10 +352,10 @@ def _send_files(tab: str, **fields) -> dict:
     return asyncio.run(routes.pty_send_with_files(tab, text="これ見て", files=[], idempotency_key=None, **fields))
 
 
-def test_a_message_with_attachments_puts_the_line_after_them_and_the_voice_mark_first(attached):
+def test_a_message_with_attachments_puts_the_line_after_them_and_the_mark_first(attached):
     _open_window("A")
     answer = _send_files("ses_x", ide_window="A")
-    assert attached == [f"[voice] これ見て [添付ファイル: /tmp/uploads/photo.jpg] {SELECTED}"]
+    assert attached == [f"[aloud] これ見て [添付ファイル: /tmp/uploads/photo.jpg] {SELECTED}"]
     assert answer["ide_line"] == SELECTED
     assert answer["saved_files"] == [{"name": "photo.jpg", "path": "/tmp/uploads/photo.jpg"}]
     assert _reached("ses_x") == "A"
@@ -365,7 +365,7 @@ def test_a_message_with_attachments_from_elsewhere_takes_the_window_away(attache
     _open_window("A")
     _send_files("ses_x", ide_window="A")
     assert "ide_line" not in _send_files("ses_x")
-    assert attached[-1] == "[voice] これ見て [添付ファイル: /tmp/uploads/photo.jpg]"
+    assert attached[-1] == "[aloud] これ見て [添付ファイル: /tmp/uploads/photo.jpg]"
     assert _reached("ses_x") == window_table.NOT_FROM_VSCODE
 
 

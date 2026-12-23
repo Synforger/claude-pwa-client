@@ -40,9 +40,10 @@ _WHY = {
 }
 
 
-async def _type_kept(session_id: str, text: str, sender_tab: str | None) -> dict:
+async def _type_kept(session_id: str, text: str, sender_tab: str | None, voice: str | None) -> dict:
     """Type a kept message the way it was sent (a message of a person or another tab), once."""
-    return await pty_send(session_id, {"text": text, "enter": True}, None, hold=True, sender=sender_tab, releasing=True)
+    return await pty_send(session_id, {"text": text, "enter": True}, None, hold=True, sender=sender_tab, releasing=True,
+                          voice=voice)
 
 
 def _conversation_of(session_id: str) -> str | None:

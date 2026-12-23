@@ -128,6 +128,27 @@ describe('unified transport', () => {
     u1(); u2(); u3()
   })
 
+  it('声の申告 = 🔊 の sid と 🎙 の sid を分けて POST し、 接続のたびに言い直し、 両方消えた時も伝える', async () => {
+    const { unifiedJsonl } = await freshTransport()
+    const unsub = unifiedJsonl.subscribe(() => {})
+    const es = FakeEventSource.instances.at(-1)
+    es.open()
+    const voice = () => apiCalls.list.map(args => args[1].jsonBody).filter(body => body?.op === 'voice')
+    unifiedJsonl.setVoiceSids(['ses_b', 'ses_a'], [])
+    unifiedJsonl.setVoiceSids(['ses_a', 'ses_b'], [])   // the same again: nothing is sent
+    unifiedJsonl.setVoiceSids([], ['ses_a'])
+    es.emit({ ch: 'sys', type: 'hello' })
+    unifiedJsonl.setVoiceSids([], [])
+    await vi.advanceTimersByTimeAsync(10)
+    expect(voice()).toEqual([
+      { op: 'voice', speakers: ['ses_a', 'ses_b'], mics: [] },
+      { op: 'voice', speakers: [], mics: ['ses_a'] },
+      { op: 'voice', speakers: [], mics: ['ses_a'] },
+      { op: 'voice', speakers: [], mics: [] },
+    ])
+    unsub()
+  })
+
   it('購読差替 = control POST (= offsets 同梱)、 view / stop も POST', async () => {
     localStorage.setItem('cpc_v2_jsonl_offsets', JSON.stringify({ ses_b: 55 }))
     const { unifiedTransport, unifiedJsonl, unifiedViews } = await freshTransport()

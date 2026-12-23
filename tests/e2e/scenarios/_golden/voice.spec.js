@@ -4,7 +4,7 @@
 // sentences and each sentence is fetched as sound and played, in order. What was already
 // there is not said, and closing the conversation stops it. A mark at the head of a sentence
 // says how to say it, and is not shown in the bubble. What the person types while it is open
-// on any screen goes with a `[voice]` mark at its head (the backend puts it on), so the agent
+// on any screen goes with an `[aloud]` mark at its head (the backend puts it on), so the agent
 // knows the reply will be heard; the bubble does not show that mark either.
 // An agent that listens also shows a microphone button. The voice button and the microphone
 // button switch on their own: the voice alone takes no microphone, the microphone button loads
@@ -161,8 +161,8 @@ test.describe('golden: voice', () => {
     await expect(bubble).toHaveCount(1, { timeout: 15_000 })
     // The backend puts the mark on at its send door; the screen sends what was typed.
     expect(sent.at(-1)).toBe('typed while the voice is on')
-    await expect(bubble).not.toContainText('[voice]')
-    expect(readFileSync(tab.jsonl_path, 'utf8')).toContain('[voice] typed while the voice is on')
+    await expect(bubble).not.toContainText('[aloud]')
+    expect(readFileSync(tab.jsonl_path, 'utf8')).toContain('[aloud] typed while the voice is on')
     await page.screenshot({ path: testInfo.outputPath('voice-typed.png') })
   })
 
@@ -181,7 +181,7 @@ test.describe('golden: voice', () => {
     await input.fill('typed here, heard there')
     await page.locator('[data-testid=chat-send-button]').click()
     await expect(confirmed('typed here, heard there')).toHaveCount(1, { timeout: 15_000 })
-    expect(readFileSync(tab.jsonl_path, 'utf8')).toContain('[voice] typed here, heard there')
+    expect(readFileSync(tab.jsonl_path, 'utf8')).toContain('[aloud] typed here, heard there')
 
     // Once the other screen turns it off, nothing is open and the text goes as it was typed.
     await other.locator(button).click()
@@ -191,7 +191,7 @@ test.describe('golden: voice', () => {
     await expect(confirmed('typed with everything off')).toHaveCount(1, { timeout: 15_000 })
     const record = readFileSync(tab.jsonl_path, 'utf8')
     expect(record).toContain('typed with everything off')
-    expect(record).not.toContain('[voice] typed with everything off')
+    expect(record).not.toContain('[aloud] typed with everything off')
     await page.screenshot({ path: testInfo.outputPath('voice-typed-elsewhere.png') })
     await other.close()
   })

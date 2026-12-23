@@ -263,7 +263,7 @@ export default function ChatPanel({ sid }) {
   const sendRef = useRef(sendMessage)
   useEffect(() => { sendRef.current = sendMessage }, [sendMessage])
   useEffect(() => {
-    setVoiceSender((voiceSid, text) => sendRef.current(text, voiceSid))
+    setVoiceSender((voiceSid, text) => sendRef.current(text, voiceSid, { voice: 'conversation' }))
     // 通話の途中で画面が読み込み直された時は、 app が持っている通話を引き取る
     adoptAppCall()
     return () => setVoiceSender(null)

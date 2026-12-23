@@ -50,7 +50,7 @@ test.describe('live: voice conversation', () => {
     page.on('request', (r) => {
       if (r.method() === 'POST' && r.url().endsWith('/send')) {
         const sid = decodeURIComponent(new URL(r.url()).pathname.split('/').at(-2))
-        seen.sent.push({ sid, text: r.postDataJSON().text, at: Date.now() })
+        seen.sent.push({ sid, text: r.postDataJSON().text, voice: r.postDataJSON().voice, at: Date.now() })
       }
       if (r.method() === 'POST' && r.url().endsWith('/voice/transcription')) seen.heard += 1
     })
@@ -73,7 +73,8 @@ test.describe('live: voice conversation', () => {
       .filter({ hasText: process.env.CPC_E2E_SPEECH_TEXT })
     await expect(bubble.first()).toBeVisible({ timeout: 45_000 })
     await expect(bubble.first()).not.toContainText('[voice]')
-    expect(seen.sent[0].text.startsWith('[voice] ')).toBe(true)
+    await expect(bubble.first()).not.toContainText('[aloud]')
+    expect(seen.sent[0].voice).toBe('conversation')
     console.log(`[live] sent "${seen.sent[0].text}" ${seen.sent[0].at - listeningAt} ms after listening began`)
     expect(seen.sent[0].sid).toBe(tab.sid)
     await page.screenshot({ path: testInfo.outputPath('live-conversation.png') })
@@ -87,7 +88,7 @@ test.describe('live: voice conversation', () => {
     await expect.poll(() => seen.sent.length, { timeout: 30_000 }).toBeGreaterThanOrEqual(2)
     console.log(`[live] sent "${seen.sent[1].text}" ${seen.sent[1].at - seen.sent[0].at} ms after the first, to ${seen.sent[1].sid}`)
     expect(seen.sent[1].sid).toBe(tab.sid)
-    expect(seen.sent[1].text.startsWith('[voice] ')).toBe(true)
+    expect(seen.sent[1].voice).toBe('conversation')
     await page.screenshot({ path: testInfo.outputPath('live-other-tab.png') })
 
     // Back in the voice tab, what was said while away is there.

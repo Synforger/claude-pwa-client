@@ -68,9 +68,9 @@ def test_the_kept_message_is_typed_as_a_message_that_may_be_kept_again_by_a_wind
         seen.append((session_id, payload, kwargs))
         return {"ok": True}
     monkeypatch.setattr(wiring, "pty_send", pty_send)
-    run(wiring._type_kept("ses_receiver", "text", "ses_sender"))
+    run(wiring._type_kept("ses_receiver", "text", "ses_sender", "conversation"))
     assert seen == [("ses_receiver", {"text": "text", "enter": True},
-                     {"hold": True, "sender": "ses_sender", "releasing": True})]
+                     {"hold": True, "sender": "ses_sender", "releasing": True, "voice": "conversation"})]
 
 
 def test_the_package_is_given_what_it_types_looks_and_tells_with():

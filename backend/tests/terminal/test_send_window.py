@@ -40,9 +40,9 @@ def drawn(pane, monkeypatch, tmp_path):  # noqa: F811
     def capture(_sid, lines=70):
         return shown["sequence"].pop(0) if shown["sequence"] else shown["text"]
 
-    async def type_kept(session_id, text, sender_tab):
+    async def type_kept(session_id, text, sender_tab, voice):
         return await routes.pty_send(session_id, {"text": text, "enter": True}, None, hold=True, sender=sender_tab,
-                                     releasing=True)
+                                     releasing=True, voice=voice)
 
     async def alive(_sid):
         return True
@@ -286,7 +286,7 @@ def test_an_answer_to_a_question_is_typed_at_its_window_by_the_persons_door(pane
 def test_an_answer_to_a_plan_is_typed_at_its_window_and_carries_no_voice_mark(pane, drawn, monkeypatch):  # noqa: F811
     window_state.fold_row(SID, call_row("toolu_p", "ExitPlanMode", {"plan": "x"}))
     drawn["text"] = screens.question()
-    monkeypatch.setattr(routes, "is_voice_open", lambda _sid: True)
+    monkeypatch.setattr(routes, "is_read_aloud", lambda _sid: True)
     from_the_person("1", answers_choice=True)
     assert [said for _sid, said in pane["delivered"]] == ["1"]
 
@@ -358,8 +358,24 @@ def test_a_voice_never_types_an_escape_at_a_window(pane, drawn, monkeypatch):  #
 def test_a_voice_text_is_kept_at_a_window_without_an_escape(pane, drawn, monkeypatch):  # noqa: F811
     a_window(drawn)
     monkeypatch.setattr(routes, "stream_states", {SID: StreamState(busy=True)})
-    result = from_the_person(routes.VOICE_INPUT_MARK + " please go on")
+    result = from_the_person("please go on", voice="conversation")
     assert result == {"ok": True, "held": "window"} and typed_keys(pane) == []
+
+
+@pytest.mark.parametrize("voice, stops", [("conversation", True), ("input", False), (None, False)])
+def test_a_text_kept_at_a_window_is_typed_after_it_by_the_same_rule(pane, drawn, monkeypatch, voice, stops):  # noqa: F811
+    a_window(drawn)
+    monkeypatch.setattr(routes, "stream_states", {SID: StreamState(busy=True)})
+    monkeypatch.setattr(routes, "_escape_settled", lambda _sid, _sent: asyncio.sleep(0, result=routes._Escaped(True, False)))
+    from_the_person("please go on", **({"voice": voice} if voice else {}))
+    input_looks(drawn, 2)
+
+    async def scenario():
+        await window_hold.patrol(SID)
+        await asyncio.gather(*window_hold._typers.values())
+    run(scenario())
+    assert ("key:Escape" in typed_keys(pane)) is stops
+    assert [said for _sid, said in pane["delivered"]] == ["[voice] please go on" if voice else "please go on"]
 
 
 def test_a_voice_interrupt_still_types_its_escape_when_no_window_is_open(pane, drawn, monkeypatch):  # noqa: F811

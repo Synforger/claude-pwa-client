@@ -42,6 +42,8 @@ vi.mock('../../../src/features/voice/index.js', () => ({
   observeVoiceEvent: vi.fn(),
   subscribeVoice: () => () => {},
   voiceOnSids: () => '',
+  voiceSpeakerSids: () => '',
+  voiceMicSids: () => '',
 }))
 
 import { useChatStream } from '../../../src/features/chat/useChatStream.js'

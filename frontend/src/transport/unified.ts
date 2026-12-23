@@ -50,8 +50,8 @@ class UnifiedTransport {
   // --- desired state (= 再接続時に query / hello 後 control で必ず再主張する) ---
   private jsonlSids = new Set<string>()
   private viewSid: string | null = null
-  // この画面で会話 (= 🔊 か 🎙) を開いている sid (= backend が声で聞いている印を付ける判定に使う)
-  private voiceSids: string[] = []
+  // この画面で 🔊 の点いた sid と 🎙 の点いた sid (= backend は 🔊 の方を、 返事が読み上げられるかの判定に使う)
+  private voiceLit: { speakers: string[], mics: string[] } = { speakers: [], mics: [] }
 
   // --- channel handlers + 遅参 subscriber への直近 payload 再配布 (= #184 と同規約) ---
   private jsonlHandlers = new Set<Handler>()
@@ -232,7 +232,7 @@ class UnifiedTransport {
     // access log で確認) はこの再主張だけが購読を成立させる。
     this.assertJsonlSubs()
     if (this.viewSid) this.control({ op: 'view', sid: this.viewSid })
-    if (this.voiceSids.length > 0) this.control({ op: 'voice', sids: this.voiceSids })
+    if (this.voiceLit.speakers.length > 0 || this.voiceLit.mics.length > 0) this.control({ op: 'voice', ...this.voiceLit })
   }
 
   private control(body: Record<string, unknown>, opts?: { keepalive?: boolean }): void {
@@ -403,12 +403,13 @@ class UnifiedTransport {
     if (this.es && this.state === 'open') this.control({ op: 'view', sid })
   }
 
-  /** この画面で会話を開いている sid の差替 (= 接続が切れると backend は忘れ、 hello で再主張する)。 */
-  setVoiceSids(sids: string[]): void {
-    const next = [...new Set(sids.filter(Boolean))].sort()
-    if (next.join(' ') === this.voiceSids.join(' ')) return
-    this.voiceSids = next
-    if (this.es && this.state === 'open') this.control({ op: 'voice', sids: next })
+  /** この画面で 🔊 と 🎙 の点いた sid の差替 (= 接続が切れると backend は忘れ、 hello で再主張する)。 */
+  setVoiceSids(speakers: string[], mics: string[]): void {
+    const unique = (sids: string[]) => [...new Set(sids.filter(Boolean))].sort()
+    const next = { speakers: unique(speakers), mics: unique(mics) }
+    if (JSON.stringify(next) === JSON.stringify(this.voiceLit)) return
+    this.voiceLit = next
+    if (this.es && this.state === 'open') this.control({ op: 'voice', ...next })
   }
 
   sendStopIntent(sid: string, attempt = 0): void {
@@ -457,7 +458,7 @@ export const unifiedJsonl = {
   forgetConfirmed: (sid?: string) => unifiedTransport.forgetConfirmed(sid),
   advanceOffset: (sid: string, pos: number) => unifiedTransport.advanceOffset(sid, pos),
   setSubscribedSids: (sids: string[]) => unifiedTransport.setJsonlSids(sids),
-  setVoiceSids: (sids: string[]) => unifiedTransport.setVoiceSids(sids),
+  setVoiceSids: (speakers: string[], mics: string[]) => unifiedTransport.setVoiceSids(speakers, mics),
   get state() { return unifiedTransport.state },
 }
 
