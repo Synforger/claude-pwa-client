@@ -17,6 +17,13 @@ const store = createStore(INITIAL, { name: 'voiceInput' })
 export const getSnapshot = () => store.getSnapshot()
 export const subscribe = (listener) => store.subscribe(listener)
 
+// Whether words may be on their way into the input field, so that a reload of the screen would lose them: at every phase
+// but the wait for speech. Waiting is no reason to keep an old screen, since the microphone is often left on for hours.
+export function mayHoldWords() {
+  const { phase } = getSnapshot()
+  return phase !== null && phase !== 'listening'
+}
+
 export function setVoiceInputPhase(sid, phase) {
   const next = INPUT_PHASES.includes(phase) ? { phase, sid } : { phase: null, sid: null }
   store.setState((prev) => (prev.phase === next.phase && prev.sid === next.sid ? prev : { ...prev, ...next }))
