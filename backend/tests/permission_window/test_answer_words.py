@@ -19,7 +19,10 @@ def test_anything_else_is_not_an_answer(text):
     assert words.answer_of(text) is None
 
 
-@pytest.mark.parametrize("text, answer", [("[voice] 許可", words.ALLOW), ("[voice] いいえ。", words.DENY)])
+@pytest.mark.parametrize("text, answer", [
+    ("[voice] 許可", words.ALLOW), ("[voice] いいえ。", words.DENY), ("[aloud] 許可", words.ALLOW),
+    ("[voice] [aloud] 許可", words.ALLOW), ("[aloud] [voice] 拒否", words.DENY),
+])
 def test_the_mark_a_voice_puts_at_the_head_is_left_out_before_the_judgement(text, answer):
     assert words.answer_of(text) == answer
 

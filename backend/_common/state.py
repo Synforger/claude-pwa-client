@@ -702,17 +702,25 @@ def is_session_on_call(session_id: str) -> bool:
     return bool(session_id) and session_id in calls_by_conn.values()
 
 
-# 画面ごとに「会話を開いているタブ」 (= 統合 stream の接続の id → 🔊 か 🎙 が入っているタブの id の集合)。 画面が
+# 画面ごとに、 🔊 が点いているタブと 🎙 が点いているタブ (= 統合 stream の接続の id → タブの id の集合)。 画面が
 # 宣言し (= `routes/unified_stream.py` の op=voice)、 接続が切れると消える (= views_by_conn と同じ寿命)。
-voices_by_conn: dict[str, set[str]] = {}
+speakers_by_conn: dict[str, set[str]] = {}
+mics_by_conn: dict[str, set[str]] = {}
+
+# app の通話で返事の声が点いているタブ。 声の入 / 切は通話の process の中の値なので、 process が知らせる
+# (= `routes/voice_call.py`)。 タブの通話が終わると消える。
+calls_reading_aloud: set[str] = set()
 
 
-def is_voice_open(session_id: str) -> bool:
-    """session_id のタブの会話が、 どこかで開いているか (= どれかの画面で 🔊 か 🎙 が入っている / app の通話が
-    つながっている)。 開いている間、 人が打った発話にも声で聞いている印が付く (= `terminal/routes.py`)。"""
+def is_read_aloud(session_id: str) -> bool:
+    """session_id のタブの返事の声が、 どこかで点いているか (= どれかの画面の 🔊 か、 つながっている app の通話)。
+    点いている間、 人の文に `[aloud]` が付き (= `terminal/routes.py`)、 人の文でない turn には hook が同じ事を伝え
+    (= `routes/hooks.py`)、 温めは打たない (= `cache_warm/`)。"""
     if not session_id:
         return False
-    return is_session_on_call(session_id) or any(session_id in sids for sids in voices_by_conn.values())
+    if any(session_id in sids for sids in speakers_by_conn.values()):
+        return True
+    return session_id in calls_reading_aloud and is_session_on_call(session_id)
 
 
 class OverviewBroadcaster:

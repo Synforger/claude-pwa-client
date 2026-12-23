@@ -29,6 +29,8 @@ vi.mock('../../../src/features/voice/index.js', () => ({
   observeVoiceEvent: vi.fn(),
   subscribeVoice: () => () => {},
   voiceOnSids: () => '',
+  voiceSpeakerSids: () => '',
+  voiceMicSids: () => '',
 }))
 
 import '../../../src/features/chat/index.js'          // registers the kinds of system cards

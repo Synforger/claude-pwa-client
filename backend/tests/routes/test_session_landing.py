@@ -45,7 +45,7 @@ def pty_routes(monkeypatch):
         return answers["result"]
 
     monkeypatch.setattr(module, "pty_send", pty_send)
-    monkeypatch.setattr(module, "is_voice_open", lambda sid: False)
+    monkeypatch.setattr(module, "is_read_aloud", lambda sid: False)
     module.answers = answers
     return module
 

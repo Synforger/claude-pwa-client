@@ -28,7 +28,7 @@ from fastapi.responses import PlainTextResponse
 
 from backend._common.local_door import from_this_machine
 from backend.ask import turn_waiters
-from backend.speech.speech import VOICE_INPUT_MARK, VOICE_OPEN_CONTEXT
+from backend.speech.speech import ALOUD_CONTEXT, has_input_mark
 from backend.push.push import broadcast_push, notification_title_for
 import backend.jsonl.jsonl_watcher as jsonl_watcher  # backend-F-40: 旧版は関数内 import で循環回避
 from backend.jsonl.session_status import (
@@ -37,7 +37,7 @@ from backend.jsonl.session_status import (
 from backend._common.busy_mark import lower_busy_at_stop, raise_busy_at_prompt
 from backend._common.prose_language import foreign_prose
 from backend._common.tab_landing import note_landed
-from backend._common.state import is_voice_open, session_language, sessions_meta
+from backend._common.state import is_read_aloud, session_language, sessions_meta
 from backend.terminal import input_ready, pty_discover
 from backend.terminal.prompt_detector_loop import note_turn_ended
 from backend.terminal.pty_discover import runs_inside_another_claude
@@ -130,9 +130,9 @@ async def _hooks_event(request: Request) -> dict:
     対応イベント (= 初期実装):
         - Stop: turn 完了。 payload.output を通知本文に
         - Notification: 通知ダイアログ系。 payload.message を通知本文に
-        - UserPromptSubmit: turn 開始。 自動の入れ替えの見張りを起こす (= `backend/rollover/rollover.py`)。 会話が開いているのに
-          頭に声で聞いている印の無い turn (= 別のタブからの連絡・自動の入れ替え・裏の作業の知らせ) には、 そう伝える
-          1 行を `context` に返す
+        - UserPromptSubmit: turn 開始。 自動の入れ替えの見張りを起こす (= `backend/rollover/rollover.py`)。 返事が読み上げられるのに
+          頭に印 (= `[voice]` か `[aloud]`) の無い turn (= 別のタブからの連絡・自動の入れ替え・裏の作業の知らせ) には、
+          そう伝える 1 行を `context` に返す
     その他のイベントは受信ログだけ残して 200 OK を返す (= claude の hook を
     詰まらせない、 後で対応イベントを増やしていく)。
 
@@ -390,14 +390,14 @@ async def _handle_user_prompt_submit(ctx: HookContext) -> dict:
     # The pair of the `Stop` that lowers the mark: the one that arrives last wins.
     raise_busy_at_prompt(ctx.pwa_session_id)
     result = {"ok": True, "observed": "UserPromptSubmit"}
-    # 人の発話は、 会話が開いていれば送信口が印を付けている。 印の無い turn は人の発話ではないので、 返事が声で
-    # 聞かれる事をここで伝える (= agent は 🔊 も 🎙 も見えない)
+    # 人の発話は、 返事が読み上げられる時は送信口が印を付けている。 印の無い turn には、 返事が声で聞かれる事を
+    # ここで伝える (= agent は 🔊 が見えない)
     prompt = ctx.payload.get("prompt")
     # A prompt that is not the warm makes the turn the operator's or a message's: it rings and marks as any other.
     if not is_warm_prompt(prompt):
         warm_mark.remove(ctx.pwa_session_id)
-    if is_voice_open(ctx.pwa_session_id) and not (isinstance(prompt, str) and prompt.startswith(VOICE_INPUT_MARK)):
-        result["context"] = VOICE_OPEN_CONTEXT
+    if is_read_aloud(ctx.pwa_session_id) and not (isinstance(prompt, str) and has_input_mark(prompt)):
+        result["context"] = ALOUD_CONTEXT
     return result
 
 

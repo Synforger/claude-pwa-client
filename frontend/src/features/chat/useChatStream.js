@@ -3,7 +3,7 @@ import { apiFetch } from '../../_common/api.js'
 import { generateId } from '../../_common/id.js'
 import { useStreamBuffer } from './useStreamBuffer.js'
 import { processStreamEvent } from './processStreamEvent.js'
-import { observeVoiceEvent, subscribeVoice, voiceOnSids } from '../voice/index.js'
+import { observeVoiceEvent, subscribeVoice, voiceMicSids, voiceOnSids, voiceSpeakerSids } from '../voice/index.js'
 import { reconcileUserEvent } from './reconcileUserMessage.js'
 import { createCacheWarmFilter } from './cacheWarm.js'
 import { holdUserBubble } from './holdUserBubble.js'
@@ -278,8 +278,8 @@ export function useChatStream({
   // (2026-07-14)。 legacy は no-op (= 全 sid 配信)。
   //
   // 会話 (= 🔊 か 🎙) がオンのタブも購読に入れる (= 見ているタブが変わっても、 そのタブの返事を鳴らし続ける。
-  // features/voice)。 同じ一覧を backend にも宣言する (= どこかの画面で会話が開いている間、 人が送った文に backend が
-  // 声で聞いている印を付ける。 backend/terminal/routes.py の pty_send_from_person)。
+  // features/voice)。 backend へは、 🔊 の点いたタブと 🎙 の点いたタブを分けて宣言する (= どこかの画面で 🔊 が
+  // 点いている間、 人が送った文に backend が `[aloud]` を付ける。 backend/terminal/routes.py の pty_send_from_person)。
   const subscribedRef = useRef({ shown: null, voice: [] })
   const declareSubscribed = useCallback(() => {
     const { shown, voice } = subscribedRef.current
@@ -290,8 +290,12 @@ export function useChatStream({
   useEffect(() => {
     subscribedRef.current.voice = voiceSids ? voiceSids.split(' ') : []
     declareSubscribed()
-    chatTransport.setVoiceSids(subscribedRef.current.voice)
   }, [voiceSids, declareSubscribed])
+  const speakerSids = useSyncExternalStore(subscribeVoice, voiceSpeakerSids)
+  const micSids = useSyncExternalStore(subscribeVoice, voiceMicSids)
+  useEffect(() => {
+    chatTransport.setVoiceSids(speakerSids ? speakerSids.split(' ') : [], micSids ? micSids.split(' ') : [])
+  }, [speakerSids, micSids])
   useEffect(() => {
     if (!sid) { subscribedRef.current.shown = null; declareSubscribed(); return undefined }
     let cancelled = false
@@ -357,7 +361,9 @@ export function useChatStream({
   // (= features/voice/voice.js の setVoiceSender)。
   // `answersChoice`: the text is the person's answer to a question on the tab's screen, which the backend lets through
   // while it keeps other texts for the window.
-  const sendMessage = useCallback(async (textOverride, targetSid, { answersChoice = false } = {}) => {
+  // `voice`: how the words were put in by voice (`conversation` = a spoken turn, which stops the running turn), absent
+  // for typed words.
+  const sendMessage = useCallback(async (textOverride, targetSid, { answersChoice = false, voice } = {}) => {
     const to = targetSid || sid
     if (!to) return
     const earlier = sendChainRef.current[to] || Promise.resolve()
@@ -380,8 +386,7 @@ export function useChatStream({
     // 2026-07-02: 連続送信 (queue mode) 対応で loading 中 alert block を撤去。 busy 中でも POST
     // を通す。 tmux は keystroke を Claude の入力欄に積んで、 Claude Code v2 の queue mode が
     // 現 turn 完了後に順次処理する。 PWA 側に queue state 管理は持たない。
-    // 声で聞いている印は backend が付ける (= どこかの画面で会話が開いている間。 backend/terminal/routes.py の
-    // pty_send_from_person)。 楽観 bubble は印の無い文で出し、 確定の時に記録の文 (= 印つき) へ置き換わる (= 照合は
+    // 印 (= `[voice]` `[aloud]`) は backend が付ける (= backend/terminal/routes.py の pty_send_from_person)。 楽観 bubble は印の無い文で出し、 確定の時に記録の文 (= 印つき) へ置き換わる (= 照合は
     // send_id。 文だけで照合する時は印を外して比べる。 reconcileUserMessage.js)。
     setInput(prev => ({ ...prev, [to]: '' }))
     setLoading(prev => ({ ...prev, [to]: true }))
@@ -490,6 +495,7 @@ export function useChatStream({
       form.append('text', text)
       // this door has no field for an answer, so what goes through it is always a message
       if (ideWindowId) form.append('ide_window', ideWindowId)
+      if (voice) form.append('voice', voice)
       for (const item of files) {
         form.append('files', item.file)
       }
@@ -547,6 +553,7 @@ export function useChatStream({
             text,
             enter: true,
             ...(answersChoice ? { answers_choice: true } : ideWindowId ? { ide_window: ideWindowId } : {}),
+            ...(voice ? { voice } : {}),
           }),
         }, { onTry: n => { tries = n } })
         status = r ? r.status : null

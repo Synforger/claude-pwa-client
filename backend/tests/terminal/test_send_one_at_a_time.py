@@ -70,8 +70,8 @@ def pane(monkeypatch, tmp_path):
     return state
 
 
-def send(session_id: str, text: str):
-    return routes.pty_send(session_id, {"text": text, "enter": True}, None)
+def send(session_id: str, text: str, voice: str | None = None):
+    return routes.pty_send(session_id, {"text": text, "enter": True}, None, voice=voice)
 
 
 def together(*sends):

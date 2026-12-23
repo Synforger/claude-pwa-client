@@ -10,6 +10,7 @@ from types import SimpleNamespace
 import pytest
 
 import backend.engine_wake.wake_patrol as patrol
+from backend._common import state as common_state
 from backend.tests.async_run import run
 
 URL = "http://127.0.0.1:10101"
@@ -56,8 +57,11 @@ def engine(monkeypatch):
     monkeypatch.setattr(patrol, "_engines", {})
     monkeypatch.setattr(patrol, "_tasks", set())
     monkeypatch.setattr(patrol, "_started_at", time.time())
-    monkeypatch.setattr(patrol, "voices_by_conn", {})
-    monkeypatch.setattr(patrol, "calls_by_conn", {})
+    for name in ("speakers_by_conn", "calls_by_conn"):
+        monkeypatch.setattr(common_state, name, {})
+        monkeypatch.setattr(patrol, name, getattr(common_state, name))
+    monkeypatch.setattr(common_state, "mics_by_conn", {})
+    monkeypatch.setattr(common_state, "calls_reading_aloud", set())
     fake.loop_of = loop_of
     return fake
 
@@ -75,15 +79,23 @@ def _look(engine) -> None:
 
 
 def test_a_voice_that_opens_wakes_its_engine_and_warms_its_voice(engine):
-    patrol.voices_by_conn["conn"] = {"ses_v"}
+    common_state.speakers_by_conn["conn"] = {"ses_v"}
     _look(engine)
     assert engine.calls == [("start", LABEL)] and engine.up and engine.warmed == [7]
 
 
 def test_a_call_wakes_its_engine_too(engine):
-    patrol.calls_by_conn["pc"] = "ses_v"
+    common_state.calls_by_conn["pc"] = "ses_v"
+    common_state.calls_reading_aloud.add("ses_v")
     _look(engine)
     assert engine.calls == [("start", LABEL)]
+
+
+def test_a_microphone_or_a_call_that_does_not_read_aloud_wakes_no_engine(engine):
+    common_state.mics_by_conn["conn"] = {"ses_v"}
+    common_state.calls_by_conn["pc"] = "ses_v"
+    _look(engine)
+    assert engine.calls == []
 
 
 def test_an_engine_no_voice_used_for_its_idle_time_is_put_to_rest(engine, monkeypatch):
@@ -104,9 +116,9 @@ def test_an_engine_that_is_down_is_not_put_to_rest(engine, monkeypatch):
 
 def test_an_engine_woken_while_its_voice_closed_rests_ten_minutes_after_waking(engine, monkeypatch):
     monkeypatch.setattr(patrol, "_started_at", time.time() - 60 * 60)   # long after the backend's start
-    patrol.voices_by_conn["conn"] = {"ses_v"}
+    common_state.speakers_by_conn["conn"] = {"ses_v"}
     _look(engine)
-    patrol.voices_by_conn.clear()
+    common_state.speakers_by_conn.clear()
     _look(engine)
     assert engine.calls == [("start", LABEL)]                            # woken just now: kept
     patrol._engines[URL].last_used -= 10 * 60
@@ -116,7 +128,7 @@ def test_an_engine_woken_while_its_voice_closed_rests_ten_minutes_after_waking(e
 
 def test_a_wake_that_fails_is_not_tried_again_for_a_while(engine):
     engine.start_failure = "Could not find service"
-    patrol.voices_by_conn["conn"] = {"ses_v"}
+    common_state.speakers_by_conn["conn"] = {"ses_v"}
     _look(engine)
     _look(engine)
     assert engine.calls == [("start", LABEL)]
@@ -187,7 +199,7 @@ def test_an_engine_the_patrol_woke_after_a_rest_is_not_taken_as_kept_alive(engin
     monkeypatch.setattr(patrol, "_started_at", time.time() - 60 * 60)
     engine.up = True
     _look(engine)                                                        # rested
-    patrol.voices_by_conn["conn"] = {"ses_v"}
+    common_state.speakers_by_conn["conn"] = {"ses_v"}
     _look(engine)                                                        # woken by the patrol
     _look(engine)
     assert engine.calls == [("stop", LABEL), ("start", LABEL)] and not patrol._engines[URL].kept_alive
@@ -231,7 +243,7 @@ def test_the_state_follows_a_wake_and_a_rest(engine, monkeypatch):
 
 def test_a_failed_wake_is_told_until_the_retry(engine):
     engine.start_failure = "Could not find service"
-    patrol.voices_by_conn["conn"] = {"ses_v"}
+    common_state.speakers_by_conn["conn"] = {"ses_v"}
     _look(engine)
     assert _state() == "failed"
     patrol._engines[URL].failed_at -= patrol.RETRY_SEC

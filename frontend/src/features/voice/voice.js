@@ -61,8 +61,16 @@ const listener = createListener({
   cut: (sid) => player.stop(sid),
 })
 
-// 🔊 がオンのタブ (= 空白で区切った文字列。 中身が同じなら同じ値なので、 そのまま store の写しに使える)。
+// 3 つとも、 タブの id を空白で区切った文字列 (= 中身が同じなら同じ値なので、 そのまま store の写しに使える)。
+// 会話を開いているタブ (= 🔊 か 🎙)。
 export const voiceOnSids = () => Object.keys(getSnapshot().on).sort().join(' ')
+// 🔊 が点いているタブ (= 会話の間で、 返事を声にしている)。
+export const voiceSpeakerSids = () => {
+  const { on, quiet } = getSnapshot()
+  return Object.keys(on).filter((sid) => !quiet[sid]).sort().join(' ')
+}
+// 🎙 が点いているタブ (= マイクが開いているかは、 会話の今 (= phase) が在るかで決まる)。
+export const voiceMicSids = () => Object.keys(getSnapshot().phase).sort().join(' ')
 export { subscribe as subscribeVoice }
 
 // 聞き取った文をタブへ送る関数 (= send(sid, text)。 チャットの画面が登録する)。 会話は開いた時の送信関数を

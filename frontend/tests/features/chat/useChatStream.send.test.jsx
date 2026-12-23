@@ -35,6 +35,8 @@ vi.mock('../../../src/features/voice/index.js', () => ({
   observeVoiceEvent: vi.fn(),
   subscribeVoice: () => () => {},
   voiceOnSids: () => '',
+  voiceSpeakerSids: () => '',
+  voiceMicSids: () => '',
 }))
 
 import { useChatStream } from '../../../src/features/chat/useChatStream.js'
@@ -94,6 +96,30 @@ describe('sends made one after another', () => {
     await waitFor(() => expect(held).toHaveLength(3))
     await act(async () => { held[2].answer(); await third })
     expect(sentTexts(held)).toEqual(['なんか、三回くらい', 'つづけて', '送ると今。'])
+  })
+
+  it('names how the words were put in only when they were put in by voice', async () => {
+    const held = holdSends()
+    const { view } = mountTab()
+    let spoken, typed
+    act(() => { spoken = view.result.current.sendMessage('待って', SID, { voice: 'conversation' }) })
+    await waitFor(() => expect(held).toHaveLength(1))
+    expect(JSON.parse(held[0].options.body).voice).toBe('conversation')
+    await act(async () => { held[0].answer(); await spoken })
+    act(() => { typed = view.result.current.sendMessage('打った文') })
+    await waitFor(() => expect(held).toHaveLength(2))
+    expect(JSON.parse(held[1].options.body)).not.toHaveProperty('voice')
+    await act(async () => { held[1].answer(); await typed })
+  })
+
+  it('names it for a message that carries attachments too', async () => {
+    const held = holdSends()
+    const { view } = mountTab({ [SID]: [{ file: { name: 'a.png' }, url: 'blob:a' }] })
+    let spoken
+    act(() => { spoken = view.result.current.sendMessage('見て', SID, { voice: 'conversation' }) })
+    await waitFor(() => expect(held).toHaveLength(1))
+    expect(held[0].options.body.get('voice')).toBe('conversation')
+    await act(async () => { held[0].answer(); await spoken })
   })
 
   it('attachments an earlier send still carries are not sent again by a later one', async () => {

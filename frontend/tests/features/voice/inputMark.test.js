@@ -1,9 +1,17 @@
 import { describe, it, expect } from 'vitest'
-import { hideVoiceInputMark, VOICE_INPUT_MARK } from '../../../src/features/voice/inputMark.js'
+import { hideVoiceInputMark, ALOUD_MARK, VOICE_INPUT_MARK } from '../../../src/features/voice/inputMark.js'
 
 describe('hideVoiceInputMark — the bubble shows what was typed', () => {
-  it('is the mark the backend puts at the head', () => {
+  it('is the marks the backend puts at the head', () => {
     expect(VOICE_INPUT_MARK).toBe('[voice]')
+    expect(ALOUD_MARK).toBe('[aloud]')
+  })
+
+  it('takes both marks off the head, in any order', () => {
+    expect(hideVoiceInputMark('[aloud] 今日の予定は？')).toBe('今日の予定は？')
+    expect(hideVoiceInputMark('[voice] [aloud] 今日の予定は？')).toBe('今日の予定は？')
+    expect(hideVoiceInputMark('[aloud] [voice] 今日の予定は？')).toBe('今日の予定は？')
+    expect(hideVoiceInputMark('[voice] [aloud] 印は [aloud] と書く')).toBe('印は [aloud] と書く')
   })
 
   it('takes the mark off the head', () => {

@@ -15,7 +15,7 @@ from urllib.parse import quote
 import aiohttp
 
 from backend._generated.http_endpoints import PROGRAM_HEADER
-from backend.speech.speech import mark_voice_input
+from backend.speech.speech import CONVERSATION
 
 logger = logging.getLogger(__name__)
 
@@ -91,11 +91,15 @@ class BackendClient:
             return await r.read()
 
     async def send(self, text: str) -> bool:
-        """そのタブへ 1 通送る (= 画面で打った時と同じ口。 声で聞いている印を付ける)。"""
-        body = {"text": mark_voice_input(text), "enter": True}
+        """そのタブへ会話の発話を 1 通送る (= 画面で打った時と同じ口。 印は口の側で付く)。"""
+        body = {"text": text, "enter": True, "voice": CONVERSATION}
         headers = {"Idempotency-Key": str(uuid.uuid4()), PROGRAM_HEADER: PROGRAM_NAME}
         result = await self._json("POST", f"{self._base}/pty/{quote(self._sid)}/send", json=body, headers=headers)
         return bool(result.get("ok"))
+
+    async def set_speech(self, on: bool) -> None:
+        """この通話が返事を声にしているかを backend へ知らせる。"""
+        await self._json("PUT", f"{self._voice}/call/speech", json={"on": on})
 
     async def events(self) -> AsyncIterator[dict]:
         """そのタブの event を、 届いた順に返し続ける (= 画面と同じ統合 stream)。

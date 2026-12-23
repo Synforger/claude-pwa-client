@@ -3,6 +3,7 @@
     POST  /sessions/{sid}/voice/call    接続の申し込み (= SDP の offer → answer)。 つながった時から会話が始まる
     PATCH /sessions/{sid}/voice/call    経路の候補 (= ICE candidate) を足す
     POST  /sessions/{sid}/voice/call/volume   通話中の声の大きさの倍率を変える (= 端末の画面のつまみ)
+    PUT   /sessions/{sid}/voice/call/speech   返事の声の入 / 切を受ける (= 会話の process が知らせる)
 
 本文の形は Pipecat の SmallWebRTC の口と同じ (= iPhone の app は Pipecat の iOS の部品をそのまま使う)。 会話は
 画面の会話と同じ持ち主の決まりに従う (= 1 つのタブに 1 つ。 後から開いた方が持つ)。 通話も 1 つのタブに 1 本で、
@@ -30,7 +31,7 @@ from fastapi import APIRouter, Body, Request
 
 from backend._common.errors import raise_error
 from backend.routes.voice import conversation_settings
-from backend._common.state import calls_by_conn
+from backend._common.state import calls_by_conn, calls_reading_aloud, is_session_on_call
 
 logger = logging.getLogger(__name__)
 
@@ -107,7 +108,10 @@ async def _forget_when_done(pc_id: str, proc: asyncio.subprocess.Process) -> Non
     await proc.wait()
     if _workers.get(pc_id, (None, None))[1] is proc:
         del _workers[pc_id]
-        calls_by_conn.pop(pc_id, None)
+        ended = calls_by_conn.pop(pc_id, None)
+        # a newer call of the tab keeps what it told
+        if ended is not None and not is_session_on_call(ended):
+            calls_reading_aloud.discard(ended)
     _watchers.pop(pc_id, None)
     logger.info("voice call: the call process ended pc_id=%s code=%s", pc_id, proc.returncode)
 
@@ -205,3 +209,20 @@ async def post_call_volume(session_id: str, body: dict = Body(...)) -> dict:
     for proc in calls:
         await _write(proc, {"type": "volume", "volume": _with_call_gain(volume)})
     return {"calls": len(calls)}
+
+
+@router.put("/sessions/{session_id}/voice/call/speech")
+async def put_call_speech(session_id: str, body: dict = Body(...)) -> dict:
+    """そのタブの通話が、 返事を声にしているかを受ける (= 通話の始まりと、 声の入 / 切のたびに会話の process が呼ぶ)。
+
+    body:
+        on (bool): 返事の声が点いているか
+    """
+    on = body.get("on")
+    if not isinstance(on, bool):
+        raise_error(400, "voice_bad_request", "本文は on (= true か false) で渡します")
+    if on:
+        calls_reading_aloud.add(session_id)
+    else:
+        calls_reading_aloud.discard(session_id)
+    return {"ok": True}

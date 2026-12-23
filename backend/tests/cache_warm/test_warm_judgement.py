@@ -61,7 +61,7 @@ def test_the_warm_is_due_from_minutes_on(age, due):
     ({"break_reasons": (sleep.PERMISSION_OPEN,)}, sleep.PERMISSION_OPEN),     # a warm would answer the window
     ({"break_reasons": (sleep.TURN_OPEN,)}, sleep.TURN_OPEN),
     ({"break_reasons": (sleep.STARTING,)}, sleep.STARTING),
-    ({"voice_open": True}, j.VOICE_OPEN),                                     # the answer would be read out
+    ({"read_aloud": True}, j.READ_ALOUD),                                     # the answer would be read out
     ({"input_box": "half a sentence"}, j.TYPING),                             # typing would wipe the operator's words
     ({"input_box": None}, j.TYPING),                                          # the input box could not be read
     ({"mail_waiting": True}, j.MAIL_WAITING),                                 # kept messages, a held launch, an answer

@@ -204,7 +204,7 @@ backend/speech/compressor.py | backend/tests/speech/test_compressor.py | The con
 backend/speech/speech.py | backend/tests/speech/test_speech.py | Only the sentences a person would say are taken from a reply for the voice, without code, tables, paths or links.
 backend/routes/voice.py | backend/tests/routes/test_voice.py | A tab with a configured voice turns replies into speech through its engine, and each failure is answered with its reason.
 backend/routes/debug_e2e.py | backend/tests/routes/test_voice_fixture.py | The test speech engine answers only in end-to-end runs and only from this machine.
-backend/speech/speech.py | backend/tests/routes/test_voice_open.py | Typed turns are marked as spoken only while the tab's conversation is open somewhere, and messages from tabs never are.
+backend/speech/speech.py | backend/tests/routes/test_voice_open.py | A person's message is marked as spoken only by its voice field and as read aloud only while the tab's voice is on, and messages from tabs never are.
 backend/voice_call | backend/tests/voice_call/test_voice_call.py | A voice call connects only a tab that can hold one, speaks only the reply text, and survives redials without losing or repeating speech.
 
 # --- conversation records and the event stream ---

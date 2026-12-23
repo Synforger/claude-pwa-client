@@ -224,7 +224,7 @@ async def run_call(connection: SmallWebRTCConnection, backend: BackendClient, st
 
     bridge = AgentBridge(conversation, send=backend.send, events=backend.events, utterances=backend.utterances,
                          speech=start.get("speech", True), interrupt=backend.interrupt, reading=backend.reading,
-                         resume=start.get("resume"), on_handover=handover)
+                         resume=start.get("resume"), on_handover=handover, on_speech=backend.set_speech)
     def microphone_on() -> bool:
         track = connection.audio_input_track()
         return track is None or track.is_enabled()

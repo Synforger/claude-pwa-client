@@ -18,7 +18,7 @@ import time
 from dataclasses import dataclass, field
 
 from backend._common import config
-from backend._common.state import calls_by_conn, voices_by_conn
+from backend._common.state import calls_by_conn, is_read_aloud, speakers_by_conn
 from backend.engine_wake import engine_service
 from backend.engine_wake.wake_judgement import (
     RESTING, STARTING, STOP, WAKE, EngineService, engine_services, engine_state, next_step,
@@ -210,9 +210,10 @@ def _services() -> dict[str, EngineService]:
 
 
 def _open_engine_urls(services: dict[str, EngineService]) -> set[str]:
-    """The engines a voice uses now: of every tab with a screen's 🔊 or 🎙 on or a call connected, the engine its
-    agent's voice points at."""
-    sessions = {sid for sids in voices_by_conn.values() for sid in sids} | set(calls_by_conn.values())
+    """The engines a voice uses now: of every tab with a screen's 🔊 on or a call that reads the replies aloud, the
+    engine its agent's voice points at."""
+    seen = {sid for sids in speakers_by_conn.values() for sid in sids} | set(calls_by_conn.values())
+    sessions = {sid for sid in seen if is_read_aloud(sid)}
     urls = set()
     for session_id in sessions:
         voice = (resolve_agent_cfg(session_id) or {}).get("voice")

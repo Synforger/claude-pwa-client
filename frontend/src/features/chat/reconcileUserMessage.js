@@ -125,7 +125,7 @@ function _reconcile(cur, eventText, eventUuid, eventSendId, eventTs) {
   // 来ず、 その間に応答の bubble がいくつでも積まれる。 確定待ちのまま画面を開き直すと optimistic の
   // 印も落ちているので (= useChatStorage の pending)、 ここが最後の受け皿になる。 絞るのは時刻だけ:
   // その bubble より過去の event (= 履歴 replay) には確定させない (= 3 と同じ判定)。 同文が複数
-  // 待っている時は、 送った順 (= 古い方) から確定する。 声で聞いている印と VS Code の場所の 1 行は外して比べる
+  // 待っている時は、 送った順 (= 古い方) から確定する。 頭の印と VS Code の場所の 1 行は外して比べる
   // (= どちらも backend が送信の口で付けるので、 楽観 bubble の文には無く、 記録の文には在る)。
   if (text) {
     const said = _asTyped(text)

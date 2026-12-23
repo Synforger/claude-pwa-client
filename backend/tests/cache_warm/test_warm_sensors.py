@@ -30,7 +30,7 @@ def reads(monkeypatch, isolated_state, tmp_path):
     monkeypatch.setattr(sensors, "account_is_clear", lambda *args: answers["clear"])
     monkeypatch.setattr(sensors, "read_all_rate_limits_tail", lambda: [])
     monkeypatch.setattr(sensors.sleep_patrol, "machine_is_short_of_memory", lambda: answers["short"])
-    monkeypatch.setattr(sensors, "is_voice_open", lambda sid: answers["voice"])
+    monkeypatch.setattr(sensors, "is_read_aloud", lambda sid: answers["voice"])
     monkeypatch.setattr(sensors, "read_input_box", lambda sid: answers["box"])
     monkeypatch.setattr(sensors.first_message, "holds_messages", lambda sid: answers["held"])
     monkeypatch.setattr(sensors.rollover, "settings_for", lambda sid: answers["settings"])
@@ -55,7 +55,7 @@ def test_a_quiet_tab_at_a_break_reads_as_one_to_warm(reads):
 @pytest.mark.parametrize("key, value, reason", [
     ("clear", False, j.ACCOUNT_NOT_CLEAR),
     ("short", True, j.SHORT_OF_MEMORY),
-    ("voice", True, j.VOICE_OPEN),
+    ("voice", True, j.READ_ALOUD),
     ("box", "draft", j.TYPING),
     ("box", None, j.TYPING),
     ("held", True, j.MAIL_WAITING),

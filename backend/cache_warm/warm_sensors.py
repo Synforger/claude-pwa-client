@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 
 import backend.jsonl.jsonl_watcher as jsonl_watcher
-from backend._common.state import SessionDef, is_voice_open
+from backend._common.state import SessionDef, is_read_aloud
 from backend.account_fallback import fallback_settings
 from backend.account_hold import hold_settings
 from backend.account_hold.hold_tabs import account_of
@@ -75,7 +75,7 @@ def read_facts(meta: SessionDef, config: WarmConfig, record: Path | None, facts:
         pinned=meta.account_pinned,
         moved=meta.fallback_from is not None and current != meta.fallback_from,
         short_of_memory=sleep_patrol.machine_is_short_of_memory(),
-        voice_open=is_voice_open(session_id),
+        read_aloud=is_read_aloud(session_id),
         input_box=read_input_box(session_id),
         mail_waiting=bool(meta.kept_messages) or first_message.holds_messages(session_id),
     )

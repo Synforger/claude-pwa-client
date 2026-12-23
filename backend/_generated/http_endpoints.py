@@ -417,6 +417,7 @@ class PostPtySidSendRequest(BaseModel):
     key: Optional[str] = None  # send-keys 経由の特殊キー名
     enter: Optional[bool] = None  # 末尾 Enter 送信
     ide_window: Optional[str] = None  # the id of the VS Code window the screen runs in (= the side panel of the editor extension); left out by every other screen
+    voice: Optional[Literal["conversation", "input"]] = None  # how the words were put in by voice: conversation = a spoken turn of a voice conversation (a running turn is stopped), input = a draft filled by voice; left out for typed words
 
 
 class PostPtySidSendResponse(BaseModel):
@@ -659,6 +660,18 @@ class PostSessionsSidVoiceCallVolumeResponse(BaseModel):
     """POST /sessions/{sid}/voice/call/volume response"""
     model_config = ConfigDict(extra="forbid")
     calls: int  # 倍率を伝えた通話の数 (= 通話が無ければ 0)
+
+
+class PutSessionsSidVoiceCallSpeechRequest(BaseModel):
+    """PUT /sessions/{sid}/voice/call/speech request body"""
+    model_config = ConfigDict(extra="forbid")
+    on: bool  # 返事の声が点いているか
+
+
+class PutSessionsSidVoiceCallSpeechResponse(BaseModel):
+    """PUT /sessions/{sid}/voice/call/speech response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
 
 
 class PatchSessionsSidVoiceCallRequest(BaseModel):
@@ -2235,6 +2248,8 @@ class PostStreamUnifiedConnControlRequest(BaseModel):
     op: Literal["jsonl", "view", "voice", "stop", "subagents"]
     sid: Optional[str] = None
     sids: Optional[list[Any]] = None
+    speakers: Optional[list[Any]] = None  # op=voice: the tabs whose 🔊 is on in this screen
+    mics: Optional[list[Any]] = None  # op=voice: the tabs whose 🎙 is on in this screen
 
 
 class PostStreamUnifiedConnControlResponse(BaseModel):
@@ -2242,7 +2257,8 @@ class PostStreamUnifiedConnControlResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
     ok: Optional[bool] = None
     subscribed: Optional[list[Any]] = None
-    voice: Optional[list[Any]] = None
+    speakers: Optional[list[Any]] = None
+    mics: Optional[list[Any]] = None
 
 
 class PostDeviceOpsRequest(BaseModel):
@@ -2440,6 +2456,7 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "DELETE", "/sessions/{sid}/voice/conversation"): "operator",
     ("main", "POST", "/sessions/{sid}/voice/call"): "operator",
     ("main", "POST", "/sessions/{sid}/voice/call/volume"): "operator",
+    ("main", "PUT", "/sessions/{sid}/voice/call/speech"): "operator",
     ("main", "PATCH", "/sessions/{sid}/voice/call"): "operator",
     ("main", "POST", "/agent-messages"): "agent",
     ("main", "POST", "/sessions/{session_id}/ask"): "agent",

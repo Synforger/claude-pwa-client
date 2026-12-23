@@ -26,7 +26,7 @@ def test_words_typed_in_the_chat_of_a_tab_at_work_go_to_that_tab_and_no_fork_is_
         raise RuntimeError("a fork was asked for")
 
     monkeypatch.setattr(routes, "pty_send", pty_send)
-    monkeypatch.setattr(routes, "is_voice_open", lambda _sid: False)
+    monkeypatch.setattr(routes, "is_read_aloud", lambda _sid: False)
     monkeypatch.setattr(routes, "uses_launcher", lambda _sid: False)
     monkeypatch.setattr(routes, "_is_in_a_turn", lambda _sid: True)
     monkeypatch.setattr(routes.window_answer, "answer_with_word", no_window_answered)

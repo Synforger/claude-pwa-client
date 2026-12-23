@@ -286,7 +286,7 @@ def test_an_answer_to_a_question_is_typed_at_its_window_by_the_persons_door(pane
 def test_an_answer_to_a_plan_is_typed_at_its_window_and_carries_no_voice_mark(pane, drawn, monkeypatch):  # noqa: F811
     window_state.fold_row(SID, call_row("toolu_p", "ExitPlanMode", {"plan": "x"}))
     drawn["text"] = screens.question()
-    monkeypatch.setattr(routes, "is_voice_open", lambda _sid: True)
+    monkeypatch.setattr(routes, "is_read_aloud", lambda _sid: True)
     from_the_person("1", answers_choice=True)
     assert [said for _sid, said in pane["delivered"]] == ["1"]
 
@@ -358,7 +358,7 @@ def test_a_voice_never_types_an_escape_at_a_window(pane, drawn, monkeypatch):  #
 def test_a_voice_text_is_kept_at_a_window_without_an_escape(pane, drawn, monkeypatch):  # noqa: F811
     a_window(drawn)
     monkeypatch.setattr(routes, "stream_states", {SID: StreamState(busy=True)})
-    result = from_the_person(routes.VOICE_INPUT_MARK + " please go on")
+    result = from_the_person("please go on", voice="conversation")
     assert result == {"ok": True, "held": "window"} and typed_keys(pane) == []
 
 

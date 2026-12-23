@@ -6,7 +6,7 @@ vi.mock('../../../src/features/voice/conversation.js', () => ({ openConversation
 
 const { apiFetch } = await import('../../../src/transport/http.ts')
 const { openConversation } = await import('../../../src/features/voice/conversation.js')
-const { toggleVoice, toggleMic, startCall, setVoiceSender, voiceOnSids, _resetForTest: resetVoice } = await import('../../../src/features/voice/voice.js')
+const { toggleVoice, toggleMic, startCall, setVoiceSender, voiceOnSids, voiceSpeakerSids, voiceMicSids, _resetForTest: resetVoice } = await import('../../../src/features/voice/voice.js')
 const { getSnapshot, setVoiceAvailable, setVoiceListen, setVoiceTurn, _resetForTest } = await import('../../../src/state/voice.js')
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
@@ -132,6 +132,21 @@ describe('toggleVoice / toggleMic — the voice, and the microphone inside it', 
     // 聞き取った文は、 その会話のタブへ送る
     openConversation.mock.calls[1][0].send('次のタブ')
     expect(send).toHaveBeenLastCalledWith('ses_b', '次のタブ')
+  })
+
+  it('tells apart the tabs whose speaker is lit from those whose microphone is lit', async () => {
+    const lit = () => [voiceSpeakerSids(), voiceMicSids()]
+    toggleVoice('ses_a')
+    await settle()
+    expect(lit()).toEqual(['ses_a', ''])
+    toggleMic('ses_a')
+    await settle()
+    expect(lit()).toEqual(['ses_a', 'ses_a'])
+    toggleVoice('ses_a')   // the voice off, the microphone stays
+    expect(lit()).toEqual(['', 'ses_a'])
+    expect(voiceOnSids()).toBe('ses_a')
+    toggleMic('ses_a')
+    expect(lit()).toEqual(['', ''])
   })
 
   it('writes a sound that was not speech down as nothing, without a word', async () => {

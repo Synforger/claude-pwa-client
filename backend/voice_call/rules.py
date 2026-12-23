@@ -1,8 +1,8 @@
 """電話の会話の決まり (= Pipecat に依らない、 文字と event だけを見る純粋関数)。
 
 画面の会話と同じ決まりを、 backend の中の会話でも使う:
-    声で聞いている印を外す `frontend/src/features/voice/inputMark.js` の hideVoiceInputMark (= 付けるのは
-                           `core/speech.py` の mark_voice_input)
+    頭の印を外す         `frontend/src/features/voice/inputMark.js` の hideVoiceInputMark (= 付けるのは
+                           `speech/speech.py` の mark_voice_input)
     言いさし             `frontend/src/features/voice/turnTaker.js` の isUnfinished
     声にする返事         `frontend/src/features/voice/listener.js` の speechParts
 """
@@ -12,7 +12,7 @@ import re
 import unicodedata
 
 from backend.jsonl.jsonl_predicates import is_harness_xml_text
-from backend.speech.speech import VOICE_INPUT_MARK, parse_mark
+from backend.speech.speech import parse_mark, without_input_marks
 
 # 覚えておく「言った物」 の数 (= 超えた分は古い順に忘れる。 会話を始める前の物は時刻で弾かれる)
 MAX_HEARD = 2000
@@ -28,10 +28,8 @@ _LINE_MARK = re.compile(r"^\[[a-z][^\]\n]*\](?!\()\s*", re.MULTILINE)   # (= 行
 
 
 def shown_user_text(text: str | None) -> str | None:
-    """タブの人の発話を、 小窓に出す文にする (= 声で聞いている印は外す。 出さない物は None)。"""
-    said = (text or "").strip()
-    if said.startswith(VOICE_INPUT_MARK):
-        said = said[len(VOICE_INPUT_MARK):].strip()
+    """タブの人の発話を、 小窓に出す文にする (= 頭の印は外す。 出さない物は None)。"""
+    said = without_input_marks((text or "").strip()).strip()
     if not said or said.startswith(_ENVELOPE_HEADS) or is_harness_xml_text(said):
         return None
     return said

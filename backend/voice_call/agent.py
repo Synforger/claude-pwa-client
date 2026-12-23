@@ -1,7 +1,7 @@
 """電話の会話の、 agent の段 (= Pipecat の並びで LLM が居る場所に、 タブの agent を置く)。
 
 行き: 発話のまとめ役 (= Pipecat の user aggregator) が人の 1 回分の発話を渡してくる。 それを、 画面で打った時と
-同じ口でそのタブへ送る (= 声で聞いている印は送る口の側で付く)。 言いさし (= 「、」「なんか」 などで終わる) は
+同じ口でそのタブへ送る (= 印は送る口の側で付く)。 言いさし (= 「、」「なんか」 などで終わる) は
 送らずに続きを待ち、 続きが来ないまま待ちの時間が過ぎたら送る (= 画面の会話の `turnTaker.js` と同じ決まり)。
 
 帰り: そのタブの agent が書いた返事を、 届いた順に声にする。 人の新しい発話を受け取った時点で前の返事の続きは
@@ -30,6 +30,7 @@
 
 声の入 / 切: 画面の 🗣 のボタンで、 返事を声にするかを切り替える (= app が RTVI の client-message `voice-speech`
 `{"on": bool}` で知らせる。 始める時は `speech`)。 切の間は返事を声にせず (= 鳴っている声も止める)、 小窓には出す。
+今の入 / 切は、 通話の始まりと切り替わるたびに backend へ知らせる (= backend が `[aloud]` の印を付ける判定に使う)。
 """
 from __future__ import annotations
 
@@ -87,6 +88,7 @@ class AgentBridge(FrameProcessor):
     on_handover({since_ms, sentences})   通話が閉じる時に、 鳴り終えていない文を渡す先 (= 次のつなぎ直しへ)
     reading(text) -> str                 文の読み (= engine の拍のカナ。 聞き取った文が自分の声かを、 書いた文字で
                                          見分けられない時に声のとおりに比べる。 省けば書いた文字だけで見分ける)
+    on_speech(on)                        返事を声にしているかを知らせる先 (= 始まりと、 切り替わるたび)
     """
 
     def __init__(self, conversation: dict, *, send: Callable[[str], Awaitable[bool]],
@@ -94,7 +96,8 @@ class AgentBridge(FrameProcessor):
                  utterances: Callable[[str], Awaitable[list[dict]]], speech: bool = True,
                  interrupt: Callable[[], Awaitable[bool]] | None = None, resume: dict | None = None,
                  on_handover: Callable[[dict], None] | None = None,
-                 reading: Callable[[str], Awaitable[str]] | None = None, **kwargs):
+                 reading: Callable[[str], Awaitable[str]] | None = None,
+                 on_speech: Callable[[bool], Awaitable[None]] | None = None, **kwargs):
         super().__init__(**kwargs)
         self._resume = resume
         self._on_handover = on_handover
@@ -125,6 +128,8 @@ class AgentBridge(FrameProcessor):
         self._awaiting_turn = False
         # 返事を声にするか (= 画面の 🗣)
         self._speech = speech
+        self._on_speech = on_speech
+        self._speech_lock = asyncio.Lock()
         # 小窓: 送った行 (= 同じ物を 2 度送らない) と、 会話を始める前の行の溜め
         self._shown: OrderedDict[str, None] = OrderedDict()
         self._history: deque[tuple[str, str]] = deque(maxlen=PICTURE_HISTORY)
@@ -151,6 +156,7 @@ class AgentBridge(FrameProcessor):
                 if self._resume:
                     await self._take_over(self._resume)
                 self._replies_task = self.create_task(self._follow_replies(), "voice-call-replies")
+                self._tell_speech()
             return
         if isinstance(frame, (EndFrame, CancelFrame)):
             await self._stop()
@@ -160,6 +166,7 @@ class AgentBridge(FrameProcessor):
             # app からの知らせ (= ここで受け止め、 下流へは流さない)
             if frame.type == "voice-speech" and isinstance(frame.data, dict) and isinstance(frame.data.get("on"), bool):
                 await self._set_speech(frame.data["on"])
+                self._tell_speech()
             return
         if isinstance(frame, LLMContextFrame):
             # 発話のまとめ役が渡す、 人の 1 回分の発話 (= ここで受け止め、 下流の声の段へは流さない)
@@ -390,6 +397,19 @@ class AgentBridge(FrameProcessor):
             self._cut = []
             await self.push_frame(InterruptionFrame())   # 鳴っている声とまだ鳴らしていない文を止める
         logger.info("voice call: speech %s", "on" if on else "off")
+
+    def _tell_speech(self) -> None:
+        """返事を声にしているかを、 通話の流れを待たせずに知らせる。"""
+        if self._on_speech is not None:
+            self.create_task(self._send_speech(), "voice-call-speech")
+
+    async def _send_speech(self) -> None:
+        # one at a time, each with the value of the moment it is sent: the last one told is the current one
+        async with self._speech_lock:
+            try:
+                await self._on_speech(self._speech)
+            except Exception as error:  # noqa: BLE001 (= the call goes on; only the mark of typed messages is off)
+                logger.warning("voice call: could not tell the backend whether it speaks: %s", error)
 
     async def _picture_line(self, who: str, text: str, event: dict, key: str | None, *, replace: bool = False) -> None:
         """タブの 1 行を小窓へ。 会話を始める前の行は溜めて、 読み直しが途切れた所でまとめて送る。

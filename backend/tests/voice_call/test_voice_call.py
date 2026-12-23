@@ -13,7 +13,6 @@ import pytest
 from fastapi import FastAPI
 from starlette.testclient import TestClient
 
-from backend.speech.speech import mark_voice_input
 from backend.routes import voice_call
 from backend.tests.routes.test_voice import tabs  # noqa: F401 (= 声のタブの用意を使い回す)
 from backend.voice_call.rules import (
@@ -40,13 +39,6 @@ def _reply(uuid: str, text: str, ts: int, **extra) -> dict:
 
 
 # --- 決まり ---------------------------------------------------------------------------------------------------
-
-def test_the_voice_input_mark_matches_the_screen():
-    assert mark_voice_input("明日の天気を教えて") == "[voice] 明日の天気を教えて"
-    assert mark_voice_input("[voice] もう付いている") == "[voice] もう付いている"
-    for left_alone in ("/clear", "!ls", "#memo", "", "  "):
-        assert mark_voice_input(left_alone) == left_alone
-
 
 def test_an_unfinished_turn_ends_with_a_listed_ending_before_the_punctuation():
     endings = ["、", "なんか", "えーと"]
@@ -1023,9 +1015,11 @@ def test_a_send_to_the_tab_names_the_voice_call_so_the_backend_does_not_tell_the
     from backend.voice_call.client import BackendClient
 
     seen: list[str | None] = []
+    bodies: list[dict] = []
 
     async def send(request):
         seen.append(request.headers.get(PROGRAM_HEADER))
+        bodies.append(await request.json())
         return web.json_response({"ok": True})
 
     app = web.Application()
@@ -1037,6 +1031,82 @@ def test_a_send_to_the_tab_names_the_voice_call_so_the_backend_does_not_tell_the
 
     assert asyncio.run(scenario()) is True
     assert seen == ["voice-call"]
+    assert bodies == [{"text": "hello", "enter": True, "voice": "conversation"}]   # the door puts the marks on
+
+
+def test_the_client_tells_whether_the_call_reads_aloud():
+    pytest.importorskip("aiohttp")
+    from aiohttp import web
+    from aiohttp.test_utils import TestServer
+
+    from backend.voice_call.client import BackendClient
+
+    bodies: list[dict] = []
+
+    async def speech(request):
+        bodies.append(await request.json())
+        return web.json_response({"ok": True})
+
+    app = web.Application()
+    app.router.add_put("/sessions/ses_a/voice/call/speech", speech)
+
+    async def scenario():
+        async with TestServer(app) as server, BackendClient(str(server.make_url("")), "ses_a", "phone-1") as backend:
+            await backend.set_speech(False)
+
+    asyncio.run(scenario())
+    assert bodies == [{"on": False}]
+
+
+@pytest.mark.parametrize("started_with, switches, told", [
+    (True, [False, True], [True, False, True]),
+    (False, [], [False]),
+])
+def test_the_bridge_tells_the_speech_at_the_start_and_at_each_switch(started_with, switches, told):
+    pytest.importorskip("pipecat")
+    from pipecat.tests.utils import SleepFrame, run_test
+
+    seen: list[bool] = []
+
+    async def on_speech(on: bool) -> None:
+        seen.append(on)
+
+    frames = [SleepFrame(sleep=0.05)]
+    for on in switches:
+        frames += [_speech(on), SleepFrame(sleep=0.05)]
+    asyncio.run(run_test(_bridge([], speech=started_with, on_speech=on_speech), frames_to_send=frames))
+    assert seen == told
+
+
+def test_a_call_s_speech_is_kept_per_tab_and_forgotten_when_the_call_ends(tabs, monkeypatch):  # noqa: F811
+    import threading
+    import time
+
+    from backend._common import state
+    from backend._common.state import is_read_aloud
+
+    calls_reading_aloud: set[str] = set()
+    monkeypatch.setattr(state, "calls_reading_aloud", calls_reading_aloud)
+    monkeypatch.setattr(voice_call, "calls_reading_aloud", calls_reading_aloud)
+    finish = threading.Event()
+
+    async def spawn(*args, **kwargs):
+        return _FakeCall(finish)
+
+    voice_call._workers.clear()
+    with _call_app(monkeypatch, spawn) as c:
+        assert c.post("/sessions/ses_listen/voice/call", json=OFFER).status_code == 200
+        assert c.put("/sessions/ses_listen/voice/call/speech", json={"on": "yes"}).status_code == 400
+        assert c.put("/sessions/ses_listen/voice/call/speech", json={"on": True}).status_code == 200
+        assert is_read_aloud("ses_listen") and not is_read_aloud("ses_voice")
+        assert c.put("/sessions/ses_listen/voice/call/speech", json={"on": False}).status_code == 200
+        assert not is_read_aloud("ses_listen")
+        c.put("/sessions/ses_listen/voice/call/speech", json={"on": True})
+        finish.set()
+        deadline = time.monotonic() + 2
+        while "ses_listen" in calls_reading_aloud and time.monotonic() < deadline:
+            time.sleep(0.02)
+        assert "ses_listen" not in calls_reading_aloud
 
 
 def test_a_broken_reply_stream_is_reconnected_and_nothing_is_said_twice(monkeypatch, caplog):
