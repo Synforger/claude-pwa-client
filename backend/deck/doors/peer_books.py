@@ -2,6 +2,9 @@
 boundary (`peer_given.py` is the giving end, `routes/deck_peer.py` its doors), put next to this machine's own. Read only, and nothing
 of it is kept: the other machine is asked each time the screen asks, so a row that was answered there is not shown here as it was.
 
+A machine whose settings say `deck_show_other_machines: false` asks none: its screen is told of no other machine at all (no rows, no name, no
+line about one that is down). The settings of the machines stay what they are for everything else (notes between tabs, the books kept there).
+
 A machine is not asked while the record of the watch (`peers/peer_health_store.py`) says it does not answer, and one that does not
 answer a call is written there (`peers/peer_health.py`), so a machine that is down holds the screen for one wait at most. Each machine
 that did not give its picture is named (`peer_unreachable`, as the tickets name one) with why (`peer_down`): `asleep` (off the tailnet,
@@ -80,8 +83,8 @@ async def _ask(name: str, peer: dict, path: str) -> tuple[str, dict | None, dict
 
 
 async def read(path: str) -> PeerRead:
-    """Ask every configured machine at `path` at the same time."""
-    peers = _config.AGENT_MESSAGE_PEERS
+    """Ask every configured machine at `path` at the same time; none of them when this machine's screen shows no other machine."""
+    peers = _config.AGENT_MESSAGE_PEERS if _config.DECK_SHOW_OTHER_MACHINES else {}
     asked = await asyncio.gather(*(_ask(name, peer, path) for name, peer in peers.items()))
     found = PeerRead(names=list(peers))
     for name, body, why in asked:

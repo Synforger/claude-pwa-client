@@ -13,6 +13,11 @@ import YourTurn from '../../../src/features/deck/YourTurn.jsx'
 import { applyDeckFrame, resetDeck } from '../../../src/features/deck/deckState.js'
 import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetSeats } from '../../../src/features/deck/seatState.js'
+import { getSnapshot as getDisplay } from '../../../src/features/deck/displayState.js'
+import { NO_SPLIT } from '../../../src/features/deck/splitScope.js'
+import { chooseSplit, getSnapshot as getSplit, resetSplit } from '../../../src/features/deck/splitState.js'
+import { turnPresetOf } from '../../../src/features/deck/turn/turnShape.js'
+import { applyTurnPreset } from '../../../src/features/deck/turn/useTurnPresets.js'
 import { setSessions } from '../../../src/state/sessions.js'
 import { ITEMS_RESPONSE, OUTLOOK_RESPONSE, TIER_CLIENT, TIER_DECK, row } from './sampleBoard.js'
 import { PEERS_ANSWER, PEER_QUESTION } from './samplePeers.js'
@@ -68,6 +73,28 @@ describe('the bar of your turn', () => {
     for (const name of ['agent', 'machine', 'kind', 'tier']) expect(screen.getByTestId(`deck-turn-split-${name}`).value).toBe('all')
     expect(count('questions')).toBe('4')
     expect(count('proposals')).toBe('2')
+  })
+})
+
+describe('a machine alone with personal books only', () => {
+  const alone = { ...RESPONSE, open: [QUESTION, DECISION], proposals: [PROPOSAL], book_kinds: { personal: 'personal' }, peer_machines: [], peer_down: {} }
+  beforeEach(() => {
+    api.fetchYourTurn.mockResolvedValue(alone)
+    api.fetchItems.mockResolvedValue({ ...ITEMS_RESPONSE, machines: [], peer_machines: [], book_kinds: { personal: 'personal' } })
+  })
+  afterEach(() => act(() => resetSplit()))
+
+  it('has neither the machine nor the books choice, and a kept one cuts nothing, also when a preset puts it back', async () => {
+    act(() => chooseSplit({ machine: 'home', kind: 'company' }))
+    await show()
+    expect(screen.queryByTestId('deck-turn-split-machine')).toBeNull()
+    expect(screen.queryByTestId('deck-turn-split-kind')).toBeNull()
+    expect(count('questions')).toBe('2')
+    expect(count('proposals')).toBe('1')
+    act(() => applyTurnPreset({ name: 'Company', screen: 'turn', view: { ...turnPresetOf({ split: { ...NO_SPLIT, machine: 'here', kind: 'company' }, display: getDisplay() }) } }))
+    expect(getSplit()).toMatchObject({ machine: 'here', kind: 'company' })
+    expect(count('questions')).toBe('2')
+    expect(count('proposals')).toBe('1')
   })
 })
 

@@ -54,6 +54,40 @@ export const kindOfBook = (book, machine = null) => (machine || book.kind !== CO
 /** The machine names the choices of the first step list: every other machine this machine's configuration names, answering or not. */
 export const machineNames = (peers) => (peers && Array.isArray(peers.machines) ? peers.machines : [])
 
+/**
+ * What the second and the third step have to choose between on this screen: `machine` when another machine is named, `kind` when the books (those kept here and those kept on
+ * another machine by name, and the books the other machines gave) are of both kinds. Null while neither picture was read, since nothing can be told yet.
+ * @param {{ loaded: boolean, books: import('./boardData.js').Book[], machines: { machine: string, books: import('./boardData.js').Book[] }[], peers: { machines: string[] }, kinds: Record<string, string> }} board
+ * @param {{ loaded: boolean, peers: { machines: string[] }, kinds: Record<string, string> }} turn
+ * @returns {{ machine: boolean, kind: boolean } | null}
+ */
+export function splitOffers(board, turn) {
+  if (!board.loaded && !turn.loaded) return null
+  const kinds = new Set([
+    ...Object.values(board.kinds),
+    ...Object.values(turn.kinds),
+    ...board.books.map((book) => kindOfBook(book)),
+    ...board.machines.flatMap((block) => block.books.map((book) => kindOfBook(book, block.machine))),
+  ])
+  return {
+    machine: machineNames(board.peers).length > 0 || machineNames(turn.peers).length > 0,
+    kind: KINDS.every((kind) => kinds.has(kind)),
+  }
+}
+
+/**
+ * What was chosen, as every screen reads it: a step the screen has no choice for lets everything through (the choice itself stays kept, and counts again when the choice is back).
+ * @param {Split} chosen
+ * @param {{ machine: boolean, kind: boolean } | null} offers `splitOffers`; null (nothing read yet) reads what was chosen
+ * @returns {Split} `chosen` itself when no step is dropped
+ */
+export function splitInForce(chosen, offers) {
+  if (!offers) return chosen
+  const machine = offers.machine ? chosen.machine : ALL
+  const kind = offers.kind ? chosen.kind : ALL
+  return machine === chosen.machine && kind === chosen.kind ? chosen : { ...chosen, machine, kind }
+}
+
 /** The choice of the first step as it is read now: a machine the configuration no longer names lets every machine through, as a tier no row stands in does. */
 export const machineChoice = (split, names) => (split.machine === ALL || split.machine === HERE || names.includes(split.machine) ? split.machine : ALL)
 

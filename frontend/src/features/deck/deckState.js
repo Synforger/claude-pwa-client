@@ -70,13 +70,9 @@ export function applyDone(item) {
   })
 }
 
-/** The operator saw the news `lines` (`{book, eventId}`): they leave "your turn" now, and the count goes down with them. */
+/** The operator saw the news `lines` (`{book, eventId}`): they leave "your turn" now. The count of the band does not hold them, so it stays. */
 export function applyNewsSeen(lines) {
-  store.setState((prev) => {
-    const turn = takeNews(prev.turn, lines)
-    const gone = prev.turn.news.length - turn.news.length
-    return gone === 0 ? prev : { ...prev, turn, count: prev.count === null ? null : Math.max(0, prev.count - gone) }
-  })
+  store.setState((prev) => ({ ...prev, turn: takeNews(prev.turn, lines) }))
 }
 
 /** The operator decided the whole bundle `key` of the proposals. */

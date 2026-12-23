@@ -233,6 +233,7 @@ bring the existing tabs in line. Details: [`account-fallback.md`](account-fallba
 - `machine_display_name` (任意): 操作者が画面で読むこの機械の名前 (= 文字列。 例: `会社の Mac`)。 [Deck](deck.md) の機械の見出しと、 行・提案の機械の札はこの名前で出ます。 無ければ `machine_name` のまま出ます。 `machine_name` は票の id と peer の呼び名に使う識別子なので変えずに、 この欄だけを足します (`config.json` の最上位に `"machine_display_name": "会社の Mac"` を 1 行足して、 backend を再起動します)。 別の機械の名前は、 その機械の設定のこの欄が peer の口で渡ります (欄の無い古い版の相手は `machine_name` のまま出ます)。
   書かない時は host 名の最初の `.` までです。 別の機械の票を読む時は、 相手の機械の `agent_message_peers` での呼び名と同じにします
   ([2 台の機械の読み方](tickets.md#2-台の機械の読み方))
+- `deck_show_other_machines` (任意): `false` と書くと、 この機械の [Deck](deck.md) の画面にもう 1 台の機械の行・名前・答えない時の知らせを出しません (既定は出す)。 タブの連絡と、 もう 1 台の機械に置いた帳面の読み書きは変わりません。 書いたら backend を再起動します
 - `ticket_place_check` / `ticket_places_check` / `ticket_write_check` / `ticket_read_check`
   (`agent_message_check` がある時は 4 つとも必須、 無い時は任意): 票を読めるタブを絞る検査コマンド
   (= それぞれ語のリスト)。 `agent_message_check` の無い機械では、 書かない鍵の検査はしません。 ある機械では、

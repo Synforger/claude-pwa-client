@@ -207,7 +207,7 @@ def test_what_a_tab_does_on_its_own_goes_in_and_the_operator_sees_it_once(deck_e
     assert changes[1]["payload"] == {"title": {"from": "Task", "to": "Other"}, "review": True} and changes[1]["item"]["title"] == "Other"
     assert changes[1]["writer_id"] == "ses_deck" and changes[1]["book"] == "personal"
     assert deck_env.screen.get("/deck/operator/your-turn").json()["changed_count"] == 1
-    assert deck_env.screen.get("/deck/operator/your-turn").json()["count"] == 1
+    assert deck_env.screen.get("/deck/operator/your-turn").json()["count"] == 0, "a change is only looked at"
     seen = deck_env.screen.post("/deck/operator/changes/seen", json={"book": "personal", "event_ids": [changes[1]["event_id"], 424242]})
     assert seen.json() == {"ok": True, "seen": 1, "told": []}
     assert [change["kind"] for change in deck_env.screen.get("/deck/operator/changes").json()["changes"]] == ["fields_changed"]

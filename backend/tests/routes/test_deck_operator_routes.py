@@ -156,6 +156,8 @@ def test_the_screen_is_told_which_books_are_the_companys_and_which_personal_by_t
     make_tree(deck_env)
     holding_project(deck_env, "ses_company", "company")   # the company's file is made when a row is first written into it
     assert deck_env.screen.get("/deck/operator/your-turn").json()["book_kinds"] == {"personal": "personal", "company": "company"}
+    listed = deck_env.screen.get("/deck/operator/items", params={"book": "company"}).json()
+    assert listed["book_kinds"] == {"personal": "personal", "company": "company"}
     kinds = {book["name"]: book["kind"] for book in deck_env.screen.get("/deck/operator/items").json()["books"]}
     assert kinds == {"personal": "personal", "company": "company"}
     # a book a read leaves out is still named: the screen splits what it reads by the kinds of all

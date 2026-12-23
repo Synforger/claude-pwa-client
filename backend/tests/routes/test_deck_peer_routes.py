@@ -169,6 +169,23 @@ def test_without_another_machine_the_answers_carry_no_machine_and_no_call_is_mad
     assert picture["machines"] == [] and picture["peer_machines"] == []
 
 
+def test_a_machine_set_to_show_no_other_machine_asks_none_and_tells_its_screen_of_none_while_it_still_gives_its_own(machines):
+    make_tree(machines)
+    machines.guard.configure(deck_show_other_machines=False)
+    machines.state["down"] = ConnectionRefusedError()
+    turn = machines.screen.get("/deck/operator/your-turn").json()
+    assert turn["peer_machines"] == [] and turn["peer_unreachable"] == [] and turn["peer_down"] == {}
+    listed = machines.screen.get("/deck/operator/items").json()
+    assert listed["machines"] == [] and listed["peer_machines"] == [] and listed["peer_down"] == {}
+    assert machines.state["calls"] == []
+    assert machines.other.get(peer_books.PEER_YOUR_TURN_PATH).status_code == 200, "the other machine still reads this one"
+
+    machines.state["down"] = None
+    for not_off in (True, None, "false", 0):   # only `false` turns it off
+        machines.guard.configure(deck_show_other_machines=not_off)
+        assert machines.screen.get("/deck/operator/your-turn").json()["peer_machines"] == ["company"]
+
+
 def test_a_row_the_other_machine_gives_with_a_mark_of_its_own_or_a_broken_key_is_marked_by_this_machine_or_left_out(machines):
     key = [0, 1, 0, "2099", "personal"]
     body = {"ok": True, "open": [

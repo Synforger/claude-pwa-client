@@ -34,7 +34,8 @@ const WEEK_VIEW = { kind: 'table', filters: { book: ['personal'] }, row_kind: 'p
 
 beforeEach(() => {
   vi.stubGlobal('localStorage', makeLocalStorage())
-  api.fetchItems.mockResolvedValue(KINDS_RESPONSE)
+  // another machine and books of both kinds, so that the face has a machine and a books choice to offer
+  api.fetchItems.mockResolvedValue({ ...KINDS_RESPONSE, book_kinds: { personal: 'personal', company: 'company' }, peer_machines: ['home'] })
   api.fetchOutlook.mockResolvedValue(OUTLOOK_RESPONSE)
   api.fetchViewPresets.mockResolvedValue(EMPTY)
   api.putViewPresets.mockImplementation(async (body) => ({ ok: true, available: true, ...body }))
