@@ -13,6 +13,14 @@ func running(_ call: MicInputState.Call = .none) -> MicInputState {
     return state
 }
 
+let builtIn = "Built-In Microphone"
+let headset = "Wired Headset Microphone"
+
+/// engine が自分で止まる形の変化を、`time` 秒の時に届ける
+func change(_ state: inout MicInputState, at time: Double) -> MicInputState.Action {
+    state.engineChanged(isRunning: false, call: .none, now: time)
+}
+
 // 場合わけの表の 1 行ずつ
 do {
     var state = MicInputState()
@@ -39,24 +47,100 @@ do {
           state.close(.call, call: .microphone) == .close(.call, .keep) && !state.isOpen)
 }
 do {
-    let state = running(.listenOnly)
-    check("a playing call changes the sound under the microphone: opened again", state.routeChanged() == .reopen)
+    var state = running(.listenOnly)
+    check("a playing call changes the sound under the microphone: the same engine started again",
+          state.engineChanged(isRunning: false, call: .listenOnly, now: 0) == .restart(.engineChange)
+              && state.lastTrigger == .engineChange)
+}
+do {
+    var state = running()
+    check("a change the engine kept running through: nothing",
+          state.engineChanged(isRunning: true, call: .none, now: 0) == .none && state.lastTrigger == nil)
+}
+do {
+    // 実機で起きた事: 開く → 自分の開いた変化が届く、の繰り返し。新しい engine は起こすたびに形の変化と経路の知らせを出し、
+    // 起こし直した engine は形が落ち着いていて何も出さない
+    var state = running()
+    var reopens = 0
+    var restarts = 0
+    var changes = 1
+    var time = 0.0
+    while changes > 0 && time < 20 {
+        changes -= 1
+        time += 0.6
+        if state.routeChanged(openedPort: builtIn, currentPort: builtIn, call: .none, now: time) != .none { reopens += 1 }
+        switch change(&state, at: time) {
+        case .reopen: reopens += 1; changes += 1
+        case .restart: restarts += 1
+        default: break
+        }
+    }
+    check("the changes made by its own opening end with one restart of the engine (restarts \(restarts), reopens \(reopens))",
+          restarts == 1 && reopens == 0 && state.isOpen)
+}
+do {
+    // 起こし直しても変化が出続ける時の歯止め
+    var state = running()
+    var restarts = 0
+    var time = 0.0
+    var action = MicInputState.Action.none
+    while time < 20 {
+        time += 0.6
+        action = change(&state, at: time)
+        if action != .restart(.engineChange) { break }
+        restarts += 1
+    }
+    check("changes that keep coming every 0.6 s close it within 10 s (restarts \(restarts), closed at \(String(format: "%.1f", time)) s)",
+          restarts == 4 && time < 10 && action == .close(.unsteady, .inactive) && !state.isWanted
+              && state.lastTrigger == .engineChange && change(&state, at: time + 0.6) == .none)
+}
+do {
+    var state = running()
+    let route = state.routeChanged(openedPort: builtIn, currentPort: headset, call: .none, now: 0)
+    let reset = state.servicesReset(call: .none, now: 1)
+    let engine = change(&state, at: 2)
+    _ = state.pause(.device, call: .none)
+    let device = state.resume(.device, call: .none, now: 3)
+    _ = state.pause(.background, call: .none)
+    let fifth = state.resume(.background, call: .none, now: 4)
+    check("the limit counts every cause together",
+          route == .reopen(.route) && reset == .reopen(.servicesReset) && engine == .restart(.engineChange)
+              && device == .reopen(.device) && fifth == .close(.unsteady, .inactive))
+}
+do {
+    var state = running()
+    let actions = (0..<20).map { change(&state, at: Double($0) * 3) }
+    check("changes now and then never close it", actions.allSatisfy { $0 == .restart(.engineChange) })
+}
+do {
+    var state = running()
+    for i in 0..<4 { _ = change(&state, at: Double(i)) }
+    _ = state.start(call: .none, granted: true)
+    check("pressing again counts from none", change(&state, at: 4) == .restart(.engineChange))
+}
+do {
+    var state = running()
+    let plugged = state.routeChanged(openedPort: builtIn, currentPort: headset, call: .none, now: 0)
+    let unplugged = state.routeChanged(openedPort: headset, currentPort: builtIn, call: .none, now: 30)
+    let gone = state.routeChanged(openedPort: builtIn, currentPort: nil, call: .none, now: 60)
+    check("earphones plugged in or out change the input: opened again",
+          plugged == .reopen(.route) && unplugged == .reopen(.route) && gone == .reopen(.route))
 }
 do {
     var state = running()
     let paused = state.pause(.device, call: .none)
     let second = state.pause(.device, call: .none)
-    let early = state.resume(.device)
-    let late = state.resume(.device)
+    let early = state.resume(.device, call: .none, now: 0)
+    let late = state.resume(.device, call: .none, now: 0)
     check("a device operation closes it and opens it again after the last one",
-          paused == .pause(.device, .keep) && second == .none && early == .none && late == .reopen)
+          paused == .pause(.device, .keep) && second == .none && early == .none && late == .reopen(.device))
 }
 do {
     var state = running()
     let paused = state.pause(.background, call: .none)
     check("to the background: closed and the session given up", paused == .pause(.background, .inactive) && state.isWanted)
-    check("back to the front: opened again", state.resume(.background) == .reopen)
-    check("to the front with no interruption pending: nothing", state.resume(.interruption) == .none)
+    check("back to the front: opened again", state.resume(.background, call: .none, now: 0) == .reopen(.background))
+    check("to the front with no interruption pending: nothing", state.resume(.interruption, call: .none, now: 0) == .none)
 }
 do {
     var state = running(.listenOnly)
@@ -67,10 +151,10 @@ do {
     var state = running()
     let began = state.pause(.interruption, call: .none)
     let gone = state.pause(.background, call: .none)
-    let back = state.resume(.background)
-    let ended = state.resume(.interruption)
+    let back = state.resume(.background, call: .none, now: 0)
+    let ended = state.resume(.interruption, call: .none, now: 0)
     check("an interruption closes it, and it opens only when nothing holds it",
-          began == .pause(.interruption, .keep) && gone == .none && back == .none && ended == .reopen)
+          began == .pause(.interruption, .keep) && gone == .none && back == .none && ended == .reopen(.interruption))
 }
 do {
     var state = running()
@@ -83,15 +167,17 @@ do {
     _ = state.pause(.device, call: .none)
     let pressed = state.start(call: .none, granted: true)
     check("pressed during a device operation: opens when the operation ends",
-          pressed == .none && state.resume(.device) == .reopen)
+          pressed == .none && state.resume(.device, call: .none, now: 0) == .reopen(.device))
 }
 do {
     var state = running()
     check("the screen reloaded or moved away: closed",
           state.close(.screenGone, call: .none) == .close(.screenGone, .inactive))
     check("after closing, nothing opens it by itself",
-          state.routeChanged() == .none && state.pause(.background, call: .none) == .none
-              && state.resume(.background) == .none && state.close(.user, call: .none) == .none)
+          change(&state, at: 0) == .none && state.servicesReset(call: .none, now: 0) == .none
+              && state.routeChanged(openedPort: builtIn, currentPort: headset, call: .none, now: 0) == .none
+              && state.pause(.background, call: .none) == .none
+              && state.resume(.background, call: .none, now: 0) == .none && state.close(.user, call: .none) == .none)
 }
 
 do {
