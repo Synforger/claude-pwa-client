@@ -6,7 +6,7 @@ import WebRTC
 ///
 /// WebRTC が既定で使う iPhone の音の部品は、 声を流すだけの時もマイクを回す (= 通話の音声処理は、 流す音と録る音を
 /// 一緒に扱う)。 すると iOS はマイクを使う通話と見なし、 画面の隅にオレンジの光を点け、 他の app の音を下げ、 音量
-/// ボタンを通話の音量にする。 この部品は音の設定を「再生だけ」 (= `.playback`、 他の app の音と混ぜる) にして、
+/// ボタンを通話の音量にする。 この部品は音の設定を「再生だけ」 (= `.playback`、 他の app の音と混ぜる。 `VoiceAudioSession`) にして、
 /// WebRTC が渡す声を AVAudioEngine で鳴らす。 録音を頼まれても始めない (= マイクを入れる時は、 通話を既定の部品で
 /// 掛け直す。 `BackgroundVoicePlugin`)。
 ///
@@ -35,6 +35,7 @@ final class ListenOnlyAudioDevice: NSObject, RTCAudioDevice {
     private var delegate: RTCAudioDeviceDelegate?
     private var engine: AVAudioEngine?
     private var source: AVAudioSourceNode?
+    private var builtRate = 0.0
     private var observers: [NSObjectProtocol] = []
     private(set) var isPlayoutInitialized = false
     private(set) var isPlaying = false
@@ -63,9 +64,7 @@ final class ListenOnlyAudioDevice: NSObject, RTCAudioDevice {
         delegate = nil
         // 通話を終えた時は、 initializePlayout が開けた音の口を閉じる (= 開いたままだと、 通話の後も app が音の口を
         // 持ち続ける)。 掛け直しの間は閉じない (= 次の部品がすぐ同じ口を使い、 閉じると小窓が黒くなる)
-        if !callContinues {
-            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-        }
+        if !callContinues { VoiceAudioSession.leavePlayback() }
         return true
     }
 
@@ -73,16 +72,26 @@ final class ListenOnlyAudioDevice: NSObject, RTCAudioDevice {
 
     func initializePlayout() -> Bool {
         guard let delegate else { return false }
-        let session = AVAudioSession.sharedInstance()
         do {
-            try session.setCategory(.playback, mode: .spokenAudio, options: [.mixWithOthers])
-            try session.setActive(true)
+            try VoiceAudioSession.takeForPlayback()
         } catch {
             CAPLog.print("[ListenOnlyAudio] \(stamp()) could not set the playback session: \(error)")
             return false
         }
         teardown()
-        let rate = session.sampleRate
+        guard buildEngine(delegate) else { return false }
+        watchSession()
+        delegate.dispatchSync { delegate.notifyAudioOutputParametersChange() }
+        isPlayoutInitialized = true
+        let session = AVAudioSession.sharedInstance()
+        CAPLog.print("[ListenOnlyAudio] \(stamp()) playout ready: rate=\(Int(builtRate)) category=\(session.category.rawValue)")
+        return true
+    }
+
+    /// 今の音の設定の速さで、 声を流す engine を作る (= node の形は作った時の速さに固定されるので、 速さが変わったら
+    /// 作り直す)
+    private func buildEngine(_ delegate: RTCAudioDeviceDelegate) -> Bool {
+        let rate = AVAudioSession.sharedInstance().sampleRate
         guard let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: Self.channels) else { return false }
         let getPlayoutData = delegate.getPlayoutData
         let scratch = scratch
@@ -107,11 +116,15 @@ final class ListenOnlyAudioDevice: NSObject, RTCAudioDevice {
         engine.prepare()
         self.engine = engine
         self.source = source
-        watchSession()
-        delegate.dispatchSync { delegate.notifyAudioOutputParametersChange() }
-        isPlayoutInitialized = true
-        CAPLog.print("[ListenOnlyAudio] \(stamp()) playout ready: rate=\(Int(rate)) category=\(session.category.rawValue)")
+        builtRate = rate
         return true
+    }
+
+    private func dropEngine() {
+        engine?.stop()
+        if let source { engine?.detach(source) }
+        engine = nil
+        source = nil
     }
 
     func startPlayout() -> Bool {
@@ -156,28 +169,37 @@ final class ListenOnlyAudioDevice: NSObject, RTCAudioDevice {
                                             queue: nil) { [weak self] _ in
             self?.restart(because: "route changed")
         })
+        // 入力だけのマイクが開くと、 この engine は止まる事がある
+        observers.append(center.addObserver(forName: .AVAudioEngineConfigurationChange, object: nil,
+                                            queue: nil) { [weak self] note in
+            guard let self, note.object as? AVAudioEngine === self.engine else { return }
+            self.restart(because: "engine configuration changed")
+        })
     }
 
     private func restart(because reason: String) {
         guard let delegate else { return }
         delegate.dispatchAsync { [weak self] in
-            guard let self, self.isPlaying, let engine = self.engine else { return }
+            guard let self, self.isPlaying else { return }
+            let rate = AVAudioSession.sharedInstance().sampleRate
+            if rate != self.builtRate {
+                self.dropEngine()
+                _ = self.buildEngine(delegate)
+            }
             delegate.notifyAudioOutputParametersChange()
+            guard let engine = self.engine else { return }
             if !engine.isRunning {
                 try? AVAudioSession.sharedInstance().setActive(true)
                 try? engine.start()
             }
-            CAPLog.print("[ListenOnlyAudio] \(stamp()) \(reason): running=\(engine.isRunning)")
+            CAPLog.print("[ListenOnlyAudio] \(stamp()) \(reason): running=\(engine.isRunning) rate=\(Int(rate))")
         }
     }
 
     private func teardown() {
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
-        engine?.stop()
-        if let source { engine?.detach(source) }
-        engine = nil
-        source = nil
+        dropEngine()
         isPlayoutInitialized = false
     }
 }

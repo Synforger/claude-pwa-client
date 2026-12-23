@@ -9,6 +9,7 @@
 
 import { MicVAD } from '@ricky0123/vad-web'
 import * as ort from 'onnxruntime-web/wasm'
+import { createPieceDetector } from './pieceDetector.js'
 import { createSmartTurn, judgedPart } from './turn/smartTurn.js'
 import { SAMPLE_RATE } from './turn/whisperFeatures.js'
 import { createTurnTaker, isUnfinished } from './turnTaker.js'
@@ -39,9 +40,14 @@ function smartTurnFor(url, fetchModel) {
 }
 
 // 会話を開く。 返す物の close() で閉じる (= 待っている発話は捨てる)。 finish() は、 話している途中の声もそこで区切り、
-// 待っている発話を文字にして send へ渡してから閉じる。
+// 待っている発話を文字にして send へ渡してから閉じる。 cut() は同じように区切って文字にし、 閉じずに聞き続ける
+// (= 音が途切れた所の前後を 1 つの発話にしない)。
+//
+// 音の出どころは 2 つ: 画面が開いたマイク (= audioContext と stream) か、 外から届く音の断片 (= pieces。 iPhone の
+// app のマイク。 この時は audioContext と stream を使わない)。
 //   audioContext   人がボタンを押した手の中で作った AudioContext (= 押した後でないと音を扱えないブラウザがある)
 //   stream         同じ手の中で頼んだマイク (= getUserMedia の Promise)
+//   pieces(listener) -> unsubscribe    16kHz の 512 標本ずつの音 (= Float32Array)。 省けば画面のマイク
 //   turnModelUrl   Smart Turn の model の URL (= 無ければ、 声が途切れた所で送る)
 //   settings       間の取り方 (= backend の GET /voice の conversation)
 //   fetchModel(url) -> Promise<ArrayBuffer>
@@ -53,7 +59,7 @@ function smartTurnFor(url, fetchModel) {
 //   onPiece(samples)                     音の断片が届くたび (= 聞いている間。 マイクが止まったかの手掛かり。 省略可)
 //   onPhase(phase) / onError(error)
 export async function openConversation({
-  audioContext, stream, turnModelUrl, settings, fetchModel, transcribe, send, isSpeaking, subscribeSpeaking,
+  audioContext, stream, pieces, turnModelUrl, settings, fetchModel, transcribe, send, isSpeaking, subscribeSpeaking,
   interrupt, stopTurn, onPiece, onPhase, onError,
 }) {
   const {
@@ -83,16 +89,7 @@ export async function openConversation({
     onPhase,
     onError,
   })
-  const vad = await MicVAD.new({
-    model: 'v5',
-    baseAssetPath: base,
-    onnxWASMBasePath: base,
-    audioContext,
-    startOnLoad: false,
-    getStream: () => stream,
-    // 返事が鳴る間に聞くのを止めても、 マイクは閉じない
-    pauseStream: async () => {},
-    resumeStream: async (s) => s,
+  const detection = {
     // 声が pauseMs 途切れたら、 判定に回す (= 語と語の間の息継ぎでは回さない)
     redemptionMs: pauseMs,
     preSpeechPadMs: PRE_SPEECH_MS,
@@ -117,7 +114,21 @@ export async function openConversation({
       peek?.end()
       taker.misfire()
     },
-  })
+  }
+  const vad = pieces
+    ? await createPieceDetector({ ...detection, ort, base, pieces, onError })
+    : await MicVAD.new({
+      ...detection,
+      model: 'v5',
+      baseAssetPath: base,
+      onnxWASMBasePath: base,
+      audioContext,
+      startOnLoad: false,
+      getStream: () => stream,
+      // 返事が鳴る間に聞くのを止めても、 マイクは閉じない
+      pauseStream: async () => {},
+      resumeStream: async (s) => s,
+    })
 
   let closed = false
   let listening = false
@@ -149,6 +160,14 @@ export async function openConversation({
   }
   return {
     close,
+    async cut() {
+      if (closed || !listening) return
+      await within(vad.pause(), PARTS_WAIT_MS)
+      if (closed) return
+      await vad.start()
+      // 文字にするのは待たない (= 聞くのは先に始める)
+      taker.flush().catch(onError)
+    },
     async finish() {
       if (closed) return
       try {
