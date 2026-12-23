@@ -15,9 +15,10 @@ SID = "ses_win"
 
 @dataclass
 class Recorder:
-    """What the kept messages were typed and told with: the texts typed (each `(text, sender_tab)`), the tabs told, the
-    answers the typing gives, whether the tab and its claude are there and which conversation it is in."""
+    """What the kept messages were typed and told with: the texts typed (each `(text, sender_tab)`), the voice field each was
+    typed with, the tabs told, the answers the typing gives, whether the tab and its claude are there and which conversation it is in."""
     typed: list = field(default_factory=list)
+    voices: list = field(default_factory=list)
     told: list = field(default_factory=list)
     answers: list = field(default_factory=list)
     tab_exists: bool = True
@@ -29,8 +30,9 @@ class Recorder:
 def recorder(monkeypatch, tmp_path):
     shown = Recorder()
 
-    async def send(session_id, text, sender_tab):
+    async def send(session_id, text, sender_tab, voice):
         shown.typed.append((text, sender_tab))
+        shown.voices.append(voice)
         return shown.answers.pop(0) if shown.answers else {"ok": True}
 
     async def alive(_session_id):

@@ -798,8 +798,7 @@ async def pty_send(session_id: str, payload: dict, idempotency_key: str | None =
     口座の移し・client の知らせ・子の最初の発話・`tabs ask`) は預からず `{"ok": False, "reason": "window_open"}` で断り、 呼び手は
     それを「頼んだ」 に数えない。 `answers_choice` (= 問い・計画への人の答え) は人の口 (`pty_send_from_person`) だけが付ける。
     `sender` は預けた別のタブ (= 届かなかった時に知らせる先)、 `releasing` は預かった本文を放す打ち直し (= `window_hold`)。
-    `voice` は人の口だけが渡す、 文を声で入れた形 (= `_send_body`)。 預かった本文は文だけを持つので、 放す打ち直しには
-    付かない (= turn を止めない)。
+    `voice` は人の口だけが渡す、 文を声で入れた形 (= `_send_body`)。 預かる本文と一緒に持ち、 放す打ち直しにも付ける。
     `send_id` は画面の送りの id (= 預かった本文が届かなかった時に、 その吹き出しへ知らせる。 既定は idempotency_key)。
     起動待ちの預かり (= `first_message.py`) の答え `launched` は、 預かった本文の `hold_id` を載せる。 起動を諦めた後の送り直しは、
     元の `hold_id` を渡す (= 預かりの中の同じ件として扱う)。
@@ -886,7 +885,7 @@ async def _send_message(session_id: str, text: str, key: str | None, *, hold: bo
     caller = Caller.CHOICE_ANSWER if answers_choice else Caller.MESSAGE if hold else Caller.COMMAND
     if caller is Caller.MESSAGE and not releasing and window_hold.has_kept(session_id):
         if window_state.input_looks(session_id) < INPUT_LOOKS_TO_RELEASE:
-            return _keep(session_id, text, send_id, sender)
+            return _keep(session_id, text, send_id, sender, voice)
         await window_hold.release(session_id)
     # 本文送信は claude が打鍵を受け取れるようになるまで待つ (= restart 直後の
     # 「tmux は在るが claude はまだ端末を読んでいない」 窓に打つと、 本文と Enter が
@@ -900,12 +899,14 @@ async def _send_message(session_id: str, text: str, key: str | None, *, hold: bo
     if action is None:
         return result
     if action is Action.HOLD:
-        return {"ok": True, "held": window_hold.HELD} if releasing else _keep(session_id, text, send_id, sender)
+        if releasing:
+            return {"ok": True, "held": window_hold.HELD}
+        return _keep(session_id, text, send_id, sender, voice)
     return {"ok": False, "reason": "window_open"}
 
 
-def _keep(session_id: str, text: str, send_id: str | None, sender: str | None) -> dict:
-    window_hold.keep(session_id, text, send_id, sender)
+def _keep(session_id: str, text: str, send_id: str | None, sender: str | None, voice: str | None) -> dict:
+    window_hold.keep(session_id, text, send_id, sender, voice)
     return {"ok": True, "held": window_hold.HELD}
 
 

@@ -581,6 +581,8 @@ export interface PostPtySidSendRequest {
   enter?: boolean
   /** the id of the VS Code window the screen runs in (= the side panel of the editor extension); left out by every other screen */
   ide_window?: string
+  /** how the words were put in by voice: conversation = a spoken turn of a voice conversation (a running turn is stopped), input = a draft filled by voice; left out for typed words */
+  voice?: "conversation" | "input"
 }
 
 /** POST /pty/{sid}/send response */
@@ -845,6 +847,17 @@ export interface PostSessionsSidVoiceCallVolumeRequest {
 export interface PostSessionsSidVoiceCallVolumeResponse {
   /** 倍率を伝えた通話の数 (= 通話が無ければ 0) */
   calls: number
+}
+
+/** PUT /sessions/{sid}/voice/call/speech request body */
+export interface PutSessionsSidVoiceCallSpeechRequest {
+  /** 返事の声が点いているか */
+  on: boolean
+}
+
+/** PUT /sessions/{sid}/voice/call/speech response */
+export interface PutSessionsSidVoiceCallSpeechResponse {
+  ok: boolean
 }
 
 /** PATCH /sessions/{sid}/voice/call request body */
@@ -7706,13 +7719,18 @@ export interface PostStreamUnifiedConnControlRequest {
   op: "jsonl" | "view" | "voice" | "stop" | "subagents"
   sid?: string | null
   sids?: unknown[]
+  /** op=voice: the tabs whose 🔊 is on in this screen */
+  speakers?: unknown[]
+  /** op=voice: the tabs whose 🎙 is on in this screen */
+  mics?: unknown[]
 }
 
 /** POST /stream/unified/{conn}/control response */
 export interface PostStreamUnifiedConnControlResponse {
   ok?: boolean
   subscribed?: unknown[]
-  voice?: unknown[]
+  speakers?: unknown[]
+  mics?: unknown[]
 }
 
 /** POST /device/ops request body */

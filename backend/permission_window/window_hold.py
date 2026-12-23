@@ -44,20 +44,22 @@ NOT_TAKEN = "not_taken"
 @dataclass
 class Kept:
     """One message kept: its text, the screen's id of the send (a person's), the tab that sent it (another tab's), the
-    conversation it was sent into and when."""
+    conversation it was sent into, when, and how a person put its words in by voice (None for typed words, and in a file
+    written before the field was)."""
     text: str
     send_id: str | None
     sender_tab: str | None
     conversation: str | None
     kept_at: float
+    voice: str | None = None
 
 
 @dataclass
 class Wiring:
-    """What `window_hold` is given: types a text (`send(session_id, text, sender_tab)` → the answer of `pty_send`), says
-    whether the tab exists, whether a claude runs in it, which conversation it is in, and tells another tab that its
+    """What `window_hold` is given: types a text (`send(session_id, text, sender_tab, voice)` → the answer of `pty_send`),
+    says whether the tab exists, whether a claude runs in it, which conversation it is in, and tells another tab that its
     message did not arrive."""
-    send: Callable[[str, str, str | None], Awaitable[dict]]
+    send: Callable[[str, str, str | None, str | None], Awaitable[dict]]
     tab_exists: Callable[[str], bool]
     claude_alive: Callable[[str], Awaitable[bool]]
     conversation_of: Callable[[str], str | None]
@@ -107,7 +109,7 @@ def _entry_of(raw: object) -> Kept | None:
         entry = Kept(**raw)      # type: ignore[arg-type]
     except TypeError:
         return None
-    texts_or_none = (entry.send_id, entry.sender_tab, entry.conversation)
+    texts_or_none = (entry.send_id, entry.sender_tab, entry.conversation, entry.voice)
     well_formed = (isinstance(entry.text, str) and isinstance(entry.kept_at, (int, float))
                    and all(value is None or isinstance(value, str) for value in texts_or_none))
     return entry if well_formed else None
@@ -131,12 +133,13 @@ def operator_kept_count(session_id: str) -> int:
     return sum(entry.sender_tab is None for entry in _kept.get(session_id, []))
 
 
-def keep(session_id: str, text: str, send_id: str | None = None, sender_tab: str | None = None) -> None:
+def keep(session_id: str, text: str, send_id: str | None = None, sender_tab: str | None = None,
+         voice: str | None = None) -> None:
     """Keep `text` for the tab, after the ones kept before it."""
     _ensure_loaded()
     assert _wiring is not None
     _kept.setdefault(session_id, []).append(
-        Kept(text, send_id, sender_tab, _wiring.conversation_of(session_id), time.time()))
+        Kept(text, send_id, sender_tab, _wiring.conversation_of(session_id), time.time(), voice))
     _save()
     logger.info("window hold: kept a message session=%s kept=%d", session_id, len(_kept[session_id]))
 
@@ -199,7 +202,7 @@ async def _type_kept(session_id: str) -> None:
         entry = _kept[session_id].pop(0)
         _save()
         try:
-            result = await _wiring.send(session_id, entry.text, entry.sender_tab)
+            result = await _wiring.send(session_id, entry.text, entry.sender_tab, entry.voice)
         except Exception:
             # The tab may have been closed meanwhile: the message did not arrive, and the next one is still tried.
             logger.exception("window hold: a kept message could not be typed session=%s", session_id)

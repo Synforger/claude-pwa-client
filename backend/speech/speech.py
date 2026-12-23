@@ -56,7 +56,7 @@ _SPACES = re.compile(r"[ \t　]+")
 _SENTENCE = re.compile(r".*?[。！？!?]+[」』）)】]*|.+$")
 # 人の文の頭に付く 2 つの印 (= 画面の `features/voice/inputMark.js` と同じ印)。 返事の印とは逆向きで、 agent へ
 # 読み方と書き方を伝える: `[voice]` = 声で入れた文 (= 誤変換がある前提で読む)、 `[aloud]` = 返事が読み上げられる
-# (= 短く書く)。 両方なら `[voice] [aloud] 本文` の順。 印は読み手のための物で、 backend の判定には使わない。
+# (= 短く書く)。 両方なら `[voice] [aloud] 本文` の順。 印は読み手のための物で、 turn を止めるかの判定には使わない。
 VOICE_INPUT_MARK = "[voice]"
 ALOUD_MARK = "[aloud]"
 _HEAD_MARKS = re.compile(rf"^(?:(?:{re.escape(VOICE_INPUT_MARK)}|{re.escape(ALOUD_MARK)})[ \t]*)+")
