@@ -79,9 +79,10 @@ describe('the facts of a row', () => {
     expect(marked.dueDay).toBe('2026-12-13')
   })
 
-  it('has no day to come for a row answered or looked at, or one that is closed', () => {
-    expect(turnRowOf(sourceOf(DOORS, 'answered', { item: { due: '2026-12-20' } }), resolver, tabs).dueDay).toBeNull()
-    expect(turnRowOf({ ...sourceOf(DOORS, 'news', { item: { due: '2026-12-20' } }), payload: { writer_id: 'tab-deck' } }, resolver, tabs).dueDay).toBeNull()
+  it('has no day to come for a row that is closed, answered and looked at alike, and its own day for an answered row that goes on', () => {
+    expect(turnRowOf(sourceOf(DOORS, 'answered', { item: { due: '2026-12-20', state: 'doing' } }), resolver, tabs).dueDay).toBe('2026-12-20')
+    expect(turnRowOf(sourceOf(DOORS, 'answered', { item: { due: '2026-12-20', state: 'done' } }), resolver, tabs).dueDay).toBeNull()
+    expect(turnRowOf({ ...sourceOf(DOORS, 'news', { item: { due: '2026-12-20', state: 'done' } }), payload: { writer_id: 'tab-deck' } }, resolver, tabs).dueDay).toBeNull()
     expect(turnRowOf(sourceOf(DOORS, 'question', { item: { due: '2026-12-20', state: 'done' } }), resolver, tabs).dueDay).toBeNull()
   })
 

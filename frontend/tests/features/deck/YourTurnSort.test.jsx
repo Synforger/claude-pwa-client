@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 //
-// The order and the headings of "your turn": the questions by the nearest day under the bands of days at first (the day of a ⚑ deadline, a question's own day), by who has waited longest, under the state or the milestone, chosen in the
-// face of the table (or by pressing the name of a column), and the proposals by who has waited longest at first (a bundle a tab must mend last), by the day they were made or by the count of their entries, under the tier, chosen in the
-// menu on the bar. The face and the menu write the choice, the screen reads it.
+// The order and the headings of "your turn": the rows by the nearest day under the bands of days at first (the day of a ⚑ deadline, a question's own day), a row with no day last under no heading, by who has waited longest, under the
+// state or the milestone, chosen in the face of the table (or by pressing the name of a column). One choice holds in every group; where the chosen order leaves rows level, the proposals stand by who has waited longest (one that no
+// entry passes last).
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, fireEvent, screen, act, waitFor } from '@testing-library/react'
 
@@ -19,7 +19,7 @@ import YourTurn from '../../../src/features/deck/YourTurn.jsx'
 import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { applyDeckFrame, resetDeck } from '../../../src/features/deck/deckState.js'
 import { resetSeats } from '../../../src/features/deck/seatState.js'
-import { chooseSort, resetSort } from '../../../src/features/deck/sortState.js'
+import { resetSort } from '../../../src/features/deck/sortState.js'
 import { chooseDisplay, getSnapshot as getDisplay, resetDisplay } from '../../../src/features/deck/displayState.js'
 import { setActiveId, setSessions } from '../../../src/state/sessions.js'
 import { setOverlay } from '../../../src/state/ui.js'
@@ -50,7 +50,6 @@ const QUESTIONS = [QUESTION, DECISION, OPEN_TALK, FORK_TALK, WAITING_TALK, TASK_
 const asked = (entry, waitingSince, extra = {}) => ({ ...entry, waiting_since: waitingSince, ...extra })
 
 const idsOfRows = () => screen.getAllByTestId('deck-row').map((row) => Number(row.getAttribute('data-item')))
-const headingIds = () => screen.queryAllByTestId('deck-sort-heading').map((node) => node.getAttribute('data-group'))
 // the headings of the table: the last step of the id of each (`group:value`), its words and the rows it holds
 const tableHeadingIds = () => screen.queryAllByTestId('deck-table-group').map((node) => node.dataset.group.split('>').at(-1))
 const tableHeadingWords = () => screen.queryAllByTestId('deck-table-group').map((node) => [node.querySelector('.deck-table-group-title').textContent, Number(node.querySelector('.deck-table-group-count').textContent)])
@@ -153,16 +152,25 @@ describe('the questions', () => {
   })
 })
 
+describe('a row with no day', () => {
+  it('stands after the bands of the due day, under no heading of "no day"', async () => {
+    await showQuestions([QUESTION, { ...DECISION, item: { ...DECISION.item, due: null, deadline: null } }])
+    expect(tableHeadingIds()).toEqual(['due:week'])
+    expect(idsOfRows()).toEqual([13, 19])
+  })
+})
+
 describe('the proposals', () => {
   const entriesOf = (count) => PROPOSAL.entries.slice(0, count)
-  // four bundles: the newest of 4 entries, one of 1, one of 2 made the earliest but one, and one a tab must mend (made first of all)
+  const refused = (entries) => entries.map((entry) => ({ ...entry, problems: ['missing_field:purpose'] }))
+  // four proposals: one that no entry passes (made first of all), one with one entry of two that cannot be passed (made second), one of another tier, and the newest
   const BUNDLES = [
     PROPOSAL,
-    { ...PROPOSAL, id: 5, created_at: '2026-12-05T09:00:00+09:00', blocked: true, entries: entriesOf(2) },
-    { ...PROPOSAL, id: 6, created_at: '2026-12-08T09:00:00+09:00', tier: 'agent_a:tiers/AP/tiers/Client', entries: entriesOf(1) },
-    { ...PROPOSAL, id: 7, created_at: '2026-12-06T09:00:00+09:00', entries: entriesOf(2) },
+    { ...PROPOSAL, id: 5, summary: 'b', created_at: '2026-12-05T09:00:00+09:00', blocked: 2, entries: refused(entriesOf(2)) },
+    { ...PROPOSAL, id: 6, summary: 'c', created_at: '2026-12-08T09:00:00+09:00', tier: 'agent_a:tiers/AP/tiers/Client', entries: entriesOf(1) },
+    { ...PROPOSAL, id: 7, summary: 'a', created_at: '2026-12-06T09:00:00+09:00', blocked: 1, entries: [...refused(entriesOf(1)), PROPOSAL.entries[1]] },
   ]
-  const bundleIds = () => screen.getAllByTestId('deck-proposal').map((card) => Number(card.getAttribute('data-proposal')))
+  const bundleIds = () => screen.getAllByTestId('deck-proposal').map((row) => Number(row.getAttribute('data-proposal')))
 
   async function showProposals() {
     api.fetchItems.mockResolvedValue(PROPOSAL_BOARD)
@@ -173,35 +181,31 @@ describe('the proposals', () => {
     await screen.findAllByTestId('deck-proposal')
   }
 
-  it('start from who has waited longest, a bundle a tab must mend last', async () => {
+  it('stand by who has waited longest where the chosen order leaves them level (they have no day), one that no entry passes last', async () => {
     await showProposals()
     expect(bundleIds()).toEqual([7, 6, 4, 5])
-    expect(headingIds()).toEqual([])
+    expect(tableHeadingIds()).toEqual([])
   })
 
-  it('stand by the day they were made or by the count of their entries when that is chosen, the bundle to mend last in the count', async () => {
-    act(() => chooseSort('proposals', { order: 'created_new' }))
+  it('stand in the order chosen for every group: by their title, by the day they were made', async () => {
+    act(() => chooseDisplay({ turnSort: [{ column: 'name', direction: 'asc' }] }))
     await showProposals()
+    expect(bundleIds()).toEqual([4, 7, 5, 6])
+    act(() => chooseDisplay({ turnSort: [{ column: 'created', direction: 'desc' }] }))
     expect(bundleIds()).toEqual([4, 6, 7, 5])
-    act(() => chooseSort('proposals', { order: 'count' }))
-    expect(bundleIds()).toEqual([4, 7, 6, 5])
-    act(() => chooseSort('proposals', { order: 'created_old' }))
-    expect(bundleIds()).toEqual([5, 7, 6, 4])
   })
 
-  it('stand under the tier of the tab that put them forward, the tiers in the order of the tree', async () => {
-    act(() => chooseSort('proposals', { group: 'tier' }))
+  it('stand under the tier that put them forward when the holder is a heading', async () => {
+    act(() => chooseDisplay({ turnGroup: ['assignee'] }))
     await showProposals()
-    expect(headingIds()).toEqual(['tier:agent_a:tiers/AP/tiers/Client', 'tier:agent_a:tiers/AP/tiers/Deck'])
+    expect(tableHeadingWords().map(([, count]) => count)).toEqual([1, 3])
     expect(bundleIds()).toEqual([6, 7, 4, 5])
   })
 
-  it('offer the menu their own orders and headings, which are not the questions\'', async () => {
+  it('have no button of an order of their own', async () => {
     await showProposals()
-    press('deck-turn-sort-button')
-    expect(optionsOf('deck-turn-sort-order')).toEqual(['waiting', 'created_new', 'created_old', 'count'])
-    expect(optionsOf('deck-turn-sort-group')).toEqual(['none', 'tier'])
-    choose('deck-turn-sort-order', 'count')
-    expect(bundleIds()).toEqual([4, 7, 6, 5])
+    expect(screen.queryByTestId('deck-turn-sort-button')).toBeNull()
+    expect(screen.queryByTestId('deck-order-toggle')).toBeNull()
+    expect(screen.getByTestId('deck-turn-display')).toBeTruthy()
   })
 })

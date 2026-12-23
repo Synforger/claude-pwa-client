@@ -1,6 +1,6 @@
-// The table of one group of "your turn" (the questions, the dos, the rows answered, the looks): the rows under the headings the face stacks, in the order it stacks, with a line of column names over them (a press on a
+// The table of one group of "your turn" (the questions, the dos, the rows answered, the proposals, the news and the cards of changes): the rows under the headings the face stacks, in the order it stacks, with a line of column names over them (a press on a
 // name puts the rows in that order) and, when other machines' rows are shown, each machine's rows under its name. The headings, the folds and the cells of the places are the task table's; the row itself is what the
-// screen draws for it (`renderRow`, the row of a question, a do, an answer or a look). A narrow screen draws each row as a card, the cells with their names.
+// screen draws for it (`renderRow`, the row of a question, a do, an answer, a proposal, a look or a card of changes). A narrow screen draws each row as a card, the cells with their names.
 
 import { useMemo } from 'react'
 import { chooseDisplay } from '../displayState.js'
@@ -18,10 +18,10 @@ import { TURN_PRESSABLE } from './turnShape.js'
 
 /**
  * @param {{ name: string, title: string | null, sources: object[], display: { turnGroup: string[], turnSort: object[] }, columns: string[], resolver: object, tabs: Record<string, object>, today: string | null, wide: boolean,
- *   headings: { show: boolean, order: (string | null)[] }, head?: boolean, renderRow: (row: object) => import('react').ReactNode, t: Function }} props
- *   `columns` are the columns after the title (`go` last, but for the table of the questions), `sources` what waits (`turnRowOf` makes a row of each), `head` whether the line of column names stands over the rows, `title` the small heading with the count over the table (null where the switch above already names the group and counts it: the questions, the dos)
+ *   headings: { show: boolean, order: (string | null)[] }, renderRow: (row: object) => import('react').ReactNode, t: Function }} props
+ *   `columns` are the columns after the title (`go` last, but where the line of actions of a row holds the way to the conversation), `sources` what waits (`turnRowOf` makes a row of each), `title` the small heading with the count over the table (null where the switch above already names the group and counts it: the questions, the dos, the proposals)
  */
-export default function TurnTable({ name, title, sources, display, columns, resolver, tabs, today, wide, headings, head = true, renderRow, t }) {
+export default function TurnTable({ name, title, sources, display, columns, resolver, tabs, today, wide, headings, renderRow, t }) {
   const folds = useHeadingFolds()
   const parts = useMemo(
     () => (headings.show ? groupByMachine(sources, (source) => source.entry.item.machine, headings.order) : [{ machine: null, items: sources }]),
@@ -42,7 +42,7 @@ export default function TurnTable({ name, title, sources, display, columns, reso
       <TableContext.Provider value={context}>
         <div className="deck-table-frame">
         <div className={`deck-table deck-turn-table${wide ? '' : ' deck-table-narrow'}`} style={{ '--deck-table-template': templateOf(columns, TURN_COLUMN_WIDTH), '--deck-table-min': `${columnsFromPx(columns, TURN_COLUMN_WIDTH, laneCount)}px`, '--deck-lane-width': `${laneWidthPx(laneCount)}px` }} data-testid="deck-turn-table">
-          {wide && head && <TableHead columns={columns} rowKind="turn" sort={display.turnSort} sortable={TURN_PRESSABLE} onPress={(column) => chooseDisplay({ turnSort: pressHeading(display.turnSort, column) })} t={t} />}
+          {wide && <TableHead columns={columns} rowKind="turn" sort={display.turnSort} sortable={TURN_PRESSABLE} onPress={(column) => chooseDisplay({ turnSort: pressHeading(display.turnSort, column) })} t={t} />}
           {built.map(({ machine, nodes }) => [
             headings.show && <MachineHeading key={`heading-${machine ?? ''}`} machine={machine} t={t} />,
             <TableBody key={`body-${machine ?? ''}`} nodes={nodes} columns={columns} laneCount={laneCount} />,

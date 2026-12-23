@@ -46,7 +46,7 @@ export default function NewsRow({ turn, columns, today, t }) {
       <RowHead row={row} onGo={here ? go : null}>
         {row.requestText && <span className="deck-turn-line" data-testid="deck-news-request">{t('deck.turn_sum_request', { text: row.requestText })}</span>}
       </RowHead>
-      <RowCells row={row} columns={columns} places={turn.places} counterpart={counterpart} t={t} onGo={null} stateKey="deck.state_done" whenText={stampText(line.at)} />
+      <RowCells row={row} columns={columns} places={turn.places} counterpart={counterpart} t={t} onGo={null} stateKey="deck.state_done" stateWhen={stampText(line.at)} />
       <div className="deck-do-actions" data-testid="deck-news-actions">
         {here && (
           <>

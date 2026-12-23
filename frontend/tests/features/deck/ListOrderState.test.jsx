@@ -13,8 +13,8 @@ const t = (key) => key
 describe('the order of a list of times', () => {
   afterEach(() => { cleanup(); act(() => resetListOrder()) })
 
-  it('starts each list at its own end: the records and the pages newest first, the proposals oldest first', () => {
-    expect(FIRST_ORDER).toEqual({ sheet_notes: 'newest', sheet_record: 'newest', page_timeline: 'newest', page_questions: 'newest', proposals: 'oldest' })
+  it('starts each list at its own end: the records and the pages newest first', () => {
+    expect(FIRST_ORDER).toEqual({ sheet_notes: 'newest', sheet_record: 'newest', page_timeline: 'newest', page_questions: 'newest' })
   })
 
   it('turns one list round without touching the others, and turns it back', () => {

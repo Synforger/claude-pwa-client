@@ -175,8 +175,6 @@
 button.deck-tag-milestone { font-family: inherit; line-height: inherit; cursor: pointer; }
 button.deck-tag-milestone:hover, button.deck-tag-milestone:focus-visible { text-decoration: underline; text-underline-offset: 2px; }
 
-/* The heading over a group of rows of "your turn" and the proposals (SortHeading.jsx). */
-.deck-sort-heading { margin-top: 10px; }
 /* A due day that follows nothing is an estimate: pale and dashed under; one that follows something says what, under the day. */
 .deck-row-due-estimate { opacity: .6; border-bottom: 1px dashed currentColor; }
 .deck-row-due-follows { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; font-weight: 400; color: var(--dim, #8a8f98); }

@@ -1,4 +1,4 @@
-// A row the operator answered. It stays, shut at first, with the answer under its title, the time it was answered in the due column and the "Talk ›"
+// A row the operator answered. It stays, shut at first, with the answer under its title, "Answered" and the time it was answered in the state column, its own due day in the due column and the "Talk ›"
 // at its right (the conversation goes on there). Its drawer holds what the row said and the answer, and the operator's own words when a tab wrote
 // the answer with them.
 
@@ -35,7 +35,7 @@ export default function AnsweredRow({ turn, columns, today, t }) {
           <span className="deck-turn-line deck-turn-dos" data-testid="deck-row-dos">{t('deck.turn_dos_made', { titles: row.dos.join(t('deck.proposal_n_sep')) })}</span>
         )}
       </RowHead>
-      <RowCells row={row} columns={columns} places={turn.places} counterpart={counterpart} t={t} onGo={go} busy={opening} stateKey="deck.state_answered" whenText={row.answeredAt} />
+      <RowCells row={row} columns={columns} places={turn.places} counterpart={counterpart} t={t} onGo={go} busy={opening} stateKey="deck.state_answered" stateWhen={row.answeredAt} />
       {open && <RowDrawer row={row} counterpart={counterpart} t={t} />}
       {error && <p className="deck-turn-error" role="alert" data-testid="deck-row-error">{errorText(error, t)}</p>}
     </div>

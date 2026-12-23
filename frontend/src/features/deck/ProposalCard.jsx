@@ -1,112 +1,76 @@
-// One proposal (the bundle a tab put forward) as one card, as a pull request is read. Shut it says what the proposal does (the sentence the tab
-// gave it; a bundle made before there was one names the titles of its first rows and how many rows it adds, moves and cancels instead), under it those counts and the places the
-// rows land in, who put it forward (the tier and the tab's title, never the tab's id), why and out of what conversation, and the "Talk ›" to that
-// conversation, always: to the tab that put it forward, or to the tab of its tier when that tab is gone (the backend decides which, no fork is made; the sentence
-// of the proposal is only written in the input field). Beside it, always, the head has "Pass" (decide the whole bundle by what it recommends) and "Take back", and one line
+// One proposal (the bundle a tab put forward) as one row of the table of "your turn", read as a pull request is read. Its title cell says what the proposal does (the sentence the tab
+// gave it; a bundle made before there was one names the titles of its first rows and how many rows it adds, moves and cancels instead), under it those counts, why and out of what conversation; where the
+// rows land, who put it forward (the tier and the tab's title, never the tab's id) and its machine are in the columns, and are not said twice. Under the cells stands the line of actions, always: the "Talk ›" to that
+// conversation: to the tab that put it forward, or to the tab of its tier when that tab is gone (the backend decides which, no fork is made; the sentence
+// of the proposal is only written in the input field). Beside it the line has "Pass" (decide the whole bundle by what it recommends) and "Take back", and one line
 // for a sentence (it may be empty; under the buttons when the card is narrow): a press decides or takes back at once, with the sentence in the line (trimmed) if there is one, which is kept
-// in the record of the rows and told to the tab that put the proposal forward. There is no second step and no undo; a bundle taken back stays as a row that says so. The ▸ opens the tree of what it would do, drawn with the parts of the list (ProposalTree). The rows of no proposal stand in one card of their own,
-// whose heading says so, and have "Pass" only, which decides at once with no line (there is no tab to say a sentence to). A proposal of the other machine has the same buttons: its decision is carried to
-// that machine, which writes it in its book and tells its tab (proposalDecide.js); a machine that does not answer is said in the card and nothing is written.
-// An entry the rules would refuse now (`problems`, said by the backend before anything is pressed) is marked on its row and in the head ("N entries cannot be passed"), and "Pass" decides only the entries
-// that pass (each alone, the sentence with the last; none to pass: it cannot be pressed): the card stays with the ones left for the tab that put them forward to mend, and a bundle that has some is not in the count.
+// in the record of the rows and told to the tab that put the proposal forward. There is no second step and no undo; a bundle taken back stays as a row that says so. The ▸ opens the tree of what it would do, drawn with the parts of the list (ProposalTree). The rows of no proposal stand in one row of their own,
+// whose title says so, and have "Pass" only, which decides at once with no line (there is no tab to say a sentence to). A proposal of the other machine has the same buttons: its decision is carried to
+// that machine, which writes it in its book and tells its tab (proposalDecide.js); a machine that does not answer is said in the row and nothing is written. A proposal that stands under two headings is one: a press holds every place of it (sharedRowState.js).
+// An entry the rules would refuse now (`problems`, said by the backend before anything is pressed) is marked on its row of the tree, in the title cell and in the state column ("N cannot be passed"), and "Pass" decides only the entries
+// that pass (each alone, the sentence with the last; none to pass: it cannot be pressed): the row stays with the ones left for the tab that put them forward to mend, and a bundle that has some is not in the count.
 
 import { useState } from 'react'
 import { applyBundleDecided, applyEntryDecided } from './deckState.js'
 import { DrawerToggle } from './RowDrawer.jsx'
-import PlaceBox from './table/PlaceBox.jsx'
-import './table/Table.css'
-import { bundleKey, proposalEntryKey } from './proposalData.js'
+import RowCells from './RowCells.jsx'
+import RowHead from './RowHead.jsx'
+import { blockedCount, bundleKey, nothingPasses, proposalEntryKey } from './proposalData.js'
 import { refusedEntries } from './refusedRows.js'
 import { confirmBundleEntry, decideBundle, decidePassing, withdrawBundle } from './proposalDecide.js'
-import { countsOf, routeOf } from './proposalTree.js'
+import { countsText } from './proposalTree.js'
 import { touchIsKnown, touchOf, touchText } from './lastTouch.js'
 import ProposalForm, { hasForm } from './ProposalForm.jsx'
 import ProposalNote from './ProposalNote.jsx'
 import ProposalTree from './ProposalTree.jsx'
 import { openPreferringApp } from '../../_common/appLink.js'
-import { machineLabel } from './agentNames.js'
-import { parseTierId, tierLabel } from './tierId.js'
 import { errorText } from './YourTurnRow.jsx'
 import { proposalPrefill } from './talkPrefill.js'
 import { useGoToConversation } from './useGoToConversation.js'
+import { useSharedRowState } from './sharedRowState.js'
 import { counterpartOf } from './yourTurnRow.js'
 
-const FORK_MARK = '⑂'
-const COUNT_ORDER = ['add', 'move', 'cancel', 'edit']
-// how many row titles the heading of a bundle with no sentence names
-const UNTITLED_SHOWN = 2
+// What a proposal holds while it is decided: the press on its way, the failure, and the sentence of its line (it stays when a decision is refused)
+const UNDECIDED = Object.freeze({ deciding: false, withdrawing: false, error: null, note: '' })
 
-/** "足す 3・移す 1": what the bundle does, each kind it has. */
-function countsText(entries, t) {
-  const counts = countsOf(entries)
-  return COUNT_ORDER.filter((kind) => counts[kind] > 0).map((kind) => t(`deck.proposal_n_${kind}`, { count: counts[kind] })).join(t('deck.proposal_n_sep'))
-}
-
-/** The heading of a bundle made before it carried a sentence of what it does: the titles of its first rows and what it does to them. */
-function untitledText(entries, counts, t) {
-  const titles = entries.slice(0, UNTITLED_SHOWN).map((entry) => t('deck.proposal_quoted', { title: entry.item.title })).join('')
-  const more = entries.length - UNTITLED_SHOWN
-  return t('deck.proposal_untitled', { titles, more: more > 0 ? t('deck.proposal_untitled_more', { count: more }) : '', counts })
-}
-
-/** Who put the bundle forward: the tier as the list names it, and the title of the tab (a fork with its mark); a tab that is gone leaves the tier. */
-function whoText(bundle, counterpart, withAgent) {
-  const tier = parseTierId(bundle.tier)
-  const tab = counterpart && counterpart.kind !== 'gone' && counterpart.name ? `${counterpart.kind === 'fork' ? `${FORK_MARK} ` : ''}${counterpart.name}` : ''
-  return [tier ? tierLabel(tier, { withAgent, machine: bundle.machine || null }) : '', tab].filter(Boolean).join(' · ')
-}
-
-/** A place of the way as a row the tag opens: the step with the book and the machine of the bundle. */
-const placeItem = (step, bundle) => ({ ...step, book: bundle.book, machine: bundle.machine || null })
-
-/** @param {{ bundle: object, tab: object | null, withAgent: boolean, bookRows: object[], t: Function }} props `tab` is the tab that put the bundle forward, from the list of tabs, `bookRows` the rows of the bundle's book (empty before they are read) */
-export default function ProposalCard({ bundle, tab, withAgent, bookRows, t }) {
+/** @param {{ turn: object, places?: number, columns: string[], t: Function }} props `turn` is the row of the table (`turnRowOf`): `payload` is the bundle, `tab` the tab that put it forward */
+export default function ProposalCard({ turn, places, columns, t }) {
+  const bundle = turn.payload
   const loose = bundle.id === null
-  const counterpart = counterpartOf(bundle.tab, tab)
+  const here = !bundle.machine
+  // A proposal of another machine has no tab on this one (its id could be any)
+  const counterpart = here ? counterpartOf(bundle.tab, turn.tab) : null
   const [open, setOpen] = useState(false)
-  const [deciding, setDeciding] = useState(false)
-  const [withdrawing, setWithdrawing] = useState(false)
-  const [error, setError] = useState(null)
-  // The sentence in the line of the head: it stays when a decision is refused
-  const [note, setNote] = useState('')
+  const [{ deciding, withdrawing, error, note }, patch] = useSharedRowState(turn.key, UNDECIDED)
   const busy = deciding || withdrawing
+  const heading = turn.item.title
   const counts = countsText(bundle.entries, t)
-  const heading = loose ? t('deck.proposal_loose_title', { count: bundle.entries.length }) : bundle.summary || untitledText(bundle.entries, counts, t)
   const { go, opening, error: openError } = useGoToConversation(counterpart, null, loose ? null : { book: bundle.book, id: bundle.id }, proposalPrefill(bundle, heading, t))
-  const places = routeOf(bundle.entries, bookRows)
-  const who = whoText(bundle, counterpart, withAgent)
-
-  const blocked = bundle.entries.filter((entry) => entry.problems?.length).length
-  const nothingPasses = blocked > 0 && blocked === bundle.entries.length
+  const blocked = blockedCount(bundle)
 
   const decide = async () => {
-    setDeciding(true)
-    setError(null)
+    patch({ deciding: true, error: null })
     try {
       if (blocked > 0) {
-        // Entries the rules would refuse are left for the tab that put them forward: only the ones that pass are decided, and the card stays with the rest
+        // Entries the rules would refuse are left for the tab that put them forward: only the ones that pass are decided, and the row stays with the rest
         await decidePassing(bundle, note.trim(), (entry) => applyEntryDecided(bundleKey(bundle), proposalEntryKey(entry)))
-        setNote('')
-        setDeciding(false)
+        patch({ note: '', deciding: false })
         return
       }
       await decideBundle(bundle, note.trim())
       applyBundleDecided(bundleKey(bundle))
     } catch (caught) {
-      setError(caught)
-      setDeciding(false)
+      patch({ error: caught, deciding: false })
     }
   }
 
   const withdraw = async () => {
-    setWithdrawing(true)
-    setError(null)
+    patch({ withdrawing: true, error: null })
     try {
       await withdrawBundle(bundle, note.trim())
       applyBundleDecided(bundleKey(bundle))
     } catch (caught) {
-      setError(caught)
-      setWithdrawing(false)
+      patch({ error: caught, withdrawing: false })
     }
   }
 
@@ -118,56 +82,41 @@ export default function ProposalCard({ bundle, tab, withAgent, bookRows, t }) {
   const passing = refused.length ? bundle.entries.filter((entry) => entry.id !== null && !refusedIds.has(entry.id)) : []
 
   const passRest = async () => {
-    setDeciding(true)
+    patch({ deciding: true })
     try {
       for (const entry of passing) {
         await confirmBundleEntry(bundle, entry)
         applyEntryDecided(bundleKey(bundle), proposalEntryKey(entry))
       }
-      setDeciding(false)
+      patch({ deciding: false })
     } catch (caught) {
-      setError(caught)
-      setDeciding(false)
+      patch({ error: caught, deciding: false })
     }
   }
 
+  // what the columns say of the row (the state, the machine and the tier that put it forward); a proposal has no day
+  const cells = { machine: bundle.machine || null, state: turn.state, due: '', deadline: '', dueMark: null, isOperator: false, tier: turn.tier }
   const shown = error || openError
   return (
-    <article className="deck-proposal" data-testid="deck-proposal" data-book={bundle.book} data-proposal={bundle.id ?? ''} data-machine={bundle.machine || undefined}>
-      <div className="deck-proposal-head">
-        <DrawerToggle open={open} onToggle={() => setOpen(!open)} title={heading} t={t} />
-        <span className="deck-proposal-title" data-testid="deck-proposal-title">{heading}</span>
-        <span className="deck-proposal-actions" data-testid="deck-proposal-actions">
-          {!bundle.machine && go && !loose && <button type="button" className="deck-turn-link" disabled={opening} onClick={go} data-testid="deck-proposal-go">{t('deck.turn_go')}</button>}
-          {bundle.machine && bundle.talk_url && <a className="deck-turn-link" href={bundle.talk_url} target="_blank" rel="noopener noreferrer" onClick={(event) => { event.preventDefault(); openPreferringApp(bundle.talk_url) }} data-testid="deck-proposal-talk-there">{t('deck.turn_go')}</a>}
-          <button type="button" className="deck-turn-button deck-turn-button-primary" disabled={busy || nothingPasses} onClick={decide} data-testid="deck-proposal-decide">{t('deck.proposal_decide')}</button>
-          {!loose && <button type="button" className="deck-turn-button" disabled={busy} onClick={withdraw} data-testid="deck-proposal-withdraw">{t('deck.proposal_withdraw')}</button>}
-          {!loose && <ProposalNote value={note} busy={busy} onChange={setNote} t={t} />}
-        </span>
-        <span className="deck-proposal-meta">
-          {(bundle.summary || loose) && counts && <span data-testid="deck-proposal-counts">{counts}</span>}
-          {places.length > 0 && (
-            <span className="deck-proposal-route" data-testid="deck-proposal-route">
-              {t('deck.proposal_route')}
-              {places.map(({ goal, projects }) => (
-                <span key={goal?.id ?? 'none'} className="deck-proposal-place">
-                  {goal && <PlaceBox way={[placeItem(goal, bundle)]} t={t} />}
-                  {goal && projects.length > 0 && ' › '}
-                  {projects.map((project) => <PlaceBox key={project.id} way={[placeItem(project, bundle)]} t={t} />)}
-                </span>
-              ))}
-            </span>
-          )}
-          {bundle.machine && <span className="deck-tag deck-tag-machine" title={bundle.machine} data-testid="deck-proposal-machine">{machineLabel(bundle.machine)}</span>}
-          {who && <span className="deck-tag" title={who} data-testid="deck-proposal-by">{who}</span>}
-        </span>
-        {blocked > 0 && <span className="deck-turn-error deck-proposal-blocked" data-testid="deck-proposal-blocked">{t('deck.proposal_blocked_head', { count: blocked })}</span>}
-        {touchIsKnown(bundle) && <span className="deck-proposal-touch" data-testid="deck-proposal-touch">{touchText(touchOf(bundle.last_touch), t)}</span>}
-        {bundle.reason && !hasForm(bundle) && <span className="deck-proposal-reason" data-testid="deck-proposal-reason">{t('deck.proposal_reason_line', { text: bundle.reason })}</span>}
-        {bundle.context && <span className="deck-proposal-context" data-testid="deck-proposal-context">{t('deck.proposal_context_line', { text: bundle.context })}</span>}
+    <div className="deck-table-row deck-turn-row deck-turn-proposal" data-testid="deck-proposal" data-book={bundle.book} data-proposal={bundle.id ?? ''} data-machine={bundle.machine || undefined}>
+      <DrawerToggle open={open} onToggle={() => setOpen(!open)} title={heading} t={t} />
+      <RowHead row={{ title: heading, level: 'proposal' }} onGo={null} places={places} titleTestId="deck-proposal-title">
+        {(bundle.summary || loose) && counts && <span className="deck-turn-line" data-testid="deck-proposal-counts">{counts}</span>}
+        {blocked > 0 && <span className="deck-turn-line deck-proposal-blocked" data-testid="deck-proposal-blocked">{t('deck.proposal_blocked_head', { count: blocked })}</span>}
+        {touchIsKnown(bundle) && <span className="deck-turn-line deck-turn-touch" data-testid="deck-proposal-touch">{touchText(touchOf(bundle.last_touch), t)}</span>}
+        {bundle.reason && !hasForm(bundle) && <span className="deck-turn-line deck-proposal-reason" data-testid="deck-proposal-reason">{t('deck.proposal_reason_line', { text: bundle.reason })}</span>}
+        {bundle.context && <span className="deck-turn-line deck-proposal-context" data-testid="deck-proposal-context">{t('deck.proposal_context_line', { text: bundle.context })}</span>}
+      </RowHead>
+      <RowCells row={cells} columns={columns} places={turn.places} counterpart={counterpart} t={t} onGo={null} stateNote={blocked > 0 ? t('deck.proposal_blocked_short', { count: blocked }) : null} />
+      <div className="deck-do-actions deck-turn-actions" data-testid="deck-proposal-actions">
+        {here && go && !loose && <button type="button" className="deck-turn-link" disabled={opening} onClick={go} data-testid="deck-proposal-go">{t('deck.turn_go')}</button>}
+        {!here && bundle.talk_url && <a className="deck-turn-link" href={bundle.talk_url} target="_blank" rel="noopener noreferrer" onClick={(event) => { event.preventDefault(); openPreferringApp(bundle.talk_url) }} data-testid="deck-proposal-talk-there">{t('deck.turn_go')}</a>}
+        <button type="button" className="deck-turn-button deck-turn-button-primary" disabled={busy || nothingPasses(bundle)} onClick={decide} data-testid="deck-proposal-decide">{t('deck.proposal_decide')}</button>
+        {!loose && <button type="button" className="deck-turn-button" disabled={busy} onClick={withdraw} data-testid="deck-proposal-withdraw">{t('deck.proposal_withdraw')}</button>}
+        {!loose && <ProposalNote value={note} busy={busy} onChange={(text) => patch({ note: text })} t={t} />}
       </div>
       {open && (
-        <div className="deck-proposal-body" data-testid="deck-proposal-body">
+        <div className="deck-turn-drawer deck-proposal-body" data-testid="deck-proposal-body">
           <ProposalForm bundle={bundle} t={t} />
           <ProposalTree bundle={bundle} t={t} />
         </div>
@@ -179,10 +128,12 @@ export default function ProposalCard({ bundle, tab, withAgent, bookRows, t }) {
         </p>
       )}
       {passing.length > 0 && (
-        <button type="button" className="deck-turn-button deck-turn-button-primary" disabled={deciding} onClick={passRest} data-testid="deck-proposal-pass-rest">
-          {t('deck.proposal_pass_rest', { count: passing.length })}
-        </button>
+        <div className="deck-do-actions">
+          <button type="button" className="deck-turn-button deck-turn-button-primary" disabled={deciding} onClick={passRest} data-testid="deck-proposal-pass-rest">
+            {t('deck.proposal_pass_rest', { count: passing.length })}
+          </button>
+        </div>
       )}
-    </article>
+    </div>
   )
 }

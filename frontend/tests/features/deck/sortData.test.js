@@ -1,11 +1,10 @@
-// How the screens of Deck put rows in order and under headings: the classes of days (past, today, coming, none), each order, the rows with no value, the headings and the order of the brothers of a tree.
+// How the tree of Deck puts rows in order: the classes of days (past, today, coming, none), each order, the rows with no value and the order of the brothers of a tree.
 import { describe, it, expect } from 'vitest'
 import {
-  COUNT, CREATED_NEW, CREATED_OLD, DEFAULT_CHOICE, DUE, GROUPS, HAND, HEAVY, LIST, MOVED_NEW, MOVED_OLD, NONE, ORDERS, PROPOSALS, RANK, TIER, WAITING,
-  bundleRecord, dueClass, groupRecords, itemRecord, siblingOrder, sortRecords, validChoice,
+  CREATED_NEW, CREATED_OLD, DEFAULT_CHOICE, DUE, HAND, HEAVY, LIST, MOVED_NEW, MOVED_OLD, ORDERS, RANK,
+  dueClass, itemRecord, siblingOrder, sortRecords, validChoice,
 } from '../../../src/features/deck/sortData.js'
-import { parseTierId } from '../../../src/features/deck/tierId.js'
-import { TIER_CLIENT, TIER_DECK, row } from './sampleBoard.js'
+import { row } from './sampleBoard.js'
 
 // A Wednesday: the week of the calendar (Monday to Sunday) ends on the 20th, and "within 3 days" ends on the 19th.
 const TODAY = '2026-12-16'
@@ -75,27 +74,6 @@ describe('the orders', () => {
     expect(sorted(records, HEAVY)).toEqual(['heavy', 'light', 'none'])
   })
 
-  it('has who waited longest first by the day it was made, a blocked bundle last', () => {
-    const records = [
-      rec('made late', { id: 1, item: { created_at: '2026-12-15T00:00:00Z' } }),
-      rec('made early', { id: 2, item: { created_at: '2026-11-01T00:00:00Z' } }),
-    ]
-    expect(sorted(records, WAITING)).toEqual(['made early', 'made late'])
-    const bundles = [bundleRecord({ book: 'personal', id: 1, created_at: '2026-12-01T00:00:00Z', blocked: true, entries: [{}] }), bundleRecord({ book: 'personal', id: 2, created_at: '2026-12-10T00:00:00Z', entries: [{}] })]
-    expect(sortRecords(bundles, WAITING, TODAY).map((record) => record.ref.id)).toEqual([2, 1])
-  })
-
-  it('has the most entries first for the bundles, a blocked bundle last, and the bundle\'s own day stands in the order', () => {
-    const entries = (n) => Array.from({ length: n }, () => ({}))
-    const bundles = [
-      bundleRecord({ book: 'personal', id: 1, created_at: '2026-12-02T00:00:00Z', entries: entries(1) }),
-      bundleRecord({ book: 'personal', id: 2, created_at: '2026-12-03T00:00:00Z', entries: entries(5), blocked: true }),
-      bundleRecord({ book: 'personal', id: 3, created_at: '2026-12-04T00:00:00Z', entries: entries(3) }),
-    ]
-    expect(sortRecords(bundles, COUNT, TODAY).map((record) => record.ref.id)).toEqual([3, 1, 2])
-    expect(sortRecords(bundles, CREATED_OLD, TODAY).map((record) => record.ref.id)).toEqual([1, 2, 3])
-  })
-
   it('never leaves two rows in a tie open: the same order twice, whichever way they come in, gives one answer', () => {
     const two = [rec('x', { id: 1, position: 1 }), rec('y', { id: 2, position: 1 })]
     expect(sorted(two, DUE)).toEqual(sorted([...two].reverse(), DUE))
@@ -106,29 +84,6 @@ describe('the orders', () => {
     sortRecords(records, HAND, TODAY)
     expect(titlesOf(records)).toEqual(['b', 'a'])
   })
-})
-
-describe('the records of the screens', () => {
-  it('reads a bundle as how many entries it holds and whether one of them is refused now', () => {
-    const record = bundleRecord({ book: 'personal', id: 3, machine: 'mac2', entries: [{}, {}], blocked: true })
-    expect([record.count, record.blocked, record.key]).toEqual([2, true, 'mac2:personal:3'])
-  })
-})
-
-describe('the headings', () => {
-  it('is one group with no heading for none', () => {
-    const records = [rec('a'), rec('b', { id: 2 })]
-    expect(groupRecords(records, NONE)).toEqual([{ id: 'all', kind: NONE, value: null, records }])
-  })
-
-  it('has the tiers in the order of the tree, and the rows of no tier last', () => {
-    const tiers = { client: parseTierId(TIER_CLIENT), deck: parseTierId(TIER_DECK) }
-    const records = [rec('none', { id: 1 }), rec('deck', { id: 2, record: { tier: tiers.deck } }), rec('client', { id: 3, record: { tier: tiers.client } }), rec('deck 2', { id: 4, record: { tier: tiers.deck } })]
-    const groups = groupRecords(records, TIER)
-    expect(groups.map((group) => group.value?.id ?? null)).toEqual([TIER_CLIENT, TIER_DECK, null])
-    expect(titlesOf(groups[1].records)).toEqual(['deck', 'deck 2'])
-  })
-
 })
 
 describe('the brothers of a tree', () => {
@@ -153,26 +108,16 @@ describe('the brothers of a tree', () => {
   })
 })
 
-describe('what a screen offers', () => {
-  it('offers each screen only the orders that mean something there', () => {
+describe('what the tree offers', () => {
+  it('offers the orders that mean something there, and starts by what to do first', () => {
     expect(ORDERS[LIST]).toContain(HEAVY)
     expect(ORDERS[LIST]).toContain(HAND)
-    expect(ORDERS[PROPOSALS]).not.toContain(HAND)
-    expect(ORDERS[PROPOSALS]).not.toContain(HEAVY)
-    expect(ORDERS[PROPOSALS]).toEqual([WAITING, CREATED_NEW, CREATED_OLD, COUNT])
-    expect(GROUPS[PROPOSALS]).toEqual([NONE, TIER])
+    expect(DEFAULT_CHOICE).toEqual({ list_tree: { order: RANK } })
   })
 
-  it('starts each surface where the plan says: the proposals by who waited longest, the tree by what to do first', () => {
-    expect(DEFAULT_CHOICE.turn).toBeUndefined()
-    expect(DEFAULT_CHOICE.proposals).toEqual({ order: WAITING, group: NONE })
-    expect(DEFAULT_CHOICE.list_tree).toEqual({ order: RANK, group: NONE })
-    expect(DEFAULT_CHOICE.list_flat).toBeUndefined()
-  })
-
-  it('holds a choice to what the screen offers: a value it does not have, or none, becomes the start of the surface', () => {
-    expect(validChoice(PROPOSALS, 'proposals', { order: HEAVY, group: 'band' })).toEqual({ order: WAITING, group: NONE })
-    expect(validChoice(LIST, 'list_tree', null)).toEqual({ order: RANK, group: NONE })
-    expect(validChoice(LIST, 'list_tree', { order: HAND, group: 'state' })).toEqual({ order: HAND, group: NONE })
+  it('holds a choice to what it offers: a value it does not have, or none, becomes its start', () => {
+    expect(validChoice({ order: 'count' })).toEqual({ order: RANK })
+    expect(validChoice(null)).toEqual({ order: RANK })
+    expect(validChoice({ order: HAND, group: 'state' })).toEqual({ order: HAND })
   })
 })

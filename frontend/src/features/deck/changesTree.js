@@ -1,6 +1,6 @@
 // The changes a tab already wrote that the operator has not looked at (`GET /deck/operator/changes`: lines of the record marked for review), put
 // into the cards of the "changed" column: one card for each tab and day (the books are not told apart), each row once with what was changed in it, and
-// the steps that put a row back. Pure: no screen, no request. Used by Inbox.jsx and ChangedEntry.jsx.
+// the steps that put a row back. Pure: no screen, no request. Used by ChangedCard.jsx, ChangedEntry.jsx and turn/turnSources.js.
 
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').GetDeckOperatorChangesResponse['changes'][number]} ChangeLine */
 
@@ -58,7 +58,7 @@ function fold(entry, line) {
 
 /**
  * @param {ChangeLine[]} lines the lines the backend gave, newest first
- * @returns {{ tab: string, alive: boolean, day: string, entries: object[], lines: { book: string, eventId: number }[] }[]} the cards, the newest day first; the lines of a row
+ * @returns {{ tab: string, alive: boolean, day: string, at: string, entries: object[], lines: { book: string, eventId: number }[] }[]} the cards, the newest day first, `at` the time of the newest line of the card; the lines of a row
  *   the tab wrote in one day are one entry (oldest line first, so a row changed twice shows the first old value and the last new one is the later line)
  */
 export function cardsOf(lines) {
@@ -71,6 +71,8 @@ export function cardsOf(lines) {
       card = { tab, alive: line.writer_alive === true, day, entries: [], lines: [] }
       cards.push(card)
     }
+    // the lines are read oldest first here, so the last one read is the newest write of the card
+    card.at = line.at
     card.lines.push({ book: line.book, eventId: line.event_id })
     fold(entryFor(card, line), line)
   }
