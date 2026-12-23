@@ -54,7 +54,7 @@ export function readTurnView(saved) {
 /** The columns the choice wants, in the order of the choice: the choice itself, or the ones the table starts with. */
 export const wantedTurnColumns = (columns) => columns ?? DEFAULT_TURN_COLUMNS
 
-/** The columns the table draws after the title, `go` last unless `go` is false (the table of the questions keeps its way to the conversation in the line of actions of a row): the choice, in its order, without the ones the headings say. */
+/** The columns the table draws after the title, `go` last unless `go` is false (a table whose rows have a line of actions keeps the way to the conversation there): the choice, in its order, without the ones the headings say. */
 export const shownTurnColumns = ({ columns, groups, go = true }) => {
   const shown = wantedTurnColumns(columns).filter((column) => TURN_COLUMNS.includes(column) && !isSaidByHeadings(column, groups))
   return go ? [...shown, GO_COLUMN] : shown

@@ -1,7 +1,7 @@
-// Golden path: the proposals of "your turn" are read like a pull request. A card says what the proposal does (a sentence, never the name of the bundle), the counts
-// and the places it lands in, who put it forward (the tier and the tab's title) and why and out of what conversation; opened it draws the rows with the list's own
-// parts, and a row pressed opens its drawer. A tab that is gone shows no id anywhere, in the proposals or in the questions; the card of a proposal of a tab that is there has "Talk ›", and that of a tab
-// that is gone has no "Talk ›" and a "Take back" button. The notebook is helpers/load_proposals_deck_sample.py; what sticks out of its frame is counted by helpers/overflow.js.
+// Golden path: the proposals of "your turn" are read like a pull request, one row of the table for each. A row says what the proposal does (a sentence, never the name of the bundle), the counts
+// and why and out of what conversation; the places it lands in and who put it forward (the tier and the tab's title) stand in the columns; opened it draws the rows with the list's own
+// parts, and a row pressed opens its drawer. A tab that is gone shows no id anywhere, in the proposals or in the questions; the row of a proposal of a tab that is there or gone has "Talk ›" and a
+// "Take back" button. The notebook is helpers/load_proposals_deck_sample.py; what sticks out of its frame is counted by helpers/overflow.js.
 
 import { test, expect } from '@playwright/test'
 import { bringBackSampleDeckBook, declareProposalsDeckBook, dropProposalsDeckBook, holdBackSampleDeckBook } from '../../helpers/deck-sample.js'
@@ -14,7 +14,7 @@ const WIDTHS = [390, 1280]
 const HEIGHT = 844
 
 const byId = (page, testid) => page.locator(`[data-testid=${testid}]`)
-// A card is found by its heading (the cards stand oldest first, and the one made before the bundles kept a sentence is the oldest of all).
+// A row is found by its heading (the rows stand by who has waited longest, and the one made before the bundles kept a sentence is the oldest of all).
 const card = (page, heading) => page.locator('[data-testid=deck-proposal]').filter({ has: page.locator('[data-testid=deck-proposal-title]', { hasText: heading }) })
 const OPEN = /提案の画面を/
 const GONE = /「配備」の下に/
@@ -61,9 +61,11 @@ test.describe('golden: the proposals of your turn', () => {
       const cards = page.locator('[data-testid=deck-proposal]')
       expect(await cards.count(), 'bundles: one of the open tab, one of the gone tab, the old one, the rows of no bundle').toBe(4)
       expect(await card(page, OPEN).locator('[data-testid=deck-proposal-counts]').innerText()).toBe('足す 2・移す 1・取りやめ 1・直す 1')
-      expect(await card(page, OPEN).locator('[data-testid=deck-proposal-by]').innerText()).toBe('AP / Deck · chat golden')
-      // the goal above the place a row moves to comes from the rows of the book, which are read as the view opens: wait for them
-      await expect(card(page, OPEN).locator('[data-testid=deck-proposal-route]'), 'the goal once, its projects joined').toHaveText('行き先: Deck を 1 つの画面で回せるようにする › Deck を作る・Deck の見え方')
+      await expect(card(page, OPEN).locator('[data-testid=deck-row-tier]')).toHaveText('AP / Deck')
+      await expect(card(page, OPEN).locator('[data-testid=deck-row-tab]')).toHaveText('chat golden')
+      await expect(card(page, OPEN).locator('[data-testid=deck-row-state]')).toHaveText('決め待ち')
+      // the places the rows land in come from the rows of the book, which are read as the view opens: wait for them
+      await expect(card(page, OPEN).locator('[data-column=project] [data-testid=deck-table-chip]'), 'each project once').toHaveText(['Deck の見え方', 'Deck を作る'])
       await look(page, testInfo, 'proposals-shut', width)
       await card(page, OPEN).screenshot({ path: testInfo.outputPath(`card-tab-alive-${width}.png`) })
       await card(page, GONE).screenshot({ path: testInfo.outputPath(`card-tab-gone-${width}.png`) })
@@ -81,7 +83,8 @@ test.describe('golden: the proposals of your turn', () => {
       await look(page, testInfo, 'proposal-row-drawer', width)
 
       // the bundle of a tab that is gone: its tier only, and the old bundle that has no sentence says what it holds
-      expect(await card(page, GONE).locator('[data-testid=deck-proposal-by]').innerText()).toBe('AP / Client')
+      await expect(card(page, GONE).locator('[data-testid=deck-row-tier]')).toHaveText('AP / Client')
+      await expect(card(page, GONE).locator('[data-testid=deck-row-tab-note]')).toHaveText('開いていない')
       await expect(card(page, GONE).locator('[data-testid=deck-proposal-go]')).toHaveText('会話へ ›')
       await expect(card(page, GONE).locator('[data-testid=deck-proposal-withdraw]')).toHaveText('取り下げる')
       await expect(card(page, OPEN).locator('[data-testid=deck-proposal-go]')).toHaveText('会話へ ›')

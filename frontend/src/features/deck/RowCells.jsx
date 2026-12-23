@@ -42,21 +42,23 @@ export function TalkThere({ row, t }) {
   return <a className="deck-turn-link" href={url} target="_blank" rel="noopener noreferrer" onClick={(event) => { event.preventDefault(); openPreferringApp(url) }} data-testid="deck-row-talk-there">{t('deck.turn_go')}</a>
 }
 
-/** @param {{ row: object, columns: string[], places: { theme: object[], milestone: object[], project: object[], task: object[] }, counterpart: object | null, t: Function, onGo: (() => void) | null, busy?: boolean, stateKey?: string, whenText?: string, extra?: import('react').ReactNode }} props
+/** @param {{ row: object, columns: string[], places: { theme: object[], milestone: object[], project: object[], task: object[] }, counterpart: object | null, t: Function, onGo: (() => void) | null, busy?: boolean, stateKey?: string, stateWhen?: string, stateNote?: string | null, extra?: import('react').ReactNode }} props
  *  `columns` are the columns after the title; `onGo` goes to the conversation (null for a row with no tab); `stateKey` names the state's words when they are not the row's state's;
- *  `whenText` stands in the due column when it is not the due day; `extra` stands under the "Talk ›" in the last column. */
-export default function RowCells({ row, columns, places, counterpart, t, onGo, busy = false, stateKey, whenText, extra }) {
-  const dueText = whenText ?? (row.due ? t('deck.list_due', { date: row.due }) : '')
+ *  `stateWhen` is the time the state was reached, after its words; `stateNote` is a line under them; `extra` stands under the "Talk ›" in the last column. */
+export default function RowCells({ row, columns, places, counterpart, t, onGo, busy = false, stateKey, stateWhen, stateNote, extra }) {
   const label = (column) => t(`deck.table_column_${column}`)
   const cells = {
     state: (
       <div className="deck-table-cell" data-column="state" data-label={label('state')}>
         <span className={`deck-row-state deck-row-state-${row.state}`} data-testid="deck-row-state">{t(stateKey ?? `deck.state_${row.state}`)}</span>
+        {stateWhen ? ' ' : null}
+        {stateWhen && <span className="deck-turn-when" data-testid="deck-row-when">{stateWhen}</span>}
+        {stateNote && <span className="deck-turn-state-note" data-testid="deck-row-state-note">{stateNote}</span>}
       </div>
     ),
     due: (
       <div className="deck-table-cell" data-column="due" data-label={label('due')}>
-        {dueText && <span className={`deck-row-due${row.dueMark && !whenText ? ` deck-row-due-${row.dueMark}` : ''}`} data-testid="deck-row-due">{dueText}</span>}
+        {row.due && <span className={`deck-row-due${row.dueMark ? ` deck-row-due-${row.dueMark}` : ''}`} data-testid="deck-row-due">{t('deck.list_due', { date: row.due })}</span>}
       </div>
     ),
     deadline: (

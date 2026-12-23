@@ -28,7 +28,6 @@
 .deck-view-split .deck-split-choice select { width: 100%; min-width: 0; padding: 3px 6px; font-size: 12px; }
 .deck-display-part > select { padding: 4px 6px; font-size: 12px; color: var(--text); background: var(--surface, #1e2127); border: 1px solid var(--border, #333); border-radius: 6px; }
 .deck-view-foot { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding-top: 10px; border-top: 1px solid var(--border, #333); }
-.deck-sort-face { flex-direction: column; gap: 10px; }
 .deck-sort-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 4px 0; }
 
 /* The stacks of the face (table/StackEditor.jsx): the headings and the order, strongest first, each place with its move, take-out and turn buttons; a place is dragged over another to change their places. */

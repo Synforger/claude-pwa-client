@@ -11,6 +11,8 @@
 .deck-turn-row-waiting { opacity: .75; }
 .deck-table-cell[data-column="state"] .deck-row-state { align-self: flex-start; color: var(--text); font-weight: 600; border-bottom: none; }
 .deck-table-cell .deck-tag { align-self: flex-start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; box-sizing: border-box; }
+/* A cell is a block, so a tag in it has to be one of its own to be held to the width of the column and cut with "…" (an inline span takes no width of its own and ran over the next column). */
+.deck-turn-table .deck-table-cell .deck-tag { display: inline-block; vertical-align: top; }
 .deck-turn-tab-note { font-size: 11px; }
 .deck-turn-go { align-items: flex-end; }
 
@@ -22,10 +24,20 @@
 .deck-turn-level-project { border-left-color: var(--deck-level-project); }
 .deck-turn-level-task { border-left-color: var(--deck-level-task); }
 .deck-turn-level-subtask { border-left-color: var(--deck-level-subtask); }
+/* A proposal and a card of changes are not rows of a level: the line is the border's colour, dashed for what is not decided yet. */
+.deck-turn-level-proposal { border-left-color: var(--border, #333); border-left-style: dashed; }
+.deck-turn-level-changed { border-left-color: var(--border, #333); }
 .deck-turn-title { display: block; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
 .deck-turn-line { display: block; margin-top: 2px; font-size: 12px; line-height: 1.5; color: var(--dim, #8a8f98); overflow-wrap: anywhere; }
 .deck-turn-line.deck-turn-recheck { font-weight: 600; }
 .deck-turn-answer { color: var(--deck-level-task); }
+.deck-turn-line.deck-proposal-blocked, .deck-turn-state-note { color: #e5534b; }
+.deck-turn-line.deck-proposal-reason, .deck-turn-line.deck-proposal-context { white-space: pre-line; }
+.deck-turn-when { white-space: nowrap; }
+.deck-turn-state-note { display: block; font-size: 11px; }
+.deck-turn-left { grid-column: 2 / -1; margin: 0; }
+/* "Seen all" of the look group stands at the right, over its two tables. */
+.deck-see-all { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 
 .deck-turn-link { padding: 0; font: inherit; font-size: 13px; color: var(--accent); background: none; border: none; cursor: pointer; white-space: nowrap; }
 .deck-turn-link:disabled { opacity: .5; cursor: default; }
@@ -77,7 +89,7 @@
 
 /* A screen narrower than the columns need (`deck-table-narrow`): the mark, then the title over the cells, which carry their names; what stands under a row takes the whole width. */
 .deck-table-narrow .deck-turn-toggle { order: -2; width: 18px; }
-.deck-table-narrow .deck-turn-drawer, .deck-table-narrow .deck-do-actions, .deck-table-narrow .deck-turn-error, .deck-table-narrow .deck-turn-go { flex: 1 1 100%; }
+.deck-table-narrow .deck-turn-drawer, .deck-table-narrow .deck-do-actions, .deck-table-narrow .deck-turn-error, .deck-table-narrow .deck-turn-left, .deck-table-narrow .deck-turn-go { flex: 1 1 100%; }
 .deck-table-narrow .deck-turn-go { align-items: flex-start; }
 .deck-turn-go:empty { display: none; }
 .deck-table-narrow .deck-turn-field { grid-template-columns: 70px minmax(0, 1fr); }
@@ -103,17 +115,23 @@ a.deck-turn-link { text-decoration: none; }
 /* The face of "Display ▾" (Display.css) has `order: 9` to stand under the lines of a task bar; in this column an order of 9 is the end of the column, below every row. Here it stands where it is written, under the band, over the rows. */
 .deck-turn-body > .deck-display-face { order: 0; }
 
-/* Where the words are too small (the zoom's `data-zoom-detail`): the lines under a title and the notes are left out (`compact`), and a row is its mark and its title, cut to one line (`dots`). */
-.deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="compact"] .deck-turn-line,
-.deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="compact"] .deck-turn-tab-note,
-.deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="dots"] .deck-turn-line,
-.deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="dots"] .deck-turn-tab-note,
+/* Where the words are too small (the zoom's `data-zoom-detail`): the lines under a title and the notes are left out (`compact`), and a row is its mark and its title, cut to one line (`dots`). The proposals have a zoom of
+   their own and are the same table, so each rule is said for both screens. */
+.deck-zoom-pane[data-zoom-screen="turn"][data-zoom-detail="compact"] .deck-turn-line,
+.deck-zoom-pane[data-zoom-screen="turn"][data-zoom-detail="compact"] .deck-turn-tab-note,
+.deck-zoom-pane[data-zoom-screen="turn"][data-zoom-detail="dots"] .deck-turn-line,
+.deck-zoom-pane[data-zoom-screen="turn"][data-zoom-detail="dots"] .deck-turn-tab-note,
+.deck-zoom-pane[data-zoom-screen="proposals"][data-zoom-detail="compact"] .deck-turn-line,
+.deck-zoom-pane[data-zoom-screen="proposals"][data-zoom-detail="compact"] .deck-turn-tab-note,
+.deck-zoom-pane[data-zoom-screen="proposals"][data-zoom-detail="dots"] .deck-turn-line,
+.deck-zoom-pane[data-zoom-screen="proposals"][data-zoom-detail="dots"] .deck-turn-tab-note,
 .deck-zoom-pane[data-zoom-screen="turn"][data-zoom-detail="dots"] .deck-turn-table .deck-table-cell:not([data-column="name"]),
 .deck-zoom-pane[data-zoom-screen="turn"][data-zoom-detail="dots"] .deck-turn-table .deck-table-head,
 .deck-zoom-pane[data-zoom-screen="turn"][data-zoom-detail="dots"] .deck-turn-table .deck-do-actions,
-.deck-zoom-pane[data-zoom-screen="proposals"][data-zoom-detail="dots"] .deck-proposal-meta,
-.deck-zoom-pane[data-zoom-screen="proposals"][data-zoom-detail="dots"] .deck-proposal-reason,
-.deck-zoom-pane[data-zoom-screen="proposals"][data-zoom-detail="dots"] .deck-proposal-context,
-.deck-zoom-pane[data-zoom-screen="proposals"][data-zoom-detail="dots"] .deck-proposal-touch { display: none; }
+.deck-zoom-pane[data-zoom-screen="proposals"][data-zoom-detail="dots"] .deck-turn-table .deck-table-cell:not([data-column="name"]),
+.deck-zoom-pane[data-zoom-screen="proposals"][data-zoom-detail="dots"] .deck-turn-table .deck-table-head,
+.deck-zoom-pane[data-zoom-screen="proposals"][data-zoom-detail="dots"] .deck-turn-table .deck-do-actions { display: none; }
+.deck-zoom-pane[data-zoom-screen="proposals"][data-zoom-detail="dots"] .deck-turn-table,
 .deck-zoom-pane[data-zoom-screen="turn"][data-zoom-detail="dots"] .deck-turn-table { --deck-table-template: 24px minmax(0, 1fr) !important; --deck-table-min: 0 !important; }
-.deck-zoom-pane:is([data-zoom-screen="turn"], [data-zoom-screen="proposals"])[data-zoom-detail="dots"] .deck-turn-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deck-zoom-pane[data-zoom-screen="turn"][data-zoom-detail="dots"] .deck-turn-title,
+.deck-zoom-pane[data-zoom-screen="proposals"][data-zoom-detail="dots"] .deck-turn-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

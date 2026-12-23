@@ -1,4 +1,4 @@
-// Which end of a list of times the operator reads first, for each list that has the switch "newest first ⇅" at its heading (the work done on a row and its history in the sheet, the timeline and the questions of a page, the proposals):
+// Which end of a list of times the operator reads first, for each list that has the switch "newest first ⇅" at its heading (the work done on a row and its history in the sheet, the timeline and the questions of a page):
 // `newest` or `oldest`, each list with the one it starts with. Kept on this device, so the choice stays after a reload. Read by the lists and by the switch.
 
 import { useSyncExternalStore } from 'react'
@@ -15,7 +15,6 @@ export const FIRST_ORDER = Object.freeze({
   sheet_record: NEWEST,
   page_timeline: NEWEST,
   page_questions: NEWEST,
-  proposals: OLDEST,
 })
 
 /** What the device remembers: an order of a list taken only when it is one of the two. */

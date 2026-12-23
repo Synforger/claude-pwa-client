@@ -1,9 +1,9 @@
 // What the buttons of a card of the "changed" column do (the changes a tab already wrote): put the changes back through the operator's own doors, and mark their lines seen with the
-// sentence the operator wrote, which the backend keeps in the record of each row and tells to the tab that wrote them. No screen: the card and the row of a card call these.
-// Used by `ChangedCard.jsx` and `ChangedEntry.jsx`.
+// sentence the operator wrote, which the backend keeps in the record of each row and tells to the tab that wrote them. No screen: the card, the row of a card and "Seen all" call these.
+// Used by `ChangedCard.jsx`, `ChangedEntry.jsx`, `NewsRow.jsx` and `SeeAll.jsx`.
 
 import { fetchItems, patchItem, postReorder, postSeenChanges, postState } from './deckApi.js'
-import { applyChangesSeen } from './deckState.js'
+import { applyChangesSeen, applyNewsSeen } from './deckState.js'
 import { brothersWithRowAt, canRevert, idsByBook, revertedEventIds, revertPlan } from './changesTree.js'
 
 /** Do the steps that put the entry back, through the operator's own doors (nothing is marked seen here). */
@@ -29,6 +29,19 @@ export async function markSeen(lines, words = {}) {
   for (const [book, eventIds] of Object.entries(idsByBook(lines))) {
     await postSeenChanges({ book, eventIds, ...words })
     applyChangesSeen(lines.filter((line) => line.book === book))
+  }
+}
+
+/**
+ * Mark everything given seen at one press, with no sentence: one call for each book, however many lines it has, and the news and the changes of a book leave the picture as that book answers.
+ * A book that refuses stops there: what the books before it took is gone, the rest stays.
+ * @param {{ book: string, eventId: number }[]} lines
+ */
+export async function markAllSeen(lines) {
+  for (const [book, eventIds] of Object.entries(idsByBook(lines))) {
+    const mine = [...new Set(eventIds)].map((eventId) => ({ book, eventId }))
+    await markSeen(mine)
+    applyNewsSeen(mine)
   }
 }
 
