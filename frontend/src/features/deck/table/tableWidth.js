@@ -45,22 +45,11 @@ export function columnsFromPx(columns, widths = COLUMN_WIDTH, laneCount = 0) {
   return laneWidthPx(laneCount) + MARK_PX + PAD_PX + GAP_PX * all.length + all.reduce((sum, column) => sum + widths[column].least, 0)
 }
 
-/** The least width a row has for its cells to stand in columns (640 px), the same line the bars of the screens use to tell a card from a line. */
+/** The width a row has after the zoom from which its cells stand in columns, the same line the bars of the screens use to tell a card from a line (640 px). The columns the table draws need more than this (`columnsFromPx`), so what does not fit goes sideways inside the frame. */
 export const COLUMNS_FROM_PX = 640
 
 /**
- * What a table needs for its title at its least and the columns of a fixed width (the columns that share what is left, the places of a row, are not counted): from a frame this wide the title has its least and every fixed column is in view,
- * and the places that do not fit go sideways inside the frame. A frame that holds less than this gives the title its least with the fixed columns sideways out of sight, a long title falling to many lines: a card shows them all with the title as wide as the frame.
- */
-export function fixedColumnsFromPx(columns, widths = COLUMN_WIDTH, laneCount = 0) {
-  const counted = ['name', ...columns].filter((column) => column === 'name' || widths[column].share === 0)
-  return laneWidthPx(laneCount) + MARK_PX + PAD_PX + GAP_PX * counted.length + counted.reduce((sum, column) => sum + widths[column].least, 0)
-}
-
-/**
- * The width of the frame from which the cells stand in columns: where it holds the title at its least and the fixed columns of every table the screen draws (`needs`, one `fixedColumnsFromPx` for each), and never from less than `COLUMNS_FROM_PX`.
- * The rows are drawn at the zoom, so their own width is the frame's over the zoom: drawn smaller, the same frame holds a wider row, and a card turns into a table at a zoom.
+ * The width of the frame from which the cells stand in columns. The rows are drawn at the zoom, so their own width is the frame's over the zoom: drawn smaller, the same frame holds a wider row, and a card turns into a table at a zoom.
  * @param {number} zoom the zoom of the frame
- * @param {number[]} needs the width each table of the screen needs (`fixedColumnsFromPx`)
  */
-export const columnsSwitchPx = (zoom = 1, needs = []) => Math.max(COLUMNS_FROM_PX, ...needs) * zoom
+export const columnsSwitchPx = (zoom = 1) => COLUMNS_FROM_PX * zoom

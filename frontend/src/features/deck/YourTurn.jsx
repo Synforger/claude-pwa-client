@@ -34,7 +34,7 @@ import { useMachineHeadings } from './MachineHeading.jsx'
 import SortMenu from './SortMenu.jsx'
 import { PROPOSALS } from './sortData.js'
 import { useSort } from './sortState.js'
-import { COLUMNS_FROM_PX, columnsSwitchPx, fixedColumnsFromPx, TURN_COLUMN_WIDTH } from './table/tableWidth.js'
+import { COLUMNS_FROM_PX, columnsSwitchPx } from './table/tableWidth.js'
 import { useBoard } from './useBoard.js'
 import { useDisplay } from './displayState.js'
 import { useDisplayMenu } from './useDisplayMenu.js'
@@ -106,9 +106,8 @@ function TurnPane() {
   // a do is a request made for the operator (`is_open_do` in the backend), so who holds every row of the table of the dos is the same one: the column of the holder is not drawn there
   const doColumns = useMemo(() => waitingColumns.filter((column) => column !== 'assignee'), [waitingColumns])
   const plainColumns = useMemo(() => shownTurnColumns({ columns: display.turnColumns, groups: [] }), [display.turnColumns])
-  // the tables are laid in columns when a row of the pane holds the title at its least and the fixed columns of every table after the zoom (drawn smaller the same pane holds a wider row), else each row is a card; a table has at most as many lanes of headings as the groups chosen
-  const lanes = display.turnGroup.length
-  const tableWide = useIsWide(paneRef, columnsSwitchPx(zoom, [waitingColumns, questionColumns, doColumns, plainColumns].map((columns) => fixedColumnsFromPx(columns, TURN_COLUMN_WIDTH, lanes))))
+  // the table is laid in columns when a row of the pane has 640 px after the zoom (drawn smaller the same pane holds a wider row), else each row is a card; the columns that do not fit go sideways
+  const tableWide = useIsWide(paneRef, columnsSwitchPx(zoom))
   const renderRow = useCallback((turnRow, places) => {
     const Row = ROW_OF[turnRow.turnKind]
     const columns = { [QUESTION_ROW]: questionColumns, [DO_ROW]: doColumns }[turnRow.turnKind] ?? plainColumns
