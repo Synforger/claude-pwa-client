@@ -119,6 +119,17 @@ describe('the button that moves the app to another backend', () => {
     expect(plugin.open).toHaveBeenCalledTimes(moves)
   })
 
+  it('asks too when the listening could not be stopped, and stays usable', async () => {
+    await shown()
+    input.isVoiceInputOn.mockReturnValue(true)
+    input.stopVoiceInput.mockRejectedValue(new Error('the sound part broke'))
+    await press()
+    fireEvent.click(screen.getByText(tRaw('confirm.no')))
+    await settle()
+    expect(plugin.open).not.toHaveBeenCalled()
+    expect(button().disabled).toBe(false)
+  })
+
   it.each([['yes', 1], ['no', 0]])('asks once about unsent attachments, and moves on "%s" %i time(s)', async (answer, moves) => {
     setAttachments('ses_a', [{ id: 'picture' }])
     input.isVoiceInputOn.mockReturnValue(true)

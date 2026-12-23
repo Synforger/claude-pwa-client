@@ -40,10 +40,10 @@ const hasUnsentAttachments = () => Object.values(getEphemeral().attachments).som
 // Whether to leave: asks about what would be lost and waits for the last words.
 async function ready() {
   if (hasUnsentAttachments() && !await ask('servers.attachments_lost')) return false
-  if (isVoiceInputOn() && await within(stopVoiceInput(), LAST_WORDS_LIMIT_MS) === LATE) {
-    return ask('servers.words_pending')
-  }
-  return true
+  if (!isVoiceInputOn()) return true
+  // a stop that fails leaves the last words out as well
+  const stopped = await within(stopVoiceInput(), LAST_WORDS_LIMIT_MS).catch(() => LATE)
+  return stopped === LATE ? ask('servers.words_pending') : true
 }
 
 // Leave, unless the person would rather stay: go() moves, stay() (optional) says it will not. Asked again while the
