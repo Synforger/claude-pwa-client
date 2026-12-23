@@ -35,6 +35,7 @@ import { translateHttpErrorDetail } from '../../_common/httpError.js'
 // F-15 以前は 1 sid あたり 1 EventSource を張り、 activeSid 切替で接続を張り直していた
 // (= 1-3s 待ち)。 F-15 で `/jsonl/stream/all` に統合し、 接続自体を活性 sid 切替で**閉じない**
 // ので、 タブ切替時に活性 sid の最新 message が即時表示される。
+
 // The text of a send that failed goes back into an empty draft. The mark "filled by voice" goes back with it, unless
 // something was typed into the field since the send.
 function withTextPutBack(input, sid, text, byVoice) {
