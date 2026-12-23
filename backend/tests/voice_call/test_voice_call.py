@@ -82,7 +82,8 @@ OFFER = {"sdp": "v=0", "type": "offer"}
 
 
 def test_a_tab_that_cannot_hold_a_conversation_is_refused_before_connecting(client, tabs):  # noqa: F811
-    for sid, code in (("ses_voice", "voice_listen_not_enabled"), ("ses_plain", "voice_not_enabled")):
+    for sid, code in (("ses_voice", "voice_listen_not_enabled"), ("ses_plain", "voice_not_enabled"),
+                      ("ses_ear", "voice_speech_not_enabled")):
         r = client.post(f"/sessions/{sid}/voice/call", json=OFFER)
         assert r.status_code == 409
         assert r.json()["detail"]["code"] == code

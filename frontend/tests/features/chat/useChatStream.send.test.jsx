@@ -15,9 +15,11 @@ vi.mock('../../../src/features/chat/postSend.js', async (importOriginal) => {
   const real = await importOriginal()
   return { ...real, postSend: (path, options, opts = {}) => real.postSend(path, options, { ...opts, waits: [0, 0] }) }
 })
+// the handler the chat gives the stream, so a test can hand it an event
+const events = { emit: () => {} }
 vi.mock('../../../src/transport/select.ts', () => ({
   chatTransport: {
-    subscribe: () => () => {},
+    subscribe: (handler) => { events.emit = handler; return () => {} },
     setSubscribedSids: vi.fn(),
     setVoiceSids: vi.fn(),
     getOffset: () => null,
@@ -40,6 +42,7 @@ vi.mock('../../../src/features/voice/index.js', () => ({
 }))
 
 import { useChatStream } from '../../../src/features/chat/useChatStream.js'
+import { isDraftVoice, unmarkDraftVoice } from '../../../src/state/draftVoice.js'
 
 const SID = 'ses_a'
 
@@ -59,15 +62,16 @@ function mountTab(attachments = {}) {
   const clearAttachments = vi.fn()
   const view = renderHook(() => {
     const [messages, setMessages] = useState({ [SID]: [] })
+    const [input, setInput] = useState({})
     const stream = useChatStream({
       activeSession: { id: SID },
       setMessages,
-      input: {}, setInput: () => {},
+      input, setInput,
       attachments, clearAttachments,
       scrollToBottom: () => {}, isAtBottomRef: { current: true },
       sendStopIntent: () => {}, onSendFailed: () => {}, onStopUnavailable: () => {},
     })
-    return { messages: messages[SID], sendMessage: stream.sendMessage }
+    return { messages: messages[SID], sendMessage: stream.sendMessage, draft: input[SID] }
   })
   return { view, clearAttachments }
 }
@@ -120,6 +124,36 @@ describe('sends made one after another', () => {
     await waitFor(() => expect(held).toHaveLength(1))
     expect(held[0].options.body.get('voice')).toBe('conversation')
     await act(async () => { held[0].answer(); await spoken })
+  })
+
+  it.each([
+    ['a message', {}],
+    ['a message with attachments', { [SID]: [{ file: { name: 'a.png' }, url: 'blob:a' }] }],
+  ])('a send of a draft filled by voice that failed gets the mark back with the text (%s)', async (_, attachments) => {
+    vi.stubGlobal('alert', vi.fn())
+    unmarkDraftVoice(SID)
+    apiFetch.mockImplementation(async (path) => (
+      path.startsWith(`/pty/${SID}/send`) ? { ok: false, status: 500, json: async () => ({ ok: false }) } : { ok: true, json: async () => ({}) }))
+    const { view } = mountTab(attachments)
+    await act(async () => { await view.result.current.sendMessage('声で入れた文', SID, { voice: 'input' }) })
+    expect(view.result.current.draft).toBe('声で入れた文')
+    expect(isDraftVoice(SID)).toBe(true)
+    unmarkDraftVoice(SID)
+    await act(async () => { await view.result.current.sendMessage('打った文') })
+    expect(isDraftVoice(SID)).toBe(false)
+    vi.unstubAllGlobals()
+  })
+
+  it('a held send of a draft filled by voice that was not taken after all gets the mark back', async () => {
+    unmarkDraftVoice(SID)
+    apiFetch.mockImplementation(async (path) => (
+      path.startsWith(`/pty/${SID}/send`) ? { ok: true, json: async () => ({ ok: true, held: true }) } : { ok: true, json: async () => ({}) }))
+    const { view } = mountTab()
+    await act(async () => { await view.result.current.sendMessage('声で入れた文', SID, { voice: 'input' }) })
+    const [bubble] = view.result.current.messages.filter(m => m.role === 'user')
+    expect(isDraftVoice(SID)).toBe(false)
+    await act(async () => { events.emit({ type: 'send_failed', sid: SID, send_id: bubble.send_id }) })
+    await waitFor(() => expect(isDraftVoice(SID)).toBe(true))
   })
 
   it('attachments an earlier send still carries are not sent again by a later one', async () => {

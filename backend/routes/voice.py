@@ -19,6 +19,7 @@
 
     engine:  VOICEVOX と同じ口 (= `POST /audio_query` と `POST /synthesis`) を持つ engine の URL
     speaker: 声の番号 (= engine が `GET /speakers` で出す style の id)
+             `engine` と `speaker` を両方省くと、 聞き取りだけの声 (= `listen` が要る。 返事は声にしない)
     query:   どの文にも当てる値 (= engine が問い合わせに返す値のうち、 同じ名前の物を上書きする)
     marks:   言い方の印。 名前 → その印の文に当てる値。 `speaker` を書いた印は、 その文だけ別の声の番号で言う
     default: 印の無い文の印 (= 省けば最初の印)
@@ -189,14 +190,16 @@ def _listen(raw) -> dict | None | bool:
 
 
 def voice_settings(raw) -> dict | None:
-    """agent の設定の `voice` を、 使える形にして返す。 形の違う設定は「声なし」 (= None)。"""
+    """agent の設定の `voice` を、 使える形にして返す。 形の違う設定は「声なし」 (= None)。 聞き取りだけの設定は、
+    `engine` と `speaker` が None。"""
     if not isinstance(raw, dict):
         return None
     engine, speaker = raw.get("engine"), raw.get("speaker")
-    if not _is_url(engine) or not _is_speaker(speaker):
+    speaks = engine is not None or speaker is not None   # 片方だけ書いた形は、 下の確かめで落ちる
+    if speaks and not (_is_url(engine) and _is_speaker(speaker)):
         return None
     listen = _listen(raw.get("listen"))
-    if listen is False:
+    if listen is False or (not speaks and listen is None):
         return None
     query, marks = _values(raw.get("query", {})), raw.get("marks", {})
     if query is None or not isinstance(marks, dict):
@@ -213,7 +216,7 @@ def voice_settings(raw) -> dict | None:
     compressor = compressor_settings(raw.get("compressor"))
     if compressor is False:
         return None
-    return {"engine": engine.rstrip("/"), "speaker": speaker, "query": query,
+    return {"engine": engine.rstrip("/") if speaks else None, "speaker": speaker, "query": query,
             "marks": {name: dict(value) for name, value in marks.items()}, "default": default, "listen": listen,
             "conversation": conversation, "compressor": compressor, "tuning": tuning}
 
@@ -316,6 +319,14 @@ def _enabled(session_id: str) -> dict:
     return settings
 
 
+def _speaking(session_id: str) -> dict:
+    """そのタブの声の設定。 声を持たなければ 409 voice_not_enabled、 合成を持たなければ 409 voice_speech_not_enabled。"""
+    settings = _enabled(session_id)
+    if settings["engine"] is None:
+        raise_error(409, "voice_speech_not_enabled", "このタブの agent は返事を声にしません")
+    return settings
+
+
 async def _text_of(request: Request) -> tuple[str, dict]:
     """本文の `text` と、 本文そのもの。"""
     try:
@@ -376,15 +387,16 @@ def _engine_failed(step: str, status: int) -> None:
 
 @router.get("/sessions/{session_id}/voice")
 async def get_voice(session_id: str) -> dict:
-    """そのタブが声を持つかと、 言い方の印の一覧と、 会話の間の取り方。"""
+    """そのタブが声を持つかと、 返事を声にするか、 言い方の印の一覧と、 会話の間の取り方。"""
     settings = _settings_of(session_id)
     if settings is None:
-        return {"enabled": False, "marks": [], "default": "", "listen": False, "turn": False,
+        return {"enabled": False, "speaks": False, "marks": [], "default": "", "listen": False, "turn": False,
                 "conversation": None, "tuning_error": ""}
     listen = settings["listen"]
-    # 印の一覧には予約の印も入れる (= 画面は、 この一覧の印を吹き出しから隠す)
-    marks = [*settings["marks"], *([] if MUTE_MARK in settings["marks"] else [MUTE_MARK])]
-    return {"enabled": True, "marks": marks, "default": settings["default"],
+    speaks = settings["engine"] is not None
+    # 印の一覧には予約の印も入れる (= 画面は、 この一覧の印を吹き出しから隠す)。 声にしないタブは印を持たない
+    marks = [*settings["marks"], *([] if MUTE_MARK in settings["marks"] else [MUTE_MARK])] if speaks else []
+    return {"enabled": True, "speaks": speaks, "marks": marks, "default": settings["default"],
             "listen": bool(listen), "turn": bool(listen and listen["turn"]),
             "conversation": settings["conversation"], "tuning_error": settings["tuning_error"]}
 
@@ -406,7 +418,7 @@ async def post_utterances(request: Request, session_id: str) -> dict:
     body:
         text (str): agent の返事の文 (= markdown のまま)
     """
-    settings = _enabled(session_id)
+    settings = _speaking(session_id)
     text, _ = await _text_of(request)
     if len(text) > MAX_REPLY_CHARS:
         raise_error(413, "voice_text_too_long", f"文が長すぎます (上限 {MAX_REPLY_CHARS} 文字)", limit=MAX_REPLY_CHARS)
@@ -443,7 +455,7 @@ async def synthesize(session_id: str, text: str, mark: str | None = None,
     mark を省けば既定の印。 values は印に添えた値で、 印の値の上に重ねる (= 名前の違う物と範囲の外の物は
     使わない。 core/speech.py の mark_values)。 文の形と印が違えば、 画面の口と同じ形の error を投げる。
     """
-    settings = _enabled(session_id)
+    settings = _speaking(session_id)
     name = settings["default"] if mark is None else mark
     if name and name not in settings["marks"]:
         raise_error(400, "voice_unknown_mark", f"この agent に無い印です: {name}", mark=name)
@@ -500,7 +512,7 @@ async def post_reading(request: Request, session_id: str) -> dict:
 async def reading(session_id: str, text: str) -> str:
     """1 文を engine が声にする時の読み (= 拍のカナをつなげた物。 間の無音は含めない)。 書いた文字と声がずれる所
     (= 記号・英字・数字) も、 声のとおりに比べられる。 文の形が違えば、 声にする時と同じ error を投げる。"""
-    settings = _enabled(session_id)
+    settings = _speaking(session_id)
     text = text.strip()
     if not speakable(text):
         raise_error(400, "voice_nothing_to_say", "声にする文字がありません")
@@ -637,6 +649,7 @@ async def open_conversation(request: Request, session_id: str) -> dict:
     body:
         client (str): 画面が名乗る名前 (= 画面を読み込むたびに作る)
     """
+    _speaking(session_id)   # 会話は返事を声にできるタブの物 (= 聞き取りだけのタブは会話を持たない)
     _listening(session_id)
     client = await _client_of(request)
     _conversations[session_id] = client
@@ -662,7 +675,8 @@ async def close_conversation(request: Request, session_id: str) -> dict:
 # --- 電話の会話 (= backend/voice_call/) が使う口 ------------------------------------------------------------------
 
 def conversation_settings(session_id: str) -> dict:
-    """会話に使う、 そのタブの声の設定 (= 持ち主は動かさない)。 声を持たない / 聞き取らないタブは、 画面の口と
-    同じ error を投げる。"""
+    """会話に使う、 そのタブの声の設定 (= 持ち主は動かさない)。 声を持たない / 返事を声にしない / 聞き取らないタブは、
+    画面の口と同じ error を投げる。"""
+    settings = _speaking(session_id)
     _listening(session_id)
-    return _enabled(session_id)
+    return settings

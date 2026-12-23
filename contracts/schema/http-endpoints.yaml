@@ -1291,7 +1291,8 @@ endpoints:
       type: object
       properties:
         enabled: { type: boolean }
-        marks:   { type: array, items: { type: string }, description: "言い方の印の名前 (= 設定に書いた順。 最後に予約の印 mute。 声を持たなければ空)" }
+        speaks:  { type: boolean, description: "返事を声にするか (= 合成を持つか。 聞き取りだけの設定と、 声を持たないタブは false)" }
+        marks:   { type: array, items: { type: string }, description: "言い方の印の名前 (= 設定に書いた順。 最後に予約の印 mute。 声を持たない / 返事を声にしないタブは空)" }
         default: { type: string, description: "印の無い文の印 (= 印を 1 つも持たなければ空文字)" }
         listen:  { type: boolean, description: "人の声を聞き取るか (= 設定に voice.listen が在るか)" }
         turn:    { type: boolean, description: "言い終えを判定する model を持つか (= 設定に voice.listen.turn が在るか)" }
@@ -1307,12 +1308,13 @@ endpoints:
             interrupt: { type: boolean, description: "返事が鳴っている間も聞き、 話し始めたら返事を止めるか" }
           required: [pause_ms, wait_ms, resume_ms, unfinished_endings, interrupt]
         tuning_error: { type: string, description: "調整の file (= voice.tuning) を使えない理由 (= 使えている / 書いていなければ空文字)" }
-      required: [enabled, marks, default, listen, turn, conversation, tuning_error]
+      required: [enabled, speaks, marks, default, listen, turn, conversation, tuning_error]
     response_kind: json
     auth: tailnet
     caller: both
     invariants:
       - "agent の設定に voice が無い / 形が違うタブは enabled=false (= エラーにしない)"
+      - "voice に engine と speaker がどちらも無く listen が在る設定は、 聞き取りだけの声 (= enabled=true, speaks=false)。 片方だけ在る設定は形が違う"
       - "調整の file が無い / 読めない / 形が違う時は、 設定の値のまま答え、 理由を tuning_error に入れる"
       - "タブが無ければ 404 voice_unknown_session"
     implementation: backend/routes/voice.py
@@ -1370,7 +1372,7 @@ endpoints:
       - "文頭の印は、 その行の終わりまで効く (= 行の中で別の印が出れば切り替わる)。 設定に無い名前の [..] は文として残る"
       - "予約の印 [mute] の行は声にしない (= 返さない。 行の終わりまで効き、 設定の marks に同じ名前が在っても予約が勝つ)"
       - "印に添えた値 (= [happy i=1.2 s=1.1]) は印と同じく行の終わりまで効く。 名前の違う値と範囲の外の値は values に入れない (= その文は印の値で言う。 backend の log に出す)"
-      - "声を持たないタブは 409 voice_not_enabled、 text が文字列でなければ 400 voice_bad_request、 上限より長ければ 413 voice_text_too_long"
+      - "声を持たないタブは 409 voice_not_enabled、 合成を持たないタブは 409 voice_speech_not_enabled、 text が文字列でなければ 400 voice_bad_request、 上限より長ければ 413 voice_text_too_long"
       - "音声合成の engine は呼ばない"
     implementation: backend/routes/voice.py
 
@@ -1396,6 +1398,7 @@ endpoints:
       - "values のうち名前の違う物と範囲の外の物は使わない (= 断らずに印の値で言い、 backend の log に出す)。 values が組でなければ 400 voice_bad_request"
       - "印が speaker を持てば、 その文だけその声の番号で言う"
       - "設定に無い印は 400 voice_unknown_mark、 声にする文字が無ければ 400 voice_nothing_to_say、 上限より長ければ 413 voice_text_too_long (= どれも engine を呼ぶ前に返す)"
+      - "声を持たないタブは 409 voice_not_enabled、 合成を持たないタブは 409 voice_speech_not_enabled"
       - "engine に繋がらなければ 502 voice_engine_unreachable、 engine が断れば 502 voice_engine_failed (= params に step と status)"
     implementation: backend/routes/voice.py
 
@@ -1417,7 +1420,7 @@ endpoints:
     caller: operator
     invariants:
       - "engine の /audio_query に、 設定の声の番号で問い合わせる (= 音は作らない)"
-      - "声を持たないタブは 409 voice_not_enabled、 text が無ければ 400 voice_bad_request、 声にする文字が無ければ 400 voice_nothing_to_say、 上限より長ければ 413 voice_text_too_long (= どれも engine を呼ぶ前に返す)"
+      - "声を持たないタブは 409 voice_not_enabled、 合成を持たないタブは 409 voice_speech_not_enabled、 text が無ければ 400 voice_bad_request、 声にする文字が無ければ 400 voice_nothing_to_say、 上限より長ければ 413 voice_text_too_long (= どれも engine を呼ぶ前に返す)"
       - "engine に繋がらなければ 502 voice_engine_unreachable、 engine が断れば 502 voice_engine_failed"
     implementation: backend/routes/voice.py
 
@@ -1492,7 +1495,7 @@ endpoints:
     invariants:
       - "後から開いた画面が持ち主になる (= 前の持ち主の音は transcription が 409 voice_conversation_elsewhere で断る)"
       - "持ち主は backend の memory にだけ在る (= 再起動で忘れる)"
-      - "client の形が違えば 400 voice_bad_request、 聞き取りを持たないタブは 409 voice_listen_not_enabled"
+      - "client の形が違えば 400 voice_bad_request、 合成を持たないタブは 409 voice_speech_not_enabled、 聞き取りを持たないタブは 409 voice_listen_not_enabled"
     implementation: backend/routes/voice.py
 
   - method: DELETE
@@ -1539,7 +1542,7 @@ endpoints:
     auth: tailnet
     caller: operator
     invariants:
-      - "声を持たないタブは 409 voice_not_enabled、 聞き取りを持たないタブは 409 voice_listen_not_enabled (= つなぐ前に返す)"
+      - "声を持たないタブは 409 voice_not_enabled、 合成を持たないタブは 409 voice_speech_not_enabled、 聞き取りを持たないタブは 409 voice_listen_not_enabled (= つなぐ前に返す)"
       - "電話の会話の部品 (= `voice-call` の追加の依存) が入っていなければ 501 voice_call_unavailable"
       - "query の volume (= 0 〜 2、 省けば 1) は、 その端末の声の大きさの倍率。 範囲の外なら 400 voice_bad_request"
       - "query の resume=1 は同じタブの通話のつなぎ直し (= app がマイクの入 / 切や端末の操作で掛け直す時)。 前の通話が閉じ終えるのを待ち、 鳴り終えていなかった文から言い直し、 閉じた後に届いた返事も声にする。 resume の無い通話は、 前の鳴り残しを捨てる"

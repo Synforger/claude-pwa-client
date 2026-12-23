@@ -10,6 +10,8 @@ import { holdUserBubble } from './holdUserBubble.js'
 import { failUserBubble } from './failUserBubble.js'
 import { logSendFailed } from './sendFailedLog.js'
 import { postSend } from './postSend.js'
+import { currentDraft } from './draftSource.js'
+import { markDraftVoice } from '../../state/draftVoice.js'
 import { ideWindow } from '../ide/index.js'
 import { fetchHistory, ingestHistory, removeSavedMessages } from './historyCatchUp.js'
 import { noteRecord } from './historyState.js'
@@ -33,6 +35,14 @@ import { translateHttpErrorDetail } from '../../_common/httpError.js'
 // F-15 以前は 1 sid あたり 1 EventSource を張り、 activeSid 切替で接続を張り直していた
 // (= 1-3s 待ち)。 F-15 で `/jsonl/stream/all` に統合し、 接続自体を活性 sid 切替で**閉じない**
 // ので、 タブ切替時に活性 sid の最新 message が即時表示される。
+// The text of a send that failed goes back into an empty draft. The mark "filled by voice" goes back with it, unless
+// something was typed into the field since the send.
+function withTextPutBack(input, sid, text, byVoice) {
+  const draft = currentDraft()
+  if (byVoice && !input[sid] && !(draft?.sid === sid && draft.text)) markDraftVoice(sid)
+  return { ...input, [sid]: input[sid] || text }
+}
+
 // W2 Phase F-4 (= 2026-06-29): ChatPanel.jsx 内 useChatStream の戻り値 (= endSession /
 // stopMessage 関数) を、 features/dialogs/ConfirmEndDialog.jsx / ConfirmStopDialog.jsx から
 // 直接呼べる経路として module-level に export する。 hook 内部 closure (= sid / setMessages 等)
@@ -196,7 +206,7 @@ export function useChatStream({
           const failed = failUserBubble(prev[curSid] || [], m => m.send_id === event.send_id)
           if (!failed) return prev
           queueMicrotask(() => {
-            setInput(cur => ({ ...cur, [curSid]: cur[curSid] || failed.text }))
+            setInput(cur => withTextPutBack(cur, curSid, failed.text, failed.voiceInput))
             try { onSendFailed?.(curSid, failed.text) } catch { /* ignore consumer error */ }
             logSendFailed(curSid, { path: 'held', send_id: event.send_id, textLen: failed.text.length })
           })
@@ -361,8 +371,8 @@ export function useChatStream({
   // (= features/voice/voice.js の setVoiceSender)。
   // `answersChoice`: the text is the person's answer to a question on the tab's screen, which the backend lets through
   // while it keeps other texts for the window.
-  // `voice`: how the words were put in by voice (`conversation` = a spoken turn, which stops the running turn), absent
-  // for typed words.
+  // `voice`: how the words were put in by voice (`conversation` = a spoken turn, which stops the running turn; `input`
+  // = a draft filled by voice), absent for typed words.
   const sendMessage = useCallback(async (textOverride, targetSid, { answersChoice = false, voice } = {}) => {
     const to = targetSid || sid
     if (!to) return
@@ -438,6 +448,8 @@ export function useChatStream({
         imageUrls: imageUrls.length > 0 ? imageUrls : undefined,
         imageRefs: imageRefs.length > 0 ? imageRefs : undefined,
         fileNames: fileNames.length > 0 ? fileNames : undefined,
+        // read back when the backend says a held message was not taken, so the draft gets its mark again
+        ...(voice === 'input' ? { voiceInput: true } : {}),
       }
       // ts は**刻印しない** (= 2026-07-27 「推論中が自分の発話の上に浮く」 根治)。 user バブルは
       // server 確定時に jsonl ts へ貼り替わるが、 この placeholder は最初の assistant frame が
@@ -472,7 +484,7 @@ export function useChatStream({
       })
       setLoading(prev => ({ ...prev, [to]: false }))
       optimisticRef.current[to] = null
-      if (extraInput) setInput(prev => ({ ...prev, [to]: prev[to] || text }))
+      if (extraInput) setInput(prev => withTextPutBack(prev, to, text, voice === 'input'))
       try { onSendFailed?.(to, text) } catch { /* ignore consumer error */ }
     }
     // The backend keeps the text until the window of the tab closes: the bubble says so, and no turn is awaited.

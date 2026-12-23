@@ -129,7 +129,7 @@ async def post_call(request: Request, session_id: str, body: dict = Body(...)) -
     volume = _volume_of(request.query_params.get("volume", "1"))
     speech = request.query_params.get("speech", "1") != "0"
     resume = request.query_params.get("resume") == "1"
-    # 会話を持てないタブ (= 声を持たない / 聞き取らない) は、 つなぐ前に断る
+    # 会話を持てないタブ (= 声を持たない / 返事を声にしない / 聞き取らない) は、 つなぐ前に断る
     settings = conversation_settings(session_id)
     if importlib.util.find_spec("pipecat") is None:
         raise_error(501, "voice_call_unavailable",

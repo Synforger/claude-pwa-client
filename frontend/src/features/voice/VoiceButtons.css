@@ -121,3 +121,16 @@
 .voice-volume input[type="range"] { width: 160px; }
 .voice-volume-value { min-width: 3.5em; text-align: right; font-variant-numeric: tabular-nums; }
 .voice-volume button { background: none; border: none; color: inherit; font-size: 14px; padding: 2px 4px; }
+
+/* 🎙 の長押しで出る「会話」「入力だけ」 の 2 択 (= つまみと同じ箱。 🎙 の上に出す = 幅 44px の 🔊 の左) */
+.voice-mic-modes {
+  right: 44px;
+  gap: 4px;
+}
+.voice-volume.voice-mic-modes button {
+  display: flex;
+  gap: 4px;
+  padding: 6px 8px;
+  white-space: nowrap;
+}
+.voice-mic-check { width: 1em; }

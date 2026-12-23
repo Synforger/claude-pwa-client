@@ -18,6 +18,8 @@ import { useT } from '../../i18n/t.js'
 import { setDraftSource } from './draftSource.js'
 import { subscribe as subscribePrefill, takePrefill } from '../../state/inputPrefill.js'
 import { endComposition } from './endComposition.js'
+import { useSpokenText } from './useSpokenText.js'
+import { isDraftVoice, unmarkDraftVoice } from '../../state/draftVoice.js'
 import { sendSwLog } from '../app-effects/swLog.js'
 import { keyboardHistory } from '../app-effects/keyboardHistory.js'
 import { useInputSizing } from './useInputSizing.js'
@@ -84,6 +86,8 @@ function ChatInputInner({
     // (= 打ちかけを上書きしない。 どちらでも預かった文は手放す)。
     const prefill = takePrefill(activeSid)
     const nextText = (activeSid ? (inputRef.current[activeSid] || '') : '') || prefill
+    // 下書きが空になっていたタブに、 「声で入れた」 の印は残さない
+    if (!nextText) unmarkDraftVoice(activeSid)
     if (prevSid && prevSid !== activeSid) keyboardHistory.noteTabSwitch(textareaRef.current)
     keyboardHistory.noteReplacedText('tabSwitch', textareaRef.current, nextText, composingRef.current)
     setLocalText(nextText)
@@ -100,6 +104,9 @@ function ChatInputInner({
     const text = takePrefill(activeSid)
     if (text) setLocalText(text)
   }), [activeSid])
+
+  // 入力だけの聞き取りが文字にした文を、 下書きの後ろに足す (= 変換が開いている間は、 閉じてから)
+  const applySpokenLater = useSpokenText({ activeSid, textareaRef, composingRef, setText: setLocalText, setInput })
 
   // F-36: useChatStream から「送信失敗で text を返す」 通知を受けたら localText に戻す。
   // 親が sendFailedText を null に戻すまで 1 回だけ apply (= 同 text で連続失敗の race 回避)。
@@ -132,10 +139,13 @@ function ChatInputInner({
       sendSwLog({ stage: 'keyboard:send-while-composing', name: 'chat-input' })
     }
     keyboardHistory.noteReplacedText('send', textareaRef.current, '', composingRef.current)
+    const byVoice = isDraftVoice(activeSid)
+    unmarkDraftVoice(activeSid)
     setLocalText('')
     setInput(prev => (prev[activeSid] ? { ...prev, [activeSid]: '' } : prev))
     collapseInput()
-    onSend(text)
+    if (byVoice) onSend(text, { voice: 'input' })
+    else onSend(text)
   }
 
   // A press on the bar around the field (its buttons, the gaps between them, the frame) leaves the focus in the field: on the iPhone the focus
@@ -199,9 +209,12 @@ function ChatInputInner({
         <textarea
           ref={textareaRef}
           value={localText}
-          onChange={e => setLocalText(e.target.value)}
+          onChange={e => {
+            setLocalText(e.target.value)
+            if (!e.target.value) unmarkDraftVoice(activeSid)
+          }}
           onCompositionStart={() => { composingRef.current = true }}
-          onCompositionEnd={() => { composingRef.current = false }}
+          onCompositionEnd={() => { composingRef.current = false; applySpokenLater() }}
           onKeyDown={(e) => {
             // デスクトップ (= 物理キーボード + マウス) のみ Enter を送信に倒す。
             // モバイル (タッチ専用) は Enter = 改行のまま、 送信は明示ボタンのみ

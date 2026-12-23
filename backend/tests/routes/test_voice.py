@@ -46,10 +46,12 @@ def _config(monkeypatch, tmp_path, **agents) -> None:
 
 @pytest.fixture
 def tabs(isolated_state, monkeypatch, tmp_path):
-    """声を持つ agent のタブ (= ses_voice)、 声を聞き取りもする agent のタブ (= ses_listen)、 声を持たない agent の
-    タブ (= ses_plain)。"""
-    _config(monkeypatch, tmp_path, speaker={"voice": VOICE}, quiet={}, listener={"voice": {**VOICE, "listen": LISTEN}})
+    """声を持つ agent のタブ (= ses_voice)、 声を聞き取りもする agent のタブ (= ses_listen)、 聞き取りだけの agent の
+    タブ (= ses_ear)、 声を持たない agent のタブ (= ses_plain)。"""
+    _config(monkeypatch, tmp_path, speaker={"voice": VOICE}, quiet={}, listener={"voice": {**VOICE, "listen": LISTEN}},
+            ear={"voice": {"listen": LISTEN}})
     meta = isolated_state.sessions_meta
+    meta["ses_ear"] = SessionDef(id="ses_ear", agent_id="ear", title="write", created_at=0)
     meta["ses_listen"] = SessionDef(id="ses_listen", agent_id="listener", title="hear", created_at=0)
     meta["ses_voice"] = SessionDef(id="ses_voice", agent_id="speaker", title="talk", created_at=0)
     meta["ses_plain"] = SessionDef(id="ses_plain", agent_id="quiet", title="work", created_at=0)
@@ -86,14 +88,41 @@ def _code(response) -> str:
 
 def test_a_tab_of_an_agent_with_a_voice_says_so_and_names_its_marks(client, tabs):
     assert client.get("/sessions/ses_voice/voice").json() == {
-        "enabled": True, "marks": ["calm", "happy", "sleepy", "mute"], "default": "calm", "listen": False, "turn": False,
+        "enabled": True, "speaks": True, "marks": ["calm", "happy", "sleepy", "mute"], "default": "calm",
+        "listen": False, "turn": False,
         "conversation": voice.CONVERSATION_DEFAULTS, "tuning_error": ""}
 
 
 def test_a_tab_of_an_agent_with_no_voice_says_so(client, tabs):
     assert client.get("/sessions/ses_plain/voice").json() == {
-        "enabled": False, "marks": [], "default": "", "listen": False, "turn": False,
+        "enabled": False, "speaks": False, "marks": [], "default": "", "listen": False, "turn": False,
         "conversation": None, "tuning_error": ""}
+
+
+def test_a_tab_of_an_agent_that_only_listens_says_it_does_not_speak(client, tabs):
+    body = client.get("/sessions/ses_ear/voice").json()
+    assert body == {"enabled": True, "speaks": False, "marks": [], "default": "", "listen": True, "turn": False,
+                    "conversation": voice.CONVERSATION_DEFAULTS, "tuning_error": ""}
+    declared.GetSessionsSidVoiceResponse.model_validate(body)
+
+
+def test_a_tab_that_does_not_speak_has_no_speech_door(client, tabs, engine, conversations):
+    refused = [
+        client.post("/sessions/ses_ear/voice/utterances", json={"text": "やあ。"}),
+        client.post("/sessions/ses_ear/voice/synthesis", json={"text": "やあ。"}),
+        client.post("/sessions/ses_ear/voice/reading", json={"text": "やあ。"}),
+        client.post("/sessions/ses_ear/voice/conversation", json={"client": "mac-1"}),
+    ]
+    assert [(r.status_code, _code(r)) for r in refused] == [(409, "voice_speech_not_enabled")] * len(refused)
+    assert engine == [] and conversations == {}
+
+
+def test_a_tab_that_only_listens_takes_sound_and_serves_the_turn_model(client, tabs, listener, monkeypatch, tmp_path):
+    model = tmp_path / "turn.onnx"
+    model.write_bytes(b"ONNX model bytes")
+    _config(monkeypatch, tmp_path, ear={"voice": {"listen": {**LISTEN, "turn": str(model)}}})
+    assert _say(client, sid="ses_ear").json() == {"text": "明日の予定を教えて。 よろしく"}
+    assert client.get("/sessions/ses_ear/voice/turn-model").content == b"ONNX model bytes"
 
 
 def test_a_tab_that_does_not_exist_is_not_found(client, tabs, engine):
@@ -140,6 +169,12 @@ def test_the_answers_have_the_declared_shape(client, tabs):
     {**VOICE, "default": ["calm"]},
     {"engine": "http://127.0.0.1:10101", "speaker": 1, "default": "calm"},
     {**VOICE, "listen": "on"},
+    {},
+    {"listen": None},
+    {"listen": "on"},
+    {"engine": "http://127.0.0.1:10101", "listen": LISTEN},
+    {"speaker": 1, "listen": LISTEN},
+    {"engine": "", "speaker": 1, "listen": LISTEN},
     {**VOICE, "listen": {}},
     {**VOICE, "listen": {"engine": "ws://127.0.0.1:10102"}},
     {**VOICE, "listen": {"engine": "http://127.0.0.1:10102", "prompt": ["Claude"]}},
@@ -167,6 +202,12 @@ def test_marks_and_the_base_query_may_be_left_out():
     settings = voice.voice_settings({"engine": "http://127.0.0.1:10101", "speaker": 1})
     assert settings == {"engine": "http://127.0.0.1:10101", "speaker": 1, "query": {}, "marks": {}, "default": "",
                         "listen": None, "conversation": voice.CONVERSATION_DEFAULTS, "compressor": None, "tuning": ""}
+
+
+def test_listening_alone_is_a_voice_without_speech():
+    settings = voice.voice_settings({"listen": LISTEN})
+    assert (settings["engine"], settings["speaker"]) == (None, None)
+    assert settings["listen"] == {"engine": "http://127.0.0.1:10102", "prompt": "Claude、PWA。", "turn": ""}
 
 
 def test_the_conversation_takes_the_defaults_for_what_is_not_written():
