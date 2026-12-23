@@ -17,9 +17,11 @@ const OPEN_KINDS = Object.keys(DEFAULT_OPEN_LEVELS)
 
 export function SplitPart({ display, t }) {
   const { offers } = useSplit()
+  // the agent and the tier choices always stand, the machine and the books ones when there is something to choose
+  const count = 2 + Number(Boolean(offers?.machine)) + Number(Boolean(offers?.kind))
   return (
     <div className="deck-display-part deck-view-split" data-testid="deck-view-split-part">
-      <strong>{t('deck.view_split')}</strong>
+      <strong>{t('deck.view_split', { count })}</strong>
       <SplitBar t={t} testId="deck-task-split" />
       {offers?.machine && <MachineOrderChoice display={display} t={t} />}
     </div>

@@ -99,6 +99,7 @@ describe('what the bar offers', () => {
     expect(labels(AGENT)).toEqual(['All', 'Alpha', 'Gamma'])
     expect(labels(MACHINE_CHOICE)).toEqual(['All', 'This machine', MACHINE])
     expect(labels(KIND)).toEqual(['All', 'Company', 'Personal'])
+    expect(screen.getByTestId('deck-view-split-part').querySelector('strong').textContent).toBe('Filters (4)')
     // two agents hold rows, so a tier's name has its agent's name (never its id) in front and each agent's own folder is a choice
     expect(labels(TIER)).toEqual([
       'All', 'Alpha and below', 'Alpha only', 'Alpha · AP and below', 'Alpha · AP only', 'Alpha · AP / Client and below', 'Alpha · AP / Deck and below',
@@ -286,6 +287,7 @@ describe('a screen with nothing to choose between', () => {
   it('has neither the machine nor the books choice, nor the order of the machines in the face', async () => {
     await show()
     expect([...screen.getByTestId('deck-task-split').querySelectorAll('select')].map((node) => node.dataset.testid)).toEqual([AGENT, TIER])
+    expect(screen.getByTestId('deck-view-split-part').querySelector('strong').textContent).toBe('Filters (2)')
     expect(screen.queryByTestId('deck-view-machine-order-part')).toBeNull()
   })
 

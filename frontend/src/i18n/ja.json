@@ -562,7 +562,7 @@
   "deck.situation_at_risk": "危うい",
   "deck.situation_late": "遅れ",
   "deck.tree_hidden": "{what}は隠しています",
-  "deck.view_split": "絞り",
+  "deck.view_split": "絞り ({count} つ)",
   "deck.view_row_kind": "行にする物",
   "deck.view_row_kind_theme": "テーマ",
   "deck.view_row_kind_milestone": "マイルストーン",

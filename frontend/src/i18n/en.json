@@ -562,7 +562,7 @@
   "deck.situation_at_risk": "At risk",
   "deck.situation_late": "Late",
   "deck.tree_hidden": "{what} hidden",
-  "deck.view_split": "Filters",
+  "deck.view_split": "Filters ({count})",
   "deck.view_row_kind": "What a row is",
   "deck.view_row_kind_theme": "Theme",
   "deck.view_row_kind_milestone": "Milestone",
