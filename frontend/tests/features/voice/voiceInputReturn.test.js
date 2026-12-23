@@ -237,14 +237,29 @@ describe('the microphone has stopped: any one sign opens it again', () => {
 })
 
 describe('what counts once it opened again', () => {
-  it('silence alone does not: it listens on while the track is live and not muted', async () => {
+  it('silence alone opens it once more, and sound from that one is kept', async () => {
     await listening()
     await comeBackToReopen()
     flow(1, SILENCE)
+    await pass(REOPENED_MS)
+    await vi.waitFor(() => expect(opened).toHaveLength(3))
+    flow(2)
     await pass(PIECE_WAIT_MS + 100)
+    expect(streams[1].track.stopped).toBe(true)
+    expect(isVoiceInputOn()).toBe(true)
+    expect(records()).toEqual([expect.objectContaining({ opens: 2, stoppedByAfter: [], result: 'reopened' })])
+  })
+
+  it('silence alone never stops the listening: the last one opened is kept, and the record says it was silent', async () => {
+    await listening()
+    for (const index of [1, 2]) flow(index, SILENCE)
+    comeBack()
+    await pass(WHOLE_LOOK_MS)
+    expect(opened).toHaveLength(1 + REOPENS)
+    expect(streams.at(-1).track.stopped).toBe(false)
     expect(isVoiceInputOn()).toBe(true)
     expect(inputOf().reason).toBeNull()
-    expect(records()).toEqual([expect.objectContaining({ result: 'reopened' })])
+    expect(records()).toEqual([expect.objectContaining({ opens: REOPENS, stoppedByAfter: ['silent'], result: 'reopened' })])
   })
 
   it.each([

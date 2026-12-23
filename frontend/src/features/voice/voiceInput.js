@@ -187,9 +187,9 @@ function closeParts(started) {
 }
 
 // Wake the sound and watch the microphone, up to `watches` times, until it runs. A track that ended never comes back, and
-// nothing can be told while the screen is away, so those end it at once. `silence`: whether pieces of exact silence count
-// as stopped. Gives the signs of the last watch (none: it runs) and how often it watched.
-async function watchMicrophone(started, away, { watches, silence }) {
+// nothing can be told while the screen is away, so those end it at once. Gives the signs of the last watch (none: it
+// runs) and how often it watched.
+async function watchMicrophone(started, away, watches) {
   let stoppedBy = []
   let watched = 0
   while (watched < watches) {
@@ -197,7 +197,7 @@ async function watchMicrophone(started, away, { watches, silence }) {
     started.audioContext?.resume?.()?.catch(() => {})
     const heard = await started.pieces.watch()
     watched += 1
-    stoppedBy = stoppedSigns({ ...heard, silent: silence && heard.silent }, started.track)
+    stoppedBy = stoppedSigns(heard, started.track)
     if (!stoppedBy.length || stoppedBy.includes('ended')) break
     if (isOver(started) || !isSeen() || started.away !== away) break
   }
@@ -220,7 +220,7 @@ async function look(started, trigger) {
   const judge = async () => {
     await started.opening   // still loading: look once the parts are open
     if (isOver(started)) return { result: started.endedBy || 'stopped' }
-    const { stoppedBy, watched } = await watchMicrophone(started, away, { watches: HELD_WATCHES, silence: true })
+    const { stoppedBy, watched } = await watchMicrophone(started, away, HELD_WATCHES)
     if (isOver(started)) return { result: started.endedBy || 'stopped' }
     const waited = {
       readyStateAfterWait: started.track?.readyState ?? null, mutedAfterWait: started.track?.muted ?? null,
@@ -268,8 +268,10 @@ async function reopen(started, away) {
     }
     tried = { reopened: true, opens, ...await openAgain(started, away) }
     if (isOver(started)) return { ...tried, ...stopped() }
-    if (tried.result !== 'still-stopped' || isAway()) break
+    if (!['still-stopped', 'silent'].includes(tried.result) || isAway()) break
   }
+  // silence alone is reason to open once more, not to stop: a quiet room may give exact zeros too
+  if (tried.result === 'silent' && !isAway()) return { ...tried, result: 'reopened' }
   if (tried.result === 'reopened') return tried
   tried.audioContextAfter = started.audioContext?.state ?? null
   // out of sight again, nothing can be told about the microphone: the next return looks once more
@@ -281,8 +283,8 @@ async function reopen(started, away) {
   return tried
 }
 
-// Open the microphone and the sound once and watch whether they run: 'reopened', 'still-stopped', 'refused' or
-// 'timed-out'. Meaningless once the listening is over, which the caller looks at.
+// Open the microphone and the sound once and watch whether they run: 'reopened', 'silent' (it runs but gives only exact
+// silence), 'still-stopped', 'refused' or 'timed-out'. Meaningless once the listening is over, which the caller looks at.
 async function openAgain(started, away) {
   const { parts } = started   // read now: a microphone that answers late must not count as the current one
   try {
@@ -296,11 +298,11 @@ async function openAgain(started, away) {
     return { result: 'refused', error: error?.name || 'Error' }
   }
   if (isOver(started)) return {}
-  // silence alone does not count here: a quiet room may give exact zeros, and what opened again is not stopped for it
-  const { stoppedBy, watched } = await watchMicrophone(started, away, { watches: REOPENED_WATCHES, silence: false })
-  return stoppedBy.length
-    ? { result: 'still-stopped', stoppedByAfter: stoppedBy, watchedAfter: watched }
-    : { result: 'reopened', watchedAfter: watched }
+  const { stoppedBy, watched } = await watchMicrophone(started, away, REOPENED_WATCHES)
+  let result = 'still-stopped'
+  if (!stoppedBy.length) result = 'reopened'
+  else if (stoppedBy.every((sign) => sign === 'silent')) result = 'silent'
+  return { result, stoppedByAfter: stoppedBy, watchedAfter: watched }
 }
 
 async function listen(started) {
