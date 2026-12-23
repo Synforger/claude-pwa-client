@@ -113,6 +113,28 @@ describe('what it leaves alone', () => {
   })
 })
 
+describe('the end of stopping', () => {
+  it('comes once the words still being written out are in the input field', async () => {
+    const deps = await listening('a')
+    let answer
+    heard = () => new Promise((resolve) => { answer = resolve })
+    handle.finish = vi.fn(() => say(deps))
+    let ended = false
+    const first = stopVoiceInput().then(() => { ended = true })
+    const second = stopVoiceInput()   // asked again while it writes out: the same end
+    await settle()
+    expect(ended).toBe(false)
+    answer(ok({ text: '最後の言葉' }))
+    await Promise.all([first, second])
+    expect(spokenOf()).toEqual({ a: ['最後の言葉'] })
+    expect(isVoiceInputOn()).toBe(false)
+  })
+
+  it('comes at once when nothing is listening', async () => {
+    await expect(stopVoiceInput()).resolves.toBeUndefined()
+  })
+})
+
 // the requests about the place of the listening screen: [method, body]
 const places = () => apiFetch.mock.calls
   .filter(([path]) => path.endsWith('/voice/input'))
