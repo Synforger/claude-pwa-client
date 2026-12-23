@@ -138,6 +138,14 @@ function ChatInputInner({
     onSend(text)
   }
 
+  // A press on the bar around the field (its buttons, the gaps between them, the frame) leaves the focus in the field: on the iPhone the focus
+  // would go to the page, which closes an open conversion as kana with no candidates and lowers the keyboard. The field itself and the voice
+  // buttons (the microphone, the volume slider) take the press as usual.
+  const keepFieldFocus = (event) => {
+    if (event.target.closest?.('textarea, .voice-buttons')) return
+    event.preventDefault()
+  }
+
   const toggleSize = () => {
     if (sizing.expanded) sizing.collapse()
     else sizing.expand()
@@ -165,13 +173,13 @@ function ChatInputInner({
     <div
       className={`inputarea${answerMode ? ' answer-mode' : ''}`}
       ref={inputAreaRef}
+      onPointerDown={keepFieldFocus}
     >
       {sizing.showToggle && (
         <div className="inputarea-edge">
           <button
             type="button"
             className="input-size-toggle"
-            onPointerDown={e => e.preventDefault()}
             onClick={toggleSize}
             aria-expanded={sizing.expanded}
             aria-label={sizing.expanded ? t('chat.input.collapse') : t('chat.input.expand')}
