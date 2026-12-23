@@ -38,7 +38,7 @@ import WebRTC
 ///   status()              今の通話 (= { url, mic, speech }。 通話していなければ {}。 画面が読み込み直された後に合わせる)
 ///   stop()                切る
 /// 画面へ知らせる event:
-///   state { state }       connecting / connected / disconnected / error (= error の時は message も)
+///   state { state }       connecting / connected / disconnected / error (= error の時は message と fatal も)
 ///   mic { on }            小窓の再生 / 停止でマイクを入れた / 切った (= 画面の 🎙 を合わせる)
 @objc(BackgroundVoicePlugin)
 public class BackgroundVoicePlugin: CAPPlugin, CAPBridgedPlugin {
@@ -55,6 +55,11 @@ public class BackgroundVoicePlugin: CAPPlugin, CAPBridgedPlugin {
     ]
 
     private var client: PipecatClient?
+    /// app が持っている通話 (= 端末の操作で外している間と、 つなぎ直しの間も、 在る物として答える)
+    @MainActor static var callKind: MicInputState.Call {
+        guard let plugin = current, plugin.callURL != nil else { return .none }
+        return plugin.micOn ? .microphone : .listenOnly
+    }
     /// 今の通話を持つ plugin (= 端末の操作が、 マイクやスピーカーを使う間だけ通話を外す。 `withCallPaused`)
     @MainActor private static weak var current: BackgroundVoicePlugin?
     /// 掛け直す時の値 (= 始めた時の URL に、 その後に変わったマイク・返事の声の入 / 切・声の大きさを重ねる)。
@@ -115,6 +120,7 @@ public class BackgroundVoicePlugin: CAPPlugin, CAPBridgedPlugin {
     /// (= 小窓はそのまま。 通話していなければ覚えるだけ)。 掛け直す間にまた切り替えられたら、 後の方の掛け直しが残る。
     @MainActor private func switchMic(_ on: Bool) async {
         guard on != micOn else { return }
+        if on { MicInput.shared.closeForCall() }   // (= 入力だけのマイクを閉じてから、 通話のマイクを入れる)
         micOn = on
         picture?.setMic(on)
         if let client, connectedMic == true {
@@ -216,6 +222,7 @@ public class BackgroundVoicePlugin: CAPPlugin, CAPBridgedPlugin {
         await disconnect(keepPicture: keepPicture)
         guard mine == generation else { return }
         Self.current = self
+        if mic { MicInput.shared.closeForCall() }
         #if DEBUG
         // 試しの build だけ: WebRTC 自身の log (= 音の部品の作り直しや経路の変化) も出す
         RTCSetMinDebugLogLevel(.info)
@@ -244,8 +251,8 @@ public class BackgroundVoicePlugin: CAPPlugin, CAPBridgedPlugin {
             }
         } catch {
             guard mine == generation, self.client === client else { return }
-            self.client = nil
             notify("error", message: "\(error)")
+            await abandon()
             return
         }
         // つながる間にマイクが切り替えられていたら、 今の値に合わせる
@@ -259,6 +266,9 @@ public class BackgroundVoicePlugin: CAPPlugin, CAPBridgedPlugin {
     /// 変えた音の設定を戻し終えてから返す (= 掛け直した後に戻すと、 掛け直した通話の音を止める)。 通話していなければ、
     /// そのまま body を動かす。
     @MainActor static func withCallPaused<T>(_ body: @MainActor () async throws -> T) async throws -> T {
+        // 入力だけのマイクは、 通話が無くても閉じる
+        MicInput.shared.beginDeviceOperation()
+        defer { MicInput.shared.endDeviceOperation() }
         guard let plugin = current, plugin.client != nil, plugin.callURL != nil else { return try await body() }
         plugin.pausing = true
         CAPLog.print("[BackgroundVoice] \(stamp()) the call is paused for a device operation")
@@ -313,6 +323,14 @@ public class BackgroundVoicePlugin: CAPPlugin, CAPBridgedPlugin {
         try client?.sendClientMessage(msgType: "voice-speech", data: .object(["on": .boolean(on)]))
     }
 
+    /// 続けられない通話を片付ける (= 残すと status() が切れた通話を答え続け、 入力だけのマイクも断られる)
+    @MainActor private func abandon() async {
+        callURL = nil
+        pausing = false
+        generation += 1
+        await disconnect()
+    }
+
     /// 小窓の再生 / 停止: マイクを切り替え、 画面の 🎙 に知らせる。
     @MainActor private func switchMicFromPicture(_ on: Bool) {
         guard client != nil else { return }
@@ -340,9 +358,10 @@ public class BackgroundVoicePlugin: CAPPlugin, CAPBridgedPlugin {
         client.release()
     }
 
-    fileprivate func notify(_ state: String, message: String? = nil) {
+    fileprivate func notify(_ state: String, message: String? = nil, fatal: Bool? = nil) {
         var data: [String: Any] = ["state": state]
         if let message { data["message"] = message }
+        if let fatal { data["fatal"] = fatal }
         CAPLog.print("[BackgroundVoice] \(stamp()) \(state)\(message.map { " \($0)" } ?? "")")
         if state == "connected" { audioWatch?.report("connected") }
         notifyListeners("state", data: data)
@@ -366,10 +385,18 @@ extension BackgroundVoicePlugin: PipecatClientDelegate {
     }
     public func onDisconnected() {
         Task { @MainActor in
-            if !self.pausing { self.notify("disconnected") }
+            guard !self.pausing else { return }
+            self.notify("disconnected")
+            await self.abandon()
         }
     }
-    public func onError(message: RTVIMessageInbound) { notify("error", message: "\(message)") }
+    public func onError(message: RTVIMessageInbound) {
+        let fatal = CallError.isFatal(message.data)
+        Task { @MainActor in
+            self.notify("error", message: "\(message)", fatal: fatal)
+            if fatal { await self.abandon() }
+        }
+    }
 
     /// backend の会話が送る小窓の会話と状態 (= `CallPicture`)。
     public func onServerMessage(data: Any) {

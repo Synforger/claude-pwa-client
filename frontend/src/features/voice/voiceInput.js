@@ -11,6 +11,10 @@
 // again. The system gives the microphone and the sound back over some seconds, not at the return, so each is woken and
 // watched more than once before it is given up.
 //
+// Inside the iPhone app the sound comes from the app (appMic.js) instead: the app itself knows when the microphone was
+// closed and opened again and says so, so nothing of micReturn.js is used there. After each opening again, the place of
+// the listening screen is confirmed and what was held is written out.
+//
 // The words go to the tab that was on the screen when the end of the speech was sent to be written out; when no tab
 // with an input field was, to the tab it was started from, whose listening door and settings it uses.
 
@@ -25,6 +29,7 @@ import { tRaw } from '../../i18n/t.js'
 import {
   MIC, dropVoiceInput, fetchModel, holdVoiceInput, refreshVoiceAvailable, transcribe, turnModelOf,
 } from './voice.js'
+import { appMicPlugin, createAppMic, reportAppMic } from './appMic.js'
 import { createPieceClock, isSeen, reportReturn, stoppedSigns, watchReturn } from './micReturn.js'
 import { LATE, within } from './within.js'
 
@@ -50,6 +55,7 @@ export const REOPENS = 2
 //   closed, stopping     released / stopped by the person and writing out its last words
 //   endedBy              why it ended, when not by the person
 //   handle, stream, track, audioContext, settings     the open parts (handle: null while loading or opening again)
+//   app, flowing         the microphone of the iPhone app, in place of stream and audioContext / a piece has come
 //   parts                counts the parts opened and given up, so that late answers of old ones are left out
 //   opening, lastWords   the first opening / the words of parts that were closed, being written out
 //   pieces, looking, away   when sound last came / a look after a return runs / how often the screen went away
@@ -82,28 +88,32 @@ export function startVoiceInput(sid) {
   if (run && !run.stopping) return
   const started = {
     sid, target: sid, closed: false, stopping: false, endedBy: null,
-    handle: null, stream: null, track: null, audioContext: null, settings: null, parts: 0,
+    handle: null, stream: null, track: null, audioContext: null, settings: null, parts: 0, app: null, flowing: false,
     opening: null, lastWords: null, pieces: createPieceClock(), looking: false, away: 0,
     unwatch: null, unwatchReturn: null,
   }
   run = started
   setVoiceInputPhase(sid, 'starting')
   try {
-    openMicrophone(started)
+    const plugin = appMicPlugin()
+    if (plugin) started.app = createAppMic(plugin, { onState: (event) => onAppState(started, event) })
+    else openMicrophone(started)
   } catch (error) {
     fail(started, micRefusedText(error))
     return
   }
   if (isOpenTab(sid)) started.unwatch = subscribeSessions(() => { if (!isOpenTab(sid)) closeForGoneTab(started) })
-  started.unwatchReturn = watchReturn({
-    onReturn: (trigger) => look(started, trigger),
-    onAway: () => { started.away += 1 },
-  })
+  if (!started.app) {
+    started.unwatchReturn = watchReturn({
+      onReturn: (trigger) => look(started, trigger),
+      onAway: () => { started.away += 1 },
+    })
+  }
   started.opening = listen(started).catch((error) => {
     if (started.closed) return
     console.warn('[voice] could not start the input-only listening:', error)
-    const micRefused = error?.name === 'NotAllowedError' || error?.name === 'NotFoundError'
-    fail(started, micRefused ? micRefusedText(error) : error?.message || String(error))
+    if (started.app) reportAppMic('refused', error?.code || error?.message || String(error))
+    fail(started, openFailureText(error))
   })
 }
 
@@ -141,8 +151,7 @@ async function openParts(started, parts = started.parts) {
   const { openConversation } = await import('./conversation.js')
   if (!isCurrent()) return null
   const handle = await openConversation({
-    audioContext: started.audioContext,
-    stream: started.stream,
+    ...(started.app ? { pieces: started.app.pieces } : { audioContext: started.audioContext, stream: started.stream }),
     turnModelUrl: turnModelOf(started.sid),
     settings: started.settings,
     fetchModel,
@@ -155,9 +164,16 @@ async function openParts(started, parts = started.parts) {
     isSpeaking: () => false,
     subscribeSpeaking: () => () => {},
     interrupt: () => {},
-    onPiece: (samples) => { if (parts === started.parts) started.pieces.piece(samples) },
+    onPiece: (samples) => {
+      if (parts !== started.parts) return
+      if (!started.app) { started.pieces.piece(samples); return }
+      if (started.flowing) return
+      // the app's microphone is lit once its sound arrives
+      started.flowing = true
+      if (!started.stopping) setVoiceInputPhase(started.sid, 'listening')
+    },
     onPhase: (phase) => {
-      if (!isCurrent() || started.stopping) return
+      if (!isCurrent() || started.stopping || (started.app && !started.flowing)) return
       setVoiceInputPhase(started.sid, phase === 'judging' ? 'hearing' : phase)
     },
     onError: (error) => {
@@ -237,6 +253,43 @@ async function look(started, trigger) {
   if (!isOver(started) && started.away !== away && isSeen()) look(started, trigger)
 }
 
+// Ask the backend whether this screen still listens, without taking the place back, and end the listening when not.
+async function confirmPlace(started) {
+  try {
+    await inOrder(() => holdVoiceInput(started.sid, { resume: true }))
+  } catch (error) {
+    if (error?.code === 'voice_input_elsewhere') closeForElsewhere(started)
+    else if (error?.code === 'voice_unknown_session') closeForGoneTab(started)
+    // the question could not be asked (the network right after a return): the backend still refuses the sound of a
+    // screen that lost the place
+    else console.warn('[voice] could not ask whether this screen still listens:', error)
+  }
+}
+
+// What the app says of its microphone ('paused' and 'resumed' keep the button lit).
+function onAppState(started, { state, reason } = {}) {
+  if (started.closed) return
+  if (state === 'paused') reportAppMic('closed', reason)
+  else if (state === 'resumed') {
+    reportAppMic('reopened', reason)
+    goOnAfterGap(started)
+  } else if (state === 'closed') {
+    reportAppMic('closed', reason)
+    if (run !== started) return
+    stopVoiceInput()   // writes out what was held
+    sayVoiceInput(tRaw(reason === 'call' ? 'voice.input_call_started' : 'voice.mic_stopped'))
+  }
+}
+
+// The app opened its microphone again: what was said before the gap is written out, unless another screen listens now.
+async function goOnAfterGap(started) {
+  await started.opening
+  if (isOver(started)) return
+  await confirmPlace(started)
+  if (isOver(started)) return
+  await started.handle?.cut()
+}
+
 // Write out what was heard, make sure this screen still holds the place, and open the microphone and the sound again, up
 // to REOPENS times. What does not work then stops the listening. The answer is for the record (`reopened`: it got as far
 // as asking for the microphone; `opens`: how often).
@@ -247,15 +300,7 @@ async function reopen(started, away) {
   started.audioContext?.close().catch(() => {})
   await within(written, LAST_WORDS_WAIT_MS)
   if (isOver(started)) return stopped()
-  try {
-    await inOrder(() => holdVoiceInput(started.sid, { resume: true }))
-  } catch (error) {
-    if (error?.code === 'voice_input_elsewhere') closeForElsewhere(started)
-    else if (error?.code === 'voice_unknown_session') closeForGoneTab(started)
-    // the question could not be asked (the network right after a return): the backend still refuses the sound of a
-    // screen that lost the place
-    else console.warn('[voice] could not ask whether this screen still listens:', error)
-  }
+  await confirmPlace(started)
   if (isOver(started)) return stopped()
 
   const isAway = () => !isSeen() || started.away !== away
@@ -320,6 +365,9 @@ async function listen(started) {
   started.settings = getVoiceSnapshot().conversation[started.sid]
   if (!started.settings) throw new Error(tRaw('voice.conversation_unavailable'))
   started.handle = await openParts(started)
+  if (!started.app || !started.handle || isOver(started)) return
+  await started.app.start()
+  reportAppMic('started')
 }
 
 async function writeOut(started, wav) {
@@ -350,6 +398,14 @@ function shownTab(fallback) {
 
 const micRefusedText = (error) => tRaw('voice.mic_refused', { reason: error?.message || String(error) })
 
+// The line for a listening that could not start: the app's reasons, a refused microphone of the browser, or the error.
+function openFailureText(error) {
+  if (error?.code === 'call_running') return tRaw('voice.input_call_running')
+  if (error?.code === 'denied') return tRaw('voice.mic_denied_app')
+  if (error?.name === 'NotAllowedError' || error?.name === 'NotFoundError') return micRefusedText(error)
+  return error?.message || String(error)
+}
+
 function fail(started, reason) {
   release(started)
   sayVoiceInput(reason)
@@ -370,6 +426,7 @@ function closeForElsewhere(started) {
 }
 
 function stopTracks(done) {
+  done.app?.stop()
   done.stream?.then((stream) => { for (const track of stream.getTracks()) track.stop() }).catch(() => {})
 }
 
@@ -392,6 +449,7 @@ function release(done) {
 // For tests: forget the listening and the line on the screen.
 export function _resetForTest() {
   run?.unwatchReturn?.()
+  run?.app?.stop()
   run = null
   clearTimeout(noticeTimer)
   if (getInput().phase || getInput().reason) {

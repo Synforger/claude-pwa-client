@@ -20,6 +20,13 @@
 		9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6822FE993A50072D4E8 /* SceneDelegate.swift */; };
 		A8F8BD98414C4C079CA99405 /* BackgroundVoicePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8D65D683E2F48EFAD232866 /* BackgroundVoicePlugin.swift */; };
 		BCBC26DE1C608AACBCD5342A /* ListenOnlyAudioDevice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25622B59A6F7952D635D4178 /* ListenOnlyAudioDevice.swift */; };
+		E190B9BB519A265E26137382 /* MicInputPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBDD51A7C1554B981C6E7808 /* MicInputPlugin.swift */; };
+		5EBC88E9A37AE20916261C29 /* MicInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08170F5C66025A0E7F832D36 /* MicInput.swift */; };
+		DE04ADA225C7F86A98E608F4 /* MicInputState.swift in Sources */ = {isa = PBXBuildFile; fileRef = A888F644AE25AF6370D9DBBE /* MicInputState.swift */; };
+		627E44E2E0F2131FFC9A0ECC /* MicTap.swift in Sources */ = {isa = PBXBuildFile; fileRef = D008A09A193034E2C2358FAE /* MicTap.swift */; };
+		5F95879A711588473D4ABFD3 /* PieceCutter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9052D98E6C8BEBFB245239A1 /* PieceCutter.swift */; };
+		C6C43B3E707E53B463C4F496 /* CallError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F0EEFE72F6D4E2A5BFDAACF /* CallError.swift */; };
+		FEFE711D9235F02B65151B4D /* VoiceAudioSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 173839173D5C3E74F4595C1D /* VoiceAudioSession.swift */; };
 		3F8F17F4AF5D4E729920F288 /* AppViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0915254AFF644D2992B42D65 /* AppViewController.swift */; };
 		CAFC32558D2E03550D06408E /* CallPicture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AFB3573664F14C3BA59924 /* CallPicture.swift */; };
 		E059D0E7755B6899E8CFCD32 /* ChatMarkdown.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F8EC326BCC7FB8659886884 /* ChatMarkdown.swift */; };
@@ -87,6 +94,13 @@
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
 		E8D65D683E2F48EFAD232866 /* BackgroundVoicePlugin.swift */ = {isa = PBXFileReference; name = "BackgroundVoicePlugin.swift"; path = "BackgroundVoicePlugin.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; };
 		25622B59A6F7952D635D4178 /* ListenOnlyAudioDevice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListenOnlyAudioDevice.swift; sourceTree = "<group>"; };
+		BBDD51A7C1554B981C6E7808 /* MicInputPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MicInputPlugin.swift"; sourceTree = "<group>"; };
+		08170F5C66025A0E7F832D36 /* MicInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MicInput.swift"; sourceTree = "<group>"; };
+		A888F644AE25AF6370D9DBBE /* MicInputState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MicInputState.swift"; sourceTree = "<group>"; };
+		D008A09A193034E2C2358FAE /* MicTap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MicTap.swift"; sourceTree = "<group>"; };
+		9052D98E6C8BEBFB245239A1 /* PieceCutter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PieceCutter.swift"; sourceTree = "<group>"; };
+		8F0EEFE72F6D4E2A5BFDAACF /* CallError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CallError.swift"; sourceTree = "<group>"; };
+		173839173D5C3E74F4595C1D /* VoiceAudioSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "VoiceAudioSession.swift"; sourceTree = "<group>"; };
 		0915254AFF644D2992B42D65 /* AppViewController.swift */ = {isa = PBXFileReference; name = "AppViewController.swift"; path = "AppViewController.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; };
 		27AFB3573664F14C3BA59924 /* CallPicture.swift */ = {isa = PBXFileReference; name = "CallPicture.swift"; path = "CallPicture.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; };
 		3F8EC326BCC7FB8659886884 /* ChatMarkdown.swift */ = {isa = PBXFileReference; name = "ChatMarkdown.swift"; path = "ChatMarkdown.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; };
@@ -203,6 +217,13 @@
 				50B271D01FEDC1A000F3C39B /* public */,
 				E8D65D683E2F48EFAD232866 /* BackgroundVoicePlugin.swift */,
 				25622B59A6F7952D635D4178 /* ListenOnlyAudioDevice.swift */,
+				BBDD51A7C1554B981C6E7808 /* MicInputPlugin.swift */,
+				08170F5C66025A0E7F832D36 /* MicInput.swift */,
+				A888F644AE25AF6370D9DBBE /* MicInputState.swift */,
+				D008A09A193034E2C2358FAE /* MicTap.swift */,
+				9052D98E6C8BEBFB245239A1 /* PieceCutter.swift */,
+				8F0EEFE72F6D4E2A5BFDAACF /* CallError.swift */,
+				173839173D5C3E74F4595C1D /* VoiceAudioSession.swift */,
 				0915254AFF644D2992B42D65 /* AppViewController.swift */,
 				27AFB3573664F14C3BA59924 /* CallPicture.swift */,
 				3F8EC326BCC7FB8659886884 /* ChatMarkdown.swift */,
@@ -464,6 +485,13 @@
 				9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */,
 				A8F8BD98414C4C079CA99405 /* BackgroundVoicePlugin.swift in Sources */,
 				BCBC26DE1C608AACBCD5342A /* ListenOnlyAudioDevice.swift in Sources */,
+				E190B9BB519A265E26137382 /* MicInputPlugin.swift in Sources */,
+				5EBC88E9A37AE20916261C29 /* MicInput.swift in Sources */,
+				DE04ADA225C7F86A98E608F4 /* MicInputState.swift in Sources */,
+				627E44E2E0F2131FFC9A0ECC /* MicTap.swift in Sources */,
+				5F95879A711588473D4ABFD3 /* PieceCutter.swift in Sources */,
+				C6C43B3E707E53B463C4F496 /* CallError.swift in Sources */,
+				FEFE711D9235F02B65151B4D /* VoiceAudioSession.swift in Sources */,
 				3F8F17F4AF5D4E729920F288 /* AppViewController.swift in Sources */,
 				CAFC32558D2E03550D06408E /* CallPicture.swift in Sources */,
 				E059D0E7755B6899E8CFCD32 /* ChatMarkdown.swift in Sources */,
