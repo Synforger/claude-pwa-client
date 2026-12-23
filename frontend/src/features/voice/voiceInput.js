@@ -6,8 +6,9 @@
 // screen whose button was pressed last. A screen that lost the place learns it when it next sends sound, and stops.
 //
 // The system may take the microphone away while the screen is out of sight and leave the button lit. So each time the
-// screen is seen again, and when the track of the microphone ends while it is seen, pieces of sound are waited for
-// (micReturn.js); when none come, what was heard is written out and the microphone and the sound are opened again.
+// screen is seen again, and when the track of the microphone ends while it is seen, the microphone is watched for a
+// moment (micReturn.js); when it has stopped, what was heard is written out and the microphone and the sound are opened
+// again.
 //
 // The words go to the tab that was on the screen when the end of the speech was sent to be written out; when no tab
 // with an input field was, to the tab it was started from, whose listening door and settings it uses.
@@ -23,7 +24,7 @@ import { tRaw } from '../../i18n/t.js'
 import {
   MIC, dropVoiceInput, fetchModel, holdVoiceInput, refreshVoiceAvailable, transcribe, turnModelOf,
 } from './voice.js'
-import { createPieceClock, isSeen, reportReturn, watchReturn } from './micReturn.js'
+import { createPieceClock, isSeen, reportReturn, stoppedSigns, watchReturn } from './micReturn.js'
 import { LATE, within } from './within.js'
 
 // How long the one line of a reason stays on the screen
@@ -114,6 +115,7 @@ const isOver = (started) => started.closed || started.stopping
 // The microphone and the sound of the browser. Throws when the sound cannot be made; a microphone that is refused
 // rejects `stream`.
 function openMicrophone(started) {
+  started.track = null
   started.audioContext = new AudioContext()
   started.stream = navigator.mediaDevices.getUserMedia(MIC)
   const asked = started.stream
@@ -145,7 +147,7 @@ async function openParts(started, parts = started.parts) {
     isSpeaking: () => false,
     subscribeSpeaking: () => () => {},
     interrupt: () => {},
-    onPiece: () => { if (parts === started.parts) started.pieces.piece() },
+    onPiece: (samples) => { if (parts === started.parts) started.pieces.piece(samples) },
     onPhase: (phase) => {
       if (!isCurrent() || started.stopping) return
       setVoiceInputPhase(started.sid, phase === 'judging' ? 'hearing' : phase)
@@ -176,8 +178,8 @@ function closeParts(started) {
   return Promise.resolve(started.lastWords)
 }
 
-// The screen was seen again, or the track ended while it was seen: when no pieces of sound come, open again. One look
-// at a time, so the two events of one return make one.
+// The screen was seen again, or the track ended while it was seen: when the microphone has stopped, open again. One
+// look at a time, so the two events of one return make one.
 async function look(started, trigger) {
   if (isOver(started) || started.looking) return
   started.looking = true
@@ -192,11 +194,15 @@ async function look(started, trigger) {
   const judge = async () => {
     await started.opening   // still loading: look once the parts are open
     if (isOver(started)) return { result: started.endedBy || 'stopped' }
-    const arrive = await started.pieces.arrive()
+    const heard = await started.pieces.watch()
     if (isOver(started)) return { result: started.endedBy || 'stopped' }
-    if (arrive) return { result: 'arriving' }
-    if (!isSeen() || started.away !== away) return { result: 'hidden' }
-    return reopen(started, away)
+    const stoppedBy = stoppedSigns(heard, started.track)
+    const waited = {
+      readyStateAfterWait: started.track?.readyState ?? null, mutedAfterWait: started.track?.muted ?? null, stoppedBy,
+    }
+    if (!stoppedBy.length) return { ...waited, result: 'alive' }
+    if (!isSeen() || started.away !== away) return { ...waited, result: 'hidden' }
+    return { ...waited, ...await reopen(started, away) }
   }
   const judged = await judge()
   started.looking = false
@@ -243,10 +249,12 @@ async function reopen(started, away) {
   }
   if (isOver(started)) return asked(stopped())
   if (!failure) {
-    const arrive = await started.pieces.arrive()
+    const heard = await started.pieces.watch()
     if (isOver(started)) return asked(stopped())
-    if (arrive) return asked({ result: 'reopened' })
-    failure = { result: 'no-pieces' }
+    // silence alone does not count here: a quiet room may give exact zeros, and what opened again is not stopped for it
+    const stoppedByAfter = stoppedSigns({ ...heard, silent: false }, started.track)
+    if (!stoppedByAfter.length) return asked({ result: 'reopened' })
+    failure = { result: 'still-stopped', stoppedByAfter }
   }
   const after = { audioContextAfter: started.audioContext?.state ?? null }
   // out of sight again, nothing can be told about the microphone: the next return looks once more

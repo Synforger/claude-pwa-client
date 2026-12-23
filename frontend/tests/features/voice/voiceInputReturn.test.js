@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 //
 // The input-only listening when the screen is seen again: one test or more for each row of the table of what happens
-// then (docs/reference/voice.md). Sound is told apart only by whether its pieces arrive.
+// then (docs/reference/voice.md), and one for each sign that the microphone has stopped.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 
 vi.mock('../../../src/transport/http.ts', () => ({ apiFetch: vi.fn() }))
@@ -24,6 +24,8 @@ const CONVERSATION = { pause_ms: 700, wait_ms: 3000, unfinished_endings: ['、']
 const ok = (body = {}) => ({ ok: true, status: 200, json: async () => body })
 const refusal = (status, code) => ({ ok: false, status, json: async () => ({ detail: { code } }) })
 const never = () => new Promise(() => {})
+const SOUND = new Float32Array([0, 0.01])   // one sample that is not 0 is enough to be sound
+const SILENCE = new Float32Array(2)
 
 let visibility
 Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility })
@@ -102,9 +104,10 @@ async function pass(ms) {
   }
 }
 
-// pieces of sound keep coming from the parts opened at `index`
-function flow(index) {
-  flows[index] = setInterval(() => opened[index]?.deps.onPiece(), 32)
+// pieces keep coming from the parts opened at `index`
+function flow(index, samples = SOUND) {
+  clearInterval(flows[index])
+  flows[index] = setInterval(() => opened[index]?.deps.onPiece(samples), 32)
 }
 
 function leave() {
@@ -124,14 +127,18 @@ const resumes = () => apiFetch.mock.calls.filter(([path, opts]) => path.endsWith
 // long enough for a look, the reopening and the second wait for pieces
 const WHOLE_LOOK_MS = PIECE_WAIT_MS * 2 + 500
 
-describe('pieces of sound arrive', () => {
-  it('nothing is done, however the flags of the track read', async () => {
+// Come back and wait until the parts have been opened again.
+async function comeBackToReopen() {
+  comeBack()
+  await pass(PIECE_WAIT_MS)
+  await vi.waitFor(() => expect(opened).toHaveLength(2))
+}
+
+describe('the microphone runs', () => {
+  it('nothing is done while pieces with sound arrive and the track is live and not muted', async () => {
     await listening()
     flow(0)
     leave()
-    streams[0].track.muted = true
-    streams[0].track.readyState = 'ended'
-    contexts[0].state = 'interrupted'
     comeBack()
     await pass(WHOLE_LOOK_MS)
     expect(streams).toHaveLength(1)
@@ -141,13 +148,70 @@ describe('pieces of sound arrive', () => {
     expect(isVoiceInputOn()).toBe(true)
     expect(inputOf().reason).toBeNull()
     expect(records()).toEqual([{
-      stage: 'voice-input:return', trigger: 'foreground', readyState: 'ended', muted: true, audioContext: 'interrupted',
-      reopened: false, result: 'arriving', ms: expect.any(Number),
+      stage: 'voice-input:return', trigger: 'foreground', readyState: 'live', muted: false, audioContext: 'running',
+      readyStateAfterWait: 'live', mutedAfterWait: false, stoppedBy: [],
+      reopened: false, result: 'alive', ms: expect.any(Number),
     }])
+  })
+
+  it('nothing is done when the track is no longer muted once it was waited for', async () => {
+    await listening()
+    flow(0)
+    streams[0].track.muted = true
+    comeBack()
+    await pass(PIECE_WAIT_MS - 300)
+    streams[0].track.muted = false
+    await pass(400)
+    expect(streams).toHaveLength(1)
+    expect(records()).toEqual([expect.objectContaining({ muted: true, mutedAfterWait: false, result: 'alive' })])
   })
 })
 
-describe('no pieces arrive although the track reads live and not muted', () => {
+describe('the microphone has stopped: any one sign opens it again', () => {
+  it.each([
+    ['no-pieces', () => {}],
+    ['silent', () => { opened[0].deps.onPiece(SOUND); flow(0, SILENCE) }],   // sound from before the wait counts no more
+    ['ended', () => { flow(0); streams[0].track.readyState = 'ended' }],
+    ['muted', () => { flow(0); streams[0].track.muted = true }],
+  ])('%s', async (sign, happen) => {
+    await listening()
+    leave()
+    happen()
+    await comeBackToReopen()
+    flow(1)
+    await pass(PIECE_WAIT_MS + 100)
+    expect(isVoiceInputOn()).toBe(true)
+    expect(records()).toEqual([expect.objectContaining({ stoppedBy: [sign], reopened: true, result: 'reopened' })])
+  })
+})
+
+describe('what counts once it opened again', () => {
+  it('silence alone does not: it listens on while the track is live and not muted', async () => {
+    await listening()
+    await comeBackToReopen()
+    flow(1, SILENCE)
+    await pass(PIECE_WAIT_MS + 100)
+    expect(isVoiceInputOn()).toBe(true)
+    expect(inputOf().reason).toBeNull()
+    expect(records()).toEqual([expect.objectContaining({ result: 'reopened' })])
+  })
+
+  it.each([
+    ['muted', (track) => { track.muted = true }],
+    ['ended', (track) => { track.readyState = 'ended' }],
+  ])('a track that is %s stops the listening with the line, although pieces arrive', async (sign, happen) => {
+    await listening()
+    await comeBackToReopen()
+    happen(streams[1].track)
+    flow(1)
+    await pass(PIECE_WAIT_MS + 100)
+    expect(isVoiceInputOn()).toBe(false)
+    expect(inputOf().reason).toBe(tRaw('voice.mic_stopped'))
+    expect(records()).toEqual([expect.objectContaining({ result: 'still-stopped', stoppedByAfter: [sign] })])
+  })
+})
+
+describe('the words and the button while it opens again', () => {
   it('writes out what was heard, then opens the microphone and the sound again with the button lit all along', async () => {
     const first = await listening()
     const order = []
@@ -157,6 +221,7 @@ describe('no pieces arrive although the track reads live and not muted', () => {
       first.deps.send(text)
     })
     holding = async () => { order.push('ask'); return ok() }
+    flow(0, SILENCE)
     const phases = []
     const stopWatching = onInput(() => phases.push(inputOf().phase))
     leave()
@@ -178,13 +243,14 @@ describe('no pieces arrive although the track reads live and not muted', () => {
     expect(phases).not.toContain(null)
     expect(inputOf()).toMatchObject({ sid: 'a', reason: null })
     expect(records()).toEqual([expect.objectContaining({ readyState: 'live', muted: false, reopened: true, result: 'reopened' })])
+    clearInterval(flows[0])
   })
 
   it('counts a piece that was handed over right at the return as nothing', async () => {
     const first = await listening()
     leave()
     comeBack()
-    first.deps.onPiece()
+    first.deps.onPiece(SOUND)
     await pass(PIECE_WAIT_MS)
     await vi.waitFor(() => expect(opened).toHaveLength(2))
   })
@@ -221,7 +287,7 @@ describe('opening again does not work', () => {
     expect(opened).toHaveLength(2)
     stoppedWithTheLine()
     expect(opened[1].handle.close).toHaveBeenCalled()
-    expect(records()).toEqual([expect.objectContaining({ reopened: true, result: 'no-pieces' })])
+    expect(records()).toEqual([expect.objectContaining({ result: 'still-stopped', stoppedByAfter: ['no-pieces'] })])
   })
 
   it('the microphone is refused: stops with the line', async () => {
@@ -330,14 +396,17 @@ describe('the person presses the button while it opens again', () => {
 })
 
 describe('when it looks', () => {
-  it('when the track ends while the screen is seen, by the same table', async () => {
+  it('when the track ends while the screen is seen, and opens again although pieces keep arriving', async () => {
     await listening()
+    flow(0)
     streams[0].track.end()
     await pass(PIECE_WAIT_MS)
     await vi.waitFor(() => expect(opened).toHaveLength(2))
     flow(1)
     await pass(PIECE_WAIT_MS + 100)
-    expect(records()).toEqual([expect.objectContaining({ trigger: 'track-ended', readyState: 'ended', result: 'reopened' })])
+    expect(records()).toEqual([expect.objectContaining({
+      trigger: 'track-ended', readyState: 'ended', stoppedBy: ['ended'], result: 'reopened',
+    })])
   })
 
   it('not when the track ends while the screen is away', async () => {
@@ -407,6 +476,6 @@ describe('when it looks', () => {
     answer()
     flow(0)
     await pass(PIECE_WAIT_MS + 100)
-    expect(records()).toEqual([expect.objectContaining({ result: 'arriving' })])
+    expect(records()).toEqual([expect.objectContaining({ result: 'alive' })])
   })
 })

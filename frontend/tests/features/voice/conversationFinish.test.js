@@ -70,9 +70,11 @@ describe('closing a conversation', () => {
   it('tells each piece of sound that arrives', async () => {
     const onPiece = vi.fn()
     const { vad } = await opened({ onPiece })
-    vad.options.onFrameProcessed({}, new Float32Array(1))
-    vad.options.onFrameProcessed({}, new Float32Array(1))
-    expect(onPiece).toHaveBeenCalledTimes(2)
+    const first = new Float32Array([0.1])
+    const second = new Float32Array([0])
+    vad.options.onFrameProcessed({}, first)
+    vad.options.onFrameProcessed({}, second)
+    expect(onPiece.mock.calls).toEqual([[first], [second]])
   })
 
   it('close() drops the words being said', async () => {

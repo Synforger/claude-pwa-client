@@ -50,7 +50,7 @@ function smartTurnFor(url, fetchModel) {
 //   isSpeaking() / subscribeSpeaking(listener) -> unsubscribe    返事が鳴っているか
 //   interrupt()                          返事を止める (= 返事が鳴っている間に、 人が話し始めた)
 //   stopTurn() -> Promise                タブの turn の実行中なら止める (= 話している途中に言葉が取れた。 wordPeek.js)
-//   onPiece()                            音の断片が届くたび (= 聞いている間。 マイクが止まったかの手掛かり。 省略可)
+//   onPiece(samples)                     音の断片が届くたび (= 聞いている間。 マイクが止まったかの手掛かり。 省略可)
 //   onPhase(phase) / onError(error)
 export async function openConversation({
   audioContext, stream, turnModelUrl, settings, fetchModel, transcribe, send, isSpeaking, subscribeSpeaking,
@@ -104,7 +104,7 @@ export async function openConversation({
       taker.speechStart()
     },
     onFrameProcessed: (_, frame) => {
-      onPiece?.()
+      onPiece?.(frame)
       peek?.frame(frame)
     },
     // 声が VAD_START_MS 続いた (= 物音ではなく人の声)。 返事が鳴っていれば止める
