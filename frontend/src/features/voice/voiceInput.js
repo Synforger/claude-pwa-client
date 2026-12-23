@@ -2,6 +2,9 @@
 // of a tab (the person presses send). Unlike a conversation (voice.js) it takes no hold of a conversation and stops
 // neither a reply nor a turn, and there is one for the whole screen. micPress.js starts and stops it.
 //
+// Only one screen of the backend listens this way at a time, so that one voice does not land in two input fields: the
+// screen whose button was pressed last. A screen that lost the place learns it when it next sends sound, and stops.
+//
 // The words go to the tab that was on the screen when the end of the speech was sent to be written out; when no tab
 // with an input field was, to the tab it was started from, whose listening door and settings it uses.
 
@@ -13,7 +16,9 @@ import {
 import { appendSpoken } from '../../state/spokenText.js'
 import { isApiTab } from '../../_common/apiTab.js'
 import { tRaw } from '../../i18n/t.js'
-import { MIC, fetchModel, refreshVoiceAvailable, transcribe, turnModelOf } from './voice.js'
+import {
+  MIC, dropVoiceInput, fetchModel, holdVoiceInput, refreshVoiceAvailable, transcribe, turnModelOf,
+} from './voice.js'
 
 // How long the one line of a reason stays on the screen
 export const NOTICE_MS = 6000
@@ -22,6 +27,15 @@ export const NOTICE_MS = 6000
 // { sid, closed, stopping, handle, stream, audioContext, target, unwatch }
 let run = null
 let noticeTimer = null
+// The requests that take and give up the place of the listening screen, one after the other: a later one must not
+// reach the backend before an earlier one.
+let placing = Promise.resolve()
+
+function inOrder(request) {
+  const done = placing.then(request)
+  placing = done.catch(() => {})
+  return done
+}
 
 export const isVoiceInputOn = () => run !== null
 
@@ -74,6 +88,13 @@ export function stopVoiceInput() {
 }
 
 async function listen(started) {
+  try {
+    await inOrder(() => holdVoiceInput(started.sid))
+  } catch (error) {
+    if (error?.code !== 'voice_unknown_session') throw error
+    closeForGoneTab(started)
+  }
+  if (started.closed) return
   // read again at each start, so pauses the agent changed count from the next one
   await refreshVoiceAvailable(started.sid)
   await started.stream
@@ -114,8 +135,9 @@ async function writeOut(started, wav) {
   try {
     return await transcribe(started.sid, wav, { holds: false })
   } catch (error) {
-    if (error?.code !== 'voice_unknown_session') throw error
-    closeForGoneTab(started)
+    if (error?.code === 'voice_unknown_session') closeForGoneTab(started)
+    else if (error?.code === 'voice_input_elsewhere') closeForElsewhere(started)
+    else throw error
     return ''
   }
 }
@@ -148,6 +170,12 @@ function closeForGoneTab(started) {
   fail(started, tRaw('voice.input_tab_closed'))
 }
 
+// Another screen started listening: what was heard here is dropped, so that it is not written out on both.
+function closeForElsewhere(started) {
+  if (started.closed) return
+  fail(started, tRaw('voice.input_elsewhere'))
+}
+
 function stopTracks(done) {
   done.stream?.then((stream) => { for (const track of stream.getTracks()) track.stop() }).catch(() => {})
 }
@@ -159,8 +187,10 @@ function release(done) {
   done.handle?.close()
   stopTracks(done)
   done.audioContext?.close().catch(() => {})
+  // a newer listening of this screen holds the place itself, so only the current one gives it up
   if (run === done) {
     run = null
+    inOrder(() => dropVoiceInput(done.sid)).catch(() => {})
     setVoiceInputPhase(null, null)
   }
 }

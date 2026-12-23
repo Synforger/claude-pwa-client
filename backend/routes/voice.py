@@ -291,6 +291,10 @@ def _settings_of(session_id: str) -> dict | None:
 _conversations: dict[str, str] = {}
 CONVERSATION_HEADER = "X-Voice-Conversation"
 _CLIENT_NAME = re.compile(r"[A-Za-z0-9_-]{1,64}")
+# 入力だけの聞き取りで「聞く画面」 (= 画面が名乗った名前。 空なら居ない)。 会話の持ち主とは別で、 タブに付かず process に
+# 1 つ: 同じ部屋の 2 台で点けても、 同じ声が両方の入力欄に入らないようにする。 backend を再起動すると忘れる。
+_input_screen = ""
+INPUT_HEADER = "X-Voice-Input"
 
 
 def _listening(session_id: str) -> dict:
@@ -310,6 +314,14 @@ async def _client_of(request: Request) -> str:
     if not isinstance(client, str) or not _CLIENT_NAME.fullmatch(client):
         raise_error(400, "voice_bad_request", "本文に client (= 英数字と - _ の 64 文字まで) が要ります")
     return client
+
+
+def _hold_input(client: str) -> None:
+    """聞く画面が居なければ `client` がなる。 別の画面が聞いていれば 409 voice_input_elsewhere。"""
+    global _input_screen
+    if _input_screen not in ("", client):
+        raise_error(409, "voice_input_elsewhere", "音声入力は、 別の画面で始められています")
+    _input_screen = client
 
 
 def _enabled(session_id: str) -> dict:
@@ -568,11 +580,15 @@ async def post_transcription(request: Request, session_id: str) -> dict:
 
     body: 録った音そのもの (= Content-Type は audio/… 。 形式の変換は engine が行う)
     header: X-Voice-Conversation (省略可) = 会話を開いた画面の名前。 持ち主でない画面の音は断る
+    header: X-Voice-Input (省略可) = 入力だけで聞き取る画面の名前。 聞く画面でない画面の音は断る
     """
     _listening(session_id)   # 声を聞き取らないタブは、 音を読む前に断る
     client = request.headers.get(CONVERSATION_HEADER, "")
     if client and _conversations.setdefault(session_id, client) != client:
         raise_error(409, "voice_conversation_elsewhere", "このタブの会話は、 別の画面で開かれています")
+    screen = request.headers.get(INPUT_HEADER, "")
+    if screen:
+        _hold_input(screen)
     audio_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
     if not audio_type.startswith("audio/"):
         raise_error(400, "voice_bad_request", "本文は録った音 (= Content-Type が audio/…) で渡します")
@@ -669,6 +685,40 @@ async def close_conversation(request: Request, session_id: str) -> dict:
     closed = _conversations.get(session_id) == client
     if closed:
         del _conversations[session_id]
+    return {"closed": closed}
+
+
+@router.post("/sessions/{session_id}/voice/input")
+async def open_input(request: Request, session_id: str) -> dict:
+    """この画面を、 入力だけで聞く画面にする (= 前に聞いていた画面の音は、 次から断る)。
+
+    body:
+        client (str): 画面が名乗る名前
+        resume (bool, 省略可): 聞き続ける確かめ。 true の時は聞く画面を取り返さず、 別の画面なら断る
+    """
+    global _input_screen
+    _listening(session_id)
+    client = await _client_of(request)
+    if (await request.json()).get("resume") is True:
+        _hold_input(client)
+    else:
+        _input_screen = client
+        logger.info("voice: input listening started session=%s", session_id)
+    return {"client": client}
+
+
+@router.delete("/sessions/{session_id}/voice/input")
+async def close_input(request: Request, session_id: str) -> dict:
+    """聞く画面を空ける (= 自分が聞く画面の時だけ。 タブが閉じた後でも空けられるように、 タブは確かめない)。
+
+    body:
+        client (str): 聞き始めた時に名乗った名前
+    """
+    global _input_screen
+    client = await _client_of(request)
+    closed = _input_screen == client
+    if closed:
+        _input_screen = ""
     return {"closed": closed}
 
 
