@@ -5,16 +5,19 @@ Used by run_tests.py, which reads the repository and hands the facts here. The t
 (its table is written from the root), so any change would run all the backend tests. This narrows a change to the
 tests that reach it. A changed path is decided in this order:
 
-  1. a path that every test shares (`all` of .tooling/repo/test-select.txt, the lock files, a conftest) runs everything;
+  1. a path that every test shares (`all` of .tooling/repo/test-select.txt, the lock files, the conftest of all the
+     backend's tests) runs everything;
   2. a path that needs no test (`docs` of that file, a contract table, the weights of the shards, the end-to-end
      scenarios, which the gates never run) runs nothing;
-  3. a test file runs itself;
+  3. a test file runs itself, and the conftest of a folder of the backend's tests runs the tests of that folder, the
+     only ones pytest gives it to, and the tests that import it;
   4. a Python file of the backend or of scripts/ runs the tests that import it, the tests a row of the backend's
      contract table ties to it, and the tests that spell its path. An import is followed however many files apart,
      except an import written in a function body, which is followed only from the changed file itself: a file that
      imports it that way is selected, but what imports that file is not (a cycle is usually why it is in a function).
      A test file's functions are the exception: pytest calls them, so what they import or patch always counts;
-  5. a frontend script, stylesheet or test runs what vitest finds related to it (vitest reads the module graph);
+  5. a frontend script, stylesheet, test or JSON file runs what vitest finds related to it (vitest reads the module
+     graph); a JSON file also runs the tests that spell its name or its folder's, which may read it from the disk;
      any other file of frontend/ runs every frontend test;
   6. a file of vscode/ runs the extension's checks;
   7. any other path runs the tests that spell its path or one of its folders, and nothing when no test does.
@@ -41,7 +44,9 @@ END_TO_END_FOLDER = "tests/e2e/"
 CONFTEST = "conftest.py"
 # Scripts and styles under these folders of frontend/ are in vitest's module graph; the rest of frontend/ is not.
 FRONTEND_GRAPH_FOLDERS = ("frontend/src/", "frontend/tests/", "frontend/testing/")
-FRONTEND_GRAPH_SUFFIXES = (".js", ".jsx", ".ts", ".tsx", ".mjs", ".css")
+FRONTEND_GRAPH_SUFFIXES = (".js", ".jsx", ".ts", ".tsx", ".mjs", ".css", ".json")
+# A file of this kind is also read from the disk by tests (the two languages compared, say), which no module graph shows.
+READ_FROM_DISK_SUFFIX = ".json"
 # The backend's tests that read the whole tree instead of one module; a backend change runs them whatever it touches.
 PATROL_FOLDERS = ("backend/tests/observability/", "backend/tests/architecture/")
 # A folder this deep or deeper is specific enough to say that a test which spells it is about the path.
@@ -126,6 +131,25 @@ def _tests_reaching(path: str, facts: Facts) -> set[str]:
     return {test for test in reaching if test in facts.backend_tests or test in facts.frontend_tests}
 
 
+def _is_folder_conftest(path: str) -> bool:
+    """Whether the path is the conftest of one folder of the backend's tests, not the one all of them share."""
+    return (posixpath.basename(path) == CONFTEST and _is_under(path, BACKEND_TESTS_FOLDER)
+            and path != BACKEND_TESTS_FOLDER + CONFTEST)
+
+
+def _tests_under_conftest(path: str, facts: Facts) -> set[str]:
+    """The tests a folder's conftest acts on: those of its folder, and those elsewhere that import it."""
+    folder = posixpath.dirname(path) + "/"
+    importing = _tests_reaching(path, facts) if path in facts.import_graph else set()
+    return {test for test in facts.backend_tests if _is_under(test, folder)} | importing
+
+
+def _frontend_tests_naming(path: str, facts: Facts) -> set[str]:
+    """The frontend tests whose text holds the file's name, or the name of its folder as part of a path."""
+    names = (posixpath.basename(path), posixpath.basename(posixpath.dirname(path)) + "/")
+    return {test for test in facts.frontend_tests if any(name in facts.test_texts.get(test, "") for name in names)}
+
+
 def choose(changes: tuple[str, ...], rules: Rules, read_facts: Callable[[], Facts]) -> Plan:
     """The plan for the changed paths (see the list at the top of this file); `read_facts` is called at most once."""
     facts = functools.cache(read_facts)
@@ -136,18 +160,23 @@ def choose(changes: tuple[str, ...], rules: Rules, read_facts: Callable[[], Fact
     for path in changes:
         if path in NO_TEST_PATHS:
             continue
-        if rules.shares_everything(path) or posixpath.basename(path) == CONFTEST:
+        folder_conftest = _is_folder_conftest(path)
+        if rules.shares_everything(path) or (posixpath.basename(path) == CONFTEST and not folder_conftest):
             return everything_plan(f"runs every test: {path}", changes)
         if rules.needs_no_test(path) or _is_under(path, END_TO_END_FOLDER):
             continue
         if _is_under(path, FRONTEND_FOLDER):
             if _is_under(path, FRONTEND_GRAPH_FOLDERS) and path.endswith(FRONTEND_GRAPH_SUFFIXES):
                 related.add(path.removeprefix(FRONTEND_FOLDER))
+                if path.endswith(READ_FROM_DISK_SUFFIX):
+                    related.update(test.removeprefix(FRONTEND_FOLDER) for test in _frontend_tests_naming(path, facts()))
             else:
                 frontend_all = True
                 notes.append(f"every frontend test: {path}")
         elif _is_under(path, VSCODE_FOLDER):
             vscode = True
+        elif folder_conftest:
+            backend.update(_tests_under_conftest(path, facts()))
         elif path in facts().backend_tests:
             backend.add(path)
         else:
