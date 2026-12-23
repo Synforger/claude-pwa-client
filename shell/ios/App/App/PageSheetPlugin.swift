@@ -16,6 +16,8 @@ import WebKit
 /// 残り (= 画像など)。 資料 (= pdf・Office・tif)・画像・Markdown の path は画面がプレビューで開くので、 ここへは来ない。
 ///
 /// 取り消すのは http(s) の遷移で、 新しい窓か、 主の画面が app の画面の外 (= 別の host か `/file/` の下) へ移る物だけ。
+/// 一覧に在る別の backend への遷移も外の page と同じに扱う (= 先を変えるのは `ServersPlugin` だけ)。 行き先の決め方は
+/// `PageRoute`。
 /// http(s) でない物 (= `slack://`・`tel:`・`mailto:`) と、 app 自身の画面の遷移は、 Capacitor の既定に任せる。
 @objc(PageSheetPlugin)
 public class PageSheetPlugin: CAPPlugin, CAPBridgedPlugin {
@@ -28,12 +30,13 @@ public class PageSheetPlugin: CAPPlugin, CAPBridgedPlugin {
             return nil
         }
         let newWindow = navigationAction.targetFrame == nil
-        guard newWindow || navigationAction.targetFrame?.isMainFrame == true, leavesApp(url) || newWindow else {
+        let screens = screenURLs()
+        guard newWindow || navigationAction.targetFrame?.isMainFrame == true,
+              PageRoute.leavesApp(url, screens: screens) || newWindow else {
             return nil
         }
-        let server = bridge?.config.serverURL
         DispatchQueue.main.async { [weak self] in
-            if Self.opensInDefaultBrowser(url, server: server) {
+            if PageRoute.opensInDefaultBrowser(url, screens: screens) {
                 UIApplication.shared.open(url)
             } else {
                 self?.present(url)
@@ -42,31 +45,11 @@ public class PageSheetPlugin: CAPPlugin, CAPBridgedPlugin {
         return NSNumber(value: true)
     }
 
-    /// 既定のブラウザで開くべき行き先か (= backend の外の web のページと、 `/file/open?path=<….html | ….htm>`。 後者は
-    /// 画面が HTML のタップで開く窓の URL)
-    static func opensInDefaultBrowser(_ url: URL, server: URL?) -> Bool {
-        if !isBackend(url, server: server) {
-            return true
-        }
-        guard url.path.hasSuffix("/file/open"),
-              let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
-              let path = items.first(where: { $0.name == "path" })?.value?.lowercased()
-        else {
-            return false
-        }
-        return path.hasSuffix(".html") || path.hasSuffix(".htm")
-    }
-
-    /// 主の画面が移ると app の画面が無くなる行き先 (= 別の host か、 backend の file の口)
-    private func leavesApp(_ url: URL) -> Bool {
-        guard let server = bridge?.config.serverURL else { return false }
-        return !Self.isBackend(url, server: server) || url.path.hasPrefix("/file/")
-    }
-
-    /// app が画面を取ってくる backend と同じ口 (= host と port) か。 backend が分からない時は外として扱う
-    static func isBackend(_ url: URL, server: URL?) -> Bool {
-        guard let server else { return false }
-        return url.host?.lowercased() == server.host?.lowercased() && url.port == server.port
+    /// 今の画面の backend (= 移っている途中は行き先も)。 持ち主は ServersPlugin で、 組む時に先が無ければ起動の設定の住所
+    private func screenURLs() -> [URL] {
+        let screens = (bridge?.plugin(withName: "Servers") as? ServersPlugin)?.screenURLs ?? []
+        if !screens.isEmpty { return screens }
+        return [bridge?.config.serverURL].compactMap { $0 }
     }
 
     private func present(_ url: URL) {

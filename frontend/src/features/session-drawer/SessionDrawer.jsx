@@ -39,6 +39,7 @@ import { OtherFolderMenuItem } from './OtherFolderMenuItem.jsx'
 import { PinMenuItems } from './PinMenuItems.jsx'
 import { TierCloseMenuItem } from './TierCloseMenuItem.jsx'
 import { TierCloseCard } from './TierCloseCard.jsx'
+import { ServerSwitch } from './ServerSwitch.jsx'
 import { orderFieldsOf } from './landingOrder.js'
 import { useHeldWhileTouching } from './useHeldWhileTouching.js'
 import { useDockedDrawer } from './useDockedDrawer.js'
@@ -326,6 +327,7 @@ export default function SessionDrawer() {
         <div className="drawer-header">
           <span className="drawer-title">{t('drawer.title')}</span>
           <div className="drawer-header-actions" ref={globalMenuRef}>
+            <ServerSwitch />
             {hasGlobalMenuItems && (
               <button
                 className="drawer-global-menu"

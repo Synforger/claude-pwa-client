@@ -37,6 +37,7 @@ import StatusBar from '../features/status-bar/StatusBar.jsx'
 import StorageWarningHost from '../features/status-bar/StorageWarningHost.jsx'
 import MachineLoadBand from '../features/machine-load/MachineLoadBand.jsx'
 import AppEffects from '../features/app-effects/AppEffects.jsx'
+import { LeaveAsk } from '../features/session-drawer/LeaveAsk.jsx'
 import { useDockedDrawer } from '../features/session-drawer/useDockedDrawer.js'
 import { useAppBarHeight } from './useAppBarHeight.js'
 import './App.css'
@@ -77,6 +78,7 @@ export default function Layout() {
       </div>
       <OverlayHost />
       <AppEffects />
+      <LeaveAsk />
     </div>
   )
 }

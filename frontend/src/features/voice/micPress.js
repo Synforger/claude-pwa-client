@@ -6,8 +6,11 @@ import { getSnapshot as getVoiceSnapshot } from '../../state/voice.js'
 import { getSnapshot as getMicMode, setMicMode } from '../../state/micMode.js'
 import { getSnapshot as getSessions } from '../../state/sessions.js'
 import { tRaw } from '../../i18n/t.js'
-import { fixedSid, toggleMic } from './voice.js'
+import { fixedSid, onTalkingElsewhere, toggleMic } from './voice.js'
 import { isVoiceInputOn, sayVoiceInput, startVoiceInput, stopVoiceInput } from './voiceInput.js'
+
+// a conversation that was not started because the app holds a call of another backend
+onTalkingElsewhere((name) => sayVoiceInput(tRaw('voice.talking_elsewhere', { title: name })))
 
 // sid = the tab whose button was pressed (null when no tab is open). chosen = the way picked in the menu of the long
 // press ('conversation' | 'input'); a short press gives none and uses the way picked last on this device.

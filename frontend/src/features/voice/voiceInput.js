@@ -83,7 +83,7 @@ export function startVoiceInput(sid) {
   const started = {
     sid, target: sid, closed: false, stopping: false, endedBy: null,
     handle: null, stream: null, track: null, audioContext: null, settings: null, parts: 0,
-    opening: null, lastWords: null, pieces: createPieceClock(), looking: false, away: 0,
+    stopped: null, opening: null, lastWords: null, pieces: createPieceClock(), looking: false, away: 0,
     unwatch: null, unwatchReturn: null,
   }
   run = started
@@ -107,14 +107,17 @@ export function startVoiceInput(sid) {
   })
 }
 
-// Stop listening. Speech that was going on is written out and added before the listening closes.
+// Stop listening. Speech that was going on is written out and added before the listening closes. Resolves once the
+// words are added and the listening is closed (at once when nothing was listening).
 export function stopVoiceInput() {
   const stopping = run
-  if (!stopping || stopping.stopping) return
+  if (!stopping) return Promise.resolve()
+  if (stopping.stopping) return stopping.stopped
   stopping.stopping = true
-  if (!stopping.handle && !stopping.lastWords) { release(stopping); return }
+  if (!stopping.handle && !stopping.lastWords) { release(stopping); return Promise.resolve() }
   setVoiceInputPhase(stopping.sid, 'hearing')
-  closeParts(stopping).finally(() => release(stopping))
+  stopping.stopped = closeParts(stopping).finally(() => release(stopping))
+  return stopping.stopped
 }
 
 // Neither stopped by the person nor released

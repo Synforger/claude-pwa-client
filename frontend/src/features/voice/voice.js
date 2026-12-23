@@ -417,10 +417,33 @@ function openCall(sid) {
   setVoicePhase(sid, micWanted.has(sid) ? 'starting' : null)
   const speech = !getSnapshot().quiet[sid]
   logCall(sid, 'open', { mic: micWanted.has(sid), speech })
-  call().start(sid, { mic: micWanted.has(sid), volume: volumeOf().volume, speech }).catch((error) => {
-    closeConversation(sid, 'the app could not start the call')
-    setVoiceError(sid, error?.message || String(error))
-  })
+  call().start(sid, () => ({ mic: micWanted.has(sid), volume: volumeOf().volume, speech: !getSnapshot().quiet[sid] }))
+    .then((other) => { if (other) leaveToOtherCall(sid, other) })
+    .catch((error) => {
+      closeConversation(sid, 'the app could not start the call')
+      setVoiceError(sid, error?.message || String(error))
+    })
+}
+
+// The app holds a call of another backend, so this tab gets none: take the buttons back and say where the call is.
+// closeConversation is not used: it stops the call of the app.
+function leaveToOtherCall(sid, { name }) {
+  micWanted.delete(sid)
+  setVoicePhase(sid, null)
+  setVoiceOn(sid, false)
+  logCall(sid, 'elsewhere', { server: name })
+  showTalkingElsewhere(name)
+}
+
+// The call of another backend the app holds ({ name, mic }), else null (also in a browser).
+export async function callElsewhere() {
+  return (await call()?.elsewhere()) ?? null
+}
+
+// Shows the one line "talking in <name>" (micPress.js gives it, as the line belongs to the input-only listening).
+let showTalkingElsewhere = () => {}
+export function onTalkingElsewhere(show) {
+  showTalkingElsewhere = show
 }
 
 // 画面が立ち上がった時に呼ぶ: app が通話を持ったままなら (= 通話の途中で画面が読み込み直された)、 その通話を

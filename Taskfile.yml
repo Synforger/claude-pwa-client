@@ -337,6 +337,11 @@ tasks:
     requires:
       vars: [OUT]
 
+  ios:servers-test:
+    desc: Test the server switch of the iPhone app on the Mac (which server, where a link and a page go, the watch of a load), without Xcode
+    cmds:
+      - bash shell/ios/tools/servers-test/run.sh
+
   lint:ios-privacy:
     desc: Every feature the iPhone app uses (camera, microphone, …) has its usage description in Info.plist
     deps: [install:backend]
