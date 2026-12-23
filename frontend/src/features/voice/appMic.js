@@ -3,14 +3,17 @@
 // sound of other apps. So the app records and hands the sound over in pieces, and says when it closed and opened the
 // microphone again (the screen out of sight, a phone call, another route of the sound).
 //
-// A browser, the PWA and an older app have no MicInput, and open the microphone themselves.
+// A browser, the PWA and an older app have no MicInput, and open the microphone themselves. So does an app whose MicInput
+// has no `status`: the first version of it took the change made by its own opening for a change of the sound route, and
+// opened the microphone again without end (about every 0.6 s, with no sound in between).
 
 import { apiFetch } from '../../transport/http.ts'
 
-// The plugin inside an app that has it, else null.
+// The plugin inside an app that has it in a version that works, else null.
 export function appMicPlugin() {
   const cap = typeof window !== 'undefined' ? window.Capacitor : null
-  return cap?.isNativePlatform?.() ? cap.Plugins?.MicInput || null : null
+  const plugin = cap?.isNativePlatform?.() ? cap.Plugins?.MicInput : null
+  return typeof plugin?.status === 'function' ? plugin : null
 }
 
 // The samples of a piece: the app sends the bytes of 32-bit floats as base64.
