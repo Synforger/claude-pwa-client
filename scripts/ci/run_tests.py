@@ -90,8 +90,35 @@ def read_test_files(root: Path) -> dict[str, list[str]]:
     return {area.table: check_test_contracts.list_test_files(root, area.globs) for area in areas}
 
 
+def read_base_commit(root: Path) -> str | None:
+    """The commit the change is compared with, once `read_plan` could read the change: `TEST_BASE`, else the merge-base."""
+    if base := os.environ.get(TEST_BASE_VARIABLE, "").strip():
+        return base
+    base_branch = os.environ.get(BASE_VARIABLE) or change_source.read_base_branch(root)
+    found = change_source.run_git(root, "merge-base", "HEAD", f"{change_source.DEFAULT_REMOTE}/{base_branch}")
+    return found.stdout.strip() if found.returncode == 0 else None
+
+
+def read_gained_keys(root: Path, base_commit: str | None) -> dict[str, frozenset[str]]:
+    """The files of the screen's words that only gained keys since `base_commit`, with those keys; a file that is new or
+    cannot be read on either side is left out, so it counts as changed throughout."""
+    gained = {}
+    for file in sorted((root / related_tests.WORDS_FOLDER).glob("*.json")) if base_commit else ():
+        path = file.relative_to(root).as_posix()
+        before = change_source.run_git(root, "show", f"{base_commit}:{path}")
+        if before.returncode != 0:
+            continue
+        try:
+            keys = related_tests.gained_keys(json.loads(before.stdout), json.loads(file.read_text(encoding="utf-8")))
+        except ValueError:
+            continue
+        if keys is not None:
+            gained[path] = keys
+    return gained
+
+
 def read_facts(root: Path) -> related_tests.Facts:
-    """The repository's files as related_tests.py judges them: the test files, the table and the imports."""
+    """The repository's files as related_tests.py judges them: the test files, the table, the imports and the words."""
     tests = read_test_files(root)
     backend_tests, frontend_tests = tests[BACKEND_TABLE], tests[FRONTEND_TABLE]
     python_files = check_test_contracts.list_test_files(root, PYTHON_SOURCE_GLOBS)
@@ -101,6 +128,7 @@ def read_facts(root: Path) -> related_tests.Facts:
         contract_rows=read_table_rows(root, BACKEND_TABLE),
         import_graph=build_graph(read_sources(root, python_files)),
         test_texts=read_texts(root, [*backend_tests, *frontend_tests]),
+        gained_keys=read_gained_keys(root, read_base_commit(root)),
     )
 
 

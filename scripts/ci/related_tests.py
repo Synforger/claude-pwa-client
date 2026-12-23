@@ -18,6 +18,8 @@ tests that reach it. A changed path is decided in this order:
      A test file's functions are the exception: pytest calls them, so what they import or patch always counts;
   5. a frontend script, stylesheet, test or JSON file runs what vitest finds related to it (vitest reads the module
      graph); a JSON file also runs the tests that spell its name or its folder's, which may read it from the disk;
+     a file of the screen's words that only gained keys runs those and the tests that spell a gained key, but not what
+     vitest finds, which is every test of a component that shows a word: the words those look up are as they were;
      any other file of frontend/ runs every frontend test;
   6. a file of vscode/ runs the extension's checks;
   7. any other path runs the tests that spell its path or one of its folders, and nothing when no test does.
@@ -47,6 +49,8 @@ FRONTEND_GRAPH_FOLDERS = ("frontend/src/", "frontend/tests/", "frontend/testing/
 FRONTEND_GRAPH_SUFFIXES = (".js", ".jsx", ".ts", ".tsx", ".mjs", ".css", ".json")
 # A file of this kind is also read from the disk by tests (the two languages compared, say), which no module graph shows.
 READ_FROM_DISK_SUFFIX = ".json"
+# The screen's words, one file for each language: a flat object that the screen reads one key at a time.
+WORDS_FOLDER = "frontend/src/i18n/"
 # The backend's tests that read the whole tree instead of one module; a backend change runs them whatever it touches.
 PATROL_FOLDERS = ("backend/tests/observability/", "backend/tests/architecture/")
 # A folder this deep or deeper is specific enough to say that a test which spells it is about the path.
@@ -74,6 +78,7 @@ class Facts(NamedTuple):
     contract_rows: tuple[tuple[str, str], ...]  # (guarded thing, test file) of the backend's table
     import_graph: Mapping[str, frozenset[str]]  # Python file (backend, scripts) -> files it imports
     test_texts: Mapping[str, str]  # text of every backend and frontend test file
+    gained_keys: Mapping[str, frozenset[str]] = {}  # file of the words that only gained keys -> those keys
 
 
 class Plan(NamedTuple):
@@ -150,6 +155,26 @@ def _frontend_tests_naming(path: str, facts: Facts) -> set[str]:
     return {test for test in facts.frontend_tests if any(name in facts.test_texts.get(test, "") for name in names)}
 
 
+def gained_keys(before: Mapping[str, object], after: Mapping[str, object]) -> frozenset[str] | None:
+    """The keys `after` has and `before` has not; None when a key of `before` is gone or holds something else."""
+    if any(key not in after or after[key] != value for key, value in before.items()):
+        return None
+    return frozenset(after.keys() - before.keys())
+
+
+def _frontend_tests_spelling_a_key(keys: frozenset[str], facts: Facts) -> set[str]:
+    """The frontend tests whose text holds one of the keys, or the key without its first part, which code may put there."""
+    needles = {needle for key in keys for needle in (key, key.partition(".")[2]) if needle}
+    return {test for test in facts.frontend_tests if any(needle in facts.test_texts.get(test, "") for needle in needles)}
+
+
+def _related_to_json(path: str, facts: Facts) -> set[str]:
+    """What vitest is asked about for a changed JSON file of the screen, as paths from the repository's root."""
+    keys = facts.gained_keys.get(path)
+    asked = {path} if keys is None else _frontend_tests_spelling_a_key(keys, facts)
+    return asked | _frontend_tests_naming(path, facts)
+
+
 def choose(changes: tuple[str, ...], rules: Rules, read_facts: Callable[[], Facts]) -> Plan:
     """The plan for the changed paths (see the list at the top of this file); `read_facts` is called at most once."""
     facts = functools.cache(read_facts)
@@ -167,9 +192,8 @@ def choose(changes: tuple[str, ...], rules: Rules, read_facts: Callable[[], Fact
             continue
         if _is_under(path, FRONTEND_FOLDER):
             if _is_under(path, FRONTEND_GRAPH_FOLDERS) and path.endswith(FRONTEND_GRAPH_SUFFIXES):
-                related.add(path.removeprefix(FRONTEND_FOLDER))
-                if path.endswith(READ_FROM_DISK_SUFFIX):
-                    related.update(test.removeprefix(FRONTEND_FOLDER) for test in _frontend_tests_naming(path, facts()))
+                asked = _related_to_json(path, facts()) if path.endswith(READ_FROM_DISK_SUFFIX) else {path}
+                related.update(name.removeprefix(FRONTEND_FOLDER) for name in asked)
             else:
                 frontend_all = True
                 notes.append(f"every frontend test: {path}")
