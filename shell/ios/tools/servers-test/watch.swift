@@ -1,7 +1,7 @@
 import WebKit
 
 // NavigationWatch between a real web view and a delegate like Capacitor's: every method still reaches the delegate,
-// and the end of the awaited load is told once. The web view is never put in a window.
+// and whether the page of the awaited load arrived is told once. The web view is never put in a window.
 
 private final class Delegate: NSObject, WKNavigationDelegate {
     var seen: [String] = []
@@ -39,11 +39,29 @@ func testNavigationWatch() {
     }
 
     var ends: [Bool] = []
+    var finishedWhenTold = true
     let shown = webView.loadHTMLString("<p>a</p>", baseURL: nil)!
-    watch.expect(shown) { ends.append($0) }
-    wait { !ends.isEmpty }
-    expect(ends, [true], "a load that reaches its end is told as a success")
-    expect(delegate.seen, ["decide", "start", "finish"], "and the delegate behind still decides and hears it")
+    watch.expect(shown) {
+        ends.append($0)
+        finishedWhenTold = delegate.seen.contains("finish")
+    }
+    wait { delegate.seen.contains("finish") }
+    expect(ends, [true], "a load whose page arrives is told as a success, once")
+    expect(finishedWhenTold, false, "and told when the page arrives, not when it has finished")
+    expect(delegate.seen, ["decide", "start", "finish"], "the delegate behind still decides and hears it")
+
+    // the page loads itself again as soon as it has arrived (a new build)
+    ends = []
+    delegate.seen = []
+    let arriving = webView.loadHTMLString("<p>c</p>", baseURL: nil)!
+    watch.expect(arriving) {
+        ends.append($0)
+        webView.stopLoading()
+        _ = webView.load(URLRequest(url: URL(string: "http://127.0.0.1:18899/")!))
+    }
+    wait { delegate.seen.contains("fail") }
+    expect(delegate.seen.contains("fail"), true, "what was loaded after the arrival did fail")
+    expect(ends, [true], "and that is not told as a failure of the awaited load")
 
     ends = []
     delegate.seen = []
@@ -55,10 +73,12 @@ func testNavigationWatch() {
     expect(delegate.seen.last, "fail", "and the delegate behind hears it")
 
     ends = []
+    delegate.seen = []
     _ = webView.load(URLRequest(url: URL(string: "http://127.0.0.1:18899/")!))
     let second = webView.loadHTMLString("<p>b</p>", baseURL: nil)!
     watch.expect(second) { ends.append($0) }
-    wait { !ends.isEmpty }
+    // to its end, so nothing of this load is heard by the next case
+    wait { delegate.seen.contains("finish") }
     expect(ends, [true], "the end of a load that was replaced is not taken for the awaited one")
 
     ends = []

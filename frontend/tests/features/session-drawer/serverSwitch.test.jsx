@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 //
-// The button at the top of the tab list that moves the iPhone app to another backend.
+// Moving the iPhone app to another backend: the button at the top of the tab list, and a link the app asks the screen
+// about (`leave`). The question of both is shown by a part that is always mounted.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 
@@ -8,15 +9,22 @@ const input = vi.hoisted(() => ({ isVoiceInputOn: vi.fn(() => false), stopVoiceI
 vi.mock('../../../src/features/voice/voiceInput.js', () => input)
 
 const { ServerSwitch, FAILED_NOTICE_MS } = await import('../../../src/features/session-drawer/ServerSwitch.jsx')
-const { LAST_WORDS_LIMIT_MS } = await import('../../../src/features/session-drawer/leaveScreen.js')
+const { LeaveAsk } = await import('../../../src/features/session-drawer/LeaveAsk.jsx')
+const { LAST_WORDS_LIMIT_MS, _resetForTest } = await import('../../../src/features/session-drawer/leaveScreen.js')
 const { setAttachments } = await import('../../../src/state/ephemeral.js')
 const { tRaw } = await import('../../../src/i18n/t.js')
 
 const TWO = [{ name: 'Alpha', url: 'https://alpha.example.ts.net' }, { name: 'Beta', url: 'https://beta.example.ts.net' }]
 let plugin
+let leave   // fires the app's `leave` event
 
 function app({ servers = TWO, current = 0 } = {}) {
-  plugin = { list: vi.fn(async () => ({ servers, current })), open: vi.fn(async () => {}) }
+  plugin = {
+    list: vi.fn(async () => ({ servers, current })),
+    open: vi.fn(async () => {}),
+    stay: vi.fn(async () => {}),
+    addListener: vi.fn((name, fire) => { if (name === 'leave') leave = fire; return Promise.resolve({ remove: () => {} }) }),
+  }
   window.Capacitor = {
     isNativePlatform: () => true, isPluginAvailable: (name) => name === 'Servers', Plugins: { Servers: plugin },
   }
@@ -27,7 +35,7 @@ const button = () => screen.queryByTestId('drawer-server')
 
 async function shown(options) {
   app(options)
-  render(<ServerSwitch />)
+  render(<><ServerSwitch /><LeaveAsk /></>)
   await settle()
 }
 
@@ -40,6 +48,8 @@ beforeEach(() => {
   input.isVoiceInputOn.mockReturnValue(false)
   input.stopVoiceInput.mockReset()
   input.stopVoiceInput.mockResolvedValue(undefined)
+  _resetForTest()
+  leave = undefined
 })
 afterEach(() => {
   cleanup()
@@ -120,5 +130,73 @@ describe('the button that moves the app to another backend', () => {
     expect(plugin.open).toHaveBeenCalledTimes(moves)
     // declined: the listening goes on as it was
     expect(input.stopVoiceInput).toHaveBeenCalledTimes(moves)
+  })
+})
+
+// the tab list is shut: only the part that is always there is on the screen
+async function asked() {
+  app()
+  render(<LeaveAsk />)
+  await settle()
+}
+
+const fire = async (event) => {
+  await act(async () => { leave(event) })
+  await settle()
+}
+
+const questions = () => screen.queryAllByText(tRaw('servers.attachments_lost'))
+
+describe('a link for another backend, while the app asks this screen', () => {
+  it('opens the server at once when nothing would be lost', async () => {
+    await asked()
+    await fire({ index: 1 })
+    expect(plugin.open).toHaveBeenCalledWith({ index: 1 })
+    expect(plugin.stay).not.toHaveBeenCalled()
+  })
+
+  it.each([['yes', 1, 0], ['no', 0, 1]])('asks about unsent attachments: "%s" opens %i time(s) and stays %i', async (answer, opens, stays) => {
+    setAttachments('ses_a', [{ id: 'picture' }])
+    await asked()
+    await fire({ index: 1 })
+    expect(questions()).toHaveLength(1)
+    fireEvent.click(screen.getByText(tRaw(`confirm.${answer}`)))
+    await settle()
+    expect(plugin.open).toHaveBeenCalledTimes(opens)
+    expect(plugin.stay).toHaveBeenCalledTimes(stays)
+    expect(questions()).toHaveLength(0)
+  })
+
+  it('keeps one question for a later link and opens the server of that one', async () => {
+    setAttachments('ses_a', [{ id: 'picture' }])
+    await asked()
+    await fire({ index: 1 })
+    await fire({ index: 2 })
+    expect(questions()).toHaveLength(1)
+    fireEvent.click(screen.getByText(tRaw('confirm.yes')))
+    await settle()
+    expect(plugin.open.mock.calls).toEqual([[{ index: 2 }]])
+  })
+
+  it('takes the question back, without answering, when no link waits any more', async () => {
+    setAttachments('ses_a', [{ id: 'picture' }])
+    await asked()
+    await fire({ index: 1 })
+    await fire({})
+    expect(questions()).toHaveLength(0)
+    expect(plugin.open).not.toHaveBeenCalled()
+    expect(plugin.stay).not.toHaveBeenCalled()
+  })
+
+  it('shows one question when the button was asking already, and answers for the link', async () => {
+    setAttachments('ses_a', [{ id: 'picture' }])
+    await shown()
+    await press()
+    await fire({ index: 0 })
+    expect(questions()).toHaveLength(1)
+    fireEvent.click(screen.getByText(tRaw('confirm.yes')))
+    await settle()
+    expect(plugin.open.mock.calls).toEqual([[{ index: 0 }]])
+    expect(button().disabled).toBe(false)
   })
 })

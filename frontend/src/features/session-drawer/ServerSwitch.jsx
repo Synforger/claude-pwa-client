@@ -2,12 +2,10 @@
 // the screen is on. Shown only in the app when it knows two or more (appServers.js).
 
 import { useEffect, useState } from 'react'
-import { createPortal } from 'react-dom'
 
-import ConfirmDialog from '../../_common/ConfirmDialog.jsx'
 import { useT } from '../../i18n/t.js'
 import { listServers, serversPlugin } from './appServers.js'
-import { readyToLeave } from './leaveScreen.js'
+import { leaveFor } from './leaveScreen.js'
 
 // How long the line of a failed move stays
 export const FAILED_NOTICE_MS = 6000
@@ -16,7 +14,6 @@ export function ServerSwitch() {
   const t = useT()
   const [list, setList] = useState(null)
   const [moving, setMoving] = useState(false)
-  const [question, setQuestion] = useState(null)   // { key, answer }
   const [failed, setFailed] = useState(null)       // the name of the server that did not answer
 
   useEffect(() => {
@@ -34,20 +31,20 @@ export function ServerSwitch() {
   if (!list || list.servers.length < 2) return null
   const next = (list.current + 1) % list.servers.length
 
-  const ask = (key) => new Promise((resolve) => {
-    setQuestion({ key, answer: (yes) => { setQuestion(null); resolve(yes) } })
-  })
-
-  const move = async () => {
-    setMoving(true)
-    setFailed(null)
+  const open = async () => {
     try {
       // once the app answers, it loads the other screen and this one goes away
-      if (await readyToLeave(ask)) await serversPlugin().open({ index: next })
+      await serversPlugin().open({ index: next })
     } catch (error) {
       if (error?.code === 'unreachable') setFailed(list.servers[next].name)
       else console.warn('[servers] could not move:', error)
     }
+  }
+
+  const move = async () => {
+    setMoving(true)
+    setFailed(null)
+    await leaveFor({ go: open })
     setMoving(false)
   }
 
@@ -68,15 +65,6 @@ export function ServerSwitch() {
         <span className="drawer-global-popup drawer-server-failed" role="alert" data-testid="drawer-server-failed">
           {t('servers.unreachable', { name: failed })}
         </span>
-      )}
-      {question && createPortal(
-        <ConfirmDialog
-          open
-          text={t(question.key)}
-          onCancel={() => question.answer(false)}
-          onConfirm={() => question.answer(true)}
-        />,
-        document.body,
       )}
     </>
   )

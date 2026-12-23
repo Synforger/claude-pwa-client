@@ -24,6 +24,7 @@ func words(_ actions: [ServerMoves<String>.Action]) -> [String] {
         case .answerScreen(let reachable): return "answer \(reachable)"
         case .unreachable(let index): return "unreachable \(index)"
         case .ask(let failed): return "ask \(failed)"
+        case .askScreen(let index): return "leave \(index.map(String.init) ?? "none")"
         }
     }
 }
@@ -54,25 +55,25 @@ var moves = ServerMoves<String>(count: 2, current: 0)
 expect(words(moves.open(1)!), ["probe 1"], "the button asks the server first")
 expect(moves.destination, nil, "nothing is loaded while the server is asked")
 expect(moves.open(1) == nil, true, "a second press while moving is refused")
-expect(words(moves.probed(reachable: true)), ["answer true", "load 1"], "an answer loads the screen")
+expect(words(moves.probed(reachable: true, screenListens: false)), ["answer true", "load 1"], "an answer loads the screen")
 expect(moves.destination, 1, "the destination counts as the screen while it loads")
 expect(words(moves.loaded(success: true)), ["remember 1"], "a loaded screen is remembered")
 expect(moves.current, 1, "the screen is on the destination")
 
 moves = ServerMoves(count: 2, current: 0)
 _ = moves.open(1)
-expect(words(moves.probed(reachable: false)), ["answer false"], "no answer: nothing is loaded and the button is told")
+expect(words(moves.probed(reachable: false, screenListens: false)), ["answer false"], "no answer: nothing is loaded and the button is told")
 expect(moves.current, 0, "no answer keeps the screen")
 
 moves = ServerMoves(count: 2, current: 0)
 _ = moves.open(1)
-_ = moves.probed(reachable: true)
+_ = moves.probed(reachable: true, screenListens: false)
 expect(words(moves.loaded(success: false)), ["unreachable 1", "load 0"], "a failed load goes back")
 expect(words(moves.loaded(success: true)), ["remember 0"], "the way back ends on the server it came from")
 
 moves = ServerMoves(count: 2, current: 0)
 _ = moves.open(1)
-_ = moves.probed(reachable: true)
+_ = moves.probed(reachable: true, screenListens: false)
 _ = moves.loaded(success: false)
 expect(words(moves.loaded(success: false)), ["ask 0"], "a failed way back asks the person")
 
@@ -81,9 +82,9 @@ moves = ServerMoves(count: 2, current: 1)
 expect(words(moves.startProbed(1, reachable: false)), ["ask 1"], "the person is asked")
 expect(words(moves.startProbed(1, reachable: true)), [], "an answer asks nothing")
 expect(words(moves.choose(1)), ["probe 1"], "try again asks the same server")
-expect(words(moves.probed(reachable: false)), ["ask 1"], "still no answer asks again")
+expect(words(moves.probed(reachable: false, screenListens: false)), ["ask 1"], "still no answer asks again")
 _ = moves.choose(1)
-expect(words(moves.probed(reachable: true)), ["load 1"], "an answer loads it again")
+expect(words(moves.probed(reachable: true, screenListens: false)), ["load 1"], "an answer loads it again")
 expect(words(moves.loaded(success: true)), ["remember 1"], "and it stays")
 expect(words(moves.choose(0)), ["probe 0"], "the other server can be chosen")
 var alone = ServerMoves<String>(count: 1, current: 0)
@@ -91,30 +92,80 @@ expect(words(alone.startProbed(0, reachable: false)), [], "an app with one serve
 
 // --- links ---
 moves = ServerMoves(count: 2, current: 0)
-expect(words(moves.link(to: 0, "tab")), ["deliver tab"], "a link for the screen shown is handed over at once")
-expect(words(moves.link(to: nil, "deck")), ["deliver deck"], "a link with no server goes to the screen shown")
+expect(words(moves.link(to: 0, "tab", screenListens: false)), ["deliver tab"], "a link for the screen shown is handed over at once")
+expect(words(moves.link(to: nil, "deck", screenListens: false)), ["deliver deck"], "a link with no server goes to the screen shown")
 
 moves = ServerMoves(count: 2, current: 1)
-expect(words(moves.link(to: 0, "tab")), ["probe 0"], "a link for another server moves first")
-expect(words(moves.probed(reachable: true)), ["load 0"], "the link is not handed to the screen left")
+expect(words(moves.link(to: 0, "tab", screenListens: false)), ["probe 0"], "a link for another server moves first")
+expect(words(moves.probed(reachable: true, screenListens: false)), ["load 0"], "the link is not handed to the screen left")
 expect(words(moves.loaded(success: true)), ["remember 0", "deliver tab"], "it is handed to the new screen")
 
 moves = ServerMoves(count: 2, current: 1)
-_ = moves.link(to: 0, "tab")
-expect(words(moves.probed(reachable: false)), ["unreachable 0"], "no answer tells the person and drops the link")
-expect(words(moves.link(to: 1, "other")), ["deliver other"], "the screen left still takes its own links")
+_ = moves.link(to: 0, "tab", screenListens: false)
+expect(words(moves.probed(reachable: false, screenListens: false)), ["unreachable 0"], "no answer tells the person and drops the link")
+expect(words(moves.link(to: 1, "other", screenListens: false)), ["deliver other"], "the screen left still takes its own links")
 
 moves = ServerMoves(count: 2, current: 1)
-_ = moves.link(to: 0, "tab")
-_ = moves.probed(reachable: true)
+_ = moves.link(to: 0, "tab", screenListens: false)
+_ = moves.probed(reachable: true, screenListens: false)
 expect(words(moves.loaded(success: false)), ["unreachable 0", "load 1"], "a failed load for a link goes back")
 expect(words(moves.loaded(success: true)), ["remember 1"], "and the link is not handed to the wrong machine")
 
 moves = ServerMoves(count: 2, current: 0)
 _ = moves.open(1)
-expect(words(moves.link(to: 0, "tab")), [], "a link during a move waits")
-_ = moves.probed(reachable: true)
+expect(words(moves.link(to: 0, "tab", screenListens: false)), [], "a link during a move waits")
+_ = moves.probed(reachable: true, screenListens: false)
 expect(words(moves.loaded(success: true)), ["remember 1", "probe 0"], "then moves to its own server")
+
+// --- a link while the screen listens: it is asked first ---
+moves = ServerMoves(count: 3, current: 1)
+expect(words(moves.link(to: 0, "tab", screenListens: true)), ["leave 0"], "the screen is asked before the move")
+expect(moves.destination, nil, "nothing is loaded while the screen is asked")
+expect(words(moves.open(0)!), ["probe 0"], "leave: the server is asked")
+expect(words(moves.probed(reachable: true, screenListens: true)), ["answer true", "load 0"], "and its screen loaded")
+expect(words(moves.loaded(success: true)), ["remember 0", "deliver tab"], "the link is handed to the new screen")
+
+moves = ServerMoves(count: 3, current: 1)
+_ = moves.link(to: 0, "tab", screenListens: true)
+moves.stay()
+expect(words(moves.open(0)!), ["probe 0"], "after stay the button still moves")
+_ = moves.probed(reachable: true, screenListens: true)
+expect(words(moves.loaded(success: true)), ["remember 0"], "stay: the link is gone")
+
+moves = ServerMoves(count: 3, current: 1)
+expect(words(moves.link(to: 0, "tab", screenListens: false)), ["probe 0"], "a screen that cannot be asked moves at once")
+
+moves = ServerMoves(count: 3, current: 1)
+_ = moves.link(to: 0, "first", screenListens: true)
+expect(words(moves.link(to: 2, "second", screenListens: true)), ["leave 2"], "a later link asks for its own server")
+_ = moves.open(2)
+_ = moves.probed(reachable: true, screenListens: true)
+expect(words(moves.loaded(success: true)), ["remember 2", "deliver second"], "only the later link is handed over")
+
+moves = ServerMoves(count: 3, current: 1)
+_ = moves.link(to: 0, "tab", screenListens: true)
+expect(words(moves.link(to: 1, "here", screenListens: true)), ["leave none", "deliver here"],
+       "a later link for the screen shown takes the question back and is handed over")
+expect(words(moves.open(1)!), ["answer true"], "and nothing is left to move for")
+
+moves = ServerMoves(count: 3, current: 1)
+_ = moves.link(to: 0, "tab", screenListens: true)
+_ = moves.open(0)
+expect(words(moves.probed(reachable: false, screenListens: true)), ["answer false", "unreachable 0"],
+       "no answer after leave: told in the app's window")
+expect(words(moves.link(to: 1, "other", screenListens: true)), ["deliver other"], "and the link is dropped")
+
+moves = ServerMoves(count: 3, current: 1)
+_ = moves.link(to: 0, "tab", screenListens: true)
+expect(words(moves.open(2)!), ["probe 2"], "the button for another server than the link's")
+_ = moves.probed(reachable: true, screenListens: true)
+expect(words(moves.loaded(success: true)), ["remember 2"], "drops the link left without a question")
+
+moves = ServerMoves(count: 3, current: 0)
+_ = moves.open(2)
+_ = moves.link(to: 1, "tab", screenListens: true)
+expect(words(moves.probed(reachable: false, screenListens: true)), ["answer false", "leave 1"],
+       "a link that waited for a failed button asks the screen that stayed")
 
 // --- where a URL that opened the app goes ---
 func target(_ text: String, _ servers: ServerList = two) -> LinkTarget? { LinkTarget.of(url(text), servers: servers) }

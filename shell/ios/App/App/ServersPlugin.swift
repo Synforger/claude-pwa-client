@@ -11,6 +11,10 @@ import WebKit
 ///   list()          { servers: [{ name, url }], current: <index> }
 ///   open({ index }) asks the server (`/healthz`, 8 s, only 200) and loads its screen; rejects with the code
 ///                   `unreachable` (the screen shown is left as it is) or `busy` (a move is running)
+///   stay()          the answer "no" to `leave`: the waiting link is dropped
+/// Events to the screen (not kept for a screen that does not listen yet):
+///   leave { index }  a link is for that server: ask what would be lost, then `open` it or `stay`
+///   leave {}         no link waits any more: take the question back
 ///
 /// The server last shown is remembered and started from the next time. The widgets, Siri, the screen broadcast, the
 /// device link and the app's log stay with the primary server (`ServerAddress`).
@@ -21,6 +25,7 @@ public class ServersPlugin: CAPPlugin, CAPBridgedPlugin {
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "list", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "open", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "stay", returnType: CAPPluginReturnPromise),
     ]
 
     private static let rememberedKey = "servers.last"
@@ -54,6 +59,9 @@ public class ServersPlugin: CAPPlugin, CAPBridgedPlugin {
 
     var serverList: ServerList { servers }
 
+    /// Can the screen shown be asked to leave? (Capacitor drops every listener when a load starts.)
+    private var screenListens: Bool { hasListeners("leave") }
+
     /// Watch the loads of the screen. Call once the web view exists.
     func watchScreen(_ webView: WKWebView) {
         watch = NavigationWatch(over: webView)
@@ -61,7 +69,9 @@ public class ServersPlugin: CAPPlugin, CAPBridgedPlugin {
 
     /// Hand a link over on the screen of the server `to` (nil = the screen shown), moving there first when needed.
     func deliver(to: Int?, _ link: @escaping () -> Void) {
-        DispatchQueue.main.async { self.run(self.moves.link(to: to, link)) }
+        DispatchQueue.main.async {
+            self.run(self.moves.link(to: to, link, screenListens: self.screenListens))
+        }
     }
 
     override public func load() {
@@ -101,13 +111,20 @@ public class ServersPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
+    @objc func stay(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            self.moves.stay()
+            call.resolve()
+        }
+    }
+
     private func run(_ actions: [ServerMoves<() -> Void>.Action]) {
         for action in actions {
             switch action {
             case .probe(let index):
                 ask(index) { [weak self] reachable in
                     guard let self else { return }
-                    self.run(self.moves.probed(reachable: reachable))
+                    self.run(self.moves.probed(reachable: reachable, screenListens: self.screenListens))
                 }
             case .load(let index):
                 show(index)
@@ -124,6 +141,8 @@ public class ServersPlugin: CAPPlugin, CAPBridgedPlugin {
                 screenCall = nil
             case .unreachable(let index):
                 tell(unreachable: index, choices: [])
+            case .askScreen(let index):
+                notifyListeners("leave", data: index.map { ["index": $0] } ?? [:])
             case .ask(let failed):
                 tell(unreachable: failed, choices: [failed] + servers.servers.indices.filter { $0 != failed })
             }
@@ -156,7 +175,7 @@ public class ServersPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         watch.expect(navigation) { [weak self] success in
             guard let self else { return }
-            CAPLog.print("[Servers] the screen of server \(index) \(success ? "is loaded" : "failed to load")")
+            CAPLog.print("[Servers] the page of server \(index) \(success ? "arrived" : "failed to load")")
             self.run(self.moves.loaded(success: success))
         }
     }
