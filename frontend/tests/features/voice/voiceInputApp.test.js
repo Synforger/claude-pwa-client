@@ -51,6 +51,7 @@ function appPlugin() {
       if (this.startError) throw Object.assign(new Error('refused'), { code: this.startError })
     }),
     stop: vi.fn(async () => {}),
+    status: vi.fn(async () => ({})),
     addListener: vi.fn((name, run) => {
       listeners[name] = run
       return Promise.resolve({ remove: async () => { delete listeners[name] } })
@@ -244,5 +245,14 @@ describe('inside the app', () => {
     await settle()
     expect(browserMic).toHaveBeenCalledTimes(1)
     expect(browserSound).toHaveBeenCalledTimes(1)
+  })
+
+  it('opens the microphone itself in the app version that opened its own without end (no `status`)', async () => {
+    delete app.status
+    startVoiceInput('a')
+    await settle()
+    expect(app.start).not.toHaveBeenCalled()
+    expect(app.addListener).not.toHaveBeenCalled()
+    expect(browserMic).toHaveBeenCalledTimes(1)
   })
 })
