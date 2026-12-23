@@ -27,6 +27,7 @@ runs:
         python3 -m scripts.ci.run_tests plan --share
         echo "TEST_PLAN_SHARED=true" >> "$GITHUB_ENV"
         echo "node=$(python3 -m scripts.ci.node_tools node)" >> "$GITHUB_OUTPUT"
+        echo "frontend=$(python3 -m scripts.ci.node_tools frontend)" >> "$GITHUB_OUTPUT"
     - if: inputs.node == 'always' || steps.plan.outputs.node == 'true'
       uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
       with:
@@ -35,3 +36,18 @@ runs:
       uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
       with:
         node-version: '24'
+    # The frontend's packages, kept from an earlier run that had the same lockfiles, so that install:frontend links them
+    # instead of downloading them again. pnpm's record of the lockfiles it has verified is kept beside them: a line of it names
+    # the lockfile's contents and the policy it was held against, so a changed lockfile or policy is verified as before.
+    # Only a run that installs the frontend reads or writes the entry, since an entry is never written twice.
+    - id: pnpm-store
+      if: inputs.node == 'always' || steps.plan.outputs.frontend == 'true'
+      shell: bash
+      run: echo "path=$(cd frontend && pnpm store path)" >> "$GITHUB_OUTPUT"
+    - if: inputs.node == 'always' || steps.plan.outputs.frontend == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: |
+          ${{ steps.pnpm-store.outputs.path }}
+          ~/.cache/pnpm/lockfile-verified.jsonl
+        key: pnpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('frontend/pnpm-lock.yaml', 'contracts/pnpm-lock.yaml') }}

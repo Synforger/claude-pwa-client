@@ -83,6 +83,29 @@ def test_a_shared_path_runs_every_test(path):
     assert plan.backend_all and plan.frontend_all and plan.vscode
 
 
+def test_the_conftest_of_a_folder_runs_the_tests_of_that_folder_and_those_that_import_it():
+    more = {"backend/tests/x/conftest.py": "import backend.a\n", "backend/tests/y/test_borrows.py": "from backend.tests.x import conftest\n",
+            "backend/tests/y/test_apart.py": "", "backend/tests/xy/test_like_named.py": ""}
+    tests = BACKEND_TESTS | {test for test in more if "/test_" in test}
+    plan = related_tests.choose(("backend/tests/x/conftest.py",), RULES, lambda: facts(**more)._replace(backend_tests=tests))
+    assert set(plan.backend_files) == (BACKEND_TESTS | {"backend/tests/y/test_borrows.py"})
+    assert not plan.backend_all and not plan.frontend_all
+
+
+def test_a_removed_conftest_of_a_folder_still_runs_the_tests_of_that_folder():
+    assert set(choose("backend/tests/x/conftest.py").backend_files) == BACKEND_TESTS
+
+
+def test_a_json_file_of_the_screen_runs_the_related_tests_and_those_that_read_it_from_the_disk():
+    texts = {"frontend/tests/i18n/parity.test.js": "path.join(SRC, 'i18n', 'en.json')",
+             "frontend/tests/deck/view.test.jsx": "resolve(`../../src/i18n/${name}.json`)",
+             "frontend/tests/chat/send.test.jsx": "import { send } from '../../src/chat/send'"}
+    plan = related_tests.choose(("frontend/src/i18n/en.json",), RULES,
+                                lambda: facts()._replace(frontend_tests=frozenset(texts), test_texts=texts))
+    assert plan.frontend_related_to == ("src/i18n/en.json", "tests/deck/view.test.jsx", "tests/i18n/parity.test.js")
+    assert not plan.frontend_all and plan.backend_files == ()
+
+
 def test_a_document_a_table_and_a_scenario_run_no_test():
     plan = choose("README.md", "backend/tests/contracts.txt", "tests/e2e/scenarios/a.spec.js")
     assert plan._replace(changes=()) == related_tests.Plan()
