@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+//
 // The input-only listening: where the words go, how it stops, and what it leaves alone.
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 
@@ -104,10 +106,64 @@ describe('what it leaves alone', () => {
     const deps = await listening('a')
     await say(deps)
     const [, sent] = apiFetch.mock.calls.find(([path]) => path === '/sessions/a/voice/transcription')
-    expect(sent.headers).toEqual({ 'Content-Type': 'audio/wav' })
+    expect(sent.headers).toEqual({ 'Content-Type': 'audio/wav', 'X-Voice-Input': expect.stringMatching(/^screen-/) })
     expect(apiFetch.mock.calls.some(([path]) => path.endsWith('/voice/conversation'))).toBe(false)
     expect(deps.stopTurn).toBeUndefined()
     expect(deps.isSpeaking()).toBe(false)
+  })
+})
+
+// the requests about the place of the listening screen: [method, body]
+const places = () => apiFetch.mock.calls
+  .filter(([path]) => path.endsWith('/voice/input'))
+  .map(([, opts]) => [opts.method, opts.jsonBody])
+const elsewhere = async () => ({ ok: false, status: 409, json: async () => ({ detail: { code: 'voice_input_elsewhere' } }) })
+
+describe('one screen listens at a time', () => {
+  it('takes the place when started, before any sound, and names itself with the sound', async () => {
+    const deps = await listening('a')
+    await say(deps)
+    const paths = apiFetch.mock.calls.map(([path]) => path)
+    expect(paths.indexOf('/sessions/a/voice/input')).toBeLessThan(paths.indexOf('/sessions/a/voice/transcription'))
+    const [[method, body]] = places()
+    expect(method).toBe('POST')
+    const [, sent] = apiFetch.mock.calls.find(([path]) => path === '/sessions/a/voice/transcription')
+    expect(body).toEqual({ client: sent.headers['X-Voice-Input'] })
+  })
+
+  it('drops what was heard and stops with a line once another screen has taken the place', async () => {
+    const deps = await listening('a')
+    heard = elsewhere
+    await say(deps)
+    expect(spokenOf()).toEqual({})
+    expect(isVoiceInputOn()).toBe(false)
+    expect(inputOf().reason).toBe(tRaw('voice.input_elsewhere'))
+    expect(handle.close).toHaveBeenCalled()
+  })
+
+  it('gives the place up when stopped, after the last words are written out', async () => {
+    const deps = await listening('a')
+    handle.finish.mockImplementation(async () => { await say(deps) })
+    stopVoiceInput()
+    await settle()
+    const [method, body] = places().at(-1)
+    expect(method).toBe('DELETE')
+    expect(body).toEqual(places()[0][1])
+    const paths = apiFetch.mock.calls.map(([path]) => path)
+    expect(paths.lastIndexOf('/sessions/a/voice/input')).toBeGreaterThan(paths.lastIndexOf('/sessions/a/voice/transcription'))
+  })
+
+  it('keeps the place of a listening started again while the last words of the one before are written out', async () => {
+    await listening('a')
+    let finished
+    handle.finish.mockImplementation(() => new Promise((resolve) => { finished = resolve }))
+    stopVoiceInput()
+    startVoiceInput('a')
+    await settle()
+    finished()
+    await settle()
+    expect(isVoiceInputOn()).toBe(true)
+    expect(places().map(([method]) => method)).toEqual(['POST', 'POST'])
   })
 })
 

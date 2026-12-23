@@ -23,9 +23,9 @@ vi.mock('@ricky0123/vad-web', () => ({
   },
 }))
 
-const { openConversation } = await import('../../../src/features/voice/conversation.js')
+const { openConversation, PARTS_WAIT_MS } = await import('../../../src/features/voice/conversation.js')
 
-async function opened() {
+async function opened({ onPiece } = {}) {
   const sent = []
   const handle = await openConversation({
     audioContext: {}, stream: Promise.resolve({}), turnModelUrl: null,
@@ -34,7 +34,7 @@ async function opened() {
     transcribe: async () => '言いかけの文、',
     send: (text) => sent.push(text),
     isSpeaking: () => false, subscribeSpeaking: () => () => {}, interrupt: () => {},
-    onPhase: () => {}, onError: () => {},
+    onPiece, onPhase: () => {}, onError: () => {},
   })
   return { handle, sent, vad: vads.at(-1) }
 }
@@ -53,6 +53,28 @@ describe('closing a conversation', () => {
     await handle.finish()
     expect(sent).toEqual([])
     expect(vad.destroy).toHaveBeenCalledTimes(1)
+  })
+
+  it('finish() ends when the parts never answer, standing on a stopped microphone', async () => {
+    const { handle, vad } = await opened()
+    vad.pause.mockImplementation(() => new Promise(() => {}))
+    vad.destroy.mockImplementation(() => new Promise(() => {}))
+    vi.useFakeTimers()
+    let done = false
+    handle.finish().then(() => { done = true })
+    await vi.advanceTimersByTimeAsync(PARTS_WAIT_MS * 2)
+    vi.useRealTimers()
+    expect(done).toBe(true)
+  })
+
+  it('tells each piece of sound that arrives', async () => {
+    const onPiece = vi.fn()
+    const { vad } = await opened({ onPiece })
+    const first = new Float32Array([0.1])
+    const second = new Float32Array([0])
+    vad.options.onFrameProcessed({}, first)
+    vad.options.onFrameProcessed({}, second)
+    expect(onPiece.mock.calls).toEqual([[first], [second]])
   })
 
   it('close() drops the words being said', async () => {

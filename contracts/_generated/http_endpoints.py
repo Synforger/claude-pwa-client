@@ -634,6 +634,31 @@ class DeleteSessionsSidVoiceConversationResponse(BaseModel):
     closed: bool  # 閉じたか (= 別の画面が持っていれば false で、 そのまま)
 
 
+class PostSessionsSidVoiceInputRequest(BaseModel):
+    """POST /sessions/{sid}/voice/input request body"""
+    model_config = ConfigDict(extra="forbid")
+    client: str  # 画面が名乗る名前 (= 英数字と - _ の 64 文字まで)
+    resume: Optional[bool] = None  # 聞き続ける確かめ (= 裏から戻った画面が送る。 聞く画面を取り返さない)
+
+
+class PostSessionsSidVoiceInputResponse(BaseModel):
+    """POST /sessions/{sid}/voice/input response"""
+    model_config = ConfigDict(extra="forbid")
+    client: str
+
+
+class DeleteSessionsSidVoiceInputRequest(BaseModel):
+    """DELETE /sessions/{sid}/voice/input request body"""
+    model_config = ConfigDict(extra="forbid")
+    client: str  # 聞き始めた時に名乗った名前
+
+
+class DeleteSessionsSidVoiceInputResponse(BaseModel):
+    """DELETE /sessions/{sid}/voice/input response"""
+    model_config = ConfigDict(extra="forbid")
+    closed: bool  # 空けたか (= 別の画面が聞いていれば false で、 そのまま)
+
+
 class PostSessionsSidVoiceCallRequest(BaseModel):
     """POST /sessions/{sid}/voice/call request body"""
     model_config = ConfigDict(extra="forbid")
@@ -2456,6 +2481,8 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "GET", "/sessions/{sid}/voice/turn-model"): "operator",
     ("main", "POST", "/sessions/{sid}/voice/conversation"): "operator",
     ("main", "DELETE", "/sessions/{sid}/voice/conversation"): "operator",
+    ("main", "POST", "/sessions/{sid}/voice/input"): "operator",
+    ("main", "DELETE", "/sessions/{sid}/voice/input"): "operator",
     ("main", "POST", "/sessions/{sid}/voice/call"): "operator",
     ("main", "POST", "/sessions/{sid}/voice/call/volume"): "operator",
     ("main", "PUT", "/sessions/{sid}/voice/call/speech"): "operator",

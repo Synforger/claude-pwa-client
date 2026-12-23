@@ -750,6 +750,99 @@ def test_words_heard_while_speaking_stop_the_turn_only_from_the_holder(client, t
     assert stopped == ["ses_listen"]
 
 
+# --- 入力だけで聞く画面 (= 全部のタブで 1 つ) ----------------------------------------
+
+@pytest.fixture
+def input_screen(monkeypatch):
+    """聞く画面を空から始める (= backend を起こした直後と同じ)。"""
+    monkeypatch.setattr(voice, "_input_screen", "")
+
+
+def _listen_as(client, name, sid="ses_listen", **more):
+    return client.post(f"/sessions/{sid}/voice/input", json={"client": name, **more})
+
+
+def _heard_from(client, name, sid="ses_listen", kind="audio/webm"):
+    return client.post(f"/sessions/{sid}/voice/transcription", content=WEBM,
+                       headers={"Content-Type": kind, "X-Voice-Input": name})
+
+
+def _let_go(client, name, sid="ses_listen"):
+    return client.request("DELETE", f"/sessions/{sid}/voice/input", json={"client": name})
+
+
+def test_the_screen_that_started_listening_last_is_the_one_that_listens_over_every_tab(
+        client, tabs, listener, input_screen):
+    assert _listen_as(client, "mac-1").json() == {"client": "mac-1"}
+    assert _listen_as(client, "phone-1", sid="ses_ear").status_code == 200
+    r = _heard_from(client, "mac-1")
+    assert (r.status_code, _code(r)) == (409, "voice_input_elsewhere")
+    assert _heard_from(client, "phone-1").status_code == 200
+    assert len(listener) == 1
+
+
+def test_sound_from_a_screen_that_no_longer_listens_is_refused_before_it_is_read(
+        client, tabs, listener, input_screen):
+    _listen_as(client, "phone-1")
+    r = _heard_from(client, "mac-1", kind="text/plain")   # a body that would be refused on its own, were it read
+    assert (r.status_code, _code(r)) == (409, "voice_input_elsewhere")
+    assert listener == []
+
+
+def test_a_screen_that_comes_back_goes_on_only_while_no_other_screen_listens(client, tabs, listener, input_screen):
+    _listen_as(client, "mac-1")
+    assert _listen_as(client, "mac-1", resume=True).status_code == 200
+    _listen_as(client, "phone-1")
+    r = _listen_as(client, "mac-1", resume=True)
+    assert (r.status_code, _code(r)) == (409, "voice_input_elsewhere")
+    assert _heard_from(client, "phone-1").status_code == 200   # asking did not take the listening back
+    _let_go(client, "phone-1")
+    assert _listen_as(client, "mac-1", resume=True).status_code == 200
+    assert _code(_heard_from(client, "phone-1")) == "voice_input_elsewhere"
+
+
+def test_only_the_listening_screen_lets_the_listening_go_even_after_its_tab_is_gone(
+        client, tabs, listener, input_screen):
+    _listen_as(client, "phone-1")
+    assert _let_go(client, "mac-1").json() == {"closed": False}
+    assert _code(_heard_from(client, "mac-1")) == "voice_input_elsewhere"
+    del tabs["ses_listen"]
+    assert _let_go(client, "phone-1").json() == {"closed": True}
+    assert _heard_from(client, "mac-1", sid="ses_ear").status_code == 200
+
+
+def test_a_screen_that_sends_first_after_a_restart_is_the_one_that_listens(client, tabs, listener, input_screen):
+    assert _heard_from(client, "mac-1").status_code == 200
+    assert _code(_heard_from(client, "phone-1")) == "voice_input_elsewhere"
+
+
+def test_the_input_only_listening_and_the_conversation_do_not_hold_each_other(
+        client, tabs, listener, conversations, input_screen):
+    _listen_as(client, "phone-1")
+    assert _from(client, "mac-1").status_code == 200   # a conversation, from another screen
+    assert _say(client).status_code == 200             # an older screen, which names neither
+    assert conversations == {"ses_listen": "mac-1"}
+    assert _heard_from(client, "phone-1").status_code == 200
+
+
+@pytest.mark.parametrize("body", [None, {}, {"client": "a b"}, {"client": 1}])
+def test_listening_needs_a_proper_client_name(client, tabs, input_screen, body):
+    r = client.post("/sessions/ses_listen/voice/input", json=body)
+    assert (r.status_code, _code(r)) == (400, "voice_bad_request")
+    assert voice._input_screen == ""
+
+
+def test_a_tab_that_does_not_listen_has_no_input_only_listening(client, tabs, input_screen):
+    assert _code(_listen_as(client, "mac-1", sid="ses_voice")) == "voice_listen_not_enabled"
+    assert _code(_listen_as(client, "mac-1", sid="ses_gone")) == "voice_unknown_session"
+    assert voice._input_screen == ""
+
+
+def test_the_input_only_answers_have_the_declared_shape(client, tabs, input_screen):
+    declared.PostSessionsSidVoiceInputResponse.model_validate(_listen_as(client, "mac-1").json())
+    declared.DeleteSessionsSidVoiceInputResponse.model_validate(_let_go(client, "mac-1").json())
+
+
 # --- 使う時だけ起こす engine -------------------------------------------------------
 
 @pytest.fixture

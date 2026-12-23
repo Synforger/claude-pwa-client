@@ -135,15 +135,30 @@ const conversations = new Map()   // sid -> { closed, handle, stream, audioConte
 export const MIC = { audio: { channelCount: 1, echoCancellation: true, autoGainControl: true, noiseSuppression: true } }
 
 // 言い終えた声 (= WAV の Blob) を backend に文字にしてもらう (= 声が聞き取れなければ空の文)。 holds = 会話の持ち主として
-// 送る (= 持ち主でなければ断られる)。 入力だけの聞き取りは持ち主にならない。
+// 送る (= 持ち主でなければ断られる)。 そうでなければ入力だけで聞く画面として送る (= 聞く画面でなければ断られる)。
 export async function transcribe(sid, sound, { holds = true } = {}) {
   // 待つ上限は置かない: 聞き取りは音の長さに比例して掛かり、 backend が engine を待つ上限で必ず返る。
   const r = await apiFetch(`${base(sid)}/transcription`, {
     method: 'POST', body: sound, timeout: 0,
-    headers: { 'Content-Type': sound.type || 'audio/wav', ...(holds ? { 'X-Voice-Conversation': CLIENT } : {}) },
+    headers: { 'Content-Type': sound.type || 'audio/wav', [holds ? 'X-Voice-Conversation' : 'X-Voice-Input']: CLIENT },
   })
   if (!r.ok) throw await refused(r)
   return ((await r.json()).text || '').trim()
+}
+
+// この画面を、 入力だけで聞く画面にする (= backend の全部で 1 つ)。 resume = 聞き続ける確かめで、 別の画面が聞いて
+// いれば取り返さずに断られる。
+export async function holdVoiceInput(sid, { resume = false } = {}) {
+  const r = await apiFetch(`${base(sid)}/input`, {
+    method: 'POST', jsonBody: { client: CLIENT, ...(resume ? { resume: true } : {}) },
+  })
+  if (!r.ok) throw await refused(r)
+}
+
+// 聞く画面を空ける (= この画面が聞く画面の時だけ空く)。
+export async function dropVoiceInput(sid) {
+  const r = await apiFetch(`${base(sid)}/input`, { method: 'DELETE', jsonBody: { client: CLIENT } })
+  if (!r.ok) throw await refused(r)
 }
 
 // 話している途中の言葉が取れた: タブの turn の実行中なら止める (= 止めたか)。

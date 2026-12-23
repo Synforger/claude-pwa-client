@@ -1440,6 +1440,7 @@ endpoints:
     caller: operator
     invariants:
       - "header X-Voice-Conversation が在れば、 その名前が会話の持ち主でない時は 409 voice_conversation_elsewhere (= 持ち主が居なければ、 その名前が持ち主になる)"
+      - "header X-Voice-Input が在れば、 その名前が入力だけで聞く画面でない時は、 音を読む前に 409 voice_input_elsewhere (= 聞く画面が居なければ、 その名前がなる)"
       - "engine の /inference へ multipart で渡す (= file と response_format=json、 設定に prompt が在れば prompt)"
       - "engine が区切りごとに挟む改行は、 空白 1 つにまとめる"
       - "声を持たないタブは 409 voice_not_enabled、 聞き取りを持たないタブは 409 voice_listen_not_enabled"
@@ -1516,6 +1517,51 @@ endpoints:
     caller: operator
     invariants:
       - "持ち主でない名前からは閉じない (= closed=false)"
+    implementation: backend/routes/voice.py
+
+  - method: POST
+    path: /sessions/{sid}/voice/input
+    description: "この画面を、 入力だけで聞く画面にする (= 聞く画面は backend に 1 つで、 タブにも会話の持ち主にも付かない)"
+    request_body:
+      type: object
+      required: [client]
+      properties:
+        client: { type: string, description: "画面が名乗る名前 (= 英数字と - _ の 64 文字まで)" }
+        resume: { type: boolean, description: "聞き続ける確かめ (= 裏から戻った画面が送る。 聞く画面を取り返さない)" }
+    response:
+      type: object
+      properties:
+        client: { type: string }
+      required: [client]
+    response_kind: json
+    auth: tailnet
+    caller: operator
+    invariants:
+      - "resume が無ければ、 後から送った画面が聞く画面になる (= 前の画面の音は transcription が 409 voice_input_elsewhere で断る)"
+      - "resume: true は、 聞く画面が居ないか自分の時だけ通る。 別の画面なら 409 voice_input_elsewhere で、 聞く画面は変えない"
+      - "聞く画面は backend の memory にだけ在る (= 再起動で忘れる)"
+      - "client の形が違えば 400 voice_bad_request、 聞き取りを持たないタブは 409 voice_listen_not_enabled"
+    implementation: backend/routes/voice.py
+
+  - method: DELETE
+    path: /sessions/{sid}/voice/input
+    description: "入力だけで聞く画面を空ける (= 自分が聞く画面の時だけ)"
+    request_body:
+      type: object
+      required: [client]
+      properties:
+        client: { type: string, description: "聞き始めた時に名乗った名前" }
+    response:
+      type: object
+      properties:
+        closed: { type: boolean, description: "空けたか (= 別の画面が聞いていれば false で、 そのまま)" }
+      required: [closed]
+    response_kind: json
+    auth: tailnet
+    caller: operator
+    invariants:
+      - "聞く画面でない名前からは空けない (= closed=false)"
+      - "タブが閉じた後でも空けられる (= タブは確かめない)"
     implementation: backend/routes/voice.py
 
   - method: POST

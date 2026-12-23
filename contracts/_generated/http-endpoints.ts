@@ -824,6 +824,31 @@ export interface DeleteSessionsSidVoiceConversationResponse {
   closed: boolean
 }
 
+/** POST /sessions/{sid}/voice/input request body */
+export interface PostSessionsSidVoiceInputRequest {
+  /** 画面が名乗る名前 (= 英数字と - _ の 64 文字まで) */
+  client: string
+  /** 聞き続ける確かめ (= 裏から戻った画面が送る。 聞く画面を取り返さない) */
+  resume?: boolean
+}
+
+/** POST /sessions/{sid}/voice/input response */
+export interface PostSessionsSidVoiceInputResponse {
+  client: string
+}
+
+/** DELETE /sessions/{sid}/voice/input request body */
+export interface DeleteSessionsSidVoiceInputRequest {
+  /** 聞き始めた時に名乗った名前 */
+  client: string
+}
+
+/** DELETE /sessions/{sid}/voice/input response */
+export interface DeleteSessionsSidVoiceInputResponse {
+  /** 空けたか (= 別の画面が聞いていれば false で、 そのまま) */
+  closed: boolean
+}
+
 /** POST /sessions/{sid}/voice/call request body */
 export interface PostSessionsSidVoiceCallRequest {
   sdp: string
