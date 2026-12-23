@@ -714,7 +714,9 @@ export interface PostSessionsSidRolloverResponse {
 /** GET /sessions/{sid}/voice response */
 export interface GetSessionsSidVoiceResponse {
   enabled: boolean
-  /** 言い方の印の名前 (= 設定に書いた順。 最後に予約の印 mute。 声を持たなければ空) */
+  /** 返事を声にするか (= 合成を持つか。 聞き取りだけの設定と、 声を持たないタブは false) */
+  speaks: boolean
+  /** 言い方の印の名前 (= 設定に書いた順。 最後に予約の印 mute。 声を持たない / 返事を声にしないタブは空) */
   marks: string[]
   /** 印の無い文の印 (= 印を 1 つも持たなければ空文字) */
   default: string

@@ -5,6 +5,7 @@ import { generateId } from '../../_common/id.js'
 import { stripMessageToolResultImages, capMessageToolResults } from '../../_common/toolResult.js'
 import { setMessagesFor, removeMessagesFor } from '../../state/messages.js'
 import { currentDraft } from './draftSource.js'
+import { saveDraftVoice } from '../../state/draftVoice.js'
 import { chatTransport } from '../../transport/select.ts'
 import { clampMessageDict } from './clampMessages.js'
 
@@ -513,6 +514,8 @@ export function useChatStorage(sessions) {
     const draft = currentDraft()
     if (draft && draft.sid && draft.sid in toSave) toSave[draft.sid] = draft.text || ''
     try { localStorage.setItem(LS_INPUT, JSON.stringify(toSave)) } catch { /* ignore */ }
+    // 下書きの「声で入れた」 の印は、 下書きと同じ時に書く (= 読み込み直しで一緒に残る)
+    saveDraftVoice(toSave)
   })
 
   // 通常経路 = setTimeout + requestIdleCallback で描画と競合させない遅延 save。

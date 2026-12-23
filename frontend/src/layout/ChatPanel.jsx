@@ -255,8 +255,9 @@ export default function ChatPanel({ sid }) {
   const handleOpenPath = useCallback((path) => openLinkedPath(path), [])
 
   const handleStopClick = useCallback(() => setOverlay('confirmStop', true), [])
+  // `voice` = 入力だけの聞き取りで文を足した下書きの送信 (= 'input')
   const handleSendClick = useCallback(
-    (text) => (answerMode ? sendMessage(text, undefined, { answersChoice: true }) : sendMessage(text)),
+    (text, { voice } = {}) => sendMessage(text, undefined, { answersChoice: answerMode, voice }),
     [sendMessage, answerMode],
   )
   // 声の会話が聞き取った文の送り先 (= 🔊 のタブ。 見ているタブが変わっても、 そのタブへ送る)。

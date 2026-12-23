@@ -34,7 +34,8 @@ function smartTurnFor(url, fetchModel) {
   return smartTurns.get(url)
 }
 
-// 会話を開く。 返す物の close() で閉じる。
+// 会話を開く。 返す物の close() で閉じる (= 待っている発話は捨てる)。 finish() は、 話している途中の声もそこで区切り、
+// 待っている発話を文字にして send へ渡してから閉じる。
 //   audioContext   人がボタンを押した手の中で作った AudioContext (= 押した後でないと音を扱えないブラウザがある)
 //   stream         同じ手の中で頼んだマイク (= getUserMedia の Promise)
 //   turnModelUrl   Smart Turn の model の URL (= 無ければ、 声が途切れた所で送る)
@@ -130,14 +131,24 @@ export async function openConversation({
   await follow()
   if (isSpeaking()) onPhase('listening')
 
+  const close = async () => {
+    if (closed) return
+    closed = true
+    unsubscribe()
+    peek?.end()
+    taker.close()
+    try { await vad.destroy() } catch { /* 閉じかけの部品を閉じ直しても何も起きない */ }
+  }
   return {
-    async close() {
+    close,
+    async finish() {
       if (closed) return
-      closed = true
-      unsubscribe()
-      peek?.end()
-      taker.close()
-      try { await vad.destroy() } catch { /* 閉じかけの部品を閉じ直しても何も起きない */ }
+      try {
+        await vad.pause()   // 話している途中の声は、 ここで 1 つの区間になる (= submitUserSpeechOnPause)
+        await taker.flush()
+      } finally {
+        await close()
+      }
     },
   }
 }

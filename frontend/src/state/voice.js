@@ -12,6 +12,7 @@
 //   speaking:  返事を鳴らしている (= 次の文の合成を待つ間も含む) か
 //   conversation: 会話の間の取り方 (= 同じ GET の写し。 声を持たなければ無い)
 //   quiet:     会話の間、 agent の返事を声にしない (= 入力欄の声の入 / 切のボタン。 マイクと文字はそのまま)
+//   listenOnly: その agent は聞き取りだけで、 返事を声にする合成を持たない (= 同じ GET の speaks が false)
 //   engine:    使う時だけ起こす声の engine の今 (= ENGINE_STATES のどれか。 🔊 が入っている間だけ engineWatch が
 //              写す。 扱わない engine と、 🔊 が切れている間は無い)
 
@@ -19,7 +20,7 @@ import { createStore } from './_store.js'
 
 const INITIAL = {
   available: {}, marks: {}, on: {}, error: {}, listen: {}, turn: {}, phase: {}, speaking: {}, conversation: {}, quiet: {},
-  engine: {},
+  engine: {}, listenOnly: {},
 }
 
 // 声の engine の今: 'ready' 繋がる / 'waking' 起こしている / 'asleep' 繋がらない / 'failed' 起こせなかった
@@ -59,6 +60,7 @@ export function setVoiceMarks(sid, marks) {
 export function setVoiceOn(sid, on) { setFor('on', sid, on ? true : null) }
 export function setVoiceError(sid, text) { setFor('error', sid, text || null) }
 export function setVoiceListen(sid, listens) { setFor('listen', sid, listens === true ? true : null) }
+export function setVoiceListenOnly(sid, only) { setFor('listenOnly', sid, only === true ? true : null) }
 export function setVoiceTurn(sid, judges) { setFor('turn', sid, judges === true ? true : null) }
 export function setVoicePhase(sid, phase) { setFor('phase', sid, PHASES.includes(phase) ? phase : null) }
 export function setVoiceSpeaking(sid, speaking) { setFor('speaking', sid, speaking ? true : null) }

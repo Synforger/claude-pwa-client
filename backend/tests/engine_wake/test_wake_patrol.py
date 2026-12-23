@@ -213,6 +213,15 @@ def test_a_tab_whose_engine_is_not_handled_is_told_none(engine):
     assert run(patrol.engine_state_of("ses_other")) is None
 
 
+def test_an_agent_that_only_listens_has_no_engine_to_wake(engine, monkeypatch):
+    listening = {"voice": {"listen": {"engine": "http://127.0.0.1:10102"}}}
+    monkeypatch.setattr(patrol.config, "AGENTS", {**patrol.config.AGENTS, "agent_ear": listening})
+    monkeypatch.setattr(patrol, "resolve_agent_cfg", lambda sid: listening)
+    common_state.speakers_by_conn["conn"] = {"ses_ear"}
+    _look(engine)
+    assert engine.calls == [] and run(patrol.engine_state_of("ses_ear")) is None
+
+
 def test_an_engine_not_looked_at_yet_is_looked_at_once(engine, monkeypatch):
     engine.up = True
     assert _state() == "ready"

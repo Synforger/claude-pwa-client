@@ -34,6 +34,24 @@ describe('createTurnTaker — what is said goes once the speaker has finished', 
   beforeEach(() => vi.useFakeTimers())
   afterEach(() => vi.useRealTimers())
 
+  it.each([
+    ['no wait before a send', 0, {}],
+    ['a wait for more before a send', 400, {}],
+    ['words that sound unfinished', 0, { words: 'なんか' }],
+  ])('sends the words once when a flush comes while they are written down (%s)', async (_, resumeMs, { words = 'おわり' }) => {
+    let written
+    const answer = new Promise((resolve) => { written = resolve })
+    const { taker, sent } = rig({ resumeMs, transcribe: () => answer })
+    taker.speechStart()
+    const ending = taker.speechEnd(piece(1))
+    await vi.advanceTimersByTimeAsync(0)   // Smart Turn has answered; the send waits for the words
+    const flushed = taker.flush()
+    written(words)
+    await Promise.all([ending, flushed])
+    await vi.advanceTimersByTimeAsync(WAIT_MS)
+    expect(sent).toEqual([words])
+  })
+
   it('sends at once when Smart Turn says the speaker has finished', async () => {
     const { taker, sent, phases } = rig()
     taker.speechStart()

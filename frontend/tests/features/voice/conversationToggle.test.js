@@ -211,6 +211,15 @@ describe('toggleVoice / toggleMic — the voice, and the microphone inside it', 
     expect(openConversation).not.toHaveBeenCalled()
   })
 
+  it('closes the conversation when the microphone is refused with the voice off: nothing is left held', async () => {
+    mic.refuse = 'NotAllowedError'
+    toggleMic('ses_a')
+    await settle()
+    expect(getSnapshot().on.ses_a).toBeUndefined()
+    expect(getSnapshot().phase.ses_a).toBeUndefined()
+    expect(getSnapshot().error.ses_a).toContain('Permission denied')
+  })
+
   it('mutes the microphone and keeps the voice on; unmuting listens again', async () => {
     talk(vi.fn())
     await settle()

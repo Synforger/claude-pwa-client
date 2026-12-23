@@ -81,6 +81,8 @@ export function createTurnTaker({
     if (closed) return
     // 文字にしている間に続きを話し始めた: 送らずに、 続きとつなげて決め直す
     if (asked !== generation) return
+    // 待っている間に flush が重なり、 同じ声を先に受けた方がもう送った
+    if (writing?.text !== written) return
     if (!force && text && unfinished(text)) { holdUntilQuiet(); return }
     if (!force && text && resumeMs > 0) { holdForResume(count, text); return }
     commit(count, text)
@@ -88,6 +90,7 @@ export function createTurnTaker({
 
   // 文字にした発話を送る (= 送った区間を、 待っている声から外す)
   function commit(count, text) {
+    clearWait()   // 重なった呼びが始めた待ちは、 もう送る物を持たない
     pieces = pieces.slice(count)
     writing = null
     if (text) send(text)

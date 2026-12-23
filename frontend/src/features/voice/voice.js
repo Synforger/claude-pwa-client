@@ -7,7 +7,7 @@ import { apiFetch } from '../../transport/http.ts'
 import { translateHttpErrorDetail } from '../../_common/httpError.js'
 import {
   getSnapshot, subscribe, setVoiceAvailable, setVoiceMarks, setVoiceOn, setVoiceError, setVoiceListen, setVoiceTurn,
-  setVoicePhase, setVoiceSpeaking, setVoiceConversation, setVoiceQuiet,
+  setVoicePhase, setVoiceSpeaking, setVoiceConversation, setVoiceQuiet, setVoiceListenOnly,
 } from '../../state/voice.js'
 import { tRaw } from '../../i18n/t.js'
 import { createListener } from './listener.js'
@@ -111,12 +111,14 @@ export async function refreshVoiceAvailable(sid) {
     const r = await apiFetch(base(sid))
     const voice = r.ok ? await r.json() : null
     setVoiceAvailable(sid, voice?.enabled === true)
+    setVoiceListenOnly(sid, voice?.enabled === true && voice.speaks === false)
     setVoiceMarks(sid, voice?.enabled === true ? voice.marks : [])
     setVoiceListen(sid, voice?.enabled === true && voice.listen === true)
     setVoiceTurn(sid, voice?.enabled === true && voice.turn === true)
     setVoiceConversation(sid, voice?.enabled === true ? voice.conversation : null)
   } catch {
     setVoiceAvailable(sid, false)
+    setVoiceListenOnly(sid, false)
     setVoiceMarks(sid, [])
     setVoiceListen(sid, false)
     setVoiceTurn(sid, false)
@@ -130,14 +132,15 @@ export async function refreshVoiceAvailable(sid) {
 const CLIENT = `screen-${Math.random().toString(36).slice(2, 12)}`
 const conversations = new Map()   // sid -> { closed, handle, stream, audioContext }
 
-const MIC = { audio: { channelCount: 1, echoCancellation: true, autoGainControl: true, noiseSuppression: true } }
+export const MIC = { audio: { channelCount: 1, echoCancellation: true, autoGainControl: true, noiseSuppression: true } }
 
-// 言い終えた声 (= WAV の Blob) を backend に文字にしてもらう (= 声が聞き取れなければ空の文)。
-export async function transcribe(sid, sound) {
+// 言い終えた声 (= WAV の Blob) を backend に文字にしてもらう (= 声が聞き取れなければ空の文)。 holds = 会話の持ち主として
+// 送る (= 持ち主でなければ断られる)。 入力だけの聞き取りは持ち主にならない。
+export async function transcribe(sid, sound, { holds = true } = {}) {
   // 待つ上限は置かない: 聞き取りは音の長さに比例して掛かり、 backend が engine を待つ上限で必ず返る。
   const r = await apiFetch(`${base(sid)}/transcription`, {
     method: 'POST', body: sound, timeout: 0,
-    headers: { 'Content-Type': sound.type || 'audio/wav', 'X-Voice-Conversation': CLIENT },
+    headers: { 'Content-Type': sound.type || 'audio/wav', ...(holds ? { 'X-Voice-Conversation': CLIENT } : {}) },
   })
   if (!r.ok) throw await refused(r)
   return ((await r.json()).text || '').trim()
@@ -150,6 +153,15 @@ export async function interruptTurn(sid) {
   })
   if (!r.ok) throw await refused(r)
   return !!(await r.json()).stopped
+}
+
+// そのタブの言い終えを判定する model の口 (= 持たなければ null)。
+export const turnModelOf = (sid) => (getSnapshot().turn[sid] ? `${base(sid)}/turn-model` : null)
+
+export async function fetchModel(url) {
+  const r = await apiFetch(url, { timeout: 0 })
+  if (!r.ok) throw await refused(r)
+  return r.arrayBuffer()
 }
 
 function speakingOf(sid) {
@@ -184,6 +196,11 @@ function startConversation(sid) {
 // マイクが開いているか (= app の会話では app に頼んだ状態、 画面の会話では開いている会話が在るか)。
 function micOpen(sid) {
   return call()?.has(sid) ? micWanted.has(sid) : conversations.has(sid)
+}
+
+// マイクを開いた会話を持つタブ (= この画面の固定の会話。 無ければ null)。
+export function fixedSid() {
+  return Object.keys(getSnapshot().on).find((sid) => micOpen(sid)) || null
 }
 
 // 返事を声にするか (= 会話の間。 切にすると鳴っている声も止める。 マイクと、 app の小窓の文字はそのまま)。
@@ -222,7 +239,7 @@ export async function startCall(sid) {
   if (!sid) return
   await refreshVoiceAvailable(sid)
   const snap = getSnapshot()
-  if (!snap.available[sid]) return
+  if (!snap.available[sid] || snap.listenOnly[sid]) return   // 返事を声にできないタブは会話を持たない
   if (!snap.on[sid]) {
     if (snap.listen[sid]) micWanted.add(sid)
     else micWanted.delete(sid)
@@ -249,9 +266,10 @@ export function showCallPicture(sid) {
 // 入力欄の 🎙 を押した時に呼ぶ (= その agent が声を聞き取る時だけ出る)。
 //   会話していない時: 声の入力だけの会話を始める (= 返事は声にしない)
 //   会話している時: マイクを開く / 閉じる。 閉じた時に声も止めていれば、 会話を終える
+// 聞き取りだけのタブは会話を持たない (= 入力だけの聞き取りは voiceInput.js)。
 export function toggleMic(sid) {
   const snap = getSnapshot()
-  if (!snap.listen[sid]) return
+  if (!snap.listen[sid] || snap.listenOnly[sid]) return
   if (!snap.on[sid]) {
     micWanted.add(sid)
     setVoiceQuiet(sid, true)
@@ -294,15 +312,20 @@ function openMic(sid) {
     if (entry.closed) return
     console.warn('[voice] could not open the microphone:', error)
     const micRefused = error?.name === 'NotAllowedError' || error?.name === 'NotFoundError'
-    closeMic(sid)
     if (micRefused) refuseMic(sid, error)
-    else setVoiceError(sid, error?.message || String(error))
+    else giveUpMic(sid, error?.message || String(error))
   })
 }
 
 function refuseMic(sid, error) {
-  closeMic(sid)
-  setVoiceError(sid, tRaw('voice.mic_refused', { reason: error?.message || String(error) }))
+  giveUpMic(sid, tRaw('voice.mic_refused', { reason: error?.message || String(error) }))
+}
+
+// マイクを開けなかった。 返事の声も切っている会話は、 ここで終える (= マイクも声も無い会話を固定として残さない)。
+function giveUpMic(sid, reason) {
+  if (getSnapshot().quiet[sid]) closeConversation(sid, 'the microphone could not be opened with the voice off')
+  else closeMic(sid)
+  setVoiceError(sid, reason)
 }
 
 async function open(sid, entry) {
@@ -318,13 +341,9 @@ async function open(sid, entry) {
   const handle = await openConversation({
     audioContext: entry.audioContext,
     stream: entry.stream,
-    turnModelUrl: getSnapshot().turn[sid] ? `${base(sid)}/turn-model` : null,
+    turnModelUrl: turnModelOf(sid),
     settings,
-    fetchModel: async (url) => {
-      const r = await apiFetch(url, { timeout: 0 })
-      if (!r.ok) throw await refused(r)
-      return r.arrayBuffer()
-    },
+    fetchModel,
     transcribe: async (wav) => {
       try {
         return await transcribe(sid, wav)
