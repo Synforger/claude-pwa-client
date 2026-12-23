@@ -8,6 +8,7 @@ import { hardRefreshAppShell } from './_common/appRefresh.js'
 import { installListeners } from './transport/lifecycle.ts'
 import { installUpdateChecks } from './_common/appUpdate.js'
 import { getSnapshot as getVoiceSnapshot, subscribe as subscribeVoice } from './state/voice.js'
+import { getSnapshot as getVoiceInputSnapshot, subscribe as subscribeVoiceInput } from './state/voiceInput.js'
 import { subscribe as subscribeEphemeral, getSnapshot as getEphemeralSnapshot } from './state/ephemeral.js'
 
 // transport lifecycle (= visibility / pagehide / pageshow / freeze) の配線。
@@ -48,17 +49,20 @@ if ('serviceWorker' in navigator) {
 // 新しい build が載っていたら 1 回だけ読み込み直す)。 service worker の無い iPhone の app の中でも
 // 付ける (= 確かめ方は入れ物で変わる。 中身は _common/appUpdate.js)。
 // 選んだだけで送っていない添付 (= どのタブの物でも) が在る間と、 声の会話を開いている間 (= 読み込み直すと
-// マイクと声が止まる) は、 読み込み直しを見送る。
+// マイクと声が止まる) と、 入力だけの聞き取りの間 (= 起動中から、 止めた後に最後の声を文字にし終えるまで) は、
+// 読み込み直しを見送る。
 installUpdateChecks({
   unsent: {
     hasAny: () => (
       Object.values(getEphemeralSnapshot().attachments).some((items) => items && items.length > 0)
       || Object.keys(getVoiceSnapshot().phase).length > 0
+      || getVoiceInputSnapshot().phase !== null
     ),
     subscribe: (listener) => {
       const stopAttachments = subscribeEphemeral(listener)
       const stopVoice = subscribeVoice(listener)
-      return () => { stopAttachments(); stopVoice() }
+      const stopVoiceInput = subscribeVoiceInput(listener)
+      return () => { stopAttachments(); stopVoice(); stopVoiceInput() }
     },
   },
 })
