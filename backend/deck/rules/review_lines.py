@@ -1,6 +1,6 @@
 """The changes a tab made on its own that the operator has not seen: the lines of the record marked `review` (`rules/approval_line.py`)
 that no line of kind `reviewed` points at, newest first, and how many sittings they make (one for each tab and day, which is how the
-screen puts them together). Pure. Used by `service/review_service.py`, `doors/your_turn.py` and `doors/push_look.py`.
+screen puts them together). Pure. Used by `service/review_service.py` and `doors/your_turn.py`.
 """
 from __future__ import annotations
 

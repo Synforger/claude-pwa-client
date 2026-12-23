@@ -1,5 +1,4 @@
-"""One look of the push to the operator's device: read what is "your turn" in each book (`doors/your_turn.py`, only called) and the rows
-the operator asked for that are done, keep what is new (not marked in `push_marks`), send it as one message, and mark it. The first
+"""One look of the push to the operator's device: read what is "your turn" in each book (`doors/your_turn.py`, only called), keep what is new (not marked in `push_marks`), send it as one message, and mark it. The first
 look of a book marks what is in it without sending (`BASELINE_KEY`), so that a book with old rows does not push them all at once.
 When the push is switched off the lines are marked and not sent, so that switching it on does not send what came meanwhile. What
 sends is given in (`push_sender.py` in the backend, a list in a test). Used by `push_loop.py`.
@@ -12,10 +11,9 @@ from typing import Awaitable, Callable, Sequence
 
 from backend.deck.doors.open_books import database_of
 from backend.deck.doors.your_turn import read_your_turn
-from backend.deck.rules.push_lines import BASELINE_KEY, PushLine, done_lines, new_lines, turn_lines
+from backend.deck.rules.push_lines import BASELINE_KEY, PushLine, new_lines, turn_lines
 from backend.deck.rules.push_message import PushMessage, push_message
-from backend.deck.rules.review_lines import sitting_heads
-from backend.deck.service import push_mark_service, read_service, review_service
+from backend.deck.service import push_mark_service
 from backend.deck.store.book_declarations import read_declarations
 from backend.deck.store.deck_database import DeckDatabase
 
@@ -32,12 +30,8 @@ def declared_open_books() -> list[OpenBook]:
 
 
 def book_lines(book: str, database: DeckDatabase) -> list[PushLine]:
-    """Everything the book has now that may be told: what is "your turn", then the done rows the operator asked for."""
-    items = read_service.list_items(database)
-    by_id = {item.id: item for item in items}
-    heads = sitting_heads(review_service.unseen_changes(database))
-    sittings = {sitting: (by_id[head.item_id].title if head.item_id in by_id else "") for sitting, head in heads.items()}
-    return [*turn_lines(book, read_your_turn([(book, database)]), sittings), *done_lines(book, items)]
+    """Everything the book has now that may be told."""
+    return turn_lines(book, read_your_turn([(book, database)]))
 
 
 def unsent_lines(book: str, database: DeckDatabase) -> list[PushLine]:

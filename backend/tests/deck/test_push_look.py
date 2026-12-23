@@ -1,5 +1,5 @@
-"""A look of the push to the operator's device in the books: the first look marks and tells nothing, a new line of "your turn" or a done
-row the operator asked for is told once as one message, a restart tells nothing again, a send that failed is tried again, and the
+"""A look of the push to the operator's device in the books: the first look marks and tells nothing, a new line of "your turn"
+is told once as one message, what is only to be looked at (a change of a tab, a row done for the operator) is not told, a restart tells nothing again, a send that failed is tried again, and the
 setting that switches the push off. The timer and the migration that makes the marks are here too."""
 from __future__ import annotations
 
@@ -97,45 +97,22 @@ def test_a_restart_that_opens_the_file_again_tells_nothing_it_told_before(tmp_pa
     assert sent.bodies == ["あなたの番 1 件: Which colour?"]
 
 
-def test_a_row_the_operator_asked_for_is_told_when_it_is_done_and_one_that_was_not_asked_for_is_not(database: DeckDatabase) -> None:
+def test_a_row_done_for_the_operator_is_not_told(database: DeckDatabase) -> None:
     ids = build_tree(database)
     asked = item_service.create_item(database, ALPHA, subtask(parent_id=ids["task"], title="the week view", request_text="please make it", **ESTIMATES)).id or 0
-    own = item_service.create_item(database, ALPHA, subtask(parent_id=ids["task"], title="own work", **ESTIMATES)).id or 0
     sent = Sent()
     look(database, sent)
-    finish(database, own)
-    assert look(database, sent) == 0
     finish(database, asked)
-    assert look(database, sent) == 1 and sent.bodies == ["済: the week view"]
-    assert look(database, sent) == 0
+    assert look(database, sent) == 0 and sent.messages == []
 
 
-def test_the_message_opens_the_card_of_one_done_row_and_the_your_turn_screen_in_every_other_case(database: DeckDatabase) -> None:
+def test_the_message_opens_the_your_turn_screen(database: DeckDatabase) -> None:
     ids = build_tree(database)
-    first, second = (item_service.create_item(database, ALPHA, subtask(parent_id=ids["task"], title=title, request_text="please", **ESTIMATES)).id or 0
-                     for title in ("first", "second"))
     sent = Sent()
-    look(database, sent)
-    finish(database, first)
     look(database, sent)
     ask(database, ids, "a question")
     look(database, sent)
-    finish(database, second)
-    ask(database, ids, "another question")
-    look(database, sent)
-    assert [message.url for message in sent.messages] == [f"/?deck=item&book=personal&id={first}", "/?deck=your-turn", "/?deck=your-turn"]
-
-
-def test_two_done_rows_in_one_look_open_the_your_turn_screen(database: DeckDatabase) -> None:
-    ids = build_tree(database)
-    rows = [item_service.create_item(database, ALPHA, subtask(parent_id=ids["task"], title=title, request_text="please", **ESTIMATES)).id or 0
-            for title in ("first", "second")]
-    sent = Sent()
-    look(database, sent)
-    for row in rows:
-        finish(database, row)
-    look(database, sent)
-    assert sent.bodies == ["済 2 件: firstほか"] and [message.url for message in sent.messages] == ["/?deck=your-turn"]
+    assert [message.url for message in sent.messages] == ["/?deck=your-turn"]
 
 
 def test_the_operators_own_answer_closing_a_question_is_not_told_to_them(database: DeckDatabase) -> None:
@@ -159,16 +136,13 @@ def test_a_bundle_of_proposals_is_told_by_its_summary_and_a_second_row_of_the_sa
     assert sent.bodies == ["あなたの番 1 件: Move the rows"]
 
 
-def test_a_sitting_of_changes_a_tab_made_is_told_once_and_a_second_change_of_the_same_sitting_is_not(database: DeckDatabase) -> None:
+def test_a_change_a_tab_made_on_its_own_is_not_told(database: DeckDatabase) -> None:
     ids = build_tree(database)
     made = tab_project(database, ALPHA, parent_id=ids["goal"], title="tab's project")
     sent = Sent()
     look(database, sent)
     item_service.update_item(database, ALPHA, made, {"title": "renamed"})
-    look(database, sent)
-    item_service.update_item(database, ALPHA, made, {"deliverable": "a new repo"})
-    look(database, sent)
-    assert sent.bodies == ["あなたの番 1 件: renamed"]
+    assert look(database, sent) == 0 and sent.messages == []
 
 
 def test_a_send_that_failed_leaves_the_line_unmarked_and_the_next_look_tells_it(database: DeckDatabase) -> None:
