@@ -1,6 +1,6 @@
 // The order of the rows of "your turn": the columns an order is made of are the task table's (the title, the places above, the state, the day) and the ones that only a row that waits has (the one order of what to do,
 // how long it has waited, when it was made and when it moved, the tab that asks, the holder). Any number stack, each rising or falling; a row with no value for a column stands last whichever way it runs, and a tie is
-// left to the rank of the row, then the hand's place, then the row's name, so that no two orders leave a tie open. No screen, no request.
+// left to the tie of the row's kind when it has one (`tieKey`: the proposal that waited longest, the newest of the rows answered and of the looks), then the rank of the row, then the hand's place, then the row's name, so that no two orders leave a tie open. No screen, no request.
 
 import { STATE_ORDER } from '../table/tableSort.js'
 import { DESC } from '../table/viewShape.js'
@@ -54,7 +54,7 @@ export function comparatorOf(sort) {
       const by = (direction === DESC ? -1 : 1) * compareKeys(left, right)
       if (by !== 0) return by
     }
-    return compareRanks(a.item.rank, b.item.rank) || compare(a.item.position ?? 0, b.item.position ?? 0) || compare(a.key, b.key)
+    return compareKeys(a.tieKey ?? [], b.tieKey ?? []) || compareRanks(a.item.rank, b.item.rank) || compare(a.item.position ?? 0, b.item.position ?? 0) || compare(a.key, b.key)
   }
 }
 

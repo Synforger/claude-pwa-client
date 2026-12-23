@@ -35,7 +35,7 @@ def _day(offset: int) -> str:
 def build_gantt_ends_sample(database: DeckDatabase) -> None:
     """Fill an empty file (see the module docstring)."""
     make = lambda **fields: item_service.create_item(database, OPERATOR_WRITER, Item(**fields)).id or 0  # noqa: E731
-    goal = make(level=Level.GOAL, title="Gantt ends goal", deadline=_day(100), deadline_with="自分", due=_day(95), done_condition="every shape is read")
+    goal = make(level=Level.GOAL, owner=TIER, title="Gantt ends goal", deadline=_day(100), deadline_with="自分", due=_day(95), done_condition="every shape is read")
     project = make(level=Level.PROJECT, origin="https://example.test/talk", parent_id=goal, title="Gantt ends project", owner=TIER, deliverable="the gantt", done_condition="drawn",
                    purpose="show how a row's days stand", start_planned=_day(-6), due=_day(90))
     task = lambda title, **days: Item(level=Level.TASK, parent_id=project, title=title, assignee=TIER, done_condition=f"{title} is read", **days)  # noqa: E731

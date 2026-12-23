@@ -136,7 +136,8 @@ describe('a row that stands in two places is one row to answer', () => {
     expect(api.postAnswer).toHaveBeenCalledTimes(1)
     await act(async () => write.settle({ ok: true, item: answeredVersionOf(entryOf(WRITE_TABLE), 'Yes'), told: [] }))
     expect(screen.queryAllByTestId('deck-row').filter((row) => row.dataset.item === String(WRITE_TABLE))).toHaveLength(0)
-    expect(placesOf('deck-answered-row', WRITE_TABLE)).toHaveLength(1)
+    // the rows answered stand under the same headings, so it is in both themes there too
+    expect(placesOf('deck-answered-row', WRITE_TABLE)).toHaveLength(2)
     expect(screen.getAllByTestId('deck-row').map((row) => row.dataset.item)).toEqual([String(KEEP_SERVERS)])
   })
 

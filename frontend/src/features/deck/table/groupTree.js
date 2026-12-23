@@ -1,7 +1,7 @@
 // The rows of the table under the headings the face stacks: a heading for each value of the first kind of heading, the rows of each under the headings of the next, and so on. A theme or a milestone heading
 // nests (the heading of a theme in a theme stands inside its parent's), a row with two places (two themes, two labels) is a full line under each of them, every line carrying how many places the row has
 // (`places`), so the screen can mark it; the row is one, so what is written to it shows in every line. A row with no value stands under no heading (a heading of "no theme" would be read as a theme of that name): a row tied to no milestone stands after the headings of the milestones, and a row
-// tied to no PJ (a task put straight in a theme or a milestone) as a line among the lines of its heading, after the PJ headings; so a row with no theme, no holder or no state stands after the headings. The one heading of "none"
+// tied to no PJ (a task put straight in a theme or a milestone) as a line among the lines of its heading, after the PJ headings; so a row with no theme, no holder or no state stands after the headings, and so does a row with no day in "your turn" (`headsNoDay`). The one heading of "none"
 // left is the label's, the small heading of the tasks of a PJ that carry no label. Inside a heading the headings under it stand before the rows (or after them, as the face chooses). No screen, no request.
 
 import { holderOf } from '../holderLabel.js'
@@ -26,14 +26,14 @@ const idKeyOf = (item) => String(item.id)
 const rowLineId = (row) => `row:${row.item.id}`
 
 /** The values a row has under a kind of heading, each `{ key, value, sample }`; one with no value is `NONE_KEY`. `keyOf` names a row of a kind a heading stands for (a screen with rows of several books tells two rows of one number apart). */
-function valuesOf(row, group, today, keyOf) {
+function valuesOf(row, group, { today, keyOf, headsNoDay = true }) {
   const some = (list) => (list.length > 0 ? list : [{ key: NONE_KEY, value: null }])
   if (KIND_GROUPS.has(group)) return some(row.places[group].map((item) => ({ key: keyOf(item), value: item })))
   if (group === 'assignee') return [{ key: holderOf(row.item, row.tier) ? row.holder : NONE_KEY, value: row.tier, sample: row }]
   if (group === 'state') return [{ key: row.state ?? NONE_KEY, value: row.state }]
   if (group === 'due') {
     const band = dueBandOf(row.item, today)
-    return [{ key: band, value: band }]
+    return band === 'none' && !headsNoDay ? [{ key: NONE_KEY, value: null }] : [{ key: band, value: band }]
   }
   return some(row.labels.map((label) => ({ key: label, value: label })))
 }
@@ -61,8 +61,8 @@ function headingOrder(group, labelOrder) {
 /**
  * @param {object[]} rows the rows to put under headings (rows of the table)
  * @param {string[]} groups the kinds of heading, the first one outermost
- * @param {{ arrange: (rows: object[]) => object[], lineOf: (row: object) => Line, today: string | null, labelSplit: boolean, rowKind: string, chainOf: (item: object) => object[], headingRowOf?: (item: object) => object, insideOrder?: string, labelOrder?: string, keyOf?: (item: object) => string, lineIdOf?: (row: object) => string, root?: string, isBelowPage?: (value: unknown) => boolean }} context
- *   `arrange` puts rows in the order of the table, `lineOf` makes the line of a row (with its requests), `chainOf` is the way up through the rows of a heading's own kind, `keyOf` names a row a heading stands for (its number by default), `headingRowOf` makes the row of the table a heading of a kind of row stands for (its cells), `insideOrder` is `headings` or `rows` (what stands first inside a heading: the headings under it, or the rows tied to it directly), `labelOrder` is `name` or `open` (the headings of labels by name, or the one with the most open rows first), `lineIdOf` is the id of a row's line, `root` is the start of every heading's id (two tables on one screen keep their folds apart), `isBelowPage` says whether the row a heading would stand for lies under the row a page stands in (a heading of a value that is not a row is always below): on a page only the rows below its row are headings, and a row whose only places are the page's row, the rows above it or the rows beside it stands without a heading, after the headings, or before them when the rows come first
+ * @param {{ arrange: (rows: object[]) => object[], lineOf: (row: object) => Line, today: string | null, headsNoDay?: boolean, labelSplit: boolean, rowKind: string, chainOf: (item: object) => object[], headingRowOf?: (item: object) => object, insideOrder?: string, labelOrder?: string, keyOf?: (item: object) => string, lineIdOf?: (row: object) => string, root?: string, isBelowPage?: (value: unknown) => boolean }} context
+ *   `headsNoDay` is false where a row with no day stands under no heading of the band of due days ("your turn"), `arrange` puts rows in the order of the table, `lineOf` makes the line of a row (with its requests), `chainOf` is the way up through the rows of a heading's own kind, `keyOf` names a row a heading stands for (its number by default), `headingRowOf` makes the row of the table a heading of a kind of row stands for (its cells), `insideOrder` is `headings` or `rows` (what stands first inside a heading: the headings under it, or the rows tied to it directly), `labelOrder` is `name` or `open` (the headings of labels by name, or the one with the most open rows first), `lineIdOf` is the id of a row's line, `root` is the start of every heading's id (two tables on one screen keep their folds apart), `isBelowPage` says whether the row a heading would stand for lies under the row a page stands in (a heading of a value that is not a row is always below): on a page only the rows below its row are headings, and a row whose only places are the page's row, the rows above it or the rows beside it stands without a heading, after the headings, or before them when the rows come first
  * @returns {Node[]}
  */
 export function groupRows(rows, groups, context) {
@@ -95,7 +95,7 @@ function build(rows, groups, context, path) {
     return found
   }
   for (const row of rows) {
-    const values = valuesOf(row, group, context.today, context.keyOf)
+    const values = valuesOf(row, group, context)
     // the places that stand under a heading (on a page, only the rows below the page's row are headings); a row with none of them stands among the lines of the heading it is in
     const placed = values
       .map((place) => {

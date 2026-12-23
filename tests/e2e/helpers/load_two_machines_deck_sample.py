@@ -33,7 +33,7 @@ def _day(offset: int) -> str:
 def build_sample(database: DeckDatabase, label: str, tab: str) -> None:
     """Fill an empty file (see the module docstring)."""
     make = row_maker(database)
-    goal = make(OPERATOR_WRITER, level=Level.GOAL, title=f"{label}の目標", deadline=_day(20), deadline_with="自分", due=_day(18), done_condition="終わる")
+    goal = make(OPERATOR_WRITER, level=Level.GOAL, owner=TIER, title=f"{label}の目標", deadline=_day(20), deadline_with="自分", due=_day(18), done_condition="終わる")
     project = make(OPERATOR_WRITER, level=Level.PROJECT, origin="https://example.test/talk", parent_id=goal, title=f"{label}のプロジェクト", owner=TIER, deliverable="成果", done_condition="動く",
                    purpose="進める", due=_day(14))
     task = make(OPERATOR_WRITER, level=Level.TASK, parent_id=project, title=f"{label}のタスク", assignee=TIER, done_condition="タスクが一覧に出る", due=_day(5))

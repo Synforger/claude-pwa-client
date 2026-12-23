@@ -2,7 +2,7 @@
 // would stand in (a row that moves, under the place it moves to), and beside them, faint, the rows that are in that place now, so that the
 // operator sees where each lands. The rows are real rows of the book (the screen already has the book), so the list's own parts draw them;
 // what is made here is only which rows, under which parent. Also the counts and the places a bundle's heading names. Pure: the screen only
-// draws it. Used by ProposalTree.jsx and ProposalCard.jsx.
+// draws it. Used by ProposalTree.jsx, ProposalCard.jsx and turn/turnSources.js.
 
 import { isClosed, rowKey } from './boardData.js'
 
@@ -13,6 +13,10 @@ export const CHANGE_FIELD_ORDER = ['title', 'done_condition', 'overview', 'deadl
 export const NEIGHBOURS_SHOWN = 4
 
 const WAY_LEVELS = new Set(['goal', 'project'])
+
+const COUNT_ORDER = ['add', 'move', 'cancel', 'edit']
+// how many row titles the heading of a bundle with no sentence names
+const UNTITLED_SHOWN = 2
 
 /** What an entry does to its row: it is put forward (`add`), cancelled, moved to another parent, or only has fields changed (`edit`). */
 export function actionOf(entry) {
@@ -26,6 +30,22 @@ export function countsOf(entries) {
   const counts = { add: 0, move: 0, cancel: 0, edit: 0 }
   for (const entry of entries) counts[actionOf(entry)] += 1
   return counts
+}
+
+/** "足す 3・移す 1": what the bundle does, each kind it has. */
+export function countsText(entries, t) {
+  const counts = countsOf(entries)
+  return COUNT_ORDER.filter((kind) => counts[kind] > 0).map((kind) => t(`deck.proposal_n_${kind}`, { count: counts[kind] })).join(t('deck.proposal_n_sep'))
+}
+
+/** The heading of a bundle: the sentence the tab gave it, else (a bundle made before there was one) the titles of its first rows and what it does to them; the rows of no proposal say that they are. */
+export function headingOf(bundle, t) {
+  const { entries } = bundle
+  if (bundle.id === null) return t('deck.proposal_loose_title', { count: entries.length })
+  if (bundle.summary) return bundle.summary
+  const titles = entries.slice(0, UNTITLED_SHOWN).map((entry) => t('deck.proposal_quoted', { title: entry.item.title })).join('')
+  const more = entries.length - UNTITLED_SHOWN
+  return t('deck.proposal_untitled', { titles, more: more > 0 ? t('deck.proposal_untitled_more', { count: more }) : '', counts: countsText(entries, t) })
 }
 
 /** The goal and project steps of the way to the place an entry lands in: the way it carries, or for a move the place it moves to with what is above it in the book. */

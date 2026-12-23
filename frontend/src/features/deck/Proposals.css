@@ -1,32 +1,17 @@
-/* The proposals of the your-turn screen: the switch beside the heading, and one card for each bundle. A card shut is one line of who put it
-   forward, how many entries it holds and the way to that tab's conversation, with the reason under it; open, it holds the tree of the
-   entries. The tree uses the lines of the levels of the your-turn rows (YourTurn.css), so the colours of the way are the same. */
+/* The switch of the your-turn screen, the line for a sentence beside the buttons of a proposal or a card of changes, and what stands under such a row when it is opened: the sentences and the tree of a proposal,
+   the rows of a card. The tree uses the lines of the levels of the your-turn rows (YourTurn.css), so the colours of the way are the same. */
 .deck-turn-switch { display: inline-flex; border: 1px solid var(--border, #333); border-radius: 8px; overflow: hidden; }
 .deck-turn-switch-tab { padding: 4px 12px; font: inherit; font-size: 13px; color: var(--dim, #8a8f98); background: none; border: none; cursor: pointer; }
 .deck-turn-switch-tab + .deck-turn-switch-tab { border-left: 1px solid var(--border, #333); }
 .deck-turn-switch-on { color: var(--text); background: var(--surface, #1e2127); font-weight: 600; }
 .deck-turn-switch-count { font-variant-numeric: tabular-nums; }
 
-.deck-proposal {
-  display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; font-size: 12px; line-height: 1.5; color: var(--dim, #8a8f98);
-  background: var(--surface, #1e2127); border: 1px dashed var(--border, #333); border-radius: 8px;
-  /* A title or a value with no place to break is cut where the card ends, wherever it stands in the card (the tree, the old and the new value). */
-  overflow-wrap: anywhere;
-}
-.deck-proposal-head { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: start; gap: 4px 10px; }
-.deck-proposal-who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; min-width: 0; }
-.deck-proposal-tab { font-size: 15px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
-/* The heading is the sentence of what the proposal does; under it the counts, the places, who put it forward, why and out of what talk. */
-.deck-proposal-title { min-width: 0; font-size: 15px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
-.deck-proposal-actions { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 4px 10px; min-width: 0; }
-/* The line for the sentence of a decision stands beside the buttons of the head, always; on a narrow card it is a line of its own under them. */
+/* The line for the sentence of a decision stands beside the buttons of a row, always. */
 .deck-proposal-note-input { box-sizing: border-box; width: 220px; flex: 0 1 auto; min-width: 120px; min-height: 32px; padding: 4px 8px; font: inherit; font-size: 13px; color: var(--text); background: var(--bg, #14161a); border: 1px solid var(--border, #333); border-radius: 6px; }
 .deck-proposal-note-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .deck-proposal-note-input:disabled { opacity: 0.6; }
-.deck-proposal-meta { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
-.deck-proposal-reason, .deck-proposal-context { grid-column: 2 / -1; overflow-wrap: anywhere; white-space: pre-line; }
-.deck-proposal-touch { grid-column: 2 / -1; font-size: 12px; font-style: italic; color: var(--dim, #8a8f98); overflow-wrap: anywhere; }
-.deck-proposal-body { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding-left: 36px; }
+/* An opened proposal or card takes the whole width under its title (the drawer of the rows, `.deck-turn-drawer`). */
+.deck-proposal-body { min-width: 0; line-height: 1.5; overflow-wrap: anywhere; }
 /* The tree is drawn with the list's parts, and is its own container so that they choose their columns by the room it has. */
 .deck-proposal-tree { display: flex; flex-direction: column; gap: 6px; width: 100%; min-width: 0; color: var(--text); }
 .deck-proposal-tree .deck-goal { margin-top: 0; }
@@ -46,17 +31,9 @@
 .deck-proposal-to { color: var(--text); font-weight: 600; }
 
 @container (max-width: 850px) {
-  .deck-proposal-head { grid-template-columns: 26px minmax(0, 1fr); }
-  .deck-proposal-head .deck-proposal-actions { grid-column: 2; justify-content: flex-start; }
-  .deck-proposal-body { padding-left: 0; }
-  .deck-proposal-actions .deck-proposal-note-input { width: auto; flex: 1 0 100%; }
   .deck-proposal-field { flex: 1 0 100%; }
 }
 
 .deck-changed-entries { display: flex; flex-direction: column; gap: 10px; width: 100%; margin: 0; padding: 0; list-style: none; }
 .deck-changed-entry { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding-left: 10px; border-left: 3px solid var(--deck-level-task); }
 .deck-inbox { display: flex; flex-direction: column; gap: 18px; }
-
-/* The places a proposal goes to: tags of the same kind as the table's cells, a theme then the PJs under it. */
-.deck-proposal-route, .deck-proposal-place { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }
-.deck-proposal-place { gap: 2px 4px; }

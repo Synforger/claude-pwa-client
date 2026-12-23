@@ -174,7 +174,7 @@ describe('the proposals of the other machine', () => {
     fireEvent.click(screen.getByTestId('deck-switch-proposals'))
     expect(screen.getAllByTestId('deck-proposal')).toHaveLength(3)
     const there = cardOf('home')
-    expect(there.querySelector('[data-testid="deck-proposal-machine"]').textContent).toBe('home')
+    expect(there.querySelector('[data-testid="deck-row-machine"]').textContent).toBe('home')
     const talk = there.querySelector('[data-testid="deck-proposal-talk-there"]')
     expect(talk.getAttribute('href')).toContain('?deck=talk&book=personal&proposal=9')
     expect(talk.getAttribute('target')).toBe('_blank')
@@ -182,7 +182,7 @@ describe('the proposals of the other machine', () => {
     // the same two buttons as a proposal of this machine: Pass and Take back
     expect(there.querySelector('[data-testid="deck-proposal-decide"]')).not.toBeNull()
     expect(there.querySelector('[data-testid="deck-proposal-withdraw"]')).not.toBeNull()
-    expect(cardOf(null).querySelector('[data-testid="deck-proposal-machine"]')).toBeNull()
+    expect(cardOf(null).querySelector('[data-testid="deck-row-machine"]')).toBeNull()
   })
 
   it('stand in groups under the name of each machine, this one first, while every machine is chosen', async () => {
@@ -191,7 +191,7 @@ describe('the proposals of the other machine', () => {
     const heads = screen.getAllByTestId('deck-machine-heading')
     expect(heads.map((node) => node.textContent)).toEqual(['work', 'home'])
     // each heading stands before the cards of its machine
-    const order = [...screen.getByTestId('deck-inbox-proposals').querySelectorAll('[data-testid="deck-machine-heading"], [data-testid="deck-proposal"]')]
+    const order = [...screen.getByTestId('deck-group-proposals').querySelectorAll('[data-testid="deck-machine-heading"], [data-testid="deck-proposal"]')]
     expect(order.map((node) => node.dataset.testid === 'deck-proposal' ? `card:${node.dataset.machine || 'work'}` : `heading:${node.textContent}`)).toEqual(['heading:work', 'card:work', 'card:work', 'heading:home', 'card:home'])
     pick('machine', 'here')
     expect(screen.queryAllByTestId('deck-machine-heading')).toHaveLength(0)

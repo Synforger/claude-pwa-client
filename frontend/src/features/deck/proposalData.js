@@ -11,6 +11,12 @@ export const bundleKey = (bundle) => `${bundle.machine ? `${bundle.machine}/` : 
 /** The key of an entry inside its bundle: its id, else (a row of no proposal) the id of its row. */
 export const proposalEntryKey = (entry) => (entry.id === null || entry.id === undefined ? `row-${entry.item.id}` : `entry-${entry.id}`)
 
+/** How many entries of a bundle the rules would refuse now (`problems`, said by the backend before anything is pressed). */
+export const blockedCount = (bundle) => bundle.entries.filter((entry) => entry.problems?.length).length
+
+/** Whether no entry of a bundle can be passed now. */
+export const nothingPasses = (bundle) => bundle.entries.length > 0 && blockedCount(bundle) === bundle.entries.length
+
 /** How many entries the operator has to decide in the bundles. */
 export const entriesIn = (bundles) => bundles.reduce((total, bundle) => total + bundle.entries.length, 0)
 
