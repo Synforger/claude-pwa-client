@@ -33,6 +33,6 @@ describe.skipIf(!hasSwiftc())('the microphone of the app', () => {
     execFileSync('xcrun', ['swiftc', '-o', program, ...SOURCES, path.join(here, 'swift/main.swift')], { stdio: 'pipe' })
     const lines = execFileSync(program, { encoding: 'utf8' }).trim().split('\n')
     expect(lines.filter((line) => !line.startsWith('ok '))).toEqual([])
-    expect(lines).toHaveLength(22)
+    expect(lines).toHaveLength(29)
   }, BUILD_TIMEOUT_MS)
 })

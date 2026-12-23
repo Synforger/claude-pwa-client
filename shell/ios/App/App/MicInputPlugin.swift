@@ -7,7 +7,8 @@ import Foundation
 /// 画面から呼ぶ口:
 ///   start()   マイクを開く。断る時は code が `denied` (= 許可が無い) か `call_running` (= マイクの点いた通話が在る)
 ///   stop()    閉じる
-/// 画面へ知らせる event (= start の前に受け手を付ける。受け手が居なくなったら app がマイクを閉じる):
+///   status()  今の点けている間の様子 { open, opens, restarts, pieces, lastTrigger, openMs }。無い値は null
+/// 画面へ知らせる event (= start の前に受け手を付ける。受け手が居なくなったら app がマイクを閉じる。reason には引き金も入る):
 ///   piece { samples }         16 kHz・1 チャンネルの Float32 を 512 標本 (= base64)
 ///   state { state, reason }   paused (= 一旦閉じた) / resumed (= 開き直した) / closed (= 閉じきった)
 @objc(MicInputPlugin)
@@ -17,6 +18,7 @@ public class MicInputPlugin: CAPPlugin, CAPBridgedPlugin {
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "start", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
     ]
 
     @objc func start(_ call: CAPPluginCall) {
@@ -44,6 +46,12 @@ public class MicInputPlugin: CAPPlugin, CAPBridgedPlugin {
         Task { @MainActor in
             MicInput.shared.stop()
             call.resolve()
+        }
+    }
+
+    @objc func status(_ call: CAPPluginCall) {
+        Task { @MainActor in
+            call.resolve(MicInput.shared.status().mapValues { $0 as? JSValue ?? NSNull() })
         }
     }
 

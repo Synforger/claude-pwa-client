@@ -42,6 +42,9 @@ let holding    // what the backend answers about the place of the listening scre
 let browserMic
 let browserSound
 
+// what `status` of the app answers
+const COUNTS = { open: true, opens: 1, restarts: 1, pieces: 61, lastTrigger: 'engine_change', openMs: 420 }
+
 function appPlugin() {
   const listeners = {}
   return {
@@ -51,7 +54,7 @@ function appPlugin() {
       if (this.startError) throw Object.assign(new Error('refused'), { code: this.startError })
     }),
     stop: vi.fn(async () => {}),
-    status: vi.fn(async () => ({})),
+    status: vi.fn(async () => ({ ...COUNTS })),
     addListener: vi.fn((name, run) => {
       listeners[name] = run
       return Promise.resolve({ remove: async () => { delete listeners[name] } })
@@ -87,9 +90,10 @@ async function listening() {
   await settle()
 }
 
-const logged = () => apiFetch.mock.calls
+const records = () => apiFetch.mock.calls
   .filter(([path, opts]) => path === '/log/sw' && opts.jsonBody.stage === 'voice-input:app')
-  .map(([, opts]) => [opts.jsonBody.event, opts.jsonBody.reason])
+  .map(([, opts]) => opts.jsonBody)
+const logged = () => records().map(({ event, reason }) => [event, reason])
 const places = () => apiFetch.mock.calls
   .filter(([path, opts]) => path.endsWith('/voice/input') && opts.method === 'POST')
   .map(([, opts]) => !!opts.jsonBody.resume)
@@ -135,7 +139,16 @@ describe('inside the app', () => {
     expect(app.stop).toHaveBeenCalledTimes(1)
     expect(browserMic).not.toHaveBeenCalled()
     expect(browserSound).not.toHaveBeenCalled()
-    expect(logged()).toEqual([['started', undefined]])
+    expect(logged()).toEqual([['started', undefined], ['stopped', undefined]])
+  })
+
+  it('records what the app counted when it stops, with no sound and no words', async () => {
+    await listening()
+    await say()
+    stopVoiceInput()
+    await settle()
+    expect(records().filter(({ event }) => event === 'stopped'))
+      .toEqual([{ stage: 'voice-input:app', event: 'stopped', ...COUNTS }])
   })
 
   it('writes out what was being said when it is stopped', async () => {
@@ -155,6 +168,7 @@ describe('inside the app', () => {
     await listening()
     expect(isVoiceInputOn()).toBe(false)
     expect(inputOf().reason).toBe(tRaw(line))
+    // nothing was opened, so there is nothing to count
     expect(logged()).toEqual([['refused', code]])
   })
 
@@ -163,19 +177,19 @@ describe('inside the app', () => {
     await hear(0.5, SPEECH_PIECES)
     await fromApp('paused', 'background')
     expect(inputOf().phase).toBe('talking')
-    await fromApp('resumed', 'attempt 1')
+    await fromApp('resumed', 'background (attempt 1)')
     expect(places()).toEqual([false, true])
     expect(spokenOf()).toEqual({ a: ['聞こえた文'] })
     await say()
     expect(spokenOf()).toEqual({ a: ['聞こえた文', '聞こえた文'] })
-    expect(logged()).toEqual([['started', undefined], ['closed', 'background'], ['reopened', 'attempt 1']])
+    expect(logged()).toEqual([['started', undefined], ['closed', 'background'], ['reopened', 'background (attempt 1)']])
   })
 
   it('stops with a line, writing nothing, when another screen listens by the time it is open again', async () => {
     await listening()
     await hear(0.5, SPEECH_PIECES)
     holding = async () => refusal(409, 'voice_input_elsewhere')
-    await fromApp('resumed', 'attempt 1')
+    await fromApp('resumed', 'route (attempt 1)')
     expect(isVoiceInputOn()).toBe(false)
     expect(spokenOf()).toEqual({})
     expect(inputOf().reason).toBe(tRaw('voice.input_elsewhere'))
@@ -184,7 +198,8 @@ describe('inside the app', () => {
 
   it.each([
     ['call', 'voice.input_call_started'],
-    ['lost', 'voice.mic_stopped'],
+    ['lost (route)', 'voice.mic_stopped'],
+    ['unsteady (engine_change)', 'voice.mic_stopped'],
   ])('writes out what was held and says why when the app closes it for good (%s)', async (reason, line) => {
     await listening()
     await hear(0.5, SPEECH_PIECES)
