@@ -29,7 +29,7 @@ import { useHeadingFolds } from './useHeadingFolds.js'
 import { useTablePage } from './useTablePage.js'
 import { effectiveSort, pressHeading, sortableColumns } from './tableSort.js'
 import { headingDepth, laneWidthPx } from './laneRows.js'
-import { columnsFromPx, columnsSwitchPx, fixedColumnsFromPx, templateOf } from './tableWidth.js'
+import { columnsFromPx, columnsSwitchPx, templateOf } from './tableWidth.js'
 import { EVERY_BOOK, HAND } from './viewShape.js'
 import './Table.css'
 
@@ -109,10 +109,10 @@ export default function TableView({ scope: page = EVERY_BOOK, view }) {
 function TablePane({ page, view, widthRef }) {
   const t = useT()
   const { zoom } = useZoomPane().zoom
+  // The cells stand in columns from the width a row has after the zoom (`columnsSwitchPx`): drawn smaller the same frame holds a wider row, so a card turns into a table at a zoom. What the columns need beyond the
+  // frame goes sideways inside it, the title staying at the left.
+  const wide = useIsWide(widthRef, columnsSwitchPx(zoom))
   const { loaded, today, peers, readFailure, reload, withAgent, headings, tables, hasRows, hasShown } = useTablePage(page, view, { loose: true })
-  // The cells stand in columns from the width a row has after the zoom (`columnsSwitchPx`): where the frame holds the title at its least and the fixed columns of every table; the places that do not fit go sideways inside it. Drawn smaller the same frame holds a wider row, so a card turns into a table at a zoom.
-  // Below it each row is a card, the title as wide as the frame, so no title is squeezed to its least with the fixed columns out of sight.
-  const wide = useIsWide(widthRef, columnsSwitchPx(zoom, tables.map(({ table }) => fixedColumnsFromPx(table.columns, undefined, headingDepth(table.nodes)))))
   const [problem, setProblem] = useState(null)
   const common = { view, today, withAgent, wide, onProblem: setProblem, onRefused: reload, t }
 
