@@ -225,7 +225,8 @@ bring the existing tabs in line. Details: [`account-fallback.md`](account-fallba
   (= `{"max_count": 30, "max_bytes": 12288}`。 書かない時はこの値)。 詳細: [rollover.md](rollover.md#新しい会話の最初の発話)
 - `model_prices` (任意): model ごとの単価の表 (TOML) の path。 閉じた[票の費用](tickets.md#閉じた票の時間と費用)を数えます。
   `[models.<model の id>]` に `input` / `output` / `cache_read` ($ / 100 万 token)、 `[cache_write]` に持ち時間
-  (`ephemeral_5m` / `ephemeral_1h`) ごとの入力の単価の倍率を書きます。 書かない時、 費用は数えません
+  (`ephemeral_5m` / `ephemeral_1h`) ごとの入力の単価の倍率を書きます。 書かない時、 費用は数えません。 表に無い model は、
+  同じ系統 (`opus`・`sonnet`・`haiku`・`fable`) の一番新しい版の単価で数え、 その事を出力に書きます
 - `usage_yardstick` (任意): 7 日枠の 1% が何 $ かの物差し (JSON) の path。 形は `{"<口座の id>:…": <$>}` で、 口座ごとに
   最後の値を使います。 書かない時、 費用に % は付きません。 Deck の量もこの物差しで % にします (記録から自動で埋める実績と、
   帳面の移行の $ → %)。 書かない時、 Deck は量の入った帳面を開けません (移行が理由を出して止まります)

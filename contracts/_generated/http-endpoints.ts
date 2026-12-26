@@ -4872,6 +4872,32 @@ export interface GetAgentMessagesDeckDecidedDecisionIdResponse {
   note: string
 }
 
+/** POST /agent-messages/deck/actuals request body */
+export interface PostAgentMessagesDeckActualsRequest {
+  /** the tier id that holds the row, whose accounts' windows the % is of */
+  holder?: string | null
+  /** the stretches to count, times with a zone */
+  spans: ({
+      /** the tab's id on this machine */
+      tab: string
+      start: string
+      end: string
+    })[]
+}
+
+/** POST /agent-messages/deck/actuals response */
+export interface PostAgentMessagesDeckActualsResponse {
+  ok: boolean
+  /** actual field to its value (% of a 7-day window of this machine's accounts, or hours); null when it could not be counted */
+  values: Record<string, unknown>
+  /** actual field to the reason code it could not be counted */
+  why: Record<string, unknown>
+  /** actual field to the models counted at another's price (model to that one) */
+  substituted: Record<string, unknown>
+  /** the reason code when nothing at all could be counted (the values then mean nothing) */
+  blocked?: string | null
+}
+
 /** POST /agent-messages/deck/relay request body */
 export interface PostAgentMessagesDeckRelayRequest {
   /** the id the sending machine wrote the call down under (uuid4 hex), which this machine asks back */
@@ -7609,6 +7635,8 @@ export interface GetUsageCostResponse {
   usd_by_model: Record<string, unknown>
   /** the other accounts that write their records into the same folder, so that the sums are theirs too */
   shared_with: string[]
+  /** model to the model whose price it was counted at, for each model the table does not hold that was counted at the newest price of its family (empty: none) */
+  substituted_models: Record<string, unknown>
 }
 
 /** GET /agent-messages/usage-cost response */
@@ -7629,6 +7657,8 @@ export interface GetAgentMessagesUsageCostResponse {
   usd_by_model: Record<string, unknown>
   /** the other accounts that write their records into the same folder, so that the sums are theirs too */
   shared_with: string[]
+  /** model to the model whose price it was counted at, for each model the table does not hold that was counted at the newest price of its family (empty: none) */
+  substituted_models: Record<string, unknown>
 }
 
 /** GET /agent-messages/local-tabs response */
