@@ -27,13 +27,13 @@ class PushLine:
     title: str
 
 
-def turn_key(book: str, row: Mapping[str, Any]) -> str:
+def turn_key(book: str, row: Mapping[str, Any], waiting_since: str | None = None) -> str:
     """The key of an open question in the marks: `turn:<book>:<id>` for a request made for the operator, and for a task that waits on them the
     same with a short mark of the question it asks now (its words and its day), so that a second question on the same task is told again. A row in
-    review carries a mark of what it was put out with and when it was last written, so that one put out again is told again."""
+    review carries a mark of what it was put out with and when (`waiting_since`), so that one put out again is told again and a write of its other fields is not."""
     key = f"turn:{book}:{row['id']}"
     if row.get("state") == State.REVIEW.value:
-        put_out = f"{row.get('review_note') or ''}\n{row.get('updated_at') or ''}"
+        put_out = f"{row.get('review_note') or ''}\n{waiting_since or ''}"
         return f"{key}:review:{hashlib.sha256(put_out.encode('utf-8')).hexdigest()[:QUESTION_MARK_LENGTH]}"
     if row.get("level") != Level.TASK.value:
         return key
@@ -51,7 +51,7 @@ def turn_title(row: Mapping[str, Any]) -> str:
 def turn_lines(book: str, your_turn: Mapping[str, Any]) -> list[PushLine]:
     """The lines of the picture of "your turn" (`doors/your_turn.py`, which says what waits for the operator): the open rows, then
     the bundles of proposals, in its order."""
-    lines = [PushLine(turn_key(book, row["item"]), turn_title(row["item"])) for row in your_turn["open"]]
+    lines = [PushLine(turn_key(book, row["item"], row.get("waiting_since")), turn_title(row["item"])) for row in your_turn["open"]]
     for bundle in your_turn["proposals"]:
         title = bundle["summary"] or (bundle["entries"][0]["item"]["title"] if bundle["entries"] else bundle["name"])
         lines.append(PushLine(f"proposal:{book}:{LOOSE_BUNDLE if bundle['id'] is None else bundle['id']}", title))

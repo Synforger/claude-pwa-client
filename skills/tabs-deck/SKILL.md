@@ -18,7 +18,7 @@ operator is kept on the task it is a decision of (below).
 
 ```
 tabs deck mine [--book a,b]            the rows this tab's tier holds that are not done, in the one order of what to do: start here
-                                       (the rows assigned to it, `[担当]`, and the tasks under a project it owns, `[持ち主]`). Provisional rows
+                                       (the rows assigned to it, `[担当]`, the tasks under a project it owns, `[持ち主]`, and the rows in review that wait for its look, `[レビューの相手]`). Provisional rows
                                        wait for the operator and are left out: the last line says how many (`仮 N 件`); `order` does the same
 tabs deck review [--book a,b]          open rows with a mark: a date past or within 3 days, a wait with its condition, a wait quiet 5 days, "someday" quiet 14
 tabs deck show <id> | record <id> | totals <id>     one row in full / what happened to it / its estimates and actuals

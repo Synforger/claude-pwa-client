@@ -110,10 +110,12 @@ class Mark(StrEnum):
 
 
 class Holding(StrEnum):
-    """How a row comes to be a tab's in `mine`: it is assigned to the tab's tier, or it is a task under a project the tier owns."""
+    """How a row comes to be a tab's in `mine`: it is assigned to the tab's tier, it is a task under a project the tier owns, or it is in
+    review and the tier is its reviewer."""
 
     ASSIGNEE = "assignee"
     OWNER = "owner"
+    REVIEWER = "reviewer"
 
 
 class NoticeKind(StrEnum):

@@ -137,6 +137,15 @@ def list_open_tasks_under_owner(connection: sqlite3.Connection, owner: str) -> l
     return _items(connection, rows.fetchall())
 
 
+def list_in_review_of(connection: sqlite3.Connection, reviewer: str) -> list[Item]:
+    """The rows in review whose reviewer is `reviewer`, by id."""
+    rows = connection.execute(
+        f"SELECT {_COLUMNS} FROM items WHERE reviewer = ? AND state = ? AND hidden_at IS NULL ORDER BY id",
+        (parties_of(connection).written(reviewer), State.REVIEW.value),
+    )
+    return _items(connection, rows.fetchall())
+
+
 def next_position(connection: sqlite3.Connection, parent_id: int | None) -> int:
     row = connection.execute("SELECT COALESCE(MAX(position), -1) + 1 FROM items WHERE parent_id IS ?", (parent_id,)).fetchone()
     return row[0]

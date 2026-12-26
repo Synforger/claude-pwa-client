@@ -1,5 +1,5 @@
-"""Which rows wait behind the operator: a row whose `depends` lines lead, through open rows, to one that waits for the operator (a question, or a thing
-for their hands). Pure. Used by `rules/marks.py` and `service/read_service.py`.
+"""Which rows wait behind the operator: a row whose `depends` lines lead, through open rows, to one that waits for the operator (a question, a thing
+for their hands, or a row they are to review). Pure. Used by `rules/marks.py` and `service/read_service.py`.
 """
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from typing import Mapping, Sequence
 from backend.deck.item import Item
 from backend.deck.link import Link
 from backend.deck.rules.operator_do import is_operator_request
+from backend.deck.rules.submission_rules import is_review_for_operator
 from backend.deck.vocabulary import CLOSED_STATES, OPERATOR, LinkKind, State
 
 
@@ -39,4 +40,4 @@ def operator_waits(items_by_id: Mapping[int, Item], links: Sequence[Link]) -> di
 
 def _waits_for_the_operator(item: Item) -> bool:
     on_them = (item.waiting_on or "").strip().lower() == OPERATOR
-    return item.state is not State.PROVISIONAL and (on_them or is_operator_request(item))
+    return item.state is not State.PROVISIONAL and (on_them or is_operator_request(item) or is_review_for_operator(item))

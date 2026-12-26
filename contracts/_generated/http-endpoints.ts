@@ -1368,8 +1368,8 @@ export interface GetDeckItemsResponse {
         target?: string | null
         title?: string | null
       } | null
-      /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
-      held_by?: ("assignee" | "owner")[]
+      /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) `owner` (it is a task under a project the tier owns) and `reviewer` (it is in review and the tier is its reviewer); each that holds */
+      held_by?: ("assignee" | "owner" | "reviewer")[]
       labels: string[]
       /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
       marks: string[]
@@ -1525,8 +1525,8 @@ export interface GetDeckItemsBookItemResponse {
       target?: string | null
       title?: string | null
     } | null
-    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
-    held_by?: ("assignee" | "owner")[]
+    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) `owner` (it is a task under a project the tier owns) and `reviewer` (it is in review and the tier is its reviewer); each that holds */
+    held_by?: ("assignee" | "owner" | "reviewer")[]
     labels: string[]
     /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
     marks: string[]
@@ -1761,8 +1761,8 @@ export interface GetDeckMineResponse {
         target?: string | null
         title?: string | null
       } | null
-      /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
-      held_by: ("assignee" | "owner")[]
+      /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) `owner` (it is a task under a project the tier owns) and `reviewer` (it is in review and the tier is its reviewer); each that holds */
+      held_by: ("assignee" | "owner" | "reviewer")[]
       labels: string[]
       /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
       marks: string[]
@@ -1959,8 +1959,8 @@ export interface GetDeckOrderResponse {
         target?: string | null
         title?: string | null
       } | null
-      /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
-      held_by?: ("assignee" | "owner")[]
+      /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) `owner` (it is a task under a project the tier owns) and `reviewer` (it is in review and the tier is its reviewer); each that holds */
+      held_by?: ("assignee" | "owner" | "reviewer")[]
       labels: string[]
       /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
       marks: string[]
@@ -2127,8 +2127,8 @@ export interface GetDeckReviewResponse {
           target?: string | null
           title?: string | null
         } | null
-        /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
-        held_by?: ("assignee" | "owner")[]
+        /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) `owner` (it is a task under a project the tier owns) and `reviewer` (it is in review and the tier is its reviewer); each that holds */
+        held_by?: ("assignee" | "owner" | "reviewer")[]
         labels: string[]
         /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
         marks: string[]
@@ -2327,8 +2327,8 @@ export interface PostDeckItemsResponse {
       target?: string | null
       title?: string | null
     } | null
-    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
-    held_by?: ("assignee" | "owner")[]
+    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) `owner` (it is a task under a project the tier owns) and `reviewer` (it is in review and the tier is its reviewer); each that holds */
+    held_by?: ("assignee" | "owner" | "reviewer")[]
     labels: string[]
     /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
     marks: string[]
@@ -2497,8 +2497,8 @@ export interface PatchDeckItemsBookItemResponse {
       target?: string | null
       title?: string | null
     } | null
-    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
-    held_by?: ("assignee" | "owner")[]
+    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) `owner` (it is a task under a project the tier owns) and `reviewer` (it is in review and the tier is its reviewer); each that holds */
+    held_by?: ("assignee" | "owner" | "reviewer")[]
     labels: string[]
     /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
     marks: string[]
@@ -2664,8 +2664,8 @@ export interface PostDeckItemsBookItemSubmitResponse {
       target?: string | null
       title?: string | null
     } | null
-    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
-    held_by?: ("assignee" | "owner")[]
+    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) `owner` (it is a task under a project the tier owns) and `reviewer` (it is in review and the tier is its reviewer); each that holds */
+    held_by?: ("assignee" | "owner" | "reviewer")[]
     labels: string[]
     /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
     marks: string[]
@@ -2836,8 +2836,8 @@ export interface PostDeckItemsBookItemReviewResponse {
       target?: string | null
       title?: string | null
     } | null
-    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
-    held_by?: ("assignee" | "owner")[]
+    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) `owner` (it is a task under a project the tier owns) and `reviewer` (it is in review and the tier is its reviewer); each that holds */
+    held_by?: ("assignee" | "owner" | "reviewer")[]
     labels: string[]
     /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
     marks: string[]
@@ -3022,8 +3022,8 @@ export interface PostDeckItemsBookItemStateResponse {
       target?: string | null
       title?: string | null
     } | null
-    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
-    held_by?: ("assignee" | "owner")[]
+    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) `owner` (it is a task under a project the tier owns) and `reviewer` (it is in review and the tier is its reviewer); each that holds */
+    held_by?: ("assignee" | "owner" | "reviewer")[]
     labels: string[]
     /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
     marks: string[]
@@ -3191,8 +3191,8 @@ export interface PostDeckItemsBookItemStartResponse {
       target?: string | null
       title?: string | null
     } | null
-    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
-    held_by?: ("assignee" | "owner")[]
+    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) `owner` (it is a task under a project the tier owns) and `reviewer` (it is in review and the tier is its reviewer); each that holds */
+    held_by?: ("assignee" | "owner" | "reviewer")[]
     labels: string[]
     /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
     marks: string[]
@@ -3357,8 +3357,8 @@ export interface PostDeckItemsBookItemActualResponse {
       target?: string | null
       title?: string | null
     } | null
-    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
-    held_by?: ("assignee" | "owner")[]
+    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) `owner` (it is a task under a project the tier owns) and `reviewer` (it is in review and the tier is its reviewer); each that holds */
+    held_by?: ("assignee" | "owner" | "reviewer")[]
     labels: string[]
     /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
     marks: string[]
@@ -3527,8 +3527,8 @@ export interface PostDeckItemsBookItemWorkResponse {
       target?: string | null
       title?: string | null
     } | null
-    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
-    held_by?: ("assignee" | "owner")[]
+    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) `owner` (it is a task under a project the tier owns) and `reviewer` (it is in review and the tier is its reviewer); each that holds */
+    held_by?: ("assignee" | "owner" | "reviewer")[]
     labels: string[]
     /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
     marks: string[]
@@ -3700,8 +3700,8 @@ export interface PostDeckItemsBookItemLogResponse {
       target?: string | null
       title?: string | null
     } | null
-    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
-    held_by?: ("assignee" | "owner")[]
+    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) `owner` (it is a task under a project the tier owns) and `reviewer` (it is in review and the tier is its reviewer); each that holds */
+    held_by?: ("assignee" | "owner" | "reviewer")[]
     labels: string[]
     /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
     marks: string[]
@@ -3881,8 +3881,8 @@ export interface PostDeckItemsBookItemAskResponse {
       target?: string | null
       title?: string | null
     } | null
-    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
-    held_by?: ("assignee" | "owner")[]
+    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) `owner` (it is a task under a project the tier owns) and `reviewer` (it is in review and the tier is its reviewer); each that holds */
+    held_by?: ("assignee" | "owner" | "reviewer")[]
     labels: string[]
     /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
     marks: string[]
@@ -4057,8 +4057,8 @@ export interface PostDeckItemsBookItemAnswerResponse {
       target?: string | null
       title?: string | null
     } | null
-    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
-    held_by?: ("assignee" | "owner")[]
+    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) `owner` (it is a task under a project the tier owns) and `reviewer` (it is in review and the tier is its reviewer); each that holds */
+    held_by?: ("assignee" | "owner" | "reviewer")[]
     labels: string[]
     /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
     marks: string[]
@@ -4228,8 +4228,8 @@ export interface PostDeckItemsBookReorderResponse {
         target?: string | null
         title?: string | null
       } | null
-      /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
-      held_by?: ("assignee" | "owner")[]
+      /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) `owner` (it is a task under a project the tier owns) and `reviewer` (it is in review and the tier is its reviewer); each that holds */
+      held_by?: ("assignee" | "owner" | "reviewer")[]
       labels: string[]
       /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
       marks: string[]
@@ -4409,8 +4409,8 @@ export interface PostDeckProposalsBookRowsResponse {
       target?: string | null
       title?: string | null
     } | null
-    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
-    held_by?: ("assignee" | "owner")[]
+    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) `owner` (it is a task under a project the tier owns) and `reviewer` (it is in review and the tier is its reviewer); each that holds */
+    held_by?: ("assignee" | "owner" | "reviewer")[]
     labels: string[]
     /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
     marks: string[]
@@ -4898,8 +4898,8 @@ export interface GetAgentMessagesDeckYourTurnResponse {
           target?: string | null
           title?: string | null
         } | null
-        /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
-        held_by?: ("assignee" | "owner")[]
+        /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) `owner` (it is a task under a project the tier owns) and `reviewer` (it is in review and the tier is its reviewer); each that holds */
+        held_by?: ("assignee" | "owner" | "reviewer")[]
         labels: string[]
         /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
         marks: string[]
@@ -5063,8 +5063,8 @@ export interface GetAgentMessagesDeckYourTurnResponse {
           target?: string | null
           title?: string | null
         } | null
-        /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
-        held_by?: ("assignee" | "owner")[]
+        /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) `owner` (it is a task under a project the tier owns) and `reviewer` (it is in review and the tier is its reviewer); each that holds */
+        held_by?: ("assignee" | "owner" | "reviewer")[]
         labels: string[]
         /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
         marks: string[]
@@ -5236,8 +5236,8 @@ export interface GetAgentMessagesDeckItemsResponse {
             target?: string | null
             title?: string | null
           } | null
-          /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
-          held_by?: ("assignee" | "owner")[]
+          /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) `owner` (it is a task under a project the tier owns) and `reviewer` (it is in review and the tier is its reviewer); each that holds */
+          held_by?: ("assignee" | "owner" | "reviewer")[]
           labels: string[]
           /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
           marks: string[]
@@ -5611,8 +5611,8 @@ export interface GetDeckOperatorYourTurnResponse {
           target?: string | null
           title?: string | null
         } | null
-        /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
-        held_by?: ("assignee" | "owner")[]
+        /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) `owner` (it is a task under a project the tier owns) and `reviewer` (it is in review and the tier is its reviewer); each that holds */
+        held_by?: ("assignee" | "owner" | "reviewer")[]
         labels: string[]
         /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
         marks: string[]
@@ -5797,8 +5797,8 @@ export interface GetDeckOperatorYourTurnResponse {
           target?: string | null
           title?: string | null
         } | null
-        /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
-        held_by?: ("assignee" | "owner")[]
+        /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) `owner` (it is a task under a project the tier owns) and `reviewer` (it is in review and the tier is its reviewer); each that holds */
+        held_by?: ("assignee" | "owner" | "reviewer")[]
         labels: string[]
         /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
         marks: string[]
@@ -5974,8 +5974,8 @@ export interface GetDeckOperatorYourTurnResponse {
           target?: string | null
           title?: string | null
         } | null
-        /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
-        held_by?: ("assignee" | "owner")[]
+        /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) `owner` (it is a task under a project the tier owns) and `reviewer` (it is in review and the tier is its reviewer); each that holds */
+        held_by?: ("assignee" | "owner" | "reviewer")[]
         labels: string[]
         /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
         marks: string[]
@@ -6167,8 +6167,8 @@ export interface GetDeckOperatorYourTurnResponse {
               target?: string | null
               title?: string | null
             } | null
-            /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
-            held_by?: ("assignee" | "owner")[]
+            /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) `owner` (it is a task under a project the tier owns) and `reviewer` (it is in review and the tier is its reviewer); each that holds */
+            held_by?: ("assignee" | "owner" | "reviewer")[]
             labels: string[]
             /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
             marks: string[]
@@ -6399,8 +6399,8 @@ export interface GetDeckOperatorChangesResponse {
           target?: string | null
           title?: string | null
         } | null
-        /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
-        held_by?: ("assignee" | "owner")[]
+        /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) `owner` (it is a task under a project the tier owns) and `reviewer` (it is in review and the tier is its reviewer); each that holds */
+        held_by?: ("assignee" | "owner" | "reviewer")[]
         labels: string[]
         /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
         marks: string[]
@@ -6592,8 +6592,8 @@ export interface GetDeckOperatorItemsResponse {
             target?: string | null
             title?: string | null
           } | null
-          /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
-          held_by?: ("assignee" | "owner")[]
+          /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) `owner` (it is a task under a project the tier owns) and `reviewer` (it is in review and the tier is its reviewer); each that holds */
+          held_by?: ("assignee" | "owner" | "reviewer")[]
           labels: string[]
           /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
           marks: string[]
@@ -6767,8 +6767,8 @@ export interface GetDeckOperatorItemsResponse {
                 target?: string | null
                 title?: string | null
               } | null
-              /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
-              held_by?: ("assignee" | "owner")[]
+              /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) `owner` (it is a task under a project the tier owns) and `reviewer` (it is in review and the tier is its reviewer); each that holds */
+              held_by?: ("assignee" | "owner" | "reviewer")[]
               labels: string[]
               /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
               marks: string[]
@@ -7171,8 +7171,8 @@ export interface PostDeckOperatorAnswerResponse {
       target?: string | null
       title?: string | null
     } | null
-    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
-    held_by?: ("assignee" | "owner")[]
+    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) `owner` (it is a task under a project the tier owns) and `reviewer` (it is in review and the tier is its reviewer); each that holds */
+    held_by?: ("assignee" | "owner" | "reviewer")[]
     labels: string[]
     /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
     marks: string[]
@@ -7401,8 +7401,8 @@ export interface PostDeckOperatorConfirmResponse {
       target?: string | null
       title?: string | null
     } | null
-    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
-    held_by?: ("assignee" | "owner")[]
+    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) `owner` (it is a task under a project the tier owns) and `reviewer` (it is in review and the tier is its reviewer); each that holds */
+    held_by?: ("assignee" | "owner" | "reviewer")[]
     labels: string[]
     /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
     marks: string[]
@@ -7623,8 +7623,8 @@ export interface PostDeckOperatorItemsResponse {
       target?: string | null
       title?: string | null
     } | null
-    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
-    held_by?: ("assignee" | "owner")[]
+    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) `owner` (it is a task under a project the tier owns) and `reviewer` (it is in review and the tier is its reviewer); each that holds */
+    held_by?: ("assignee" | "owner" | "reviewer")[]
     labels: string[]
     /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
     marks: string[]
@@ -7786,8 +7786,8 @@ export interface PatchDeckOperatorItemsBookItemResponse {
       target?: string | null
       title?: string | null
     } | null
-    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
-    held_by?: ("assignee" | "owner")[]
+    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) `owner` (it is a task under a project the tier owns) and `reviewer` (it is in review and the tier is its reviewer); each that holds */
+    held_by?: ("assignee" | "owner" | "reviewer")[]
     labels: string[]
     /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
     marks: string[]
@@ -7950,8 +7950,8 @@ export interface PostDeckOperatorItemsBookItemReviewResponse {
       target?: string | null
       title?: string | null
     } | null
-    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
-    held_by?: ("assignee" | "owner")[]
+    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) `owner` (it is a task under a project the tier owns) and `reviewer` (it is in review and the tier is its reviewer); each that holds */
+    held_by?: ("assignee" | "owner" | "reviewer")[]
     labels: string[]
     /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
     marks: string[]
@@ -8118,8 +8118,8 @@ export interface PostDeckOperatorItemsBookItemStateResponse {
       target?: string | null
       title?: string | null
     } | null
-    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
-    held_by?: ("assignee" | "owner")[]
+    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) `owner` (it is a task under a project the tier owns) and `reviewer` (it is in review and the tier is its reviewer); each that holds */
+    held_by?: ("assignee" | "owner" | "reviewer")[]
     labels: string[]
     /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
     marks: string[]
@@ -8312,8 +8312,8 @@ export interface PostDeckOperatorItemsBookReorderResponse {
         target?: string | null
         title?: string | null
       } | null
-      /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
-      held_by?: ("assignee" | "owner")[]
+      /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) `owner` (it is a task under a project the tier owns) and `reviewer` (it is in review and the tier is its reviewer); each that holds */
+      held_by?: ("assignee" | "owner" | "reviewer")[]
       labels: string[]
       /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
       marks: string[]

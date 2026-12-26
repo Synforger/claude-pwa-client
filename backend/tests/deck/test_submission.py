@@ -15,9 +15,9 @@ from backend.deck.merge.plan_items import PARTY_COLUMNS
 from backend.deck.refused import Refused
 from backend.deck.rules.push_lines import turn_lines
 from backend.deck.rules.waiting_since import waiting_since
-from backend.deck.service import item_service, read_service, submission_service
+from backend.deck.service import item_service, link_service, read_service, submission_service
 from backend.deck.store.deck_database import DeckDatabase
-from backend.deck.vocabulary import OPERATOR, Level, NoticeKind, State
+from backend.deck.vocabulary import OPERATOR, Holding, Level, LinkKind, NoticeKind, State
 from backend.tests.deck.builders import ACTUALS, ESTIMATES, HUMAN, build_tree, subtask, tab, task
 
 REVIEWER_TIER = "a:beta"
@@ -213,6 +213,31 @@ def test_a_row_for_the_operator_to_review_is_on_their_turn_and_pushed_again_when
     assert read_your_turn([("personal", database)])["open"] == []
     submission_service.submit(database, HOLDER, row, SHOWN)
     assert turn_lines("personal", read_your_turn([("personal", database)]))[0].key != line.key
+
+
+def test_a_row_in_review_is_pushed_once_however_often_its_other_fields_are_written(database: DeckDatabase) -> None:
+    row = put_out(database, OPERATOR)
+    line = turn_lines("personal", read_your_turn([("personal", database)]))[0]
+    item_service.update_item(database, HOLDER, row, {"next_step": "wait for the answer"})
+    assert turn_lines("personal", read_your_turn([("personal", database)]))[0].key == line.key
+
+
+def test_the_reviewer_finds_the_row_in_their_own_list_while_it_is_in_review(database: DeckDatabase) -> None:
+    row = taken_up(database, reviewer=REVIEWER_TIER)
+    assert read_service.list_mine(database, REVIEWER_TIER) == []
+    submission_service.submit(database, HOLDER, row, SHOWN)
+    assert [(item.id, how) for item, how in read_service.list_mine(database, REVIEWER_TIER)] == [(row, (Holding.REVIEWER,))]
+    submission_service.judge(database, REVIEWER, row, "pass")
+    assert read_service.list_mine(database, REVIEWER_TIER) == []
+
+
+def test_a_row_that_waits_behind_one_the_operator_reviews_waits_behind_the_operator(database: DeckDatabase) -> None:
+    row = put_out(database, OPERATOR)
+    behind = item_service.create_item(database, HOLDER, task(parent_id=row_of(database, row).parent_id, title="behind")).id or 0
+    link_service.add_link(database, HOLDER, behind, LinkKind.DEPENDS, row)
+    assert read_service.operator_waits_of_all(database) == {behind: [row]}
+    submission_service.judge(database, HUMAN, row, "pass")
+    assert read_service.operator_waits_of_all(database) == {}
 
 
 def test_a_row_for_the_operator_to_review_has_waited_since_it_was_put_out(database: DeckDatabase) -> None:

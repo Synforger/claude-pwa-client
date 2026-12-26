@@ -217,8 +217,8 @@ def _known(database: DeckDatabase, item_id: int) -> None:
 
 @router.get("/deck/mine")
 async def get_mine(request: Request, tab: str, book: str | None = None) -> dict:
-    """The rows held by the tab's tier that are not done, in the one order of what to do: the rows assigned to it and the tasks under
-    a project it owns, each with how it holds it (`held_by`). The provisional rows wait for the operator and are only counted
+    """The rows held by the tab's tier that are not done, in the one order of what to do: the rows assigned to it, the tasks under
+    a project it owns and the rows in review it is the reviewer of, each with how it holds it (`held_by`). The provisional rows wait for the operator and are only counted
     (`provisional_count`), except those that were put back to provisional, which are held like the rows they were and named (`back_marked`, each with
     the state it was put back from: only their shape waits for the operator). The rows of the tier that the rules would refuse now are listed (`off_rule`, each with its
     codes) until they are mended, and the changes of Deck the tab has not been told (`changes`, each said once: it is marked told to this tab by the read). The open bundles of the tier that have no summary are listed (`missing_summary`) so that the tab mends them."""
