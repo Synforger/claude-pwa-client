@@ -19,7 +19,7 @@ from datetime import datetime
 
 from backend._common import config as _config
 from backend.usage.answer_home import Record, counted_in
-from backend.usage.model_cost import TOKEN_FIELDS, answer_cost
+from backend.usage.model_cost import TOKEN_FIELDS, answer_cost, priced_as
 
 logger = logging.getLogger(__name__)
 
@@ -43,11 +43,13 @@ class _Answer:
 def account_cost(account: str, since: int, until: int, prices: dict) -> dict:
     """What the answers of `account` from `since` up to, not including, `until` (epoch seconds) cost.
 
-    → `{"account", "since", "until", "usd", "sessions", "answers", "unpriced_tokens", "usd_by_model", "shared_with"}`.
+    → `{"account", "since", "until", "usd", "sessions", "answers", "unpriced_tokens", "usd_by_model", "shared_with",
+    "substituted_models"}`.
     `sessions` is the records of the account with at least one answer in the span that is counted in them (a record
     holding only copies counted elsewhere is none), `unpriced_tokens` the tokens of the answers whose model `prices`
     does not hold (their USD is in no sum), and `shared_with` the other accounts that write their records into the same
-    folder, so that these sums are theirs too.
+    folder, so that these sums are theirs too. `substituted_models` names each model the table does not hold that was
+    counted at another's price (`model_cost.priced_as`): its USD in `usd_by_model` is that price's.
     """
     folder = _config.projects_dir_for_account(account)
     # One name for each records folder, so that accounts whose folders are one folder through a link read as one
@@ -70,7 +72,9 @@ def account_cost(account: str, since: int, until: int, prices: dict) -> dict:
             "usd": round(usd, USD_DECIMALS), "sessions": sessions, "answers": len(counted),
             "unpriced_tokens": unpriced_tokens,
             "usd_by_model": {model: round(value, USD_DECIMALS) for model, value in sorted(usd_by_model.items())},
-            "shared_with": [name for name in _config.accounts_sharing(folder) if name != account]}
+            "shared_with": [name for name in _config.accounts_sharing(folder) if name != account],
+            "substituted_models": {model: stood_in for model in sorted(usd_by_model)
+                                   if (stood_in := priced_as(model, prices)) != model}}
 
 
 def _records(since: int) -> list[Record]:

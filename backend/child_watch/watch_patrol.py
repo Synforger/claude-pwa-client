@@ -104,7 +104,7 @@ async def tell_parent_usage(meta: SessionDef, look: usage_sensors.UsageLook, lin
         before, meta.usage_told_step = meta.usage_told_step, step   # before sending: a restart must not send it twice
         save_sessions_meta()
         sent = bool((await keep_and_deliver(meta.parent_id, child_usage_envelope(meta.id, meta.title, look.pct, line_pct,
-                                                                                 step), None))["ok"])
+                                                                                 step, look.substituted), None))["ok"])
         if not sent:
             meta.usage_told_step = before                           # nothing arrived; the next look tries again
             save_sessions_meta()

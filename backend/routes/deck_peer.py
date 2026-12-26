@@ -7,6 +7,9 @@ Two doors are about the operator's decision of a proposal on the other machine's
 that machine carried and writes it in a book given here (`peer_take.py`), and `GET decided/<id>` answers its ask-back with what this machine wrote down when it carried a decision there
 (`peers/decided_store.py`). Both answer the configured other machine's address only.
 
+One door is about a done of a book the other machine keeps, whose row a tab of this machine took up (`docs/reference/deck.md`, "着手で見積もり、 済で実績"): `POST actuals`
+counts that tab's stretches from this machine's records (`doors/actual_fill.py`) and answers numbers and reason codes only (`doors/actual_peer.py`).
+
 Two doors are about a book of this machine that the other machine declares as kept here (`peer:<this machine>`, `docs/reference/deck.md`, "もう 1 台に在る帳面"): `POST relay` takes a call of a
 door of the tabs or of the screen that the other machine carried, and runs this machine's own door for it with the carried caller (`deck/relay/relay_take.py`), and `GET relayed/<id>` answers
 its ask-back with what this machine wrote down when it carried a call there (`deck/relay/relay_store.py`). Both answer the configured other machine's address only.
@@ -20,7 +23,8 @@ from fastapi.responses import JSONResponse
 
 from backend._common import config as _config
 from backend._common.errors import raise_error
-from backend.deck.doors import change_notice, peer_given, peer_take
+from backend.deck.doors import actual_fill, change_notice, peer_given, peer_take
+from backend.deck.doors.actual_peer import ACTUALS_PATH, request_of
 from backend.deck.doors.agent_names import agent_names, machine_display_name
 from backend.deck.doors.peer_books import PEER_ITEMS_PATH, PEER_YOUR_TURN_PATH
 from backend.deck.doors.peer_carry import PEER_DECIDE_PATH, PEER_DECIDED_PATH
@@ -89,3 +93,12 @@ async def get_peer_relayed(request: Request, relay_id: str) -> dict:
     if row is None:
         raise_error(404, "deck_relay_unknown", "その呼びは運んでいません")
     return row
+
+
+@router.post(ACTUALS_PATH)
+async def post_peer_actuals(request: Request, body: dict = Body(...)) -> dict:
+    """What the records of this machine give for stretches of its tabs, for a done the other machine is making."""
+    require_peer(request)
+    spans, holder = request_of(body)
+    counted = await asyncio.to_thread(actual_fill.count_here, spans, holder)
+    return {"ok": True, **counted.as_json()}

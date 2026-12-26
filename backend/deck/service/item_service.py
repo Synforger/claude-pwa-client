@@ -107,18 +107,20 @@ def _theme_due_problems(after: Item, above: Sequence[Item]) -> list[str]:
 
 def move_state(database: DeckDatabase, writer: Writer, item_id: int, to_state: State | str, *, reason: str | None = None,
                evidence: str | None = None, session_id: str | None = None, filled: Mapping[str, float] | None = None,
-               due: str | None = None, at: str | None = None) -> ChangeResult:
+               substituted: Mapping[str, Mapping[str, str]] | None = None, due: str | None = None, at: str | None = None) -> ChangeResult:
     """Move a row to `to_state`. `reason` is the line a cancel needs, `evidence` the proof a task needs to be done, and
     `session_id` (only when starting, `doing`) the conversation that takes the work up, kept in the record. `due` is the due day
     the move writes with it: a row put away for `someday` holds none, so the move drops the one it has, and a row brought back from
     `someday` under a row that holds a date is asked for one (`rules/deadline_rules.py`).
     `filled` is the actuals the client counted from the cost records (`{actual field: value}`): each one the row has no value
     for is written, with a line of the record that says it was filled in by itself (`"auto": "cost_record"`), in the same
-    transaction as the move, so a move that is refused leaves none of it. `at` names the time the record keeps."""
+    transaction as the move, so a move that is refused leaves none of it. `substituted` is, by actual field, the models a
+    value counts at another's price (`{model: that one}`), kept in that value's line as `substitute_prices`. `at` names the
+    time the record keeps."""
     now = database.stamp(at)
     with database.transaction() as connection:
         if filled:
-            _fill_actuals(connection, now, writer, item_id, filled)
+            _fill_actuals(connection, now, writer, item_id, filled, substituted or {})
         return _move(connection, now, writer, item_id, State(to_state), reason, evidence, session_id, due)
 
 
@@ -307,12 +309,13 @@ def _inserted(made: Item, writer: Writer) -> ChangeResult:
     return ChangeResult(made, (notice,) if notice else (), created=True)
 
 
-def _fill_actuals(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int, values: Mapping[str, float]) -> None:
+def _fill_actuals(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int, values: Mapping[str, float],
+                  substituted: Mapping[str, Mapping[str, str]]) -> None:
     """Write the actuals of `values` that the row has no value for (a value that is there is not touched)."""
     before, _ = _load(connection, item_id)
     empty = {name: value for name, value in values.items() if name in ACTUAL_FIELDS and getattr(before, name) is None}
     if empty:
-        _update(connection, now, writer, item_id, empty, auto=AUTO_FILLED)
+        _update(connection, now, writer, item_id, empty, auto=AUTO_FILLED, substituted=substituted)
 
 
 def _refuse(problems: list[str]) -> None:
@@ -350,7 +353,8 @@ def _typed(changes: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _update(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int, changes: Mapping[str, Any], *,
-            auto: str | None = None, from_outside_list: bool = False) -> ChangeResult:
+            auto: str | None = None, substituted: Mapping[str, Mapping[str, str]] | None = None,
+            from_outside_list: bool = False) -> ChangeResult:
     before, _ = _load(connection, item_id)
     above = item_rows.ancestors_of(connection, before.parent_id)
     parent = above[0] if above else None
@@ -370,6 +374,8 @@ def _update(connection: sqlite3.Connection, now: str, writer: Writer, item_id: i
     item_rows.replace(connection, after, answered_by=writer.id)
     for kind, details in change_events.field_events(before, after, frozenset(values)):
         details = {**details, "auto": auto} if auto else details
+        for name in (substituted or {}).keys() & details.keys():
+            details = {**details, "substitute_prices": dict(substituted[name])}
         details = {**details, **writer_words(writer)} if kind is EventKind.ASSIGNEE_CHANGED else details
         event_log.append(connection, item_id, now, writer, kind, {**details, REVIEW_KEY: True} if told & details.keys() else details)
     if any(getattr(before, name) != getattr(after, name) for name in ESTIMATE_FIELDS):

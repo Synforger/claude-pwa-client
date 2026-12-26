@@ -41,6 +41,7 @@ tabs deck work <id> [--name <short name>]
 tabs deck log <id> --what "..." [--decided "..."] [--next "..."] [--at <ISO 8601 time>]
                                        add one entry (the time, what happened, what was decided, the next step) to the row's `log.md`; a `done` adds its own;
                                        what you give to `--decided` shows as a decision on the timeline of the project and the theme above it (below)
+                                       a theme has no folder: a tab of the tier that owns it writes, and the entry is kept in the row's record
 tabs deck ask <question> --under <task id> --due D --since-last S --now N --outcome "<candidate>: <what happens>" (once for each candidate)
                   --recommendation R --conclusion C --candidates a,b [--rewrite] [--box3]
                                        put a question to the operator on the task: the task waits on them (below). All four things the operator reads are required
@@ -157,8 +158,10 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
 - **An estimate above is the sum of the estimates below.** When a row under a project or a task holds an estimate, Deck writes the sum of them into the three estimate fields of the rows above it (the value that went stays in the record, marked `auto: children_sum`), and while one holds one, writing an estimate on the row above is refused as `estimate_from_children` (`set`, `start --estimate-*`). Put the estimate on the lowest row; the rows above follow. Where nothing below holds an estimate, the row's own estimate is yours to write.
 - **Leave an actual out and it is counted from the records.** At the done the backend fills each of the three actuals you gave no
   value for, from the cost of the conversations of the tab that took the row up (and of the child tabs opened in between) from the `start` to the
-  done; a value you give stays. A filled value says so in the record and you may write over it. When it cannot be counted the done is
-  refused as `missing_field:actual_*` with `actuals_not_filled:<why>`: then give the value by hand.
+  done; a value you give stays. A tab of another machine is counted by that machine. A model the price table does not hold is counted at the
+  newest price of its family, and the line of the record names it (`substitute_prices`). A filled value says so in the record and you may write over it. When it cannot be counted the done is
+  refused as `missing_field:actual_*` with `actuals_not_filled:<why>` (a model of no known family, a tab with no record, a machine that does not
+  answer: `machine_unreachable:<machine>`): try again once the machine answers, or give the value by hand.
 - **A row needs what its level must hold**: a milestone an owner, a due day and a condition; a theme an owner and the state it aims at (`--owner`, `--done-condition`; no due day: only a milestone holds one); a project an owner, a
   deliverable and a condition; a task an assignee and a condition; a question of the operator's (on a task) a due day, a recommendation with its reason (`--conclusion`),
   candidates, what happened since the operator last touched it, how it stands now and what each candidate would do (`--since-last`, `--now`, `--outcome`), and a request made for them (what they do) a due day and a condition (no recommendation or candidates). A refusal names the missing field (`missing_field:<name>`).

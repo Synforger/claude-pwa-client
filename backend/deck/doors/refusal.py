@@ -17,8 +17,10 @@ _NOT_FILLED = {
     "no_stretch": "着手の記録が無い、または着手から済までの間が無い",
     "no_price_table": "cost の単価の表が読めなかった",
     "no_record": "着手したタブの会話の記録が読めなかった",
-    "unpriced_answers": "単価の無い応答があり cost を数えきれなかった ({n} 件)",
+    "unpriced_answers": "単価の無い応答があり cost を数えきれなかった ({n} 件、 model: {model})",
     "unplaced_records": "区間の中に親の分からない会話の記録がある ({n} 本)",
+    "machine_unreachable": "着手したタブの在る {n} の機械が答えなかった",
+    "machine_version_old": "着手したタブの在る {n} の機械の版が古く、 数える口が無い",
 }
 _FORBIDDEN_PREFIXES = ("operator_only", "operator_words_required", "human_answer_required", "human_only", "not_the_closer", "needs_approval", "not_the_requester", "not_the_proposer", "not_the_asker", "not_your_row")
 _CONFLICT_PREFIXES = ("move_not_allowed", "already_in_state", "permanent_cannot_close", "not_exactly_the_children",
@@ -81,8 +83,9 @@ def _not_filled_words(codes: list[str]) -> str:
         head, _, rest = code.partition(":")
         if head != "actuals_not_filled":
             continue
-        reason, _, number = rest.partition(":")
-        reasons.append(_NOT_FILLED.get(reason, reason).format(n=number))
+        reason, _, detail = rest.partition(":")
+        number, _, model = detail.partition(":")
+        reasons.append(_NOT_FILLED.get(reason, reason).format(n=number, model=model))
     return f" (実績を記録から入れられませんでした: {'、'.join(dict.fromkeys(reasons))})" if reasons else ""
 
 

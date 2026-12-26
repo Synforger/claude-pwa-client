@@ -588,7 +588,7 @@ tabs usage-cost --peer <相手の名前> --account <口座> --since <epoch 秒> 
 
 ```json
 {"account": "personal", "since": 1796000000, "until": 1796890000, "usd": 123.45, "sessions": 40, "answers": 812,
- "unpriced_tokens": 0, "usd_by_model": {"<model>": 123.45}, "shared_with": []}
+ "unpriced_tokens": 0, "usd_by_model": {"<model>": 123.45}, "shared_with": [], "substituted_models": {}}
 ```
 
 | 欄 | 中身 |
@@ -596,7 +596,8 @@ tabs usage-cost --peer <相手の名前> --account <口座> --since <epoch 秒> 
 | `since` / `until` | 数えた期間 (`since` 以上 `until` 未満)。 `--until` を省くと、 数えた時刻 |
 | `usd` / `usd_by_model` | 応答の token を、 答える機械の単価の表 (設定の `model_prices`) で直した金額 |
 | `sessions` / `answers` | その口座に数えた応答が 1 つ以上ある会話の記録の数と、 数えた応答の数。 写しの応答しか無い記録は数えません |
-| `unpriced_tokens` | 単価の表に無い model の token の数。 その分は金額に入っていません |
+| `unpriced_tokens` | 単価が分からない model (系統が分からないか、 系統の版が表に 1 つも無い) の token の数。 その分は金額に入っていません |
+| `substituted_models` | 単価の表に無く、 同じ系統の一番新しい版の単価で数えた model (`{model: 単価を使った model}`)。 その金額は `usd_by_model` に入っています |
 | `shared_with` | 会話の記録の folder が同じほかの口座。 在れば、 金額はその口座の分も含みます (口座ごとに足すと二重になります) |
 
 会話の本文・題・path・id は返しません。 読むのは設定の全部の口座の会話の記録の folder の `*/*.jsonl` で、 `--since`

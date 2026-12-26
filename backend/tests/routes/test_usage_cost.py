@@ -19,7 +19,7 @@ from backend.routes import usage_cost
 PEER_ADDRESS = "100.64.0.2"
 ASKED = {"account": "personal", "since": 1_796_000_000, "until": 1_796_000_100}
 ANSWER = {**ASKED, "usd": 12.5, "sessions": 2, "answers": 3, "unpriced_tokens": 0, "usd_by_model": {"model-a": 12.5},
-          "shared_with": []}
+          "shared_with": [], "substituted_models": {}}
 
 
 @pytest.fixture(autouse=True)
@@ -110,6 +110,12 @@ def test_a_peer_is_asked_at_its_door_and_only_the_sums_are_passed_on(monkeypatch
     response = _client().get(usage_cost.LOCAL_PATH, params={**ASKED, "peer": "home"})
     assert response.status_code == 200 and response.json() == ANSWER
     assert urls == [f"https://home.test{usage_cost.PEER_PATH}?{urllib.parse.urlencode(ASKED)}"]
+
+
+def test_a_peer_of_a_version_that_sends_no_substitutes_named_none(monkeypatch):
+    _peer_answers(monkeypatch, 200, {name: value for name, value in ANSWER.items() if name != "substituted_models"})
+    response = _client().get(usage_cost.LOCAL_PATH, params={**ASKED, "peer": "home"})
+    assert response.status_code == 200 and response.json() == ANSWER
 
 
 def test_a_name_that_is_no_peer_is_unknown():

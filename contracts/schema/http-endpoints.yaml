@@ -3700,6 +3700,32 @@ endpoints:
     implementation: backend/routes/deck_peer.py
 
   - method: POST
+    path: /agent-messages/deck/actuals
+    description: "what this machine's records give for stretches of its tabs, asked by the machine that keeps the book a done is made in (a row taken up by a tab of this machine)"
+    request_body:
+      type: object
+      properties:
+        holder: { type: string, nullable: true, description: "the tier id that holds the row, whose accounts' windows the % is of" }
+        spans:  { type: array, items: { type: object, properties: { tab: { type: string, description: "the tab's id on this machine" }, start: { type: string }, end: { type: string } }, required: [tab, start, end] }, description: "the stretches to count, times with a zone" }
+      required: [holder, spans]
+    response:
+      type: object
+      properties:
+        ok:          { type: boolean }
+        values:      { type: object, description: "actual field to its value (% of a 7-day window of this machine's accounts, or hours); null when it could not be counted" }
+        why:         { type: object, description: "actual field to the reason code it could not be counted" }
+        substituted: { type: object, description: "actual field to the models counted at another's price (model to that one)" }
+        blocked:     { type: string, nullable: true, description: "the reason code when nothing at all could be counted (the values then mean nothing)" }
+      required: [ok, values, why, substituted]
+    response_kind: json
+    auth: peer
+    caller: agent
+    invariants:
+      - "answered only to the configured other machine's address (403 agent_message_unknown_peer); a body of another shape is 400 deck_peer_bad_actuals"
+      - "numbers, reason codes and model names alone leave the machine: nothing of a conversation record, no path"
+    implementation: backend/routes/deck_peer.py
+
+  - method: POST
     path: /agent-messages/deck/relay
     description: "a call of a door of Deck (a tab's, or the operator's screen's) for a book of this machine that the other machine declares as kept here (`peer:<this machine>`), carried from that machine: run by this machine's own door with the carried caller, and answered as that door answered (its status and its body)"
     request_body:
@@ -4757,7 +4783,8 @@ endpoints:
         unpriced_tokens: { type: integer, description: "the tokens of the answers whose model the table does not hold; their cost is in no sum" }
         usd_by_model:    { type: object, description: "model to its USD" }
         shared_with:     { type: array, items: { type: string }, description: "the other accounts that write their records into the same folder, so that the sums are theirs too" }
-      required: [account, since, until, usd, sessions, answers, unpriced_tokens, usd_by_model, shared_with]
+        substituted_models: { type: object, description: "model to the model whose price it was counted at, for each model the table does not hold that was counted at the newest price of its family (empty: none)" }
+      required: [account, since, until, usd, sessions, answers, unpriced_tokens, usd_by_model, shared_with, substituted_models]
     response_kind: json
     auth: localhost
     caller: agent
@@ -4787,7 +4814,8 @@ endpoints:
         unpriced_tokens: { type: integer, description: "the tokens of the answers whose model the table does not hold; their cost is in no sum" }
         usd_by_model:    { type: object, description: "model to its USD" }
         shared_with:     { type: array, items: { type: string }, description: "the other accounts that write their records into the same folder, so that the sums are theirs too" }
-      required: [account, since, until, usd, sessions, answers, unpriced_tokens, usd_by_model, shared_with]
+        substituted_models: { type: object, description: "model to the model whose price it was counted at, for each model the table does not hold that was counted at the newest price of its family (empty: none)" }
+      required: [account, since, until, usd, sessions, answers, unpriced_tokens, usd_by_model, shared_with, substituted_models]
     response_kind: json
     auth: peer
     caller: agent

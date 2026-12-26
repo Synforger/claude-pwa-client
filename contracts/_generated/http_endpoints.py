@@ -1656,6 +1656,23 @@ class GetAgentMessagesDeckDecidedDecisionIdResponse(BaseModel):
     note: str
 
 
+class PostAgentMessagesDeckActualsRequest(BaseModel):
+    """POST /agent-messages/deck/actuals request body"""
+    model_config = ConfigDict(extra="forbid")
+    holder: Optional[str] = None  # the tier id that holds the row, whose accounts' windows the % is of
+    spans: list[dict[str, Any]]  # the stretches to count, times with a zone
+
+
+class PostAgentMessagesDeckActualsResponse(BaseModel):
+    """POST /agent-messages/deck/actuals response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    values: dict[str, Any]  # actual field to its value (% of a 7-day window of this machine's accounts, or hours); null when it could not be counted
+    why: dict[str, Any]  # actual field to the reason code it could not be counted
+    substituted: dict[str, Any]  # actual field to the models counted at another's price (model to that one)
+    blocked: Optional[str] = None  # the reason code when nothing at all could be counted (the values then mean nothing)
+
+
 class PostAgentMessagesDeckRelayRequest(BaseModel):
     """POST /agent-messages/deck/relay request body"""
     model_config = ConfigDict(extra="forbid")
@@ -2143,6 +2160,7 @@ class GetUsageCostResponse(BaseModel):
     unpriced_tokens: int  # the tokens of the answers whose model the table does not hold; their cost is in no sum
     usd_by_model: dict[str, Any]  # model to its USD
     shared_with: list[str]  # the other accounts that write their records into the same folder, so that the sums are theirs too
+    substituted_models: dict[str, Any]  # model to the model whose price it was counted at, for each model the table does not hold that was counted at the newest price of its family (empty: none)
 
 
 class GetAgentMessagesUsageCostResponse(BaseModel):
@@ -2157,6 +2175,7 @@ class GetAgentMessagesUsageCostResponse(BaseModel):
     unpriced_tokens: int  # the tokens of the answers whose model the table does not hold; their cost is in no sum
     usd_by_model: dict[str, Any]  # model to its USD
     shared_with: list[str]  # the other accounts that write their records into the same folder, so that the sums are theirs too
+    substituted_models: dict[str, Any]  # model to the model whose price it was counted at, for each model the table does not hold that was counted at the newest price of its family (empty: none)
 
 
 class GetAgentMessagesLocalTabsResponse(BaseModel):
@@ -2561,6 +2580,7 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "POST", "/agent-messages/deck/change-notices"): "agent",
     ("main", "POST", "/agent-messages/deck/decide"): "operator",
     ("main", "GET", "/agent-messages/deck/decided/{decision_id}"): "operator",
+    ("main", "POST", "/agent-messages/deck/actuals"): "agent",
     ("main", "POST", "/agent-messages/deck/relay"): "operator",
     ("main", "GET", "/agent-messages/deck/relayed/{relay_id}"): "operator",
     ("main", "POST", "/agent-messages/deck/notice"): "agent",

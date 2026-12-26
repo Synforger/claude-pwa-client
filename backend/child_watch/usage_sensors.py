@@ -38,22 +38,25 @@ NO_YARDSTICK = "no_yardstick"
 @dataclass
 class _Scan:
     """What was read of one record so far: how big it was and when it was written at the last look (= it is not opened
-    again while both are the same), how many bytes were read, and the answers read (message id → USD, None = the model
-    has no price). An id the record holds twice keeps its first row, as `record_cost.spent` counts it."""
+    again while both are the same), how many bytes were read, the answers read (message id → USD, None = the model has
+    no price) and the models counted at another's price (model → that one). An id the record holds twice keeps its first
+    row, as `record_cost.spent` counts it."""
 
     size: int = 0
     mtime_ns: int = 0
     offset: int = 0
     answers: dict[object, float | None] = field(default_factory=dict)
+    substituted: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
 class UsageLook:
-    """A child's consumption: `pct` of one 7-day window of its account, and how many of its answers have no price (= they
-    are not in `pct`)."""
+    """A child's consumption: `pct` of one 7-day window of its account, how many of its answers have no price (= they
+    are not in `pct`), and the models that are in `pct` at another's price (model → that one)."""
 
     pct: float
     unpriced: int
+    substituted: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass
@@ -121,7 +124,8 @@ def look_at_usage(meta: SessionDef, tick: UsageTick) -> UsageLook | None:
     if pct is None:
         _log_once(meta, NO_YARDSTICK, scale.lacks())
         return None
-    return UsageLook(pct=pct, unpriced=unpriced)
+    substituted = {model: stood_in for scan in scans for model, stood_in in sorted(scan.substituted.items())}
+    return UsageLook(pct=pct, unpriced=unpriced, substituted=substituted)
 
 
 def _log_once(meta: SessionDef, reason: str, detail: str) -> None:
@@ -152,7 +156,7 @@ def _scan(record: Path, prices: dict) -> _Scan:
     if (scan.size, scan.mtime_ns) == (stat.st_size, stat.st_mtime_ns):
         return scan
     if stat.st_size < scan.offset:
-        scan.offset, scan.answers = 0, {}
+        scan.offset, scan.answers, scan.substituted = 0, {}, {}
     read_bytes, carry = 0, b""
     with record.open("rb") as handle:
         handle.seek(scan.offset)
@@ -164,6 +168,8 @@ def _scan(record: Path, prices: dict) -> _Scan:
                 answer = record_cost.answer_of(raw.decode("utf-8", errors="replace"), prices) if raw else None
                 if answer is not None:
                     scan.answers.setdefault(answer.id, answer.cost)
+                    if answer.substitute is not None:
+                        scan.substituted[answer.model] = answer.substitute
             carry = data[cut:]
     scan.offset += read_bytes - len(carry)
     scan.size, scan.mtime_ns = stat.st_size, stat.st_mtime_ns
