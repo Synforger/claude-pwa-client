@@ -66,9 +66,9 @@ async function show() {
 }
 
 describe('the board', () => {
-  it('has four heads, not started, in progress, waiting and done, each with how many cards it holds', async () => {
+  it('has five heads, not started, in progress, waiting, in review and done, each with how many cards it holds', async () => {
     await show()
-    expect(screen.getAllByTestId('deck-kanban-column').map((node) => node.getAttribute('data-state'))).toEqual(['todo', 'doing', 'waiting', 'done'])
+    expect(screen.getAllByTestId('deck-kanban-column').map((node) => node.getAttribute('data-state'))).toEqual(['todo', 'doing', 'waiting', 'review', 'done'])
     expect(within(headOf('todo')).getByTestId('deck-kanban-count').textContent).toBe('6')
     expect(within(headOf('doing')).getByTestId('deck-kanban-count').textContent).toBe('0')
     expect(within(headOf('done')).getByTestId('deck-kanban-count').textContent).toBe('1')
@@ -342,7 +342,7 @@ describe('the labels of a project', () => {
     expect(sections.map((section) => within(section).getByTestId('deck-kanban-section-count').textContent)).toEqual(['2', '3'])
     expect(titlesOfSection(sections[0])).toEqual(['Tables and rules', 'Doors for the tabs'])
     expect(titlesOfSection(sections[1])).toEqual(['Maybe a map screen', 'Check the sample', 'Write the plan'])
-    for (const section of sections) expect(within(section).getAllByTestId('deck-kanban-cell').map((cell) => cell.getAttribute('data-state'))).toEqual(['todo', 'doing', 'waiting', 'done'])
+    for (const section of sections) expect(within(section).getAllByTestId('deck-kanban-cell').map((cell) => cell.getAttribute('data-state'))).toEqual(['todo', 'doing', 'waiting', 'review', 'done'])
     expect(within(laneOf('Deck core')).getByTestId('deck-kanban-lane-count').textContent).toBe('5')
   })
 

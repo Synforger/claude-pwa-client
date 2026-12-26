@@ -23,7 +23,7 @@ def progress_fields(item_id: int, derived: Mapping[int, Derived], situations: Ma
 
 def _project_json(found: Derived) -> dict[str, Any]:
     progress = found.progress
-    return {"done": progress.done, "total": progress.total, "doing": progress.doing, "waiting": progress.waiting, "todo": progress.todo,
+    return {"done": progress.done, "total": progress.total, "doing": progress.doing, "waiting": progress.waiting, "review": progress.review, "todo": progress.todo,
             "estimate_pct": progress.estimate_pct, "actual_pct": progress.actual_pct}
 
 

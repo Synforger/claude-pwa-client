@@ -10,14 +10,14 @@ const DERIVED_LEVELS = new Set(['project'])
  * The progress of a row: the one Deck gave a PJ, the count of its requests (a cancelled one out of the whole) for a task, null for any other row.
  * @param {import('../boardData.js').Item} item
  * @param {Map<number | null, import('../boardData.js').Item[]>} requestsOf the requests of each task (by the id of the task)
- * @returns {{ done: number, total: number, doing: number, waiting: number, todo: number, estimate_pct: number | null, actual_pct: number | null } | null}
+ * @returns {{ done: number, total: number, doing: number, waiting: number, review: number, todo: number, estimate_pct: number | null, actual_pct: number | null } | null}
  */
 export function progressOf(item, requestsOf) {
   if (DERIVED_LEVELS.has(item.level)) return item.progress ?? null
   if (item.level !== 'task') return null
   const requests = (requestsOf.get(item.id) || []).filter((row) => row.state !== 'cancelled')
   const count = (...states) => requests.filter((row) => states.includes(row.state)).length
-  return { done: count('done'), total: requests.length, doing: count('doing'), waiting: count('waiting'), todo: count('todo', 'someday', 'provisional'), estimate_pct: null, actual_pct: null }
+  return { done: count('done'), total: requests.length, doing: count('doing'), waiting: count('waiting'), review: count('review'), todo: count('todo', 'someday', 'provisional'), estimate_pct: null, actual_pct: null }
 }
 
 /**

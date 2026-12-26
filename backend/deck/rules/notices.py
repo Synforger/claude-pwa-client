@@ -70,6 +70,33 @@ def assigned_notice(before: Item | None, after: Item, writer: Writer) -> Notice 
     return Notice(NoticeKind.ASSIGNED, after.assignee or "", after.id or 0, after.title)
 
 
+def review_asked_notice(before: Item, after: Item, writer: Writer) -> Notice | None:
+    """The notice to the tier that is to review `after`, when the row was put out to it (it came into review, or its reviewer changed while there). None
+    for the operator (they see it on their turn) and for the writer's own tier."""
+    if after.state is not State.REVIEW or after.reviewer in (None, OPERATOR, writer.tier):
+        return None
+    if before.state is State.REVIEW and before.reviewer == after.reviewer:
+        return None
+    return Notice(NoticeKind.REVIEW_ASKED, after.reviewer or "", after.id or 0)
+
+
+def review_verdict_notice(after: Item, writer: Writer, reason: str | None) -> Notice | None:
+    """The notice to the tier that holds `after` once it was passed (`reason` None) or sent back with `reason`. None when the operator holds it, nobody
+    does, or the writer is that tier."""
+    if is_blank(after.assignee) or after.assignee in (OPERATOR, writer.tier):
+        return None
+    kind = NoticeKind.REVIEW_PASSED if reason is None else NoticeKind.REVIEW_FIX
+    return Notice(kind, after.assignee or "", after.id or 0, reason or "")
+
+
+def review_dropped_notice(before: Item, after: Item, writer: Writer) -> Notice | None:
+    """The notice to the tier that holds a row whose review ended with no verdict: its reviewer was taken off while it was in review, so it is at work again
+    (a `review_fix` with no reason)."""
+    if before.state is not State.REVIEW or after.reviewer is not None or is_blank(after.assignee) or after.assignee in (OPERATOR, writer.tier):
+        return None
+    return Notice(NoticeKind.REVIEW_FIX, after.assignee or "", after.id or 0)
+
+
 def _still_waits(item: Item, links: Sequence[Link], items_by_id: Mapping[int, Item]) -> bool:
     for link in links:
         if link.kind is not LinkKind.DEPENDS or link.item_id != item.id:

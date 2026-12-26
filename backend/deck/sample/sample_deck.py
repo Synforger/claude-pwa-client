@@ -1,6 +1,6 @@
 """The sample notebook: four levels, a dependency (and a wait on another file), a row of the operator's with its candidates,
 an answered one, a provisional row, a cancelled one, a waiting row that names its condition, a row put away for someday,
-a row mirrored from an outside list, labels, a standing project with a decision under it, and the actuals of a finished
+a row mirrored from an outside list, a task put out for the operator to review, labels, a standing project with a decision under it, and the actuals of a finished
 task. It is built through the same mouths as real writes, so its record is complete. The tests and the screens' checks
 use this one file's builder (`open_sample`) and nothing else. The dates are around `SAMPLE_TODAY`.
 """
@@ -12,7 +12,7 @@ from pathlib import Path
 
 from backend.deck.item import Item
 from backend.deck.sample.ticking_clock import TickingClock
-from backend.deck.service import item_service, label_service, link_service
+from backend.deck.service import item_service, label_service, link_service, submission_service
 from backend.deck.sample import legacy_standing
 from backend.deck.store.deck_database import MEMORY_PATH, DeckDatabase
 from backend.deck.vocabulary import OPERATOR, Level, LinkKind, State, WriterKind
@@ -96,7 +96,11 @@ def build_sample(database: DeckDatabase) -> SampleRows:
                         assignee=TIER_CLIENT, done_condition="A widget shows the next task", state=State.PROVISIONAL)
     item_service.move_state(database, OPERATOR_WRITER, task_someday, State.SOMEDAY)
     task_plain = make(CLIENT_TAB, level=Level.TASK, parent_id=project_client, title="Release notes", assignee=TIER_CLIENT,
-                      done_condition="Notes are written", start_planned="2026-12-12", due="2026-12-20", estimate_hours=2.0)
+                      done_condition="Notes are written", start_planned="2026-12-12", due="2026-12-20", estimate_hours=2.0,
+                      estimate_head_pct=0.0, estimate_children_pct=0.0)
+    item_service.start_item(database, CLIENT_TAB, task_plain, "session-notes")
+    submission_service.submit(database, CLIENT_TAB, task_plain, "The draft of the notes is ready: https://example.test/pages/notes",
+                              reviewer=OPERATOR)
     subtask_own = make(DECK_TAB, level=Level.SUBTASK, parent_id=task_blocking, title="Write the migration", assignee=TIER_DECK,
                        done_condition="The file opens at version 1", start_planned="2026-12-12", due="2026-12-12")
     subtask_question = make(DECK_TAB, level=Level.SUBTASK, parent_id=task_blocking, title="Where do the books live?",

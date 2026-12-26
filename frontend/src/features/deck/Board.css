@@ -134,10 +134,11 @@
     grid-template-areas: "state due deadline" "marks marks tier" "condition condition condition";
   }
 }
-/* The colours belong to the four levels, so a state is told by a sign and a shape (▶ doing, ⏸ waiting, ✓ done), and red is only a day
+/* The colours belong to the four levels, so a state is told by a sign and a shape (▶ doing, ⏸ waiting, ◎ in review, ✓ done), and red is only a day
    that has passed or a deadline. The ⏸ is followed by U+FE0E, which asks for its text form, so a phone does not draw it as a blue emoji box. */
 .deck-row-state-doing::before { content: '▶ '; font-size: 10px; }
 .deck-row-state-waiting::before { content: '\23F8\FE0E '; font-size: 10px; }
+.deck-row-state-review::before { content: '◎ '; }
 .deck-row-state-done::before { content: '✓ '; }
 .deck-row-deadline { color: #e5534b; }
 .deck-row-due-late { color: #e5534b; }

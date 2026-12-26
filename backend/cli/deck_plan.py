@@ -310,6 +310,26 @@ def _wait(rest: list[str], tab: str, session: str | None) -> Plan:
     return _state("wait", rest, tab, session)
 
 
+def _submit(rest: list[str], tab: str, session: str | None) -> Plan:
+    """`submit <番号> [--reviewer <相手>] --show "<1 文とリンク>"`: put the row out to its reviewer (a missing `--show` is for the backend to refuse)."""
+    plain, given, _ = _options(rest, {"--book", "--at", "--reviewer", "--show"})
+    if len(plain) != 1:
+        raise BadWords('使い方: tabs deck submit <番号> [--reviewer <段|operator>] --show "<見てほしい事の 1 文とリンク>" [--book <名>]')
+    given, (item,) = _rows(given, plain[0])
+    return Plan("POST", _item_path(item, given, "/submit"), {"tab": tab, **_given(given, reviewer="--reviewer", show="--show", at="--at")})
+
+
+def _verdict(word: str, rest: list[str], tab: str) -> Plan:
+    """`pass <番号>` and `fix <番号> --reason "<1 文>"`: the reviewer's answer, with the operator's words when a tab writes it for them."""
+    valued = {"--book", "--at", QUOTE_OPTION, *(("--reason",) if word == "fix" else ())}
+    plain, given, on = _options(rest, valued, {SAID_OPTION})
+    if len(plain) != 1:
+        reason = " --reason <直してほしい事の 1 文>" if word == "fix" else ""
+        raise BadWords(f"使い方: tabs deck {word} <番号>{reason} [--operator-said | --operator-quote <原文>] [--book <名>]")
+    given, (item,) = _rows(given, plain[0])
+    return Plan("POST", _item_path(item, given, "/review"), {"tab": tab, "verdict": word, **_given(given, reason="--reason", at="--at"), **_words(given, on)})
+
+
 def _start(rest: list[str], tab: str, session: str | None) -> Plan:
     plain, given, _ = _options(rest, {"--book", "--at", "--session", *ESTIMATE_OPTIONS})
     if len(plain) != 1:
@@ -599,6 +619,9 @@ _HANDLERS = {
     "milestone": _milestone,
     "set": _set,
     "start": _start,
+    "submit": _submit,
+    "pass": lambda rest, tab, session: _verdict("pass", rest, tab),
+    "fix": lambda rest, tab, session: _verdict("fix", rest, tab),
     "actual": _actual,
     "answer": _answer,
     "ask": _ask,

@@ -17,7 +17,7 @@ from backend.deck.vocabulary import OPERATOR
 from backend.terminal.tier import DEFAULT_TIER, TIERS_FOLDER, parse_tier
 
 ME = "me"
-TIER_FIELDS = ("owner", "assignee")
+TIER_FIELDS = ("owner", "assignee", "reviewer")
 TAB_FIELDS = ("counterpart_tab",)
 
 

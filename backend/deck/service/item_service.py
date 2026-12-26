@@ -20,7 +20,7 @@ from backend.deck.rules.approval_line import (
 from backend.deck.rules.dates import parse_time
 from backend.deck.rules.deadline_rules import BROUGHT_BACK_STATES, parent_date_problems
 from backend.deck.rules.edit_rules import edit_problems, unknown_or_fixed_fields
-from backend.deck.rules.notices import answer_notice, assigned_notice, dependents_of, did_notice, unblocked_notices
+from backend.deck.rules.notices import answer_notice, assigned_notice, dependents_of, did_notice, review_asked_notice, review_dropped_notice, unblocked_notices
 from backend.deck.rules.confirm_rules import CLOSED_WITH_ROWS_BELOW, confirm_problems, open_below_problems
 from backend.deck.rules.required_fields import given_owner_problems, given_parent_problems, is_blank, item_problems
 from backend.deck.rules.said_evidence import evidence_with_said
@@ -51,7 +51,7 @@ KEPT_PROVISIONAL_KEY = "kept_provisional"
 # What a mouth may not set when it makes a row from the fields it received: the row's own bookkeeping and the keys the service
 # fills in (a standing row of an older book is not made here, an outside list's key through `upsert_by_source`).
 NOT_FROM_FIELDS = frozenset({"id", "position", "created_at", "updated_at", "permanent_key", "source_name", "source_id",
-                             "work_path", "question_due", "since_last", "now_state", "outcomes"})
+                             "work_path", "question_due", "since_last", "now_state", "outcomes", "review_note", "review_passed_at"})
 
 
 def item_from_fields(fields: Mapping[str, Any]) -> Item:
@@ -206,7 +206,7 @@ def upsert_by_source(database: DeckDatabase, writer: Writer, source_name: str, s
     day it was written there)."""
     if not source_name.strip() or not source_id.strip():
         raise Refused(["source_needs_name_and_id"])
-    unknown = [name for name in fields if name not in FIELD_NAMES or name in ("id", "source_name", "source_id")]
+    unknown = [name for name in fields if name not in FIELD_NAMES or name in ("id", "source_name", "source_id", "review_note", "review_passed_at")]
     if unknown:
         raise Refused([f"field_not_allowed:{name}" for name in unknown])
     now = database.stamp(at)
@@ -365,6 +365,8 @@ def _typed(changes: Mapping[str, Any]) -> dict[str, Any]:
         values["candidates"] = tuple(values["candidates"] or ())
     if "needs_human" in values:
         values["needs_human"] = bool(values["needs_human"])
+    if "reviewer" in values:
+        values["reviewer"] = (values["reviewer"] or "").strip() or None
     return values
 
 
@@ -376,6 +378,8 @@ def _update(connection: sqlite3.Connection, now: str, writer: Writer, item_id: i
     parent = above[0] if above else None
     _refuse(unknown_or_fixed_fields(changes))
     values = _coerce_values(changes)
+    if "reviewer" in values and values["reviewer"] != before.reviewer:
+        values.update(_with_another_reviewer(before, values["reviewer"]))
     after = before.with_changes(**values)
     if after == before:
         return ChangeResult(before)
@@ -388,7 +392,9 @@ def _update(connection: sqlite3.Connection, now: str, writer: Writer, item_id: i
         _refuse(confirm_problems(after, parent))
     after = after.with_changes(updated_at=now)
     item_rows.replace(connection, after, answered_by=writer.id)
-    for kind, details in change_events.field_events(before, after, frozenset(values)):
+    if after.state is not before.state:
+        event_log.append(connection, item_id, now, writer, EventKind.STATE_CHANGED, {"from": before.state.value, "to": after.state.value})
+    for kind, details in change_events.field_events(before, after, frozenset(values) - {"state"}):
         details = {**details, "auto": auto} if auto else details
         for name in (substituted or {}).keys() & details.keys():
             details = {**details, "substitute_prices": dict(substituted[name])}
@@ -396,14 +402,26 @@ def _update(connection: sqlite3.Connection, now: str, writer: Writer, item_id: i
         event_log.append(connection, item_id, now, writer, kind, {**details, REVIEW_KEY: True} if told & details.keys() else details)
     if any(getattr(before, name) != getattr(after, name) for name in ESTIMATE_FIELDS):
         roll_up_from(connection, now, writer, after.parent_id)
-    notices = [notice for notice in (answer_notice(before, after, parent), assigned_notice(before, after, writer)) if notice]
+    notices = [notice for notice in (answer_notice(before, after, parent), assigned_notice(before, after, writer),
+                                     review_asked_notice(before, after, writer), review_dropped_notice(before, after, writer)) if notice]
     return ChangeResult(after, tuple(notices))
+
+
+def _with_another_reviewer(before: Item, reviewer: str | None) -> dict[str, Any]:
+    """What goes with a change of the reviewer: a pass was that reviewer's and is emptied; with nobody left to review, what was to be
+    looked at is emptied too and a row that was in review is at work again."""
+    values: dict[str, Any] = {"review_passed_at": None}
+    if reviewer is None:
+        values["review_note"] = None
+        if before.state is State.REVIEW:
+            values["state"] = State.DOING
+    return values
 
 
 def _requester_for_words(connection: sqlite3.Connection, before: Item, after: Item, writer: Writer) -> Requester | None:
     """Who asked for the row `before` when a tab changes its title, its condition or its deliverable (the words of a row the operator
     asked for or made are asked, the others' are told); the record is read only then."""
-    changed = any(getattr(before, name) != getattr(after, name) for name in (*GUARDED_TEXT_FIELDS, *PROJECT_REVIEWED_FIELDS))
+    changed = any(getattr(before, name) != getattr(after, name) for name in (*GUARDED_TEXT_FIELDS, *PROJECT_REVIEWED_FIELDS, "reviewer"))
     if not changed or has_grounds(writer):
         return None
     return requester_of(event_log.read(connection, before.id))

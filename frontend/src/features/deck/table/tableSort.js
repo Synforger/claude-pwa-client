@@ -4,8 +4,8 @@
 import { isAbove } from './rowRelations.js'
 import { ASC, DESC, HAND, KIND_COLUMNS, SORT_COLUMNS } from './viewShape.js'
 
-/** The states from the one that needs the eye first: moving, ready to be closed, waiting, not started, put aside, proposed, done, cancelled. */
-export const STATE_ORDER = ['doing', 'done_ready', 'waiting', 'todo', 'someday', 'provisional', 'done', 'cancelled']
+/** The states from the one that needs the eye first: moving, ready to be closed, waiting, in review, not started, put aside, proposed, done, cancelled. */
+export const STATE_ORDER = ['doing', 'done_ready', 'waiting', 'review', 'todo', 'someday', 'provisional', 'done', 'cancelled']
 
 const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
 const isEmpty = (value) => value === null || value === undefined || value === ''

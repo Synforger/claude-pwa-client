@@ -1,6 +1,6 @@
 """The picture of "your turn" for the operator: what waits for the operator in every book: the questions (a task that waits on them, and a request
 made for them with a recommendation, the form a question had before it moved to the task) and the dos (a request made for them with none: what they do with
-their own hands), each with its `kind` and its way from the goal, when it began to wait for the operator (`waiting_since`, from its record) and the milestones its project works toward (`milestones`), and in the one order of what to do
+their own hands) and the reviews (a task or a request in review whose reviewer is the operator: they pass it or send it back), each with its `kind` and its way from the goal, when it began to wait for the operator (`waiting_since`, from its record) and the milestones its project works toward (`milestones`), and in the one order of what to do
 (`rules/priority_order.py`, put together over the books by `order_key`); the answered ones of the last week, which stay with their answer and the dos made under them (`dos`); the rows they asked for that were done by someone else and that they have not marked seen (`news`); and the rows that
 are put forward by the tabs for the operator to decide (`proposals`, see `doors/proposal_view.py`). The count on the band holds only what is left to do (the open rows and the
 bundles); what is only to be looked at, the news and the sittings of the changes a tab made on its own that the operator has not seen (`changed_count`, `rules/review_lines.py`), is not in it. Reads only. Used by `routes/deck_operator.py` and by the `deck` channel (the count on the band).
@@ -24,6 +24,7 @@ from backend.deck.rules.priority_order import order_heads, priority_order
 from backend.deck.rules.question_rules import answer_is_shown, is_open_question
 from backend.deck.rules.request_recheck import is_open_request, recheck_is_open
 from backend.deck.rules.required_fields import is_blank
+from backend.deck.rules.submission_rules import is_review_for_operator
 from backend.deck.rules.waiting_since import waiting_since
 from backend.deck.rules.review_lines import sitting_count
 from backend.deck.service import read_service, review_service
@@ -31,9 +32,10 @@ from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import CLOSED_STATES, Level, State
 
 FAR_DAY = "9999-12-31"
-# What a row of `open` asks of the operator: answer it, or do it.
+# What a row of `open` asks of the operator: answer it, do it, or look at it and pass it or send it back.
 QUESTION = "question"
 DO = "do"
+REVIEW = "review"
 # A row with no place in its book's order (put away for someday) goes after every row that has one: it is judged as blocked
 # and as no deadline near, and its place is past any rank.
 NO_PLACE_HEAD = (1, 1)
@@ -70,12 +72,14 @@ def _milestones_of(path: Sequence[dict[str, Any]], by_id: dict[int | None, Item]
 
 
 def _is_waiting_for_operator(item: Item) -> bool:
-    """Whether the row waits for the operator now, as a question or as a do."""
-    return is_open_question(item) or is_open_do(item)
+    """Whether the row waits for the operator now, as a question, a do or a review."""
+    return is_review_for_operator(item) or is_open_question(item) or is_open_do(item)
 
 
 def _kind_of(item: Item) -> str:
-    """What the row asks of the operator: `do` for a request with no recommendation, else `question`."""
+    """What the row asks of the operator: `review` for a row they are to look at, `do` for a request with no recommendation, else `question`."""
+    if is_review_for_operator(item):
+        return REVIEW
     return DO if is_open_do(item) else QUESTION
 
 

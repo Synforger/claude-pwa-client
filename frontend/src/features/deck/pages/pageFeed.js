@@ -16,12 +16,12 @@ export function rowsBelow(page, book) {
 }
 
 /**
- * What is moving and what waits below a page, for the head of its timeline: each task that is doing with its next step, and the tasks that wait, each with whom it waits for and the day to look again.
- * @returns {{ doing: object[], waiting: object[] }}
+ * What is moving and what waits below a page, for the head of its timeline: each task that is doing with its next step or in review with its reviewer, and the tasks that wait, each with whom it waits for and the day to look again.
+ * @returns {{ doing: object[], waiting: object[] }} `doing` holds the tasks in review after the ones that are doing
  */
 export function nowFromRows(page, book) {
   const tasks = rowsBelow(page, book).filter((row) => row.level === 'task')
-  return { doing: tasks.filter((row) => row.state === 'doing'), waiting: tasks.filter((row) => row.state === 'waiting') }
+  return { doing: [...tasks.filter((row) => row.state === 'doing'), ...tasks.filter((row) => row.state === 'review')], waiting: tasks.filter((row) => row.state === 'waiting') }
 }
 
 /** Whether a row shows a question in its own fields (a row shows the last question it asked there), so the questions table has questions of it. */

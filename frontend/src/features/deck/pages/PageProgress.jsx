@@ -49,7 +49,7 @@ export default function PageProgress({ item, book, today, t }) {
           {kind === 'task' && <small>{share}%</small>}
         </div>
         <div className="deck-page-meter" role="progressbar" aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.done}><i style={{ width: `${share}%` }} /></div>
-        <p className="deck-page-sub" data-testid="deck-page-progress-split">{t('deck.page_progress_split', { doing: progress.doing, waiting: progress.waiting, todo: progress.todo })}</p>
+        <p className="deck-page-sub" data-testid="deck-page-progress-split">{t('deck.page_progress_split', { doing: progress.doing, waiting: progress.waiting, review: progress.review ?? 0, todo: progress.todo })}</p>
       </div>
       <div className="deck-page-progress-cell">
         <div className="deck-page-big" data-testid="deck-page-progress-estimate">

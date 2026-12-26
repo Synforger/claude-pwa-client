@@ -15,6 +15,7 @@ from backend.deck.item import ACTUAL_FIELDS, DATE_FIELDS, ESTIMATE_FIELDS, Item
 from backend.deck.rules.dates import is_valid_date
 from backend.deck.rules.done_check_rules import check_problems
 from backend.deck.rules.due_follows import follow_problems
+from backend.deck.rules.submission_rules import shape_problems
 from backend.deck.vocabulary import OPERATOR, Level, State
 
 # The levels a row of each level may sit under (by `parent_id`): a theme and a milestone under a theme (the first of its themes; the later ones are lines of
@@ -33,7 +34,7 @@ PARENTLESS_LEVELS = frozenset({Level.MILESTONE, Level.GOAL, Level.PROJECT, Level
 # The levels a new row, and a row moved to another parent, must give a parent.
 MUST_HAVE_PARENT = frozenset({Level.PROJECT, Level.TASK})
 # The states in which the required fields are asked for.
-CHECKED_STATES = frozenset({State.TODO, State.DOING, State.WAITING, State.SOMEDAY, State.DONE})
+CHECKED_STATES = frozenset({State.TODO, State.DOING, State.WAITING, State.REVIEW, State.SOMEDAY, State.DONE})
 
 
 def is_blank(value: object) -> bool:
@@ -58,6 +59,7 @@ def item_problems(item: Item, parent: Item | None) -> list[str]:
     problems += _level_only_problems(item)
     problems += check_problems(item)
     problems += follow_problems(item)
+    problems += shape_problems(item)
     if item.state is State.CANCELLED and is_blank(item.cancel_reason):
         problems.append("cancel_reason_required")
     if item.state is State.SOMEDAY and (item.due or item.deadline):

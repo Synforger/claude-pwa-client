@@ -20,7 +20,7 @@ const LIGHT_FROM = 0.6
 export const LEVEL_COLORS = { goal: '#e0b341', milestone: '#e0679d', project: '#4fa3e0', task: '#3fb27f', subtask: '#a79ccf' }
 const COLOR_RED = '#e5534b'
 const DONE_STATES = new Set(['done', 'cancelled'])
-const STATE_SIGNS = { doing: '▶ ', waiting: '\u23F8\uFE0E ', done: '✓ ', provisional: '仮 ' }
+const STATE_SIGNS = { doing: '▶ ', waiting: '\u23F8\uFE0E ', review: '◎ ', done: '✓ ', provisional: '仮 ' }
 
 /** From the Monday of the week before this one to five weeks later, at the start of a day, in the device's time. */
 export function rangeFrom(now) {

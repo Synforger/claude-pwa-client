@@ -76,6 +76,15 @@
                                              `evidence_without_place`), only with its three actuals: written before with `actual`, given here, or left out, when
                                              they are counted from the cost records of the tab that took the row up; a row (a request: its task) that has a
                                              folder gets the entry `済: <the first line of the proof>` in its `log.md`
+    tabs deck submit <id> [--reviewer <tier>|operator] --show "<one sentence and a link>"
+                                             put a task or request out to its reviewer: only the tier that holds it, from `doing`, into `review` (`missing_field:reviewer`
+                                             without one, `reviewer_is_assignee` for the tier itself; `missing_field:review_note` without --show, `review_note_without_link` /
+                                             `review_note_without_sentence` for words that hold no link or nothing but one). --reviewer is also given with `add` and `set`
+                                             (only the operator, the reviewer or the tier that asked for the row takes one off or changes it: `reviewer_locked`)
+    tabs deck pass <id>  /  fix <id> --reason "<one sentence>"    each with  [--operator-said | --operator-quote <text|@file>]
+                                             the reviewer's answer: the row goes back to `doing`; `pass` lets it be done (a row with a reviewer and no pass is not:
+                                             `review_not_passed`; it may be cancelled), `fix` keeps the reason in the record. Only the reviewer's tier and the operator
+                                             (`not_the_reviewer`); a tab writes a pass of the operator's with their words. `start` draws back a row put out (no pass)
     tabs deck wait <id> --next-check D [--waiting-on W] [--wait-condition C] [--depends N[,N]] [--no-row R]
                                              put a project, task or request to wait: it says on which day it is looked at again (`missing_field:next_check` without it; a question put to the operator
                                              with `ask` has its own day). When the day has passed and the row still waits, its holder is told once for that day and `mine` and `review` mark it
@@ -183,7 +192,8 @@ JSON_SWITCH = "--json"
 WROTE = {"add": "書きました", "milestone": "マイルストーンを書きました", "set": "直しました", "start": "着手しました", "done": "済にしました", "wait": "待ちにしました",
          "todo": "未着手にしました", "someday": "いつかにしました", "cancel": "取りやめにしました", "withdraw": "提案を取り下げました", "provisional": "仮へ戻しました", "decide": "提案を決めました", "answer": deck_text.ANSWER_VERB,
          "ask": "操作者に訊きました", "actual": "実績を書きました", "label": "ラベルを付けました", "work": "置き場を用意しました", "log": "経緯に 1 件足しました", "unlabel": "ラベルを外しました",
-         "link": "線を引きました", "unlink": "線を切りました", "reorder": "並べ替えました", "calendar": "予定を足しました"}
+         "link": "線を引きました", "unlink": "線を切りました", "reorder": "並べ替えました", "calendar": "予定を足しました",
+         "submit": "レビューに出しました", "pass": "通しました", "fix": "直してで返しました"}
 READERS: dict[str, Callable[[dict[str, Any]], str]] = {
     "books": deck_text.books_text,
     "mine": lambda body: deck_text.waiting_rows_text(body, "担当の行はありません"),
@@ -194,7 +204,7 @@ READERS: dict[str, Callable[[dict[str, Any]], str]] = {
     "record": deck_text.record_text, "totals": deck_text.totals_text, "outlook": deck_text.outlook_text,
     "calendar": deck_text.calendar_text, "labels": deck_labels.labels_text,
 }
-USAGE = "tabs deck <books|mine|order|review|proposals|marks|list|show|record|totals|add|milestone|set|start|done|wait|todo|someday|cancel|withdraw|decide|provisional|ask|answer|actual|link|unlink|label|unlabel|labels|reorder|work|log|outlook|calendar|provisional> ... (使い方の全部: backend/cli/deck.py)"
+USAGE = "tabs deck <books|mine|order|review|proposals|marks|list|show|record|totals|add|milestone|set|start|submit|pass|fix|done|wait|todo|someday|cancel|withdraw|decide|provisional|ask|answer|actual|link|unlink|label|unlabel|labels|reorder|work|log|outlook|calendar|provisional> ... (使い方の全部: backend/cli/deck.py)"
 
 #: The backend's call: (path, form, method, timeout, body) → (HTTP status, JSON body); status 0 when nothing answered
 Call = Callable[..., tuple[int, object]]

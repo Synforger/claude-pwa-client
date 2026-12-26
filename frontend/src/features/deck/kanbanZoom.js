@@ -19,8 +19,8 @@ const LARGEST_FIT = 1
 const ZOOM_PLACES = 1000
 // What the view says when even the lowest zoom does not hold the board.
 const SHORT = 'short'
-// The board in a narrow view is as wide as this many views at zoom 1 (Kanban.css's `width: 328%`), so every column stands across at one over it.
-export const NARROW_BOARD_VIEWS = 3.28
+// The board in a narrow view is as wide as this many views at zoom 1 (Kanban.css's `width: 410%`), so every column stands across at one over it.
+export const NARROW_BOARD_VIEWS = 4.1
 
 const roundedDown = (zoom) => Math.floor(zoom * ZOOM_PLACES) / ZOOM_PLACES
 

@@ -2401,7 +2401,7 @@ endpoints:
               deliverable:           { type: string, nullable: true }
               done_condition:        { type: string, nullable: true }
               done_evidence:         { type: string, nullable: true }
-              state:                 { type: string, enum: [provisional, todo, doing, waiting, someday, done, cancelled] }
+              state:                 { type: string, enum: [provisional, todo, doing, waiting, review, someday, done, cancelled] }
               cancel_reason:         { type: string, nullable: true }
               start_planned:         { type: string, nullable: true, description: "YYYY-MM-DD" }
               start_actual:          { type: string, nullable: true, description: "YYYY-MM-DD" }
@@ -2441,6 +2441,9 @@ endpoints:
               due_follows:           { type: string, nullable: true, description: "what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate" }
               overview:              { type: string, nullable: true, description: "the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要" }
               operator_waits:        { type: array, items: { type: integer }, description: "the rows the row waits behind (down its `depends` lines) that wait for the operator: it then carries the mark `waits_on_operator`; only on the rows of a book read" }
+              reviewer:              { type: string, nullable: true, description: "who must look at a task or request before it is done (`--reviewer`): a tier id or `operator`, never the tier that holds the row (`reviewer_is_assignee`); null for a row nobody reviews" }
+              review_note:           { type: string, nullable: true, description: "what the reviewer is asked to look at: one sentence and a link, written by `tabs deck submit --show` only; null for a row never put out" }
+              review_passed_at:      { type: string, nullable: true, description: "when the reviewer passed the row; null until then, emptied when it is put out again or the reviewer changes. A row with a reviewer and none is not done (`review_not_passed`)" }
               state_at:              { type: string, nullable: true, description: "when the last line of the record that moved the row into its state was written; only on the rows of a book read" }
               due_kind:              { type: string, nullable: true, enum: [sure, estimate], description: "`sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read" }
               due_follow:            { type: object, nullable: true, description: "what the due day follows as the screens show it: `kind` (`deadline`, `event`, `after` or `operator`), `target` (the row number or the event id, null for `operator`) and `title` (the title of that row or event, null when it is the operator's word or the target is gone); null for an estimate; only on the rows of a book read", properties: { kind: { type: string, enum: [deadline, event, after, operator] }, target: { type: string, nullable: true }, title: { type: string, nullable: true } } }
@@ -2450,7 +2453,7 @@ endpoints:
               rank:                  { type: integer, nullable: true, description: "the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row)" }
               done_at:               { type: string, nullable: true, description: "when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done" }
               derived_state:         { type: string, nullable: true, enum: [todo, doing, done_ready], description: "only a project: where it stands by the rows just under it, worked out and never kept (`state` is what the owner wrote and stays as it is): `todo` nothing under it has begun, `doing` one has begun, waits or is done, `done_ready` nothing under it is open and at least one is done, so its owner may close it; a cancelled row is not counted; null for any other level; only on the rows of a book read" }
-              progress:              { type: object, nullable: true, description: "only a project and a milestone. A milestone's is `{projects, tasks}` and nothing else: `projects` counts the projects tied to it (and to the milestones under it), `tasks` the tasks put directly under it by `parent_id` (and directly under the milestones under it), each as `done` of `total`; a task inside a project is not in `tasks` (the project counts it, so nothing is counted twice); a cancelled row is in neither number, a provisional or `someday` row counts as not done. A project's: the rows just under it (its tasks), a cancelled row left out, so `total` is `done + doing + waiting + todo`; a provisional or `someday` row is in `todo`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read", properties: { done: { type: integer }, total: { type: integer }, doing: { type: integer }, waiting: { type: integer }, todo: { type: integer }, estimate_pct: { type: number, nullable: true }, actual_pct: { type: number, nullable: true }, projects: { type: object, properties: { done: { type: integer }, total: { type: integer } } }, tasks: { type: object, properties: { done: { type: integer }, total: { type: integer } } } } }
+              progress:              { type: object, nullable: true, description: "only a project and a milestone. A milestone's is `{projects, tasks}` and nothing else: `projects` counts the projects tied to it (and to the milestones under it), `tasks` the tasks put directly under it by `parent_id` (and directly under the milestones under it), each as `done` of `total`; a task inside a project is not in `tasks` (the project counts it, so nothing is counted twice); a cancelled row is in neither number, a provisional or `someday` row counts as not done. A project's: the rows just under it (its tasks), a cancelled row left out, so `total` is `done + doing + waiting + review + todo`; a provisional or `someday` row is in `todo`, a row in review is in `review`, a project that is not closed counts as what its own tasks came to; `estimate_pct` and `actual_pct` are the head's and the children's shares of the 7-day window added up from the leaves in and under the row (null where nothing is estimated, or done); null for any other level; only on the rows of a book read", properties: { done: { type: integer }, total: { type: integer }, doing: { type: integer }, waiting: { type: integer }, review: { type: integer }, todo: { type: integer }, estimate_pct: { type: number, nullable: true }, actual_pct: { type: number, nullable: true }, projects: { type: object, properties: { done: { type: integer }, total: { type: integer } } }, tasks: { type: object, properties: { done: { type: integer }, total: { type: integer } } } } }
               situation:             { type: object, nullable: true, description: "only a project and a milestone: how it is going, judged and never set by hand; `level` is `late` when an open row (itself included) is past its due day or deadline, `at_risk` when its end day is 3 days away or less while rows under it are open, when a waiting row's next-check day has passed, or when what is left of the estimate in hours does not fit in the days to its end day (8 hours a day), else `on_track`; `why` is a sentence for each reason, empty for `on_track`; null for any other level; only on the rows of a book read", properties: { level: { type: string, enum: [on_track, at_risk, late] }, why: { type: array, items: { type: string } } } }
               theme_counts:          { type: object, nullable: true, description: "only a theme: it has no state, no progress and no situation, only how many rows under it are open (not done or cancelled) and how many of those are past their due day or deadline, counting every row under it (by its parent, by theme lines, and through milestones to their projects) once; null for any other level", properties: { open: { type: integer }, late: { type: integer } }, required: [open, late] }
               theme_ids:             { type: array, items: { type: integer }, description: "the themes the row sits under: for a theme, a project and a milestone the one of its `parent_id` first and then its theme lines (`kind` theme) in the order they were made; for a task the theme it sits directly under; empty for the rest" }
@@ -2763,6 +2766,60 @@ endpoints:
       - "`request_text` is not changed by any write: naming it is 400 or 409 deck_refused `request_text_fixed`"
       - "the parties and the approval line are asked as the make door asks (`needs_approval:title`, `needs_approval:done_condition`, `needs_approval:deadline`; the title and condition of a row the operator asked for or made, a goal's too); the other changes of words are written and told to the operator (`review`)"
       - "the parties are written as the make door takes them (a tier without its agent gets the writing tab's agent; a name no tab answers to is 400 deck_refused `unknown_assignee:<field>`), and a change of the due day or the deadline of a task or subtask under a dated row is asked as the make door asks (`missing_field:due`, `due_after_parent_deadline`)"
+    implementation: backend/routes/deck.py
+
+  - method: POST
+    path: /deck/items/{book}/{item}/submit
+    description: "the tier that holds a task or request puts it out to its reviewer: it goes from doing into review (= `tabs deck submit`)"
+    request_body:
+      type: object
+      properties:
+        tab:      { type: string }
+        show:     { type: string, nullable: true, description: "what to look at: one sentence and a link" }
+        reviewer: { type: string, nullable: true, description: "a tier id, `operator`, or the id or name of a tab (its tier); left out: the reviewer the row holds" }
+        at:       { type: string, nullable: true }
+      required: [tab]
+    response:
+      type: object
+      properties:
+        ok:   { type: boolean }
+        item: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] }
+        told: { type: array, items: { type: string }, description: "the reviewer the backend tells (none for the operator, who sees it on their turn)" }
+      required: [ok, item, told]
+    response_kind: json
+    auth: localhost
+    caller: agent
+    invariants:
+      - "only the tier that holds the row (`not_your_row`), only from doing (`move_not_allowed`), only with a reviewer that is not that tier (`missing_field:reviewer`, `reviewer_is_assignee`) and words that hold a sentence and a link (`missing_field:review_note`, `review_note_without_link`, `review_note_without_sentence`)"
+      - "putting a row out empties `review_passed_at`"
+    implementation: backend/routes/deck.py
+
+  - method: POST
+    path: /deck/items/{book}/{item}/review
+    description: "the reviewer of a row in review passes it or sends it back (= `tabs deck pass`, `tabs deck fix`)"
+    request_body:
+      type: object
+      properties:
+        tab:     { type: string }
+        verdict: { type: string, enum: [pass, fix] }
+        reason:  { type: string, nullable: true, description: "why it is sent back (asked of `fix`)" }
+        at:      { type: string, nullable: true }
+        operator_said:  { type: boolean, nullable: true, description: "write on what the operator last typed in the tab's conversation" }
+        operator_quote: { type: string, nullable: true, description: "write on the operator's own words that the tab quotes" }
+      required: [tab, verdict]
+    response:
+      type: object
+      properties:
+        ok:   { type: boolean }
+        item: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] }
+        told: { type: array, items: { type: string }, description: "the holder of the row the backend tells" }
+      required: [ok, item, told]
+    response_kind: json
+    auth: localhost
+    caller: agent
+    invariants:
+      - "only the reviewer's tier and the operator (`not_the_reviewer`; a tab writes for the operator only with their words), only a row in review (`not_in_review`)"
+      - "both return the row to doing; `pass` writes `review_passed_at`, `fix` keeps its reason in the record"
     implementation: backend/routes/deck.py
 
   - method: POST
@@ -3853,7 +3910,7 @@ endpoints:
               order_key: { type: array, items: { anyOf: [{ type: integer }, { type: string }] }, description: "[blocked (0 or 1), no deadline within 3 days (0 or 1), the place (`rank`) in its own book, the due day (9999-12-31 when none), the book, the id]: compared part by part, it puts the rows of every book in the one order of what to do, and the screen puts rows read at different times together by it" }
               waiting_since: { type: string, nullable: true, description: "when the row began to wait for the operator, read from its record (the last line that put `waiting_on` on the operator, gave the row to them, or made it for them; the row's own `created_at` when the record says none): the screen's order of who has waited longest" }
               milestones: { type: array, items: { type: object, properties: { id: { type: integer }, title: { type: string }, due: { type: string, nullable: true } }, required: [id, title] }, description: "the milestones not yet closed that the project above the row works toward (the nearest project of its `path`), by their day: the screen groups the questions by them" }
-              kind: { type: string, enum: [question, do], description: "what the row asks of the operator: `question` (a task that waits on them, or a request that holds a recommendation: they answer it) or `do` (a request with no recommendation: they do it with their own hands and press \"did it\"); a row of an older machine carries none and is a question unless it is a request with no recommendation" }
+              kind: { type: string, enum: [question, do, review], description: "what the row asks of the operator: `question` (a task that waits on them, or a request that holds a recommendation: they answer it), `review` (a row in review whose reviewer is the operator: they pass it or send it back) or `do` (a request with no recommendation: they do it with their own hands and press \"did it\"); a row of an older machine carries none and is a question unless it is a request with no recommendation" }
               recheck: { type: boolean, description: "true when the tab that made this request is checking whether it is still needed: the request is open past its due day and that tab was asked once for that due day (`recheck` line of the record); the screen marks the card \"the maker is checking\" and keeps the row in the list. False when the due day was moved, or for a row that is not a request" }
               last_touch: { type: object, nullable: true, properties: { at: { type: string }, words: { type: string } }, required: [at, words], description: "the last line of the operator's own (their answer, a sentence with a decision, words a tab carried with `--operator-said`) in the record of the row and of the row above it, read by Deck: when, and the words (the whole sentence; the screen shortens it); null when the operator has not touched it" }
             required: [item, path, order_key]
@@ -4594,6 +4651,29 @@ endpoints:
     caller: operator
     invariants:
       - "the writer is a human; no judgement by the guard"
+    implementation: backend/routes/deck_operator.py
+
+  - method: POST
+    path: /deck/operator/items/{book}/{item}/review
+    description: "the operator passes a row in review or sends it back, whoever its reviewer is"
+    request_body:
+      type: object
+      properties:
+        verdict: { type: string, enum: [pass, fix] }
+        reason:  { type: string, nullable: true, description: "why it is sent back (asked of `fix`)" }
+      required: [verdict]
+    response:
+      type: object
+      properties:
+        ok:   { type: boolean }
+        item: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] }
+        told: { type: array, items: { type: string } }
+      required: [ok, item, told]
+    response_kind: json
+    auth: tailnet
+    caller: operator
+    invariants:
+      - "only a row in review (`not_in_review`); `fix` needs a reason (`missing_field:reason`)"
     implementation: backend/routes/deck_operator.py
 
   - method: POST

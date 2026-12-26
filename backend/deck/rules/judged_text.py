@@ -1,6 +1,6 @@
 """The words of a write that the guard is asked about: every field of a row that holds free text, and the lines a write adds
 by itself (a reason, a proof, an answer). Dates, numbers and flags carry no words, and neither does a field that holds only the
-client's own fixed words (`CLIENT_WORDS`): they are not the tab's, so the guard is not asked about them. The tiers of `owner` and `assignee`
+client's own fixed words (`CLIENT_WORDS`): they are not the tab's, so the guard is not asked about them. The tiers of `owner`, `assignee` and `reviewer`
 are judged as the book keeps them (`PartyForm.written`): a reader of a book with a boundary is shown the outward name of a tier, never a word of
 its folder path that the guard keeps out of the place. Pure. Used by the mouths that judge a write
 before they make it (`doors/write_check.py`).
@@ -14,10 +14,10 @@ from backend.deck.rules.party_form import IDENTITY, PartyForm
 # The fields of a row that are text anyone reads.
 TEXT_FIELDS = (
     "title", "description", "purpose", "owner", "assignee", "counterpart_tab", "waiting_on", "wait_condition", "deliverable",
-    "done_condition", "done_evidence", "deadline_with", "conclusion", "since_last", "now_state", "recommendation", "answer", "cancel_reason", "request_text", "next_step", "origin", "for_whom", "due_follows", "overview",
+    "done_condition", "done_evidence", "reviewer", "review_note", "deadline_with", "conclusion", "since_last", "now_state", "recommendation", "answer", "cancel_reason", "request_text", "next_step", "origin", "for_whom", "due_follows", "overview",
 )
 # The fields that hold a tier id, which the book keeps in its own form.
-TIER_FIELDS = ("owner", "assignee")
+TIER_FIELDS = ("owner", "assignee", "reviewer")
 # The fields that hold a list of texts.
 LIST_FIELDS = ("candidates", "outcomes")
 SEPARATOR = "\n\n"
@@ -28,7 +28,7 @@ CLIENT_WORDS = frozenset({ASK_DONE_CONDITION})
 
 
 def judged_text(fields: Mapping[str, Any], *extra: str | None, parties: PartyForm = IDENTITY) -> str:
-    """The text to judge: the text fields of `fields` that hold words of the tab's (the tiers of `owner` and `assignee` as `parties`, the
+    """The text to judge: the text fields of `fields` that hold words of the tab's (the tiers of `owner`, `assignee` and `reviewer` as `parties`, the
     form of the book, writes them), then each of `extra` (a reason, a proof, a label's name, an answer), by blank lines. Empty when there is
     no word at all."""
     parts: list[str] = []

@@ -13,7 +13,7 @@ MARK_WORDS = {
     "wait_has_condition": "待ちの条件が書いてある", "waits_on_operator": "待っている相手が操作者の答え待ち", "next_check_passed": "次に当てる日を過ぎた", "wait_stale": "待ちが 5 日動いていない", "someday_stale": "「いつか」が 14 日動いていない",
 }
 HOLDING_WORDS = {"assignee": "担当", "owner": "持ち主"}
-STATE_WORDS = {"provisional": "仮", "todo": "未着手", "doing": "進行中", "waiting": "待ち", "someday": "いつか", "done": "済", "cancelled": "取りやめ"}
+STATE_WORDS = {"provisional": "仮", "todo": "未着手", "doing": "進行中", "waiting": "待ち", "review": "レビュー待ち", "someday": "いつか", "done": "済", "cancelled": "取りやめ"}
 # What `tabs deck answer` says it did (`cli/deck.py` `WROTE`): the one write whose `log.md` entry is the question and its answer.
 ANSWER_VERB = "答えを書きました"
 # What a row put back to provisional is told by in `mine`: it is shown in the state it was put back from, and only its shape waits for the operator.

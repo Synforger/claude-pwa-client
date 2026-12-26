@@ -24,11 +24,12 @@ NO_SESSION = "00000000-0000-0000-0000-000000000000"
 
 
 async def refuse_assignee_who_cannot_read(fields: Mapping[str, Any], declaration: BookDeclaration) -> None:
-    """Raise `Refused` (`assignee_cannot_read_book:<tier id>`) when `fields` (parties already resolved) name as `assignee` a tier of this
-    machine that does not read the book `declaration`. A write that does not name an assignee passes."""
-    assignee = fields.get("assignee")
-    if isinstance(assignee, str) and not await tier_reads_book(assignee.strip(), declaration):
-        raise Refused([f"{REFUSED_CODE}:{assignee.strip()}"])
+    """Raise `Refused` (`assignee_cannot_read_book:<tier id>`) when `fields` (parties already resolved) name as `assignee` or `reviewer` a tier of
+    this machine that does not read the book `declaration`. A write that names neither passes."""
+    for name in ("assignee", "reviewer"):
+        named = fields.get(name)
+        if isinstance(named, str) and not await tier_reads_book(named.strip(), declaration):
+            raise Refused([f"{REFUSED_CODE}:{named.strip()}"])
 
 
 async def tier_reads_book(tier_id: str, declaration: BookDeclaration) -> bool:

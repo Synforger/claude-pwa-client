@@ -58,8 +58,10 @@ def test_the_step_that_made_the_list_puts_the_labels_the_rows_held_on_it_and_kee
     path = tmp_path / "deck.sqlite"
     step = next(step for step in MIGRATIONS if step.name == "label_list")
     with DeckDatabase.open(path, migrations_to_take=tuple(one for one in MIGRATIONS if one.version < step.version)) as old:
-        ids = build_tree(old)
+        ids = {"task": 1}
         with old.transaction() as connection:
+            # written by hand: the columns later steps add to `items` are not there yet, so a row of today's shape cannot be written
+            connection.execute("INSERT INTO items (id, level, title, state, created_at, updated_at) VALUES (1, 'task', 'task', 'todo', '', '')")
             connection.execute("INSERT INTO labels (name) VALUES ('backend'), ('unused')")
             connection.execute("INSERT INTO item_labels (item_id, label_id) VALUES (?, 1)", (ids["task"],))
     with DeckDatabase.open(path) as new:

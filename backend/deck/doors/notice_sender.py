@@ -47,6 +47,10 @@ SENTENCES = {
     NoticeKind.REVERTED: "操作者があなたの変更『{detail}』(帳面 {book}) を元へ戻しました",
     NoticeKind.CHECKED: "あなたが操作者に出した依頼 {item} (帳面 {book}) は、 確かめが当たったので機械が済にしました。 証拠: {detail}",
     NoticeKind.DID: "操作者が『{detail}』をやったと押しました",
+    NoticeKind.REVIEW_ASKED: ("Deck の行 {item} (帳面 {book}) があなたの段にレビューを頼んでいます。 見てから `tabs deck pass {item}` で通すか、 "
+                              "`tabs deck fix {item} --reason \"<直してほしい事>\"` で返してください"),
+    NoticeKind.REVIEW_PASSED: "Deck の行 {item} (帳面 {book}) のレビューが通りました。 進行中に戻っていて、 済にできます",
+    NoticeKind.REVIEW_FIX: "Deck の行 {item} (帳面 {book}) のレビューが直してで返り、 進行中に戻りました。 理由: {detail}",
     NoticeKind.NEXT_CHECK: ("あなたの段が持つ Deck の行 {item} (帳面 {book}) は待ちのままで、 次に当てる日 {detail} を過ぎました。 待っている相手に当て直し、 `tabs deck set <番号> --next-check <次の日>` で日を直すか、 "
                             "待ちが済んだなら `tabs deck todo <番号>` か `done` で動かしてください"),
     NoticeKind.DUE_FOLLOW: ("あなたの段が持つ Deck の行 {item} (帳面 {book}) の期日は、 合わせた先が動きました: {detail}。 期日を合わせ直すか (`tabs deck set <番号> --due <日>`)、 "
@@ -67,6 +71,8 @@ NOTED_SENTENCES = {
     NoticeKind.REVERTED: "操作者が変更『{detail}』を戻した: {note}",
     NoticeKind.DID: "操作者が『{detail}』をやったと押しました: {note}",
 }
+# What a `review_fix` with no reason says: the reviewer was taken off while the row was in review.
+REVIEW_DROPPED_SENTENCE = "Deck の行 {item} (帳面 {book}) はレビューの相手が外れ、 進行中に戻りました"
 
 
 def _off_rule_text(notice: Notice, book: str) -> str:
@@ -95,7 +101,12 @@ def notice_text(notice: Notice, book: str) -> str:
     if notice.kind is NoticeKind.DIGEST:
         return _digest_text(notice, book)
     detail, has_note, note = notice.detail.partition(NOTE_BREAK)
-    if has_note and notice.kind in NOTED_SENTENCES:
+    if notice.kind is NoticeKind.REVIEW_FIX and not notice.detail:
+        sentence = REVIEW_DROPPED_SENTENCE.format(item=notice.item_id, book=book)
+    elif notice.kind is NoticeKind.REVIEW_FIX:
+        # the whole reason, whatever lines it has
+        sentence = SENTENCES[notice.kind].format(item=notice.item_id, book=book, detail=notice.detail)
+    elif has_note and notice.kind in NOTED_SENTENCES:
         sentence = NOTED_SENTENCES[notice.kind].format(detail=detail, note=note)
     else:
         sentence = SENTENCES[notice.kind].format(item=notice.item_id, book=book, detail=detail)

@@ -21,7 +21,7 @@ _WRITTEN = [name for name in FIELD_NAMES if name != "id"]
 # From this many rows the questions of all rows are read in one go: it is cheaper than naming the rows.
 _READ_ALL_FROM = 200
 #: The fields that hold a tier id: written in the form of the book (`PartyForm`).
-TIER_FIELDS = ("owner", "assignee")
+TIER_FIELDS = ("owner", "assignee", "reviewer")
 
 
 def to_item(row: sqlite3.Row, parties: PartyForm = IDENTITY, question: Question | None = None) -> Item:

@@ -17,7 +17,7 @@ from backend.deck.vocabulary import OPERATOR, EventKind, Level, State, WriterKin
 
 # The key of the line of the record that says the question was put, and the states in which a request is open to the operator.
 RECHECK_KEY = "recheck"
-OPEN_STATES = frozenset({State.TODO, State.DOING, State.WAITING})
+OPEN_STATES = frozenset({State.TODO, State.DOING, State.WAITING, State.REVIEW})
 
 
 @dataclass(frozen=True, slots=True)

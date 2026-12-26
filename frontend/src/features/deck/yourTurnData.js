@@ -19,6 +19,7 @@ export const EMPTY_TURN = Object.freeze({ open: [], answered: [], proposals: [],
 
 export const QUESTION = 'question'
 export const DO = 'do'
+export const REVIEW = 'review'
 
 /** What a row of `open` asks of the operator: the backend says (`kind`); a row of a machine that does not say is a question (before the dos, every row that waited for the operator was one). */
 export const kindOf = (entry) => (entry.kind === DO ? DO : QUESTION)

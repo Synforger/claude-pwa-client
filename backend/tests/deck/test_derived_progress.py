@@ -25,7 +25,7 @@ def test_a_cancelled_task_is_left_out_of_the_total() -> None:
 def test_a_project_whose_tasks_have_all_not_begun_is_to_do_whatever_the_owner_wrote() -> None:
     found = project_of(State.TODO, State.SOMEDAY, State.PROVISIONAL, state=State.DOING)
     assert found.state is DerivedState.TODO
-    assert found.progress == Progress(done=0, total=3, doing=0, waiting=0, todo=3, estimate_pct=None, actual_pct=None)
+    assert found.progress == Progress(done=0, total=3, doing=0, waiting=0, review=0, todo=3, estimate_pct=None, actual_pct=None)
 
 
 def test_one_task_that_is_doing_makes_the_project_doing() -> None:

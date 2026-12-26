@@ -16,6 +16,7 @@ function reasonOf(code, t) {
   if (head === 'waiting_on_left') return { kind: 'other', text: t('deck.refused_waiting') }
   if (head === 'parent_must_be') return { kind: 'other', text: t('deck.refused_parent_must_be') }
   if (head === 'parent_closed') return { kind: 'other', text: t('deck.refused_parent_closed', { id: rest }) }
+  if (head === 'review_not_passed') return { kind: 'other', text: t('deck.refused_review') }
   if (head === 'open_row_below') return { kind: 'other', text: t('deck.refused_open_below', { id: rest }) }
   return { kind: 'other', text: t('deck.refused_other', { code }) }
 }

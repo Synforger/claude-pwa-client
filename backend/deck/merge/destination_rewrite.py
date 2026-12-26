@@ -10,7 +10,7 @@ from typing import Mapping
 from backend.deck.merge.party_words import SEPARATOR
 
 #: The columns of the tables of a book that hold a tier id, or the id of the tab or the tier that asked or answered (a tab's id has no agent in it and is left as it is)
-PARTY_COLUMNS = (("items", "owner"), ("items", "assignee"), ("items", "counterpart_tab"), ("items", "hidden_by_tier"), ("proposals", "tier"), ("proposals", "tab"),
+PARTY_COLUMNS = (("items", "owner"), ("items", "assignee"), ("items", "reviewer"), ("items", "counterpart_tab"), ("items", "hidden_by_tier"), ("proposals", "tier"), ("proposals", "tab"),
                  ("pending_notices", "to_party"), ("questions", "asked_by"), ("questions", "answered_by"), ("labels", "added_by"))
 
 

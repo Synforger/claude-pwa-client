@@ -9,9 +9,9 @@ from typing import Any, Mapping
 from backend._common.tab_id import TAB_ID
 
 SEPARATOR = ":"
-#: The words of a record line that hold a tier id: the tier that wrote, and the two sides of a change of the owner or the assignee (`store/event_log.py` turns the same).
+#: The words of a record line that hold a tier id: the tier that wrote, and the two sides of a change of the owner, the assignee or the reviewer (`store/event_log.py` turns the same).
 TIER_WORD = "by_tier"
-TIER_CHANGES = ("owner", "assignee")
+TIER_CHANGES = ("owner", "assignee", "reviewer")
 #: What stands before the name of a standing row's tab in its key, and between the agent's id and the folder names in that name
 STANDING_KEY_HEADS = ("project:daily:", "task:waiting:")
 STANDING_NAME_SEPARATOR = " "
@@ -49,7 +49,7 @@ def rewrite_standing_key(key: str | None, agent_ids: Mapping[str, str]) -> str |
 
 
 def rewrite_record_parties(payload: dict[str, Any], agent_ids: Mapping[str, str]) -> dict[str, Any]:
-    """`payload` of a record line with the tier ids it holds written as they are now (`by_tier` and the two sides of an owner or assignee change)."""
+    """`payload` of a record line with the tier ids it holds written as they are now (`by_tier` and the two sides of an owner, assignee or reviewer change)."""
     turned = dict(payload)
     if isinstance(turned.get(TIER_WORD), str):
         turned[TIER_WORD] = rewrite_party(turned[TIER_WORD], agent_ids)
