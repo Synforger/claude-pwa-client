@@ -4,7 +4,7 @@ done, cut where the same tab took up another row, or the same row was taken up a
 share its cost and the stretches never overlap. The unit is the tab, not one conversation: a tab changes its conversation at a
 rollover, so a row may be taken up in one conversation and done in the next. The hours are the time between the answers of the
 tab in the stretch, a long gap counting for no more than `ACTIVE_GAP_MAX_MINUTES`.
-Pure. Used by `doors/actual_fill.py`.
+Pure. Used by `doors/actual_fill.py` and `doors/actual_peer.py`.
 """
 from __future__ import annotations
 

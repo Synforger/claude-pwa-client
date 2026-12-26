@@ -41,9 +41,12 @@ def _cost_of(holder: str, spans: list[Span], prices: dict | None) -> Cost:
     records = _records(holder)
     if not records:
         return Cost(None, note="会話の記録なし")
-    usd, unpriced = record_cost.spent(records, [(span.start, span.end) for span in spans], prices)
+    spent = record_cost.spent(records, [(span.start, span.end) for span in spans], prices)
+    usd = spent.usd
     measure = record_cost.load_usd_per_percent(_config.USAGE_YARDSTICK_PATH, _account_of(holder, records[-1]))
-    return Cost(usd, usd / measure if measure else None, f"単価の無い応答 {unpriced} 件を除く" if unpriced else "")
+    notes = [f"単価の無い応答 {spent.unpriced} 件を除く"] if spent.unpriced else []
+    notes += [f"{model} は {stood_in} の単価で数えた" for model, stood_in in sorted(spent.substituted.items())]
+    return Cost(usd, usd / measure if measure else None, "、".join(notes))
 
 
 def line_of(entries: list[dict], at: str) -> dict | None:

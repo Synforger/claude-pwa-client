@@ -203,6 +203,14 @@ def test_answers_with_no_price_are_left_out_and_their_number_is_logged(usage, ca
     assert any("unpriced=1" in r.getMessage() and "sent=True" in r.getMessage() for r in caplog.records)
 
 
+def test_answers_counted_at_a_substitute_price_are_named_to_the_parent(usage):
+    env = usage.env
+    (usage.tmp / "prices.toml").write_text(PRICES + "[models.claude-opus-5-6]\ninput = 2.0\noutput = 10.0\ncache_read = 0.1\n")
+    usage.answer(env.record, 60 * THOUSAND, model="claude-opus-9-0")
+    assert run(patrol.tick()) == [env.child.id]
+    assert "claude-opus-9-0 at the price of claude-opus-5-6" in env.sent[0][1]
+
+
 def test_a_line_of_zero_looks_at_no_child_and_opens_no_record(usage):
     usage.configure(child_usage_line_pct=0)
     usage.answer(usage.env.record, 900 * THOUSAND)
@@ -413,9 +421,10 @@ def test_the_count_is_what_the_cost_of_the_records_adds_up_to_with_an_answer_two
     look = usage_sensors.look_at_usage(env.child, tick)
     records = head_records.head_records(env.child.id, tick.noted[env.child.id])
     assert records == [older, env.record]
-    counted, unpriced = record_cost.spent(records, [(datetime(1970, 1, 1, tzinfo=timezone.utc),
-                                                     datetime.now(timezone.utc) + timedelta(days=1))], tick.prices)
-    assert unpriced == look.unpriced == 1
+    spent = record_cost.spent(records, [(datetime(1970, 1, 1, tzinfo=timezone.utc),
+                                         datetime.now(timezone.utc) + timedelta(days=1))], tick.prices)
+    counted = spent.usd
+    assert spent.unpriced == look.unpriced == 1
     assert counted == pytest.approx(0.5) and look.pct == pytest.approx(counted)
 
 

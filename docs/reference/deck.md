@@ -658,6 +658,7 @@ Deck のどの画面も、拡大と縮小ができます。予定 (今日・週�
 |---|---|---|
 | `POST /agent-messages/deck/relay` | 設定した相手の機械の backend だけ (`require_peer`) | 渡された呼び `{relay_id, book, method, path, query, body, caller: {tab, tier, machine}, operator_words}` を、自分の口の本体で、`caller` を書き手にして走らせ、口の答えを返す |
 | `GET /agent-messages/deck/relayed/{relay_id}` | 同上 | 渡した側が、書き留めた呼びを問い返しに答える |
+| `POST /agent-messages/deck/actuals` | 同上 (帳面を持つ機械が、タブの在る機械を呼ぶ) | 済にする行に着手したこの機械のタブの区間を、この機械の記録から数えて、数と理由の code を返す (上の「着手で見積もり、 済で実績」) |
 
 - **渡す側**: 口が帳面を名で選ぶ所 (`backend/routes/deck.py` の `_book`・`_books`、`backend/routes/deck_operator.py` の `_written_book`・`_declared`) が、`peer:` の帳面に当たると呼びを渡します (`backend/deck/relay/relay_route.py`。口ごとの書き足しはありません)。タブの口は呼んだタブを、画面の口は操作者 (`operator@<この機械>`) を `caller` に載せます。
 - **操作者の言葉**: `--operator-said` は最後の発話、`--operator-quote` は記録の中に在ること、を渡す前に**手元の記録で**今までと同じに確かめ、通った文だけを `operator_words` (`{kind: said|quote, text}`) に載せます。通らなければ渡さず、今までと同じ断り (`no_operator_words`・`operator_quote_not_found`) です。
@@ -790,10 +791,18 @@ backend がこのタブの会話の記録を読み (`tabs send --operator-said` 
 工数は区間の中で頭のタブが応答していた時間の和です (応答と応答の間が 10 分より空いた所は 10 分までしか数えません。 定数 `ACTIVE_GAP_MAX_MINUTES`)。
 cost は票の集計と同じ単価の表 (`model_prices`) と会話の記録 (`backend/usage/record_cost.py`) から出し、 子のタブは記録の控え (`backend/jsonl/tab_records.py` の
 `parent`) で辿ります。 埋めた値は記録の行に `"auto": "cost_record"` が付き、 後から人が直せます。 埋めた値と済への移しは 1 つの transaction で書くので、 済が別の理由 (証拠が無い・待ちが残る・持ち主でない など) で断られた時は、 埋めた値も記録の行も残らず、 次に済にする時はその時刻までの区間で数え直します。
-数えられない時は何も埋めず、 今まで通り `missing_field:actual_*` で断り、 断りの `codes` に理由 `actuals_not_filled:<理由>` が付きます:
-`no_stretch` (着手の出来事が無い・区間が無い)・`no_price_table` (単価の表が読めない)・`no_yardstick` (口座の物差しが読めない)・`no_record` (着手したタブの会話の記録が読めない。 頭の % と工数)・
-`unpriced_answers:<件数>` (単価の無い応答がある)・`unplaced_records:<本数>` (区間の中に親の分からない会話の記録がある。 子の % だけ。
-`parent` の鍵を持つ前の控えの行です)。 理由の 1 つだけが数えられない時、 ほかの値は埋まります。
+**もう 1 台のタブが着手した区間は、 その機械が数えます**。 着手の行の書き手が `<機械>:<タブの id>` の時、 帳面を持つ機械の backend は、 区間 (タブ・始め・終わり・行の持ち手の段) をその機械の
+`POST /agent-messages/deck/actuals` へ渡し、 頭の %・子の %・工数・数えられない理由を受け取ります (`backend/deck/doors/actual_peer.py`)。 数えるのはその機械の会話の記録と単価の表と物差しで、
+返るのは数と理由の code と model の名前だけです (記録の中身と path は渡りません)。 区間が 2 台に跨がる時は、 % と工数を足します。 この機械の名が付いた id は、 名を外してこの機械で数えます。
+
+**単価の表に無い model** は、 同じ系統 (`opus`・`sonnet`・`haiku`・`fable`) の表の中で一番新しい版の単価で数えます (`backend/usage/model_cost.py`)。 代わりの単価で数えた値の記録の行には、
+`substitute_prices` (`{model: 単価を使った model}`) が付きます。
+
+数えられない時は何も埋めず、 `missing_field:actual_*` で断り、 断りの `codes` に理由 `actuals_not_filled:<理由>` が付きます:
+`no_stretch` (着手の出来事が無い・区間が無い)・`no_price_table` (単価の表が読めない)・`no_yardstick` (口座の物差しが読めない)・`no_record` (着手したタブの会話の記録が見つからない。 そのタブが立てた子も分からないので、 頭の %・子の %・工数の 3 つとも)・
+`unpriced_answers:<件数>:<model>` (系統が分からないか、 系統の版が表に 1 つも無い model の応答がある)・`unplaced_records:<本数>` (区間の中に親の分からない会話の記録がある。 子の % だけ。
+`parent` の鍵を持たない控えの行です)・`machine_unreachable:<機械>` (着手したタブの在る機械が答えない)・`machine_version_old:<機械>` (その機械の版に数える口が無い)。
+機械が答えない時と単価の表が読めない時は 3 つとも埋まりません。 ほかの理由で 1 つだけが数えられない時、 残りの値は埋まります。
 
 ```
 tabs deck start <番号> --estimate-head-pct <%> --estimate-children-pct <%> --estimate-hours <時間>
@@ -941,10 +950,10 @@ tabs deck done <番号> --evidence <文か @file> --actual-head-pct <%> --actual
   `work_path` を書けなかった時は folder を元に戻します
 - **`tabs deck log <id> --what <何が起きたか> [--decided <決め>] [--next <次の 1 手>] [--name <短い名>] [--at <起きた時刻>]`**: その行の `log.md` の末尾に 1 件足します (`POST .../log`)。 `--decided` の決めは、 PJ とテーマのページの時系列に「決め」として出ます。 1 件は、
   `## YYYY-MM-DD HH:MM` (日本時間で、 `--at` (HTTP は `at`) を渡せばその時刻、 無ければ打った時刻。 記録の行の時刻も同じです) の見出しと、 `- 起きた事: …`・`- 決め: …`・`- 次の 1 手: …` の行です (言わない欄の行は書きません。 複数行の値は 2 つの空白で字下げして続けます)。
-  置き場の無い行は、 先に `work` と同じ手で folder を作ってから書きます (`--name` はその時だけ使います)。 依頼 (`subtask`) の件は親のタスクの `log.md` に、 件の頭を `<帳面>#<依頼の番号>: ` にして書きます
+  置き場の無い行は、 記録の行にだけ書きます (`--name` を渡すと、 先に `work` と同じ手で folder を作ってから書きます)。 テーマは folder を持てないので、 持ち主の段のタブの件はいつも記録の行に残ります。 依頼 (`subtask`) の件は親のタスクの `log.md` に、 件の頭を `<帳面>#<依頼の番号>: ` にして書きます
 - **済の時**: `tabs deck done` が通った時に、 その行 (依頼なら親のタスク) が `work_path` を持てば、 `log.md` に `済: <証拠の 1 行目>` の 1 件を足します (応答の `log_written`)。 置き場の無い行には folder を作りません。
   この件が書けなくても、 済は取り消しません (backend の log に残ります)
-- **持てない行と断り**: テーマと、 親がタスクでない依頼は `work_not_for_level`。 担当や持ち主が、 この機械にある段でない行は `work_holder_not_here`。 置き場の path がエージェントの folder (と、 境界のある帳面ではその境界) の外に出る時は `work_folder_outside` です。 担当でも持ち主でもない段のタブの `work` (名前の直しも) は `not_your_row`、 直す先の名前の folder が在る時は `work_target_exists` です。 `log` も、 置き場の無い行の folder をほかの段のタブには作らせません (`not_your_row`。 置き場のある行へ足すのは、 今までどおりです)
+- **持てない行と断り**: テーマと、 親がタスクでない依頼は `work_not_for_level`。 担当や持ち主が、 この機械にある段でない行は `work_holder_not_here`。 置き場の path がエージェントの folder (と、 境界のある帳面ではその境界) の外に出る時は `work_folder_outside` です。 担当でも持ち主でもない段のタブの `work` (名前の直しも) は `not_your_row`、 直す先の名前の folder が在る時は `work_target_exists` です。 `log` は、 行を持つ段 (テーマは持ち主) でないタブには、 置き場の無い行で `not_your_row` です (置き場のある行へ足すのは、 どの段のタブもできます)
 - **読む時**: 画面と `tabs deck record` は `log.md` を件に割って返します (`work_log`)。 見出しの形に合わない所は落とさず返します。 見出しの前の本文は時刻の無い 1 件、 件の中の 3 つの行でない行はその件の `body` です。
   読むのは、 path を解いた先が、 エージェントの folder の中で、 境界のある帳面ではその境界の folder の中にある時だけです。 `..`・絶対 path・外へ出る link の先は読まず、 空を返します
 

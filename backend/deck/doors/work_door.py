@@ -176,7 +176,7 @@ def _folder_row_of(item: Item, rows: dict[int | None, Item]) -> Item | None:
 
 
 def _require_note_holder(item: Item, writer: Writer, rows: dict[int | None, Item]) -> None:
-    """Raise `Refused(["not_your_row"])` unless `writer` is of a tier that holds the row (the assignee of a task or a request, the owner of a project or a milestone) or of the task a
+    """Raise `Refused(["not_your_row"])` unless `writer` is of a tier that holds the row (the assignee of a task or a request, the owner of a theme, a project or a milestone) or of the task a
     request is under, or is the tab that holds the request made for the operator (`counterpart_tab`)."""
     parent = rows.get(item.parent_id)
     holders = {_note_tier(item), _note_tier(parent) if parent is not None and item.level is Level.SUBTASK else None} - {None}
@@ -186,8 +186,8 @@ def _require_note_holder(item: Item, writer: Writer, rows: dict[int | None, Item
 
 
 def _note_tier(item: Item) -> str | None:
-    """The tier id that holds the row for writing about it: the assignee of a task or a request, the owner of a project or a milestone; None when it names none."""
-    text = item.assignee if item.level in (Level.TASK, Level.SUBTASK) else item.owner if item.level in (Level.PROJECT, Level.MILESTONE) else None
+    """The tier id that holds the row for writing about it: the assignee of a task or a request, the owner of a theme (`Level.GOAL`), a project or a milestone; None when it names none."""
+    text = item.assignee if item.level in (Level.TASK, Level.SUBTASK) else item.owner if item.level in (Level.GOAL, Level.PROJECT, Level.MILESTONE) else None
     return text if text and split_tier_id(text) is not None else None
 
 

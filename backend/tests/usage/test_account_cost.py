@@ -73,7 +73,8 @@ def test_the_answers_of_every_record_are_summed_by_model(records):
     _record(records, "one", [_answer("a"), _answer("b", model="model-b")])
     _record(records, "two", [_answer("c")])
     assert _cost() == {"account": "work", "since": SINCE, "until": UNTIL, "usd": 4.0, "sessions": 2, "answers": 3,
-                       "unpriced_tokens": 0, "usd_by_model": {"model-a": 2.0, "model-b": 2.0}, "shared_with": []}
+                       "unpriced_tokens": 0, "usd_by_model": {"model-a": 2.0, "model-b": 2.0}, "shared_with": [],
+                       "substituted_models": {}}
 
 
 def test_an_answer_written_twice_in_one_record_counts_once(records):
@@ -135,6 +136,14 @@ def test_a_record_not_written_since_the_start_is_not_read(records):
 def test_the_tokens_of_a_model_without_a_price_are_counted_apart(records):
     _record(records, "one", [_answer("a"), _answer("b", model="model-new", tokens=700)])
     assert (_cost()["usd"], _cost()["unpriced_tokens"], _cost()["answers"]) == (1.0, 700, 2)
+
+
+def test_a_model_without_a_price_of_a_known_family_is_counted_at_the_newest_of_it_and_named(records):
+    _record(records, "one", [_answer("a", model="claude-opus-9-0")])
+    prices = {**PRICES, "models": {**PRICES["models"], "claude-opus-5-6": PRICES["models"]["model-a"]}}
+    found = account_cost("work", SINCE, UNTIL, prices)
+    assert (found["usd"], found["unpriced_tokens"], found["usd_by_model"]) == (1.0, 0, {"claude-opus-9-0": 1.0})
+    assert found["substituted_models"] == {"claude-opus-9-0": "claude-opus-5-6"}
 
 
 def test_lines_that_are_no_answer_are_passed_over(records):

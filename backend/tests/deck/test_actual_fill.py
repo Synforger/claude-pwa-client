@@ -214,13 +214,12 @@ def test_a_row_taken_up_without_a_started_line_has_nothing_to_count_from(databas
     assert counted(database, row) == actual_fill.Fill({}, ["actuals_not_filled:no_stretch"])
 
 
-def test_when_the_tab_has_no_record_at_all_the_head_and_the_hours_are_not_made_up_but_the_children_are_counted(
+def test_when_the_tab_has_no_record_at_all_nothing_is_made_up_not_even_the_children(
         database: DeckDatabase, records: Records) -> None:
     ids = build_tree(database)
     row = started(database, ids["project"])
     tab_records.add("ses_child", records.write("child", [(12, DOLLAR // 2)], first=10), "tab-alpha")
-    assert counted(database, row) == actual_fill.Fill({"actual_children_pct": 0.5}, [
-        "actuals_not_filled:no_record", "actuals_not_filled:no_record"])
+    assert counted(database, row) == actual_fill.Fill({}, ["actuals_not_filled:no_record"] * 3)
     assert actuals(database, row) == (None, None, None)
 
 
@@ -230,8 +229,26 @@ def test_an_answer_with_no_price_leaves_the_dollars_it_would_be_part_of_unfilled
     row = started(database, ids["project"])
     tab_records.add("tab-alpha", records.write("sess-a", [(5, DOLLAR), (10, DOLLAR)], model="model-unknown"))
     fill = counted(database, row)
-    assert fill.reasons == ["actuals_not_filled:unpriced_answers:2"]
+    assert fill.reasons == ["actuals_not_filled:unpriced_answers:2:model-unknown"]
     assert fill.values == {"actual_children_pct": 0.0, "actual_hours": pytest.approx(10 / 60, abs=1e-4)}
+
+
+FAMILY_PRICES = PRICES + ('[models.claude-opus-5-6]\ninput = 2.0\noutput = 20.0\ncache_read = 0.1\n'
+                          '[models.claude-opus-5-5]\ninput = 2.0\noutput = 40.0\ncache_read = 0.1\n')
+
+
+def test_a_model_the_table_does_not_hold_is_counted_at_the_newest_price_of_its_family_and_the_record_says_so(
+        database: DeckDatabase, records: Records) -> None:
+    (records.folder.parent / "prices.toml").write_text(FAMILY_PRICES)
+    ids = build_tree(database)
+    row = started(database, ids["project"])
+    tab_records.add("tab-alpha", records.write("sess-a", [(5, DOLLAR)], model="claude-opus-5-9"))
+    done(database, row)
+    assert actuals(database, row)[0] == 2.0  # 100k output tokens at the 20 dollars of claude-opus-5-6, not the 40 of 5-5
+    lines = {next(name for name in event.payload if name.startswith("actual_")): event.payload
+             for event in read_service.events_of(database, row) if event.kind is EventKind.ACTUAL_CHANGED}
+    assert lines["actual_head_pct"]["substitute_prices"] == {"claude-opus-5-9": "claude-opus-5-6"}
+    assert "substitute_prices" not in lines["actual_hours"] and "substitute_prices" not in lines["actual_children_pct"]
 
 
 def test_a_record_of_unknown_parent_opened_in_the_stretch_stops_the_children_but_not_the_head_and_the_hours(

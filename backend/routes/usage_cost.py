@@ -42,6 +42,8 @@ GATEWAY_STATUSES = (502, 503, 504)
 #: The fields of an answer, the only ones passed on from another machine's
 ANSWER_FIELDS = ("account", "since", "until", "usd", "sessions", "answers", "unpriced_tokens", "usd_by_model",
                  "shared_with")
+#: A field a machine of an older version does not send: it counts no model at another's price, so it has none to name
+SUBSTITUTED = "substituted_models"
 
 
 @router.get(LOCAL_PATH)
@@ -119,7 +121,7 @@ async def _ask_peer(name: str, account: str, since: int, until: int | None) -> d
         raise_error(502, "agent_message_peer_failed", f"{name} の機械の答えの形が違います", peer=name)
     await peer_health.record_reply(name, peer, reply)
     logger.info("usage cost asked of %s: account=%s since=%s", name, account, since)
-    return {key: reply.body[key] for key in ANSWER_FIELDS}
+    return {**{key: reply.body[key] for key in ANSWER_FIELDS}, SUBSTITUTED: reply.body.get(SUBSTITUTED, {})}
 
 
 def _raise_refusal(name: str, reply: PeerReply, detail: dict) -> NoReturn:

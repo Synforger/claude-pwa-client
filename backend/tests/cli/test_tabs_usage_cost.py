@@ -9,7 +9,7 @@ from backend.cli import tabs
 from backend.usage import cost_command
 
 ANSWER = {"account": "personal", "since": 1796000000, "until": 1796890000, "usd": 123.45, "sessions": 40,
-          "answers": 812, "unpriced_tokens": 0, "usd_by_model": {"model-a": 123.45}, "shared_with": []}
+          "answers": 812, "unpriced_tokens": 0, "usd_by_model": {"model-a": 123.45}, "shared_with": [], "substituted_models": {"model-b": "model-a"}}
 
 
 class _Calls:

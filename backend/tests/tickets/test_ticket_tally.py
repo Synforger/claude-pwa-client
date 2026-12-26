@@ -54,6 +54,20 @@ def test_a_closed_ticket_says_how_long_it_took_and_what_its_holder_cost(ticket_e
     assert "単価の無い応答 1 件を除く" in tally["text"]
 
 
+def test_the_tally_names_a_model_it_counted_at_a_substitute_price(ticket_env, monkeypatch, tmp_path):
+    ticket = make_ticket()
+    opened = datetime.fromisoformat(ticket_file.read(ticket_env.tickets, ticket)[0]["at"])
+    record = tmp_path / "record.jsonl"
+    record.write_text(_answer("m1", opened.isoformat(), 100_000, model="claude-opus-9-0"))
+    (tmp_path / "prices.toml").write_text(PRICES + "[models.claude-opus-5-6]\ninput = 2.0\noutput = 10.0\ncache_read = 0.1\n")
+    write_config(monkeypatch, tmp_path, **ticket_env.guard.base, model_prices=str(tmp_path / "prices.toml"))
+    tab_records.add("ses_a", record)
+    closed_at = (opened + timedelta(seconds=1)).isoformat(timespec="milliseconds")
+    monkeypatch.setattr(ticket_service, "now", lambda: closed_at)
+    close_line(ticket, "ses_a", "All done")
+    assert "claude-opus-9-0 は claude-opus-5-6 の単価で数えた" in ticket_file.read(ticket_env.tickets, ticket)[-1]["text"]
+
+
 def test_without_a_price_table_the_time_is_written_and_no_cost_is_made_up(ticket_env):
     ticket = make_ticket()
     close_line(ticket, "ses_a", "")
