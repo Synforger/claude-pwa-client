@@ -42,6 +42,7 @@ SENTENCES = {
     NoticeKind.DECIDED: "あなたが出した提案 {detail} (帳面 {book}) を操作者が決めました",
     NoticeKind.WITHDRAWN: "あなたが出した提案 {detail} (帳面 {book}) を操作者が取り下げました",
     NoticeKind.OFF_RULE: "",
+    NoticeKind.DIGEST: "",
     NoticeKind.SEEN: "操作者があなたの変更『{detail}』(帳面 {book}) を見ました",
     NoticeKind.REVERTED: "操作者があなたの変更『{detail}』(帳面 {book}) を元へ戻しました",
     NoticeKind.CHECKED: "あなたが操作者に出した依頼 {item} (帳面 {book}) は、 確かめが当たったので機械が済にしました。 証拠: {detail}",
@@ -80,11 +81,19 @@ def _off_rule_text(notice: Notice, book: str) -> str:
             "直るまで、 `tabs deck mine` の末尾に「決まりに合わない行」と出ます\n</" + TAG + ">")
 
 
+def _digest_text(notice: Notice, book: str) -> str:
+    """The message of a digest of what stands still: its words are made when it is kept (`rules/stall_digest_text.py`)."""
+    return (f'{CLIENT_NOTICE_OPENING}\n<{TAG} kind="{notice.kind.value}" book="{book}" item="{notice.item_id}">\n'
+            f"{notice.detail}\n中身は `tabs deck show <番号> --book {book}` で読めます\n</{TAG}>")
+
+
 def notice_text(notice: Notice, book: str) -> str:
     """The message a notice is sent as: the client's opening line, then a block that names the kind, the book and the row. A decision of a proposal
     that carries the operator's sentence (after `NOTE_BREAK` in the detail) says the proposal and the sentence."""
     if notice.kind is NoticeKind.OFF_RULE:
         return _off_rule_text(notice, book)
+    if notice.kind is NoticeKind.DIGEST:
+        return _digest_text(notice, book)
     detail, has_note, note = notice.detail.partition(NOTE_BREAK)
     if has_note and notice.kind in NOTED_SENTENCES:
         sentence = NOTED_SENTENCES[notice.kind].format(detail=detail, note=note)
@@ -103,10 +112,12 @@ def is_remote_tab(text: str) -> bool:
 
 
 def tab_for(to: str) -> str | None:
-    """The tab a notice goes to: `to` when it is a tab's id of this machine or a tab of the other machine (`is_remote_tab`), else the tab of the tier `to` names (a tier tab before any other;
+    """The tab a notice goes to (a tier written with the other machine's name is read as this machine's tier, for when that machine has no tab of it): `to` when it is a tab's id of this machine or a tab of the other machine (`is_remote_tab`), else the tab of the tier `to` names (a tier tab before any other;
     a child tab or a fork is not the tier's tab). None when no tab works there."""
     if to in sessions_meta or is_remote_tab(to):
         return to
+    if (named := notice_route.remote_tier_of(to, _config.AGENT_MESSAGE_PEERS)) is not None:
+        to = named[1]
     if split_tier_id(to) is None:
         return None
     holders = [(tab_id, meta) for tab_id, meta in sessions_meta.items()
@@ -122,7 +133,8 @@ async def route_of(database: DeckDatabase, pending: PendingNotice) -> NoticeRout
     if not machines or to in sessions_meta:
         return NoticeRoute()
     last_writer = None
-    if notice_route.remote_tab_of(to, machines) is None and split_tier_id(to) is not None:
+    # a digest names its machine when it is made: who wrote its row last says nothing of where it goes
+    if pending.notice.kind is not NoticeKind.DIGEST and notice_route.remote_tab_of(to, machines) is None and split_tier_id(to) is not None:
         last_writer = notice_route.last_tab_writer(await asyncio.to_thread(read_service.events_of, database, pending.notice.item_id))
     return notice_route.route_of(to, last_writer, machines)
 

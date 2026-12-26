@@ -1152,6 +1152,11 @@ class PostDeckItemsBookItemStateRequest(BaseModel):
     evidence: Optional[str] = None  # what shows it is done (a commit, a PR, a URL, a file), for a task
     due: Optional[str] = None  # the due day (YYYY-MM-DD) the move writes with it, for a row brought back from someday; not with a done (400 deck_refused `due_not_with_done`)
     at: Optional[str] = None
+    next_check: Optional[str] = None  # for a move to waiting: the day the row is looked at next (YYYY-MM-DD), written in the same write as the move
+    waiting_on: Optional[str] = None  # for a move to waiting: whom the row waits on, written in the same write
+    wait_condition: Optional[str] = None  # for a move to waiting: what must happen for the row to go on, written in the same write
+    depends: Optional[list[int]] = None  # rows of the book the row waits on (`--depends`): a `depends` line is drawn to each in the same write as the move
+    no_row: Optional[str] = None  # why the wait has no line to a row (`--no-row`): the wait is then not refused for the line it lacks (400 deck_refused `wait_line_missing`, `wait_line_missing:<row>`), and the reason is kept in the record
     operator_said: Optional[bool] = None  # write on the operator's own words: the backend reads what the operator last typed in the tab's conversation (the reader `tabs send --operator-said` uses; `no_operator_words` when it holds none) and the write carries it. What waits for the operator (box 3 of the approval line: a deadline, the goals, the words and the cancel of a row the operator asked for) is refused as 403 deck_refused `needs_approval:<field or move>` without words
     operator_quote: Optional[str] = None  # write on the operator's own words that the tab quotes: the backend looks for the quote (white space not compared; shorter than 3 characters only when it is a whole utterance) in what a person typed in the tab's conversation in the words other tabs carried to it with `tabs send --operator-said`, and in the `<operator-last>` of the envelope the client wrote to start the conversation after a rollover; not found is 409 deck_refused `operator_quote_not_found`. The words, found or read, are judged by the guard with the other words of the write
 

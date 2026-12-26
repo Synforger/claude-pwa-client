@@ -105,6 +105,7 @@ class Mark(StrEnum):
     WAIT_STALE = "wait_stale"
     SOMEDAY_STALE = "someday_stale"
     NEXT_CHECK_PASSED = "next_check_passed"
+    WAITS_ON_OPERATOR = "waits_on_operator"
 
 
 class Holding(StrEnum):
@@ -132,6 +133,7 @@ class NoticeKind(StrEnum):
     DID = "did"
     NEXT_CHECK = "next_check"
     DUE_FOLLOW = "due_follow"
+    DIGEST = "digest"
 
 
 # The states a row leaves its work behind in.

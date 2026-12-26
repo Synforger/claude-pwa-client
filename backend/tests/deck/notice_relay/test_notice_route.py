@@ -54,3 +54,9 @@ def test_the_last_tab_that_wrote_is_the_one_found_and_the_operator_and_the_look_
 
 def test_the_tab_that_ended_a_wait_is_not_the_one_that_holds_the_row() -> None:
     assert last_tab_writer([written("company:ses_a"), written("ses_b", line=EventKind.DEPENDENCY_RESOLVED)]) == "company:ses_a"
+
+
+def test_a_tier_of_the_other_machine_written_with_its_machine_goes_there_as_a_tier_and_is_no_tab() -> None:
+    assert remote_tab_of(f"company:{TIER}", MACHINES) is None
+    assert route_of(f"company:{TIER}", None, MACHINES) == NoticeRoute("company", tier=TIER)
+    assert route_of(f"company:{TIER}", "ses_local", MACHINES) == NoticeRoute("company", tier=TIER)

@@ -30,7 +30,13 @@ _KIND_WORDS = {
 }
 
 
+_WAIT_LINE_WORDS = ("待つ相手の行への depends の線がありません (番号はその相手の行です)。 `tabs deck wait <番号> --next-check <日> --depends <相手の番号>` で線も同じ書きで引いてください "
+                    "(`--waiting-on`・`--wait-condition` も一緒に付けられます)。 相手の行が無い時は `--no-row \"<理由>\"` を付けてください (理由は行の記録に残ります)")
+
+
 def kind_words(codes: list[str]) -> str:
     """` (…)` that says what to do for each refusal of the kinds of rows among `codes`, else nothing."""
     words = [_KIND_WORDS[code] for code in dict.fromkeys(codes) if code in _KIND_WORDS]
+    if any(code.partition(":")[0] == "wait_line_missing" for code in codes):  # the code may carry the number of the row
+        words.append(_WAIT_LINE_WORDS)
     return f" ({'。 '.join(words)})" if words else ""

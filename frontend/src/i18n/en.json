@@ -1282,6 +1282,8 @@
   "deck.peer_not_given": "{machine} does not give its books (an older version, or it does not allow this machine)",
   "deck.mark_next_check_passed": "Past its next check",
   "deck.mark_next_check_passed_hint": "A waiting row whose next-check day has passed",
+  "deck.mark_waits_on_operator": "Waiting behind your answer",
+  "deck.mark_waits_on_operator_hint": "A row it waits for is waiting for your answer or your hand",
   "deck.due_kind_estimate": "Estimated due day (fitted to nothing)",
   "deck.due_kind_sure": "Firm due day",
   "deck.due_follows_deadline": "Fitted to the deadline of {title}",

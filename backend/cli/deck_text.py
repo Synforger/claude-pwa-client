@@ -10,7 +10,7 @@ MARK_WORDS = {
     "late_start": "開始が遅れている", "overdue": "期限を過ぎた", "due_passed": "due を過ぎた", "date_soon": "期限が 3 日以内",
     "deadline_soon": "締切が 3 日以内", "due_after_deadline": "due が deadline より後", "due_after_parent_due": "due が親の due より後", "due_slipping": "due が延び続け",
     "too_many_goals": "開いているテーマが 7 つを超えた", "open_too_long": "開いて 3 日を超えた", "size_off_guide": "大きさが目安の外",
-    "wait_has_condition": "待ちの条件が書いてある", "next_check_passed": "次に当てる日を過ぎた", "wait_stale": "待ちが 5 日動いていない", "someday_stale": "「いつか」が 14 日動いていない",
+    "wait_has_condition": "待ちの条件が書いてある", "waits_on_operator": "待っている相手が操作者の答え待ち", "next_check_passed": "次に当てる日を過ぎた", "wait_stale": "待ちが 5 日動いていない", "someday_stale": "「いつか」が 14 日動いていない",
 }
 HOLDING_WORDS = {"assignee": "担当", "owner": "持ち主"}
 STATE_WORDS = {"provisional": "仮", "todo": "未着手", "doing": "進行中", "waiting": "待ち", "someday": "いつか", "done": "済", "cancelled": "取りやめ"}
@@ -33,11 +33,19 @@ def row_line(row: dict[str, Any]) -> str:
     due = f"  期限 {row['deadline']}" if row.get("deadline") else (f"  due {row['due']}" if row.get("due") else "")
     due += f"  次に当てる日 {row['next_check']}" if row.get("next_check") and row.get("state") == "waiting" else ""
     due += "  (目安)" if row.get("due_kind") == "estimate" and not row.get("deadline") else ""
-    marks = f"  ({', '.join(MARK_WORDS.get(mark, mark) for mark in row.get('marks') or [])})" if row.get("marks") else ""
+    marks = f"  ({', '.join(_mark_words(row, mark) for mark in row.get('marks') or [])})" if row.get("marks") else ""
     holder = row.get("assignee") or row.get("owner") or "-"
     held = f"  [{'・'.join(HOLDING_WORDS.get(kind, kind) for kind in row['held_by'])}]" if row.get("held_by") else ""
     return (f"{row['book']}#{row['id']}  {LEVEL_WORDS.get(row['level'], row['level'])}  {STATE_WORDS.get(row['state'], row['state'])}"
             f"  {holder}  {row['title']}{due}{marks}{held}")
+
+
+def _mark_words(row: dict[str, Any], mark: str) -> str:
+    """A mark of a row in words; a row that waits behind the operator says which rows it waits for."""
+    if mark == "waits_on_operator" and row.get("operator_waits"):
+        behind = ", ".join(f"{row['book']}#{number}" for number in row["operator_waits"])
+        return f"待っている相手 {behind} が操作者の答え待ち"
+    return MARK_WORDS.get(mark, mark)
 
 
 def rows_text(rows: list[dict[str, Any]], empty: str) -> str:
@@ -94,7 +102,7 @@ def one_text(body: dict[str, Any]) -> str:
     way = " › ".join(step["title"] for step in body.get("path") or [])
     lines = [row_line(row), *([f"道筋: {way}"] if way else [])]
     for name, value in row.items():
-        if name in ("id", "book", "level", "title", "marks", "labels", "rank", "created_at", "updated_at", "why", "state_at", "due_kind", "due_follow", *WHY_LABELS) or value in (None, "", [], False):
+        if name in ("id", "book", "level", "title", "marks", "labels", "rank", "created_at", "updated_at", "why", "state_at", "due_kind", "due_follow", "operator_waits", *WHY_LABELS) or value in (None, "", [], False):
             continue
         lines.append(f"  {name}: {_field_text(row, name, value)}")
     lines += _why_lines(row.get("why") or {})

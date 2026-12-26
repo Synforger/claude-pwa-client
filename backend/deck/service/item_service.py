@@ -28,6 +28,7 @@ from backend.deck.rules.state_moves import back_problems, move_problems
 from backend.deck.rules.theme_links import makes_theme_cycle
 from backend.deck.rules.wait_rules import wait_problems
 from backend.deck.rules.why_end_rules import done_problems, write_problems
+from backend.deck.service import link_service, wait_line_service
 from backend.deck.service.change_result import ChangeResult
 from backend.deck.service.estimate_rollup_service import roll_up_from
 from backend.deck.service.follow_targets import follow_target_problems
@@ -38,6 +39,7 @@ from backend.deck.service.proposal_attach import attach_row
 from backend.deck.store import event_log, item_rows, link_rows, proposal_rows
 from backend.deck.store.deck_database import DeckDatabase, company_of
 from backend.deck.vocabulary import CLOSED_STATES, EventKind, Health, Level, LinkKind, State
+from backend.deck.wait_ask import WaitAsk
 from backend.deck.writer import Writer
 
 
@@ -70,7 +72,8 @@ def create_item(database: DeckDatabase, writer: Writer, item: Item, *, at: str |
 
 
 def make_item(database: DeckDatabase, writer: Writer, item: Item, *, at: str | None = None,
-              proposal: str | None = None, words: ProposalWords | None = None, labels: Sequence[str] = ()) -> ChangeResult:
+              proposal: str | None = None, words: ProposalWords | None = None, labels: Sequence[str] = (),
+              wait: WaitAsk = WaitAsk()) -> ChangeResult:
     """`create_item` that also gives back the tab to tell: the tier the row was given to (not the operator, not the writer's own).
     A provisional row a tab makes is put into a proposal in the same transaction: the one named `proposal`, else the tab's of the
     day, with the texts of `words` when they are given. A `proposal` with a row that is not provisional is refused, and so is one that
@@ -88,15 +91,20 @@ def make_item(database: DeckDatabase, writer: Writer, item: Item, *, at: str | N
             attach_row(connection, now, writer, made.id or 0, proposal, words, require=proposal is not None)
         for name in labels:
             attach_listed(connection, now, writer, made.id or 0, name)
+        wait_line_service.check_within(connection, now, writer, None, made, wait)
         return _inserted(made, writer)
 
 
-def update_item(database: DeckDatabase, writer: Writer, item_id: int, changes: Mapping[str, Any], *, at: str | None = None) -> ChangeResult:
+def update_item(database: DeckDatabase, writer: Writer, item_id: int, changes: Mapping[str, Any], *, at: str | None = None,
+                wait: WaitAsk = WaitAsk()) -> ChangeResult:
     """Change fields of a row. `changes` names only what changes (`EDITABLE_FIELDS`; the state moves with `move_state`).
     `at` names the time the record keeps (the time now when left out)."""
     now = database.stamp(at)
     with database.transaction() as connection:
-        return _update(connection, now, writer, item_id, changes)
+        before, _ = _load(connection, item_id)
+        result = _update(connection, now, writer, item_id, changes)
+        wait_line_service.check_within(connection, now, writer, before, result.item, wait)
+        return result
 
 
 
@@ -107,7 +115,8 @@ def _theme_due_problems(after: Item, above: Sequence[Item]) -> list[str]:
 
 def move_state(database: DeckDatabase, writer: Writer, item_id: int, to_state: State | str, *, reason: str | None = None,
                evidence: str | None = None, session_id: str | None = None, filled: Mapping[str, float] | None = None,
-               substituted: Mapping[str, Mapping[str, str]] | None = None, due: str | None = None, at: str | None = None) -> ChangeResult:
+               substituted: Mapping[str, Mapping[str, str]] | None = None, due: str | None = None, at: str | None = None,
+               changes: Mapping[str, Any] | None = None, wait: WaitAsk = WaitAsk()) -> ChangeResult:
     """Move a row to `to_state`. `reason` is the line a cancel needs, `evidence` the proof a task needs to be done, and
     `session_id` (only when starting, `doing`) the conversation that takes the work up, kept in the record. `due` is the due day
     the move writes with it: a row put away for `someday` holds none, so the move drops the one it has, and a row brought back from
@@ -116,12 +125,19 @@ def move_state(database: DeckDatabase, writer: Writer, item_id: int, to_state: S
     for is written, with a line of the record that says it was filled in by itself (`"auto": "cost_record"`), in the same
     transaction as the move, so a move that is refused leaves none of it. `substituted` is, by actual field, the models a
     value counts at another's price (`{model: that one}`), kept in that value's line as `substitute_prices`. `at` names the
-    time the record keeps."""
+    time the record keeps.
+    A wait is written whole: the `depends` lines of `wait`, then the fields `changes` (whom it waits on, the condition, the next check), then the move."""
     now = database.stamp(at)
     with database.transaction() as connection:
         if filled:
             _fill_actuals(connection, now, writer, item_id, filled, substituted or {})
-        return _move(connection, now, writer, item_id, State(to_state), reason, evidence, session_id, due)
+        before, _ = _load(connection, item_id)
+        for other_id in wait.depends:
+            link_service.add_within(connection, now, writer, item_id, LinkKind.DEPENDS, other_id)
+        changed = _update(connection, now, writer, item_id, changes) if changes else None
+        moved = _move(connection, now, writer, item_id, State(to_state), reason, evidence, session_id, due)
+        wait_line_service.check_within(connection, now, writer, before, moved.item, wait)
+        return moved if changed is None else ChangeResult(moved.item, (*changed.notices, *moved.notices))
 
 
 def start_item(database: DeckDatabase, writer: Writer, item_id: int, session_id: str, *, at: str | None = None) -> ChangeResult:

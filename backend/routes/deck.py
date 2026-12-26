@@ -10,7 +10,7 @@ from __future__ import annotations
 import asyncio
 from dataclasses import asdict
 from datetime import date
-from typing import Any, Callable, TypeVar
+from typing import Any, Callable, Sequence, TypeVar
 
 from fastapi import APIRouter, Query, Request, Response
 
@@ -25,7 +25,7 @@ from backend.deck.doors.caller import Caller, caller_of
 from backend.deck.doors.open_books import database_of
 from backend.deck.doors.operator_words import operator_quote_is_said, operator_words_of
 from backend.deck.doors.outlook import read_outlook
-from backend.deck.doors.party import parties_of_a_write, with_parties_resolved
+from backend.deck.doors.party import names_another_tab, parties_of_a_write, with_parties_resolved
 from backend.deck.doors.proposal_view import proposals_json, proposals_of_caller
 from backend.deck.doors.refusal import raise_refused
 from backend.deck.doors.row_view import event_json, link_json, log_entry_json, note_json, row_json, totals_json
@@ -38,6 +38,7 @@ from backend.deck.relay.relayed_caller import RelayedCaller, relayed_caller_of
 from backend.deck.relay.said_words import checked_words
 from backend.deck.item import Item
 from backend.deck.proposal import ProposalWords
+from backend.deck.wait_ask import WaitAsk
 from backend.deck.writer import Writer
 from backend.deck.refused import Refused
 from backend.deck.rules.judged_text import judged_text
@@ -349,6 +350,12 @@ def _refuse_a_question_made_as_a_request(fields: dict[str, Any]) -> None:
         raise_refused(Refused(problems))
 
 
+def _wait_ask(fields: dict[str, Any], caller: Caller, depends: Sequence[int] = (), no_row: str | None = None) -> WaitAsk:
+    """What the judgement of a wait is given with a write of `fields`: the lines to draw, why there is none, and whether `waiting_on` names a tab."""
+    waiting_on = fields.get("waiting_on")
+    return WaitAsk(tuple(depends), no_row, isinstance(waiting_on, str) and names_another_tab(waiting_on, caller))
+
+
 @router.post("/deck/items")
 async def post_item(request: Request, body: PostDeckItemsRequest) -> dict:
     """Make a row, or mend the row of an outside list (`source`)."""
@@ -368,7 +375,8 @@ async def post_item(request: Request, body: PostDeckItemsRequest) -> dict:
                 raise Refused(["labels_not_with_source"])
             name, source_id = split_source_key(body.source)
             return item_service.upsert_by_source(database, writer, name, source_id, fields, at=body.at)
-        return item_service.make_item(database, writer, item_service.item_from_fields(fields), at=body.at, labels=body.labels or ())
+        return item_service.make_item(database, writer, item_service.item_from_fields(fields), at=body.at, labels=body.labels or (),
+                                      wait=_wait_ask(fields, caller))
 
     result = await _write(declaration, judged_text(fields, said, *(body.labels or ()), parties=database.parties), work)
     _tell(caller, declaration, database, result)
@@ -385,7 +393,7 @@ async def patch_item(request: Request, book: str, item: int, body: PatchDeckItem
     writer, said = await _writer_on_words(caller, body.operator_said, body.operator_quote)
     changes = with_operator_follow(changes, said_by_operator=said is not None)
     result = await _write(declaration, judged_text(changes, said, parties=database.parties),
-                          lambda: item_service.update_item(database, writer, item, changes, at=body.at))
+                          lambda: item_service.update_item(database, writer, item, changes, at=body.at, wait=_wait_ask(changes, caller)))
     _tell(caller, declaration, database, result)
     return {"ok": True, "item": await _in_thread(_row, declaration, database, item)}
 
@@ -397,9 +405,13 @@ async def post_state(request: Request, book: str, item: int, body: PostDeckItems
     declaration, database = await _book(caller, book)
     writer, said = await _writer_on_words(caller, body.operator_said, body.operator_quote)
 
+    waits = {name: value for name, value in (("next_check", body.next_check), ("waiting_on", body.waiting_on), ("wait_condition", body.wait_condition))
+             if value is not None}
+    ask = _wait_ask(waits, caller, body.depends or (), body.no_row)
+
     def move() -> ChangeResult:
         return item_service.move_state(database, writer, item, State(body.to), reason=body.reason, evidence=body.evidence,
-                                       due=body.due, at=body.at)
+                                       due=body.due, at=body.at, changes=waits, wait=ask)
 
     def work() -> ChangeResult:
         if State(body.to) is not State.DONE:
@@ -408,7 +420,7 @@ async def post_state(request: Request, book: str, item: int, body: PostDeckItems
             raise Refused(["due_not_with_done"])
         return actual_fill.done_with_fill(database, writer, item, evidence=body.evidence, at=body.at)
 
-    result = await _write(declaration, judged_text({}, body.reason, body.evidence, said), work)
+    result = await _write(declaration, judged_text(waits, body.reason, body.evidence, said, body.no_row, parties=database.parties), work)
     logged = State(body.to) is State.DONE and await asyncio.to_thread(work_door.note_done, database, declaration, item, body.evidence)
     return {"ok": True, "item": await _in_thread(_row, declaration, database, item),
             "told": _tell(caller, declaration, database, result), "log_written": logged}

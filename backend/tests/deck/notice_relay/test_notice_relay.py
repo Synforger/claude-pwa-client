@@ -252,3 +252,32 @@ def test_a_machine_with_no_such_door_or_a_tab_that_does_not_take_the_notice_leav
     assert asyncio.run(notice_sender.resend_owed()) == 1 and _owed(machines) == []
     del machines.fail["ses_deck"]
     assert asyncio.run(notice_sender.resend_owed()) == 0 and machines.typed == []
+
+
+def _keep_digest(env, to: str) -> int:
+    ids = make_tree(env)
+    database = _book(env)[1]
+    pending_notice_service.keep_notices(database, [notice_sender.Notice(notice_sender.NoticeKind.DIGEST, to, ids["task"], "Deck の止まっている物のまとめ\n#3 期日 12-10")])
+    return ids["task"]
+
+
+def test_a_digest_for_a_tier_of_the_company_machine_is_carried_there_as_that_tier_and_typed_with_its_own_words(machines):
+    _keep_digest(machines, f"company:{CLIENT_TIER_ID}")
+    assert asyncio.run(notice_sender.resend_owed()) == 1
+    (tab, text), = machines.typed
+    assert tab == "ses_client" and 'kind="digest"' in text and "#3 期日 12-10" in text and "tabs deck show <番号> --book personal" in text
+    assert [method for method, _ in machines.state["calls"]] == ["POST", "GET"] and _owed(machines) == []
+
+
+def test_a_digest_for_a_tier_of_this_machine_stays_here_even_when_the_company_tab_wrote_the_row_last(machines):
+    task = _keep_digest(machines, CLIENT_TIER_ID)
+    machines.client.patch(f"/deck/items/personal/{task}", json={"tab": _company_tab(machines, "ses_client"), "changes": {"next_step": "look"}})
+    assert asyncio.run(notice_sender.resend_owed()) == 1
+    assert [tab for tab, _ in machines.typed] == ["ses_client"] and machines.state["calls"] == []
+
+
+def test_a_digest_for_a_company_tier_with_no_tab_there_is_typed_into_this_machines_tab_of_the_tier(machines):
+    _keep_digest(machines, f"company:{CLIENT_TIER_ID}")
+    machines.state["answer"] = NO_TAB_THERE
+    assert asyncio.run(notice_sender.resend_owed()) == 1
+    assert [tab for tab, _ in machines.typed] == ["ses_client"] and _owed(machines) == []
