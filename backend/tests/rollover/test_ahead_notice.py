@@ -115,3 +115,11 @@ def test_the_notice_leaves_the_call_to_close_to_the_tab():
     assert "close yourself once it could, without waiting for the operator's word" in words
     assert words.index("Whether to close") < words.index("At 50% the ask to close comes")
     assert "unless the operator is talking to you, stop without waiting for a stopping point" in words
+
+
+def test_the_notice_tells_a_report_that_asks_nothing_from_a_hand_back_the_operator_answers():
+    words = ahead_envelope(42, 50)
+    handed_back = words.index("From the time you hand back something the operator asked to see or judge")
+    report = words.index("also right after a progress report that asks the operator nothing")
+    assert handed_back < words.index("it is not a stopping point, even when you also wait on a child tab") < report
+    assert "close in that same turn (write the handover, `tabs rollover continue`) instead of ending it" in words

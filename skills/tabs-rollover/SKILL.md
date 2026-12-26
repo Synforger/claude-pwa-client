@@ -22,9 +22,15 @@ the missing step when it is not. It asks the backend to end this conversation an
 tier, so run it last.
 
 `wait` is for a close the client asked for (after `<session-rollover phase="close">` came) or that the operator
-allowed in the turn in hand. A tab that closes by itself on the notice ahead of the close is not waiting at a stopping
-point while it waits on the operator's answer, or between handing back what the operator asked for and the operator's
-answer to it. The backend does not judge this: the notice says when to close, and the tab decides.
+allowed in the turn in hand. A tab that closes by itself on the notice ahead of the close is not at a stopping point while a
+question it asked the operator is open, or between handing back something the operator asked to see or judge and the
+operator's answer to it. Waiting only on a child tab, a check or another tab is a stopping point, also right after a
+report that asks the operator nothing: close in the turn of the report. The backend does not judge this: the notice says
+when to close, and the tab decides.
+
+When the operator talks to the tab while it closes, `tabs rollover` refuses (`rollover_operator_waiting`): answer in this
+conversation and end the turn. Past the line of the close the client then sends the closing request again; go on with the
+close when it arrives, without waiting for the operator's next word, unless they clearly told you not to close.
 
 Ending a conversation stops what its tools run in the background (a Bash call with `run_in_background`, a Monitor):
 Claude Code sends them SIGTERM as it exits. `tabs rollover` therefore refuses while such a command runs, and names

@@ -36,6 +36,7 @@ CLOSE = ro.close_envelope("ses_a", "context", 62, 0)
 RELAYED = f'{AGENT_MESSAGE_OPENING}\n<agent-message from="tools" session="ses_b">\nhello\n</agent-message>'
 OPERATOR_FIRST = ("If the operator talks to you while you are closing, stop closing, answer in this conversation and "
                   "end your turn.")
+GO_ON_AFTER = ("go on with the close without waiting for their next word, unless they clearly told you not to close.")
 HANDOVER = "tier=normal\nmode=continue"
 # The restart itself (= the `tab` fixture puts a fake in its place for the door)
 REAL_ROLL = ro._roll
@@ -78,6 +79,7 @@ def tab(monkeypatch, tmp_path, isolated_state):
     # The times of the operator's sends are kept per tab id for the backend's life: a test that sends must not leave one
     # newer than the next test's record.
     monkeypatch.setattr(terminal_routes, "_person_queued_at", {})
+    monkeypatch.setattr(watch, "_refused", set())
     rolled: list = []
 
     def fake_roll(session_id, first):
@@ -251,7 +253,17 @@ def test_the_refusal_says_how_many_and_the_last_time_in_this_machine_s_time(tab,
     _write(tab.record, CLOSING)
     message = _ask().json()["detail"]["message"]
     assert message.startswith("操作者の発話にまだ答えていません (1 件、最後は 23:41)。締めを止めて、この会話で答えて turn を返してください。")
-    assert "打ち直しでは直りません" in message and "`## 今の状態と次の 1 手` を今に合わせて書き直して commit" in message
+    assert "打ち直しでは直りません" in message and "引き継ぎ (言われた事と次の 1 手) を今に合わせて書き直し" in message
+
+
+@pytest.mark.parametrize("pct, asked_again", [(55, True), (45, False)])
+def test_the_refusal_promises_the_ask_again_only_past_the_line(tab, monkeypatch, pct, asked_again):
+    monkeypatch.setattr(watch, "settings_for", lambda sid: {"working": {"context_pct": 50}})
+    monkeypatch.setattr(watch, "context_pct_of", lambda sid: pct)
+    _write(tab.record, CLOSING)
+    message = _ask().json()["detail"]["message"]
+    assert ("もう一度送ります" in message) is asked_again
+    assert str(tab.record) in watch._refused
 
 
 def test_the_operator_s_words_typed_after_the_202_go_into_the_envelope(tab, monkeypatch):
@@ -283,7 +295,8 @@ def test_the_operator_s_words_typed_after_the_202_go_into_the_envelope(tab, monk
 
 @pytest.mark.parametrize("child", [False, True], ids=["parent", "child"])
 def test_the_ask_to_close_says_to_stop_closing_when_the_operator_talks(child):
-    assert OPERATOR_FIRST in ro.close_envelope("ses_a", "context", 62, 0, child=child)
+    words = ro.close_envelope("ses_a", "context", 62, 0, child=child)
+    assert OPERATOR_FIRST in words and GO_ON_AFTER in words
 
 
 def test_the_notice_says_to_stop_closing_when_the_operator_talks_and_no_longer_either_way():

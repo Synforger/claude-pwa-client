@@ -50,6 +50,11 @@ again on the next look, and its quiet time includes the records of its sub-agent
 background keeps writing. A conversation held back that way past its working line is told once why (`held_notice.py`),
 whether or not another tab is closing; while one of its records cannot be read, a shell counted may be a foreground
 call's, so the tab is held back but not told.
+
+A conversation the door refused to start again because the operator talked to it (`stop_holding`) ends its turn with
+the answer, and nothing of its own brings it back to the close. Past its working line it is asked once more as soon as
+that turn is over and no word of the operator waits, whatever the gap and the count of asks (an ask typed while it
+answered was read in the turn that had to end). An ask typed during the turn leaves the mark of the refusal in place.
 """
 from __future__ import annotations
 
@@ -73,6 +78,7 @@ from backend.routes.rollover import TAG, close_envelope
 from backend._common.state import sessions_meta
 from backend.rollover import ahead_notice, compact_first, held_notice
 from backend.rollover.foreground_calls import foreground_calls
+from backend.rollover.operator_waiting import is_waiting, operator_waiting
 from backend.rollover.tool_shells import ProcessRow, ToolShell, tool_shells
 from backend.terminal.pty_discover import claude_in_pane, claude_pid_in_pane
 from backend.terminal.routes import pty_send
@@ -111,6 +117,9 @@ _asked_at: dict[str, float] = {}
 # When each conversation's hold on the other tabs' asks began (= the ask that started it; an ask again within the hold
 # does not move it, so a tab asked again and again holds the others for `STALL_MINUTES` at most). In memory only.
 _held_from: dict[str, float] = {}
+# The conversations the door refused to start again while the operator talked to them, until they are asked after the
+# turn that answered. In memory only.
+_refused: set[str] = set()
 # Conversations (= record keys) already logged as queued behind a close, so the line comes once per conversation.
 _queued_logged: set[str] = set()
 # Per record: the pids of the tools' shells the last ask held back for (= the log says so when they change).
@@ -152,6 +161,12 @@ def due(cfg: dict, pct: int | None) -> str | None:
     return "context" if at is not None and pct >= at else None
 
 
+def is_past_the_line(session_id: str) -> bool:
+    """Whether the tab's context has reached the line it is asked to close at."""
+    cfg = settings_for(session_id)
+    return cfg is not None and due(cfg, context_pct_of(session_id)) is not None
+
+
 def ahead_line(cfg: dict, pct: int | None) -> float | None:
     """The line of the close (`working.context_pct`) a conversation at `pct` is told of ahead: when `pct` has reached
     `working.notice_pct` and not that line. None = no notice (also without either value, or with `notice_pct` at or
@@ -187,7 +202,8 @@ def _decisive(raw: bytes) -> str | None:
 
 def stop_holding(record: Path) -> None:
     """The conversation of `record` is no longer on its way to a close (= the door refused its rollover while the
-    operator talks to it): it stops holding up the asks to the other tabs."""
+    operator talks to it): it stops holding up the asks to the other tabs, and is asked again once it has answered."""
+    _refused.add(str(record))
     if _held_from.pop(str(record), None) is not None:
         logger.info("rollover: no longer held for record=%s reason=operator_waiting", record.name)
 
@@ -359,7 +375,8 @@ def _log_lapse(session_id: str, key: str, facts: SleepFacts) -> None:
                 None if facts.quiet_minutes is None else int(facts.quiet_minutes))
 
 
-async def _ask(sid: str, key: str, reason: str, pct: int | None, idle_minutes: int, now: float, again: bool) -> None:
+async def _ask(sid: str, key: str, reason: str, pct: int | None, idle_minutes: int, now: float, again: bool) -> bool:
+    """Type the ask to close into the tab. → whether it was typed."""
     # Imported here: the sleep package reads this module.
     from backend.sleep.sleep_judgement import STALL_MINUTES  # noqa: PLC0415
     meta = sessions_meta.get(sid)
@@ -373,6 +390,12 @@ async def _ask(sid: str, key: str, reason: str, pct: int | None, idle_minutes: i
             _held_from[key] = now
     logger.info("rollover: asked session=%s reason=%s context_pct=%s idle_minutes=%d%s ok=%s",
                 sid, reason, pct, idle_minutes, " again=1" if again else "", result.get("ok"))
+    return bool(result.get("ok"))
+
+
+def _has_answered(sid: str, record: Path) -> bool:
+    """Whether no word of the operator waits on the tab: none unanswered, none on its way. Blocking."""
+    return not is_waiting(operator_waiting(sid, record.stem))
 
 
 async def _tell_the_held(wanted: list[tuple[float, str, str, int, str]]) -> dict[str, BackgroundShells]:
@@ -425,6 +448,7 @@ async def tick() -> str | None:
     wanted: list[tuple[float, str, str, int, str]] = []   # (−静かな分数, タブ, 理由, 割合, 記録)
     stalled: list[tuple[float, str, int, str]] = []            # (- quiet minutes, tab, context %, record)
     ahead: list[tuple[str, int, float, str]] = []              # (tab, context %, line of the close, record)
+    answered: set[str] = set()         # records the door refused, whose turn with the answer is over
     closing: set[str] = set()          # tabs on their way to a close: while one is, no other tab is asked
     written: dict[str, float] = {}      # each record's last write as this look read it
     for sid in list(sessions_meta):
@@ -458,7 +482,10 @@ async def tick() -> str | None:
             closing.add(sid)
         if not asks and (line := ahead_line(cfg, pct)) is not None:
             ahead.append((sid, pct, line, key))
-        if reason is not None and not asks:
+        if (reason is not None and not busy and key in _refused
+                and await asyncio.to_thread(_has_answered, sid, record)):
+            answered.add(key)
+        if reason is not None and (not asks or key in answered):
             wanted.append((-idle_minutes, sid, reason, pct, key))
         elif asks and not busy:
             stalled.append((-idle_minutes, sid, pct, key))
@@ -467,6 +494,7 @@ async def tick() -> str | None:
             del table[key]
     for key in [k for k in _pending if k not in records]:
         del _pending[key]
+    _refused.intersection_update(records)
     _lapse_logged.intersection_update(records)
     _queued_logged.intersection_update(records)
     held_notice.forget(records)
@@ -480,16 +508,19 @@ async def tick() -> str | None:
         _log_queued([entry for entry in wanted if entry not in kept], closing)
         wanted = kept
         stalled = []
-    # 静かなタブを、 静かな時間の長い順に。 推論中のタブはその後。
-    for minus_idle, sid, reason, pct, key in sorted(wanted):
-        if not reask_allowed(_asked_at.get(key), now) or not await asyncio.to_thread(claude_in_pane, sid):
+    # 口に断られて答え終えたタブを先に。 次に静かなタブを、 静かな時間の長い順に。 推論中のタブはその後。
+    for minus_idle, sid, reason, pct, key in sorted(wanted, key=lambda entry: (entry[4] not in answered, entry)):
+        if not (key in answered or reask_allowed(_asked_at.get(key), now)):
+            continue
+        if not await asyncio.to_thread(claude_in_pane, sid):
             continue
         held = shells_of[sid] if sid in shells_of else await asyncio.to_thread(background_shells, sid, Path(key))
         if held.shells:
             _log_held(sid, key, reason, held.shells)
             continue
         _held.pop(key, None)
-        await _ask(sid, key, reason, pct, int(-minus_idle), now, again=False)
+        if await _ask(sid, key, reason, pct, int(-minus_idle), now, again=False) and key in answered:
+            _refused.discard(key)
         return sid
     for minus_idle, sid, pct, key in sorted(stalled):
         if not reask_allowed(_asked_at.get(key), now) or not await asyncio.to_thread(claude_in_pane, sid):

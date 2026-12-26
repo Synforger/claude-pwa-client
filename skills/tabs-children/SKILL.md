@@ -143,5 +143,6 @@ the next step, and what it waits for; leave no step that is already done, since 
 Do not delete the section with the task. The heading is the literal the command looks for. Then run
 `tabs rollover continue` (`wait` when there is nothing to carry on); it refuses until the conversation has written
 that section. If the operator talks to you while you are closing, stop closing, answer in this conversation and end
-your turn; `tabs rollover` refuses with `rollover_operator_waiting` until you have. A child's `wait` means only that
+your turn; `tabs rollover` refuses with `rollover_operator_waiting` until you have. When the closing request arrives again
+after that, go on with the close without waiting for the operator's next word, unless they clearly told you not to close. A child's `wait` means only that
 there is nothing to carry on, also when it closes on the notice ahead of the close.
