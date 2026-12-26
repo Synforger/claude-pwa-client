@@ -12,8 +12,8 @@ from backend.deck.merge.merge_request import MergeRefused, MergeRequest
 from backend.deck.merge.party_words import mark_tab, rewrite_party, rewrite_standing_key
 from backend.deck.merge.row_references import TAB_WRITTEN_FIELDS, count_text_references, rewrite_follow, rewrite_text_references
 
-#: The columns of `items` that hold a tier id (`owner`, `assignee`), the id of the tab or the tier that asked (`counterpart_tab`) and the tier that closed a row (`hidden_by_tier`)
-PARTY_COLUMNS = ("owner", "assignee", "counterpart_tab", "hidden_by_tier")
+#: The columns of `items` that hold a tier id (`owner`, `assignee`, `reviewer`), the id of the tab or the tier that asked (`counterpart_tab`) and the tier that closed a row (`hidden_by_tier`)
+PARTY_COLUMNS = ("owner", "assignee", "reviewer", "counterpart_tab", "hidden_by_tier")
 #: The columns a move leaves as written that can hold a `<book>#<n>` (the words of the operator and of the record, and the fields of the question): counted, told in the result
 LEFT_AS_WRITTEN = ("title", "purpose", "deliverable", "request_text", "origin", "overview", "waiting_on", "conclusion")
 

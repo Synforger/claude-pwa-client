@@ -14,9 +14,9 @@ from backend.deck.vocabulary import EventKind, State, WriterKind
 from backend.deck.writer import Writer
 
 
-# The words of a line that hold a tier id: the tier of the writer, and the two sides of a change of the owner or the assignee.
+# The words of a line that hold a tier id: the tier of the writer, and the two sides of a change of the owner, the assignee or the reviewer.
 _TIER_WORD = "by_tier"
-_TIER_CHANGES = ("owner", "assignee")
+_TIER_CHANGES = ("owner", "assignee", "reviewer")
 
 _SELECT = "SELECT id, item_id, at, writer_kind, writer_id, kind, payload FROM events"
 

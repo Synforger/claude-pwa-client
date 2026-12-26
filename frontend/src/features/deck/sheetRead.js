@@ -2,7 +2,7 @@
 // kept as `sheetFields.js` wrote it. The fields not named here follow in the order they came. No screen, no request. Used by `ItemSheet.jsx`.
 
 const READ_ORDER = [
-  'done_evidence', 'done_condition', 'deliverable', 'next_step', 'wait', 'next_check', 'situation',
+  'reviewer', 'review_note', 'done_evidence', 'done_condition', 'deliverable', 'next_step', 'wait', 'next_check', 'situation',
   'assignee', 'owner', 'due', 'due_kind', 'deadline', 'start_planned', 'start_actual', 'estimate', 'actual', 'dependency',
   'overview', 'description', 'purpose', 'origin', 'for_whom', 'request_text', 'conclusion', 'recommendation', 'candidates', 'answer',
 ]

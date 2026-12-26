@@ -244,6 +244,15 @@ export function postState({ book, id, to, evidence, reason }) {
 }
 
 /**
+ * Pass a row in review (`verdict` `pass`) or send it back with a reason (`fix`), as the operator.
+ * @param {{ book: string, id: number, verdict: 'pass' | 'fix', reason?: string }} answer
+ * @returns {Promise<StateResponse>}
+ */
+export function postReview({ book, id, verdict, reason }) {
+  return call(`/deck/operator/items/${encodeURIComponent(book)}/${id}/review`, postJson({ verdict, ...(reason ? { reason } : {}) }))
+}
+
+/**
  * Change fields of a row, as the operator.
  * @param {{ book: string, id: number, changes: Record<string, unknown> }} change
  * @returns {Promise<ChangeResponse>}

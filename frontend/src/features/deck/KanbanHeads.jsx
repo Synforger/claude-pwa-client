@@ -1,4 +1,4 @@
-// The heads of the four columns over the board: the name of a state with a sign for it (the colours belong to the levels, so a state is told
+// The heads of the five columns over the board: the name of a state with a sign for it (the colours belong to the levels, so a state is told
 // by a sign and a shape) and how many cards it holds. Done is said to hold only the last seven days unless done rows are asked for.
 
 import { DONE_KEEP_DAYS } from './kanbanData.js'

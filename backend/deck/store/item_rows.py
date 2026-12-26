@@ -21,7 +21,7 @@ _WRITTEN = [name for name in FIELD_NAMES if name != "id"]
 # From this many rows the questions of all rows are read in one go: it is cheaper than naming the rows.
 _READ_ALL_FROM = 200
 #: The fields that hold a tier id: written in the form of the book (`PartyForm`).
-TIER_FIELDS = ("owner", "assignee")
+TIER_FIELDS = ("owner", "assignee", "reviewer")
 
 
 def to_item(row: sqlite3.Row, parties: PartyForm = IDENTITY, question: Question | None = None) -> Item:
@@ -133,6 +133,15 @@ def list_open_tasks_under_owner(connection: sqlite3.Connection, owner: str) -> l
         f"SELECT {columns} FROM items AS task JOIN items AS project ON task.parent_id = project.id "
         "WHERE project.level = ? AND project.owner = ? AND task.level = ? AND task.state NOT IN (?, ?) AND task.hidden_at IS NULL ORDER BY task.id",
         (Level.PROJECT.value, parties_of(connection).written(owner), Level.TASK.value, State.DONE.value, State.CANCELLED.value),
+    )
+    return _items(connection, rows.fetchall())
+
+
+def list_in_review_of(connection: sqlite3.Connection, reviewer: str) -> list[Item]:
+    """The rows in review whose reviewer is `reviewer`, by id."""
+    rows = connection.execute(
+        f"SELECT {_COLUMNS} FROM items WHERE reviewer = ? AND state = ? AND hidden_at IS NULL ORDER BY id",
+        (parties_of(connection).written(reviewer), State.REVIEW.value),
     )
     return _items(connection, rows.fetchall())
 

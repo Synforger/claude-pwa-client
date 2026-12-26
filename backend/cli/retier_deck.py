@@ -3,7 +3,7 @@
 A book is a SQLite file the declaration files name (`deck/store/book_declarations.py`). The fields that hold a tier are the
 tier ids (`<agent id>:<tier>`, `deck/doors/tier_id.py`):
 
-- `items.owner` and `items.assignee`: the rows of the agent whose tier moves
+- `items.owner`, `items.assignee` and `items.reviewer`: the rows of the agent whose tier moves
 - `pending_notices.to_party`: the notices owed and not yet delivered or given up (= a tier id, or a tab id that stays)
 - the key of the standing rows, which is made from the tab name of the tier
   (`retier_deck_standing.py`: also where an old pair of standing rows is folded into the pair the new tier made)
@@ -31,7 +31,7 @@ from backend.deck.doors.tier_id import make_tier_id, split_tier_id, standing_nam
 from backend.deck.store.book_declarations import default_declaration_folder, read_declarations
 
 #: The columns of `items` that hold a tier id
-TIER_COLUMNS = ("owner", "assignee")
+TIER_COLUMNS = ("owner", "assignee", "reviewer")
 #: How long the read of a book waits for a lock another process holds
 BUSY_TIMEOUT_SEC = 5.0
 
@@ -107,17 +107,21 @@ def _statements(file: Path, retier_map: RetierMap, agents: set[str], renames: di
     """The updates one book needs, how many of its rows and owed notices change, and its folds. Raises `sqlite3.Error` when
     it cannot be read."""
     with closing(sqlite3.connect(f"{file.resolve().as_uri()}?mode=ro", uri=True, timeout=BUSY_TIMEOUT_SEC)) as connection:
+        present = {column[1] for column in connection.execute("PRAGMA table_info(items)")}
+        # a book no backend has opened since a column was added does not hold it yet
+        tier_columns = [column for column in TIER_COLUMNS if column in present]
         item_rows = connection.execute(
-            f"SELECT id, parent_id, position, permanent_key, {', '.join(TIER_COLUMNS)} FROM items").fetchall()
+            f"SELECT id, parent_id, position, permanent_key, {', '.join(tier_columns)} FROM items").fetchall()
         notice_rows = connection.execute(
             "SELECT id, to_party FROM pending_notices WHERE delivered_at IS NULL AND gave_up_at IS NULL").fetchall()
     standing = standing_changes([StandingRow(*row[:4]) for row in item_rows], renames)
     statements = list(standing.statements)
     moved_rows = set(standing.rekeyed)
-    for row_id, *_, owner, assignee in item_rows:
+    for row in item_rows:
+        row_id = row[0]
         if row_id in standing.removed:
             continue
-        for column, value in zip(TIER_COLUMNS, (owner, assignee)):
+        for column, value in zip(tier_columns, row[4:]):
             moved = moved_party(value, retier_map, agents) if isinstance(value, str) else None
             if moved is not None:
                 statements.append((f"UPDATE items SET {column} = ? WHERE id = ?", (moved, row_id)))

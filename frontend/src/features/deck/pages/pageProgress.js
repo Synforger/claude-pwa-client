@@ -3,7 +3,7 @@
 // Nothing is counted on the screen for a goal and a project: a row that has none of these (a task, a backend that does not send them) has none. A milestone's head says how many of the PJs tied to it are done (counted from
 // those rows, as the table does) and how many of the tasks tied to it, which the backend counts (`progress.tasks`) and which is left out until it does. No screen, no request. Used by `PageProgress.jsx` and `PageHead.jsx`.
 
-/** @typedef {{ done: number, total: number, doing: number, waiting: number, todo: number, estimate_pct: number | null, actual_pct: number | null }} Progress */
+/** @typedef {{ done: number, total: number, doing: number, waiting: number, review: number, todo: number, estimate_pct: number | null, actual_pct: number | null }} Progress */
 /** @typedef {'todo' | 'doing' | 'done_ready'} DerivedState */
 
 /** The progress of the row as the backend gave it, null for a row that has none. @returns {Progress | null} */

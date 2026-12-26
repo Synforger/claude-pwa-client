@@ -90,6 +90,7 @@ export function sheetFields(item, { t, today, byId, links, withAgent }) {
   return [
     { key: 'path', lines: lines(pathText(item, byId)) },
     ...(item.level === 'goal' ? [{ key: 'overview', lines: lines(item.overview) }] : []),
+    ...(item.state === 'review' ? [{ key: 'reviewer', lines: lines(whoText(item.reviewer, words)) }, { key: 'review_note', lines: lines(item.review_note) }] : []),
     { key: 'description', lines: lines(item.description) },
     { key: 'purpose', lines: why.purpose },
     { key: 'origin', lines: why.origin },

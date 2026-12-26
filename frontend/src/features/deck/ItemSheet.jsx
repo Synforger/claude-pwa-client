@@ -15,6 +15,7 @@ import SheetArtifacts from './SheetArtifacts.jsx'
 import SheetQuestions from './SheetQuestions.jsx'
 import SheetRecord from './SheetRecord.jsx'
 import SheetRequests from './SheetRequests.jsx'
+import SheetReview from './SheetReview.jsx'
 import SheetTalk from './SheetTalk.jsx'
 import { readFields } from './sheetRead.js'
 import { sheetFields } from './sheetFields.js'
@@ -66,6 +67,7 @@ export default function ItemSheet({ book, id }) {
         : (
           <>
             <SheetFields fields={readFields(sheetFields(item, context).filter(({ key }) => key !== 'path'))} t={t} />
+            {item.state === 'review' && !item.machine && <SheetReview item={item} t={t} />}
             <SheetRequests rows={below} today={today} t={t} />
           </>
         )}

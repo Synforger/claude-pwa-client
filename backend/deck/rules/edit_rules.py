@@ -1,7 +1,7 @@
 """What a write that changes fields (not the state) may do: only fields of `EDITABLE_FIELDS` change, a tab may not take the flag
 off a row that needs a human answer, nor write its answer without a quote of the operator, the first words of a request are not changed (`request_text_fixed`), a deadline is put with its `deadline_with` and moved only
 on the operator's word (`rules/deadline_rules.py`), what a tab may not change by itself is left to the operator's word and a due day
-stays inside every deadline (`rules/approval_line.py`), a task or subtask under a dated row keeps a due day that fits it, and the row
+stays inside every deadline (`rules/approval_line.py`), the reviewer of a row is taken off or replaced only by those `rules/submission_rules.py` names, a task or subtask under a dated row keeps a due day that fits it, and the row
 after the change must still be sound; the estimate of a row is not written by hand while rows under it hold one (`rules/estimate_rollup.py`). Pure. Used by `service/item_service.py`.
 """
 from __future__ import annotations
@@ -15,6 +15,7 @@ from backend.deck.rules.estimate_rollup import hand_written_problems
 from backend.deck.rules.deadline_rules import deadline_problems, parent_date_problems
 from backend.deck.rules.operator_do import is_operator_do, made_do_problems
 from backend.deck.rules.required_fields import item_problems
+from backend.deck.rules.submission_rules import lock_problems
 from backend.deck.writer import Writer
 
 # The code of a field that is kept as it was written, by its name (the others are `field_not_editable:<name>`).
@@ -42,6 +43,7 @@ def edit_problems(before: Item, after: Item, ancestors: Sequence[Item], writer: 
         problems += made_do_problems(after)
     if not from_outside_list:
         problems += approval_line.edit_problems(before, after, requester, writer)
+    problems += lock_problems(before, after, writer, requester.tier if requester is not None else None)
     problems += hand_written_problems(before, after, children)
     problems += deadline_problems(before, after, writer)
     problems += approval_line.due_range_problems(before, after, ancestors, writer) + parent_date_problems(before, after, ancestors)

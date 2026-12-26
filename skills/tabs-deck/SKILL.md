@@ -18,7 +18,7 @@ operator is kept on the task it is a decision of (below).
 
 ```
 tabs deck mine [--book a,b]            the rows this tab's tier holds that are not done, in the one order of what to do: start here
-                                       (the rows assigned to it, `[担当]`, and the tasks under a project it owns, `[持ち主]`). Provisional rows
+                                       (the rows assigned to it, `[担当]`, the tasks under a project it owns, `[持ち主]`, and the rows in review that wait for its look, `[レビューの相手]`). Provisional rows
                                        wait for the operator and are left out: the last line says how many (`仮 N 件`); `order` does the same
 tabs deck review [--book a,b]          open rows with a mark: a date past or within 3 days, a wait with its condition, a wait quiet 5 days, "someday" quiet 14
 tabs deck show <id> | record <id> | totals <id>     one row in full / what happened to it / its estimates and actuals
@@ -32,6 +32,10 @@ tabs deck start <id> [--estimate-head-pct %] [--estimate-children-pct %] [--esti
 tabs deck done <id> --evidence <text|@file> [--actual-head-pct %] [--actual-children-pct %] [--actual-hours H]
                                        a task is done only with its proof (first paragraph: what can be done now; after a blank line a commit, a PR, a URL, a file, one on each line) and its three actuals
                                        (an actual left out is counted from the records of the tab, see below)
+tabs deck submit <id> [--reviewer <tier>|operator] --show "<one sentence and a link>"
+                                       put a task or request you hold out to its reviewer: `doing` becomes `review` (below)
+tabs deck pass <id>  |  fix <id> --reason "<one sentence>"   [--operator-said | --operator-quote <words>]
+                                       the reviewer's answer to a row in review (below)
 tabs deck wait <id> --next-check <day> [--waiting-on <whom>] [--wait-condition <text>] [--depends <id>[,<id>]] [--no-row "<why>"]
                                        wait, with the line to the row it waits on (below)
 tabs deck todo <id> | someday <id> | cancel <id> --reason "..."
@@ -102,6 +106,13 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
 - **Who holds a row.** A project and a theme have an `--owner` (a tab's tier, one; a theme made with none is refused `missing_field:owner`, while an old theme with none may still be written and moved), a task or request an `--assignee`. Write `me` for this
   tab's tier, `operator` for the operator, a tab's name or id for that tab's tier, or a person's name. Only the owner closes a
   project and only the assignee a task; a theme and a milestone are the operator's.
+- **A row somebody looks at before it is done.** A task or request may name a reviewer (`--reviewer <tier>|operator` with `add`, `set` or `submit`; never
+  the tier that holds it: `reviewer_is_assignee`). A row with a reviewer is done only once they passed it (`review_not_passed`); it may be cancelled. When
+  what they should look at is ready, `tabs deck submit <id> --show "<one sentence and a link>"`: the row is `review` (open) and the reviewer is told
+  (`<deck-notice kind="review_asked" ...>`). As the reviewer: look, then `tabs deck pass <id>`, or `tabs deck fix <id> --reason "<what to change>"`; only the
+  reviewer's tier and the operator may (`not_the_reviewer`; write the operator's answer with their words). Either returns the row to `doing` and tells the
+  holder (`review_passed`, or `review_fix` with the reason). `tabs deck start <id>` draws your row back without a pass; putting it out again empties the
+  pass. The holder cannot take off or change the reviewer (`reviewer_locked`: the operator, the reviewer or the tier that asked for the row may).
 - **A decision that is the operator's.** `tabs deck ask` puts the question on **the task it is a decision of** (`--under` is required and must be a
   task: a theme, a project or a request is refused `ask_under_not_task`, and `ask_under_missing` refuses the command without it; a decision of no task goes
   under a task you make for it first, `tabs deck add task <title> --parent <a project>`). No row is made for the question:

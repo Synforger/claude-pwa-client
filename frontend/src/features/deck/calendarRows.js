@@ -62,7 +62,7 @@ export function hasDayIn(item, { from, to }) {
 export const isLateOn = (item, day) => item.state !== 'done' && [item.due, item.deadline].some((date) => !!date && date < day)
 
 const reachesDays = (item, range, lateOn) => hasDayIn(item, range)
-  || (item.state === 'doing' && WORK_LEVELS.has(item.level))
+  || ((item.state === 'doing' || item.state === 'review') && WORK_LEVELS.has(item.level))
   || (!!lateOn && isLateOn(item, lateOn))
 
 /**

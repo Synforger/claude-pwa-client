@@ -120,7 +120,7 @@ button.deck-table-deadline { cursor: pointer; border-bottom: 1px dotted var(--di
 
 .deck-table-state { white-space: normal; }
 .deck-table-state-doing, .deck-table-state-done_ready { color: var(--text, #e6e6e6); }
-.deck-table-state-waiting { color: #e0b341; }
+.deck-table-state-waiting, .deck-table-state-review { color: #e0b341; }
 .deck-table-state-done, .deck-table-state-cancelled, .deck-table-state-someday { color: var(--dim, #8a8f98); }
 
 /* The zoom (ZoomPane.jsx; `data-zoom-detail` is what it draws): where the words are too small the second lines and the meters are left out (`compact`), and a row is its mark and its title, cut to one line, over no

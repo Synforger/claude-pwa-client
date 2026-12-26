@@ -22,12 +22,13 @@ class Level(StrEnum):
 
 class State(StrEnum):
     """Where a row stands. `PROVISIONAL` is a row that only the operator can confirm; `SOMEDAY` is one with no date and no
-    condition, kept so that it is not lost."""
+    condition, kept so that it is not lost; `REVIEW` is a task or request whose holder put it out for its reviewer to look at."""
 
     PROVISIONAL = "provisional"
     TODO = "todo"
     DOING = "doing"
     WAITING = "waiting"
+    REVIEW = "review"
     SOMEDAY = "someday"
     DONE = "done"
     CANCELLED = "cancelled"
@@ -109,16 +110,19 @@ class Mark(StrEnum):
 
 
 class Holding(StrEnum):
-    """How a row comes to be a tab's in `mine`: it is assigned to the tab's tier, or it is a task under a project the tier owns."""
+    """How a row comes to be a tab's in `mine`: it is assigned to the tab's tier, it is a task under a project the tier owns, or it is in
+    review and the tier is its reviewer."""
 
     ASSIGNEE = "assignee"
     OWNER = "owner"
+    REVIEWER = "reviewer"
 
 
 class NoticeKind(StrEnum):
     """Why a tab is told something: its row was blocked and no longer is, the operator's row got an answer, it was given a
     row, or the operator decided a proposal of its or took it back, or rows of its no longer fit the rules (`off_rule`, told once when Deck is deployed), or the operator saw the changes it wrote on its own (with a sentence)
-    or put them back, or the machine closed a request it made for the operator because its `done_check` held (`checked`), or a request it made is still open the day after its due (`recheck`: is it still needed), or the operator pressed "did it" on a thing it made for them (`did`), or a row it holds waits and the day it was to be looked at has passed (`next_check`), or what a due day of a row it holds was fitted to has moved (`due_follow`)."""
+    or put them back, or the machine closed a request it made for the operator because its `done_check` held (`checked`), or a request it made is still open the day after its due (`recheck`: is it still needed), or the operator pressed "did it" on a thing it made for them (`did`), or a row it holds waits and the day it was to be looked at has passed (`next_check`), or what a due day of a row it holds was fitted to has moved (`due_follow`),
+    or a row was put out for it to review (`review_asked`), or the reviewer of a row it holds passed it (`review_passed`) or sent it back (`review_fix`)."""
 
     UNBLOCKED = "unblocked"
     ANSWERED = "answered"
@@ -134,6 +138,9 @@ class NoticeKind(StrEnum):
     NEXT_CHECK = "next_check"
     DUE_FOLLOW = "due_follow"
     DIGEST = "digest"
+    REVIEW_ASKED = "review_asked"
+    REVIEW_PASSED = "review_passed"
+    REVIEW_FIX = "review_fix"
 
 
 # The states a row leaves its work behind in.

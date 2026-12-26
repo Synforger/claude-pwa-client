@@ -22,11 +22,11 @@ _NOT_FILLED = {
     "machine_unreachable": "着手したタブの在る {n} の機械が答えなかった",
     "machine_version_old": "着手したタブの在る {n} の機械の版が古く、 数える口が無い",
 }
-_FORBIDDEN_PREFIXES = ("operator_only", "operator_words_required", "human_answer_required", "human_only", "not_the_closer", "needs_approval", "not_the_requester", "not_the_proposer", "not_the_asker", "not_your_row")
+_FORBIDDEN_PREFIXES = ("operator_only", "operator_words_required", "human_answer_required", "human_only", "not_the_closer", "needs_approval", "not_the_requester", "not_the_proposer", "not_the_asker", "not_your_row", "not_the_reviewer", "reviewer_locked")
 _CONFLICT_PREFIXES = ("move_not_allowed", "already_in_state", "permanent_cannot_close", "not_exactly_the_children",
                       "dependency_loop", "theme_cycle", "milestone_cycle", "dependency_open", "wait_loop", "no_recommendation", "not_the_operators", "no_operator_words",
                       "operator_quote_not_found", "assignee_cannot_read_book", "operator_does_only_on_a_task", "ask_under_not_task", "already_asking", "already_waiting", "not_askable",
-                      "not_asking", "work_target_exists")
+                      "not_asking", "work_target_exists", "not_in_review", "review_not_passed")
 
 
 def status_of(codes: list[str]) -> int:

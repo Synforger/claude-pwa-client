@@ -103,7 +103,7 @@ describe('the page of a project', () => {
     await show({ kind: 'project', id: 2 })
     expect(text('deck-page-progress-count')).toContain('Tasks done 2 / 6')
     expect(text('deck-page-progress-count')).toContain('(1 cancelled, not counted)')
-    expect(text('deck-page-progress-split')).toBe('Doing 1 · Waiting 1 · Not begun 2')
+    expect(text('deck-page-progress-split')).toBe('Doing 1 · Waiting 1 · In review 0 · Not begun 2')
     expect(text('deck-page-progress-estimate')).toContain('22.00%')
     expect(text('deck-page-progress-estimate')).toContain('5.70%')
     expect(text('deck-page-progress-shares')).toBe('Share of the 7-day window. The sum of the rows below · estimate: head 4.00% + children 18.00% · spent: head 1.00% + children 4.70%')

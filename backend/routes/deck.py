@@ -1,6 +1,6 @@
 """The doors of Deck for the tabs (`docs/reference/deck.md`): the books a tab may read, the rows of them, the questions a tab asks when
 it starts and ends (`mine`, `order`, `review`, `marks`), and every write a tab makes (a row, its fields, its state, its taking up,
-its actuals, an answer, the order, the lines and labels, an event only Deck has). `tabs deck` calls them. The caller is the tab (`tab`, its id): the
+its actuals, its review, an answer, the order, the lines and labels, an event only Deck has). `tabs deck` calls them. The caller is the tab (`tab`, its id): the
 backend finds its tier and makes the writer, and a tab reads only the books the guard says it may read; each text a tab writes
 is judged by the guard as a message to the place of the book first. They answer calls from this machine only. The operator's screen
 uses `routes/deck_operator.py`, which the guard closes to the tabs.
@@ -48,7 +48,7 @@ from backend.deck.rules.origin_link import with_conversation_origin
 from backend.deck.rules.required_fields import is_blank
 from backend.deck.rules.source_key import split_source_key
 from backend.deck.service import (calendar_service, follow_service, item_service, label_service, link_service, proposal_service,
-                                  question_service, read_service)
+                                  question_service, read_service, submission_service)
 from backend.deck.service.change_result import ChangeResult
 from backend.deck.store.book_declarations import read_declarations
 from backend.deck.store.deck_database import DeckDatabase
@@ -59,7 +59,7 @@ from backend._generated.http_endpoints import (
     PostDeckProposalsBookRowsRequest, PostDeckItemsBookItemActualRequest,
     PostDeckItemsBookItemAnswerRequest, PostDeckItemsBookItemAskRequest, PostDeckItemsBookItemLabelsRequest, PostDeckItemsBookItemStartRequest,
     PostDeckItemsBookItemLogRequest, PostDeckItemsBookItemStateRequest, PostDeckItemsBookItemWorkRequest, PostDeckItemsBookReorderRequest,
-    PostDeckItemsRequest, PostDeckLabelsBookRequest, PostDeckLinksRequest)
+    PostDeckItemsRequest, PostDeckLabelsBookRequest, PostDeckLinksRequest, PostDeckItemsBookItemSubmitRequest, PostDeckItemsBookItemReviewRequest)
 
 router = APIRouter(route_class=RelayRoute)
 Result = TypeVar("Result")
@@ -217,8 +217,8 @@ def _known(database: DeckDatabase, item_id: int) -> None:
 
 @router.get("/deck/mine")
 async def get_mine(request: Request, tab: str, book: str | None = None) -> dict:
-    """The rows held by the tab's tier that are not done, in the one order of what to do: the rows assigned to it and the tasks under
-    a project it owns, each with how it holds it (`held_by`). The provisional rows wait for the operator and are only counted
+    """The rows held by the tab's tier that are not done, in the one order of what to do: the rows assigned to it, the tasks under
+    a project it owns and the rows in review it is the reviewer of, each with how it holds it (`held_by`). The provisional rows wait for the operator and are only counted
     (`provisional_count`), except those that were put back to provisional, which are held like the rows they were and named (`back_marked`, each with
     the state it was put back from: only their shape waits for the operator). The rows of the tier that the rules would refuse now are listed (`off_rule`, each with its
     codes) until they are mended, and the changes of Deck the tab has not been told (`changes`, each said once: it is marked told to this tab by the read). The open bundles of the tier that have no summary are listed (`missing_summary`) so that the tab mends them."""
@@ -424,6 +424,30 @@ async def post_state(request: Request, book: str, item: int, body: PostDeckItems
     logged = State(body.to) is State.DONE and await asyncio.to_thread(work_door.note_done, database, declaration, item, body.evidence)
     return {"ok": True, "item": await _in_thread(_row, declaration, database, item),
             "told": _tell(caller, declaration, database, result), "log_written": logged}
+
+
+@router.post("/deck/items/{book}/{item}/submit")
+async def post_submit(request: Request, book: str, item: int, body: PostDeckItemsBookItemSubmitRequest) -> dict:
+    """The tier that holds a row puts it out to its reviewer, with what to look at."""
+    caller = await _serve(request, body.tab)
+    declaration, database = await _book(caller, book)
+    named = await _fields_of({"reviewer": body.reviewer} if body.reviewer else {}, caller, declaration)
+    result = await _write(declaration, judged_text(named, body.show, parties=database.parties), lambda: submission_service.submit(
+        database, caller.writer, item, body.show, reviewer=named.get("reviewer"), at=body.at))
+    told = _tell(caller, declaration, database, result)
+    return {"ok": True, "item": await _in_thread(_row, declaration, database, item), "told": told}
+
+
+@router.post("/deck/items/{book}/{item}/review")
+async def post_review(request: Request, book: str, item: int, body: PostDeckItemsBookItemReviewRequest) -> dict:
+    """The reviewer of a row passes it or sends it back (a tab writes for the operator only with their words)."""
+    caller = await _serve(request, body.tab)
+    declaration, database = await _book(caller, book)
+    writer, said = await _writer_on_words(caller, body.operator_said, body.operator_quote)
+    result = await _write(declaration, judged_text({}, body.reason, said), lambda: submission_service.judge(
+        database, writer, item, body.verdict, reason=body.reason, at=body.at))
+    told = _tell(caller, declaration, database, result)
+    return {"ok": True, "item": await _in_thread(_row, declaration, database, item), "told": told}
 
 
 @router.post("/deck/items/{book}/{item}/start")

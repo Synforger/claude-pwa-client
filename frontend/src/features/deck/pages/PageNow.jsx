@@ -17,7 +17,7 @@ export default function PageNow({ now, today, t }) {
             <div className="deck-page-tl-head">
               <LevelTag level={row.level} />
               <button type="button" className="deck-sheet-open deck-page-tl-title" onClick={() => openRowOnPage(row)}>{row.title}</button>
-              <span className="dim">{t('deck.state_doing')}</span>
+              <span className="dim">{t(`deck.state_${row.state}`)}</span>
             </div>
             {row.next_step && <p>{t('deck.page_next_step', { text: row.next_step })}</p>}
           </li>

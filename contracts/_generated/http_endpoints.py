@@ -1143,6 +1143,42 @@ class PatchDeckItemsBookItemResponse(BaseModel):
     item: dict[str, Any]
 
 
+class PostDeckItemsBookItemSubmitRequest(BaseModel):
+    """POST /deck/items/{book}/{item}/submit request body"""
+    model_config = ConfigDict(extra="forbid")
+    tab: str
+    show: Optional[str] = None  # what to look at: one sentence and a link
+    reviewer: Optional[str] = None  # a tier id, `operator`, or the id or name of a tab (its tier); left out: the reviewer the row holds
+    at: Optional[str] = None
+
+
+class PostDeckItemsBookItemSubmitResponse(BaseModel):
+    """POST /deck/items/{book}/{item}/submit response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    item: dict[str, Any]
+    told: list[str]  # the reviewer the backend tells (none for the operator, who sees it on their turn)
+
+
+class PostDeckItemsBookItemReviewRequest(BaseModel):
+    """POST /deck/items/{book}/{item}/review request body"""
+    model_config = ConfigDict(extra="forbid")
+    tab: str
+    verdict: Literal["pass", "fix"]
+    reason: Optional[str] = None  # why it is sent back (asked of `fix`)
+    at: Optional[str] = None
+    operator_said: Optional[bool] = None  # write on what the operator last typed in the tab's conversation
+    operator_quote: Optional[str] = None  # write on the operator's own words that the tab quotes
+
+
+class PostDeckItemsBookItemReviewResponse(BaseModel):
+    """POST /deck/items/{book}/{item}/review response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    item: dict[str, Any]
+    told: list[str]  # the holder of the row the backend tells
+
+
 class PostDeckItemsBookItemStateRequest(BaseModel):
     """POST /deck/items/{book}/{item}/state request body"""
     model_config = ConfigDict(extra="forbid")
@@ -2059,6 +2095,21 @@ class PatchDeckOperatorItemsBookItemResponse(BaseModel):
     item: dict[str, Any]
 
 
+class PostDeckOperatorItemsBookItemReviewRequest(BaseModel):
+    """POST /deck/operator/items/{book}/{item}/review request body"""
+    model_config = ConfigDict(extra="forbid")
+    verdict: Literal["pass", "fix"]
+    reason: Optional[str] = None  # why it is sent back (asked of `fix`)
+
+
+class PostDeckOperatorItemsBookItemReviewResponse(BaseModel):
+    """POST /deck/operator/items/{book}/{item}/review response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    item: dict[str, Any]
+    told: list[str]
+
+
 class PostDeckOperatorItemsBookItemStateRequest(BaseModel):
     """POST /deck/operator/items/{book}/{item}/state request body"""
     model_config = ConfigDict(extra="forbid")
@@ -2552,6 +2603,8 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "GET", "/deck/marks"): "agent",
     ("main", "POST", "/deck/items"): "agent",
     ("main", "PATCH", "/deck/items/{book}/{item}"): "agent",
+    ("main", "POST", "/deck/items/{book}/{item}/submit"): "agent",
+    ("main", "POST", "/deck/items/{book}/{item}/review"): "agent",
     ("main", "POST", "/deck/items/{book}/{item}/state"): "agent",
     ("main", "POST", "/deck/items/{book}/{item}/start"): "agent",
     ("main", "POST", "/deck/items/{book}/{item}/actual"): "agent",
@@ -2614,6 +2667,7 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "POST", "/deck/operator/peers/{machine}/decide"): "operator",
     ("main", "POST", "/deck/operator/items"): "operator",
     ("main", "PATCH", "/deck/operator/items/{book}/{item}"): "operator",
+    ("main", "POST", "/deck/operator/items/{book}/{item}/review"): "operator",
     ("main", "POST", "/deck/operator/items/{book}/{item}/state"): "operator",
     ("main", "POST", "/deck/operator/links"): "operator",
     ("main", "DELETE", "/deck/operator/links/{book}/{link}"): "operator",
