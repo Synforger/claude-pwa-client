@@ -20,7 +20,7 @@ export default function ReviewActions({ item, onDone, t }) {
   })
 
   return (
-    <>
+    <span className="deck-review-acts">
       <button type="button" className="deck-turn-button deck-turn-button-primary" disabled={busy} onClick={() => answer('pass')} data-testid="deck-review-pass">{t('deck.review_pass')}</button>
       <input
         type="text"
@@ -33,6 +33,6 @@ export default function ReviewActions({ item, onDone, t }) {
         data-testid="deck-review-reason"
       />
       <button type="button" className="deck-turn-button" disabled={busy || !reason.trim()} onClick={() => answer('fix')} data-testid="deck-review-fix">{t('deck.review_fix')}</button>
-    </>
+    </span>
   )
 }

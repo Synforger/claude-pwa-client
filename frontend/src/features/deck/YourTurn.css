@@ -104,6 +104,9 @@ a.deck-turn-link { text-decoration: none; }
 .deck-turn-actions .deck-row-send-form { flex: 1 1 200px; min-width: 0; max-width: 420px; }
 .deck-turn-actions .deck-row-send-form input { flex: 1 1 auto; min-width: 0; }
 .deck-turn-actions .deck-row-send-note { flex: 1 1 100%; margin: 0; font-size: 12px; }
+/* "Pass", the line of what to fix and "Send back" stay on one line, and the line that writes the tab takes the next one. */
+.deck-review-acts { display: flex; flex: 1 1 260px; align-items: baseline; gap: 6px; min-width: 0; max-width: 440px; }
+.deck-turn-actions .deck-review-acts ~ .deck-row-send-form { flex-basis: 100%; }
 .deck-turn-recommend { color: var(--text); }
 .deck-turn-recommend-button { display: block; max-width: 100%; padding: 0; font: inherit; color: inherit; text-align: left; background: none; border: 0; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .deck-turn-recommend-open .deck-turn-recommend-button { overflow: visible; text-overflow: clip; white-space: normal; }
