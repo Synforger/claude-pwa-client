@@ -29,9 +29,13 @@ function renderInput() {
   )
 }
 
-/** Whether a press on the element keeps the default (= the browser may move the focus to it). */
+/** Whether a press on the element keeps the default (= the browser may move the focus to it), at both events a browser moves it on: iOS Safari
+ * sends `mousedown` after a prevented `pointerdown` too. */
 function pressKeepsDefault(element) {
-  return fireEvent.pointerDown(element)
+  const pointer = fireEvent.pointerDown(element)
+  const mouse = fireEvent.mouseDown(element)
+  expect(mouse).toBe(pointer)
+  return pointer
 }
 
 afterEach(() => { cleanup() })

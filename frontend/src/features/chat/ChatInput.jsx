@@ -151,6 +151,8 @@ function ChatInputInner({
   // A press on the bar around the field (its buttons, the gaps between them, the frame) leaves the focus in the field: on the iPhone the focus
   // would go to the page, which closes an open conversion as kana with no candidates and lowers the keyboard. The field itself and the voice
   // buttons (the microphone, the volume slider) take the press as usual.
+  // Taken at `mousedown` too: iOS Safari sends it after a prevented `pointerdown` all the same, and moves the focus there
+  // (https://bugs.webkit.org/show_bug.cgi?id=313688).
   const keepFieldFocus = (event) => {
     if (event.target.closest?.('textarea, .voice-buttons')) return
     event.preventDefault()
@@ -184,6 +186,7 @@ function ChatInputInner({
       className={`inputarea${answerMode ? ' answer-mode' : ''}`}
       ref={inputAreaRef}
       onPointerDown={keepFieldFocus}
+      onMouseDown={keepFieldFocus}
     >
       {sizing.showToggle && (
         <div className="inputarea-edge">
