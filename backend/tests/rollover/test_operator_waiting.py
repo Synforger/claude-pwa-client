@@ -70,8 +70,15 @@ def test_words_typed_into_a_turn_are_on_their_way_until_a_newer_row_settles_them
 
 
 def test_the_refusal_when_only_a_send_is_on_its_way():
-    message = ow.refusal(ow.OperatorWaiting([], 1, True))
+    message = ow.refusal(ow.OperatorWaiting([], 1, True), is_asked_again=False)
     assert message.startswith("操作者の発話が届く途中です。締めを止めて、この会話で答えて turn を返してください。")
+
+
+def test_the_refusal_says_whether_the_ask_to_close_comes_again():
+    waiting = ow.OperatorWaiting([], 1, True)
+    again, not_again = (ow.refusal(waiting, is_asked_again=again) for again in (True, False))
+    assert "client が締めの頼みをもう一度送ります" in again and "次の言葉を待たずに締めの続きへ戻ってください" in again
+    assert "もう一度届くことはありません" in not_again and "もう一度送ります" not in not_again
 
 
 @pytest.mark.parametrize("text, words, last", [

@@ -50,9 +50,14 @@ from backend.terminal.runner import jsonl_path_for_session
 SYNTHETIC_MODEL = "<synthetic>"
 #: The error code of the refusal
 REFUSED = "rollover_operator_waiting"
-_AFTER_THE_HEAD = ("締めを止めて、この会話で答えて turn を返してください。打ち直しでは直りません。締め直すかは、答えた後に、"
-                   "今締めたら次の session が引き継ぎの文だけで続けられるかで決めてください。締め直す時は、`## 言われた事` に足し、"
-                   "`## 今の状態と次の 1 手` を今に合わせて書き直して commit してから打ってください。")
+_ANSWER_FIRST = "締めを止めて、この会話で答えて turn を返してください。打ち直しでは直りません。"
+#: What comes after the answer: past the line of the close the watch asks once more (`rollover.py`), below it nothing comes
+_ASKED_AGAIN = ("この turn を終えると、client が締めの頼みをもう一度送ります。届いたら、操作者がはっきり締めるなと言っていない限り、"
+                "操作者の次の言葉を待たずに締めの続きへ戻ってください。")
+_NOT_ASKED_AGAIN = ("client から締めの頼みがもう一度届くことはありません。締め直すかは、答えた後に、今締めたら次の session が"
+                    "引き継ぎの文だけで続けられるかで決めてください。")
+_BEFORE_THE_NEXT_TRY = ("締め直す時は、引き継ぎ (言われた事と次の 1 手) を今に合わせて書き直し、commit する物は commit してから"
+                        "打ってください。")
 
 
 @dataclass(frozen=True)
@@ -151,12 +156,14 @@ def is_waiting(waiting: OperatorWaiting) -> bool:
     return bool(waiting.unanswered) or waiting.on_the_way > 0
 
 
-def refusal(waiting: OperatorWaiting) -> str:
-    """The words of the refusal, for the tab that asked (the time in this machine's time zone)."""
+def refusal(waiting: OperatorWaiting, is_asked_again: bool) -> str:
+    """The words of the refusal, for the tab that asked (the time in this machine's time zone). `is_asked_again`: the
+    conversation is past its line of the close, so the watch asks it once more after the answer."""
+    after = f"{_ANSWER_FIRST}{_ASKED_AGAIN if is_asked_again else _NOT_ASKED_AGAIN}{_BEFORE_THE_NEXT_TRY}"
     if not waiting.unanswered:
-        return f"操作者の発話が届く途中です。{_AFTER_THE_HEAD}"
+        return f"操作者の発話が届く途中です。{after}"
     last = _clock(waiting.unanswered[-1][0])
-    return f"操作者の発話にまだ答えていません ({len(waiting.unanswered)} 件、最後は {last})。{_AFTER_THE_HEAD}"
+    return f"操作者の発話にまだ答えていません ({len(waiting.unanswered)} 件、最後は {last})。{after}"
 
 
 def rows_from_the_end(record: Path) -> Iterator[dict]:

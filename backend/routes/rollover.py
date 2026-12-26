@@ -70,7 +70,9 @@ ROLL_DELAY_SEC = 1.0
 _rolling: set[asyncio.Task] = set()
 # 締めの途中に操作者が話しかけた時の決まり (= 親と子の締めの頼みに足す。 口の断りと同じ向き)。
 OPERATOR_FIRST = ("If the operator talks to you while you are closing, stop closing, answer in this conversation and "
-                  "end your turn.")
+                  "end your turn. After you end that turn, the client sends this request again: when it arrives, put "
+                  "what you answered or read for the operator into the handover and go on with the close without "
+                  "waiting for their next word, unless they clearly told you not to close.")
 
 
 def _plain(text: str) -> str:
@@ -190,7 +192,8 @@ async def post_rollover(request: Request, session_id: str, text: str = Form(...)
 
 async def _refuse_while_the_operator_waits(session_id: str, conversation: str | None) -> None:
     """操作者の発話に答えていないか、 発話が届く途中なら 409 で断り、 見張りがそのタブを「締めへ向かっている」 と
-    数えるのをやめさせる (= 操作者と話している 1 つのタブが、 ほかのタブの締めの頼みを止めないため)。"""
+    数えるのをやめさせる (= 操作者と話している 1 つのタブが、 ほかのタブの締めの頼みを止めないため)。 締めの線の上なら、
+    見張りは答えの turn が終わった後にもう一度頼む。"""
     waiting = await asyncio.to_thread(operator_waiting, session_id, conversation)
     if not waiting.is_counted:
         logger.info("rollover: the operator's prompts not counted session=%s conversation=%s record=%s", session_id,
@@ -198,11 +201,11 @@ async def _refuse_while_the_operator_waits(session_id: str, conversation: str | 
     if not is_waiting(waiting):
         return
     # 見張りはこの module を読むので、 呼ぶ時に読む。
-    from backend.rollover.rollover import stop_holding  # noqa: PLC0415
+    from backend.rollover.rollover import is_past_the_line, stop_holding  # noqa: PLC0415
     record = jsonl_path_for_session(session_id)
     if record is not None:
         stop_holding(record)
     logger.info("rollover refused session=%s reason=%s unanswered=%d on_the_way=%d", session_id, OPERATOR_WAITING,
                 len(waiting.unanswered), waiting.on_the_way)
-    raise_error(409, OPERATOR_WAITING, refusal(waiting), session=session_id, unanswered=len(waiting.unanswered),
-                on_the_way=waiting.on_the_way)
+    raise_error(409, OPERATOR_WAITING, refusal(waiting, is_past_the_line(session_id)), session=session_id,
+                unanswered=len(waiting.unanswered), on_the_way=waiting.on_the_way)

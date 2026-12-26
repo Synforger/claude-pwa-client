@@ -47,16 +47,19 @@
   タブは、 締めの作業をしていると数えません。 最初に頼んでから 30 分を過ぎ、 作業中のまま 30 分記録が動かない
   タブ (= 道具が止まった) も数えません。 頼んだ時刻は backend の記憶だけにあり、 再起動で忘れます
 - 同じ会話には、 頼んだ後に人がそのタブで発話するまで、 頼み直しません。 発話があっても、 前回頼んでから 5 分空くまでは頼みません
-  (= 声で話し続けると、 発話のたびに頼みが届くのを避けるためです)。 頼むのに失敗した時は、 次の見回りでもう一度頼みます
+  (= 声で話し続けると、 発話のたびに頼みが届くのを避けるためです)。 頼むのに失敗した時は、 次の見回りでもう一度頼みます。
+  人が話しかけている間に起動し直しを断られた会話だけは、 答えの turn が終わった次の見回りで、 この 5 分も頼みの数も見ずに 1 回頼みます
+  (下の「起動し直す口」)
 - 静かな時間は、 会話の記録と、 その sub-agent の記録のうち新しい方から数えます (= 裏で sub-agent が動いている間は静かと数えません)
 
 ### 締めの前の知らせ
 
 `working.notice_pct` を書くと、 context がそこに届いて `working.context_pct` にはまだ届かない会話に、 締めの支度の
 知らせを 1 回送ります (`"working": { "notice_pct": 40, "context_pct": 50 }`)。 今手にある作業をやり切り、 区切りで
-自分から締めて入れ替わるための物です。 人に頼まれた事はやり、 別のタブから来た新しい仕事は次の会話に回します。 検査や
-別のタブの答え・着地を待つ時は区切りですが、 人に頼まれた物を返してから人がそれに答えるまでの間と、 人の答えを待つ
-間は区切りではありません。 もう区切りに居て何も頼まれていなければ、 すぐ締めます。
+自分から締めて入れ替わるための物です。 人に頼まれた事はやり、 別のタブから来た新しい仕事は次の会話に回します。 子や検査や
+別のタブの答え・着地だけを待つ時は区切りで、 人に何も訊いていない途中の報告を出した直後も同じです (= 報告したその turn の中で
+締めます)。 人が見たい・決めたいと頼んだ物 (読んだ資料・下書き・画面) を返してから人がそれに答えるまでの間と、 人への問いの
+答えを待つ間は、 子を待っていても区切りではありません。 もう区切りに居て何も頼まれていなければ、 すぐ締めます。
 締めるか続けるかはタブが自分で決めます。 決め手は 「今締めたら、 次の会話が引き継ぎの文だけで、 読み直しも
 やり直しも無しに続けられるか」 の 1 つです。 続けられない時 (人と直しの往復の最中・続きにその会話の文脈が要る時) は、
 この知らせでは締めずに続け、 続けられるようになった所で、 人の言葉を待たずに自分から締めます。 人が締めてよいと
@@ -172,13 +175,14 @@ build が途中で止まります。
 ```
 Automatic session rollover, sent by the client (the operator did not type this):
 <session-rollover phase="close" reason="context" context_pct="62" idle_minutes="0">
-Context is at 62%. Wrap up at the next stopping point and hand over: write down what the next session needs, then ask the client to start it (POST /sessions/<タブの id>/rollover, form field `text` = what the next session opens with). If the operator talks to you while you are closing, stop closing, answer in this conversation and end your turn.
+Context is at 62%. Wrap up at the next stopping point and hand over: write down what the next session needs, then ask the client to start it (POST /sessions/<タブの id>/rollover, form field `text` = what the next session opens with). If the operator talks to you while you are closing, stop closing, answer in this conversation and end your turn. After you end that turn, the client sends this request again: when it arrives, put what you answered or read for the operator into the handover and go on with the close without waiting for their next word, unless they clearly told you not to close.
 </session-rollover>
 ```
 
 [子のタブ](child-sessions.md) への発話は、 真ん中の 2 文が替わり、 journal と口の代わりに、 子のメモの `## 引き継ぎ` を
 今の仕事に書き直して `tabs rollover continue` (続ける物が無ければ `tabs rollover wait`) を実行するよう頼みます。
-最後の 1 文 (= 締めの途中に人が話しかけたら、 締めを止めて答える) は親と子で同じです。
+最後の 2 文 (= 締めの途中に人が話しかけたら、 締めを止めて答える。 答えた後に頼みがもう一度届いたら、 人がはっきり止めていない限り締めへ戻る) は
+親と子で同じです。
 
 Claude が作業している最中に届いた発話は、 作業の合間に読まれます。
 
@@ -220,6 +224,9 @@ port は backend を起動した port に合わせてください。 受け付�
 - `conversation` が無い時・そのタブの今の記録の会話でない時 (= 起動の直後や `/clear` の後) は、 答えていない発話を
   数えません (log に `rollover: the operator's prompts not counted …` の 1 行)。 届く途中の預かりは数えます
 - 断る時は、 見張りがそのタブを 「締めへ向かっている」 と数えるのをやめます (= ほかのタブへの締めの頼みを止めない)。
+  締めの線に届いている会話には、 答えの turn が終わり、 人の発話が残っていなければ、 次の見回りで締めの頼みをもう 1 回届けます
+  (= 人の次の言葉を待って止まらないため)。 線に届いていない会話には届けません。 断りの文は、 届くかどうかを言います。
+  断った印は backend の記憶だけにあり、 再起動で忘れます。
   log は `rollover refused session=… reason=rollover_operator_waiting unanswered=… on_the_way=…`
 - 判定は、 引き継ぐ本文の検査 (下の 「引き継ぐ本文を検査する」) の後、 起動し直す直前に行います。 `202` を返した後から
   Claude を終了するまでの間に送られた発話は、 次の会話の `<operator-last>` に載ります
