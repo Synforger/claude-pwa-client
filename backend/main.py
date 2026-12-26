@@ -77,6 +77,7 @@ logger = logging.getLogger(__name__)
 # 現在は不要。 起動 path で動的解決する import が残ると静的解析 (= unused/
 # unresolved warn) のノイズになる。
 from backend._common import config as _config  # noqa: E402
+from backend._common import open_files  # noqa: E402
 from backend._common.config import page_origin, validate_runtime_paths  # noqa: E402
 from backend._common.paths import LEGACY_NOTES_DIR  # noqa: E402
 from backend._common.state import sessions_meta  # noqa: E402
@@ -243,6 +244,9 @@ async def _uploads_tmp_gc_loop(interval_sec: float = 3600.0) -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # 起動: 古い tmp ファイル / 大きすぎるエラーログの掃除 + 各種 background task 起動
+
+    # First of all, since everything below opens files.
+    open_files.raise_open_file_limit()
 
     # 起動時 sanity check (= backend-F-67): 重要な設定 / path の欠落を log に固定。
     # 失敗しても起動は続ける (= 個人運用、 ログを見て直す前提)。
