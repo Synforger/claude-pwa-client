@@ -20,9 +20,10 @@
   background: rgba(0,0,0,0.4);
   z-index: 50;
 }
-/* A file opened on a wide screen whose tab list is kept on the left covers the conversation only, not the list: the
-   list is the operator's way back, and covering all but its foot made the foot show through under the preview. */
-.app.drawer-docked .modal-overlay-file {
+/* On a wide screen whose tab list is kept on the left, every window that stops above the input field covers the
+   conversation only, not the list: the input field starts beside the list, so a window over the list leaves an empty
+   corner under it. The rule sits on the class these windows share, so a new one gets it too. */
+.app.drawer-docked .modal-overlay-preview {
   left: var(--docked-drawer-w);
 }
 .modal-overlay-preview .modal {
