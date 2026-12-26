@@ -14,6 +14,7 @@ from backend.deck.merge.destination_rewrite import PARTY_COLUMNS as REWRITTEN_CO
 from backend.deck.merge.plan_items import PARTY_COLUMNS
 from backend.deck.refused import Refused
 from backend.deck.rules.push_lines import turn_lines
+from backend.deck.rules.waiting_since import waiting_since
 from backend.deck.service import item_service, read_service, submission_service
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import OPERATOR, Level, NoticeKind, State
@@ -212,6 +213,12 @@ def test_a_row_for_the_operator_to_review_is_on_their_turn_and_pushed_again_when
     assert read_your_turn([("personal", database)])["open"] == []
     submission_service.submit(database, HOLDER, row, SHOWN)
     assert turn_lines("personal", read_your_turn([("personal", database)]))[0].key != line.key
+
+
+def test_a_row_for_the_operator_to_review_has_waited_since_it_was_put_out(database: DeckDatabase) -> None:
+    row = taken_up(database)
+    put = submission_service.submit(database, HOLDER, row, SHOWN, reviewer=OPERATOR, at="2030-01-02T03:04:05+09:00").item
+    assert waiting_since(read_service.events_of(database, row), "made") == put.updated_at
 
 
 def test_a_row_for_another_tier_to_review_is_not_on_the_operators_turn(database: DeckDatabase) -> None:

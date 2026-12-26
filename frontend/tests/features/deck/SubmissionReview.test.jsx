@@ -16,6 +16,7 @@ import { STATE_ORDER } from '../../../src/features/deck/table/tableSort.js'
 import { progressOf } from '../../../src/features/deck/table/progressOf.js'
 import { nowFromRows } from '../../../src/features/deck/pages/pageFeed.js'
 import { STATE_MARK, ROW_MARK } from '../../../src/features/deck/stateMarks.js'
+import { isListed } from '../../../src/features/deck/calendarRows.js'
 
 const t = (key) => key
 const ITEM = {
@@ -66,6 +67,12 @@ describe('a row in review', () => {
     expect(progressOf({ id: 1, level: 'task' }, requests)).toMatchObject({ done: 1, review: 1, total: 2 })
     const book = { items: [{ id: 1, level: 'project' }, { ...ITEM, parent_id: 1 }] }
     expect(nowFromRows({ id: 1, kind: 'project' }, book).doing.map((row) => row.id)).toEqual([7])
+  })
+
+  it('is a task of the days while it is looked at, as one being done is', () => {
+    const range = { from: '2026-12-20', to: '2026-12-20' }
+    expect(isListed({ ...ITEM, due: '2027-01-30' }, range)).toBe(true)
+    expect(isListed({ ...ITEM, state: 'todo', due: '2027-01-30' }, range)).toBe(false)
   })
 
   it('names its reviewer and what to look at in its sheet, only while it is in review', () => {
