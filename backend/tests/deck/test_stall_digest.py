@@ -252,6 +252,16 @@ def test_the_preview_counts_each_recipient_and_leaves_the_file_as_it_was(tmp_pat
     assert _dump(path) == before
 
 
+def test_the_preview_command_takes_one_file_and_prints_the_counts(tmp_path: Path, clock, capsys) -> None:
+    path = tmp_path / "copy.sqlite"
+    with DeckDatabase.open(path, clock=clock) as database:
+        _task(database, _tree(database))
+    assert deck_digest_preview.main([str(path)]) == 0
+    assert f"{DOER}  通数 1  行数 1" in capsys.readouterr().out
+    assert deck_digest_preview.main([]) == 2
+    assert deck_digest_preview.main([str(tmp_path / "missing.sqlite")]) == 2
+
+
 def _dump(path: Path) -> list[str]:
     connection = sqlite3.connect(path)
     try:
