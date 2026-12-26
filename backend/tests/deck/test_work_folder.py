@@ -381,3 +381,30 @@ def test_a_path_is_used_only_inside_the_agent_s_folder_and_the_boundary(tmp_path
     assert not (tmp_path / "elsewhere" / "x").exists()
     free = WorkPlace(agent)
     assert free.make("tiers/other/work/2-b/").is_dir()
+
+
+def _theme(env, owner: str) -> int:
+    made = env.screen.post("/deck/operator/items", json={"book": "personal", "fields": {
+        "level": "goal", "title": "Theme", "owner": owner, "deadline": "2099-12-31", "deadline_with": "the operator", "due": "2099-12-28", "done_condition": "shipped"}})
+    assert made.status_code == 200, made.text
+    return made.json()["item"]["id"]
+
+
+def test_a_tab_of_the_tier_that_owns_a_theme_writes_its_log_in_the_record_and_makes_no_folder(deck_env, agent_folder) -> None:
+    theme = _theme(deck_env, DECK_TIER_ID)
+    before = deck_env.client.get(f"/deck/items/personal/{theme}", params=WRITER).json()["item"]
+    logged = _log(deck_env, theme, what="chose the order", decided="voice first", name="theme")
+    assert logged.status_code == 200, logged.text
+    events = [event for event in _record(deck_env, theme)["events"] if event["kind"] == "logged"]
+    assert [event["payload"] for event in events] == [{"what": "chose the order", "decided": "voice first"}]
+    item = logged.json()["item"]
+    assert item["work_path"] is None and not (agent_folder / DECK_TIER / "work").exists()
+    assert [item[name] for name in ("state", "title", "done_condition")] == [before[name] for name in ("state", "title", "done_condition")]
+    refused = _work(deck_env, theme)
+    assert _codes(refused) == ["work_not_for_level"]
+
+
+def test_a_tab_of_a_tier_that_does_not_own_a_theme_does_not_write_its_log(deck_env, agent_folder) -> None:
+    theme = _theme(deck_env, DECK_TIER_ID)
+    refused = deck_env.client.post(f"/deck/items/personal/{theme}/log", json={"tab": "ses_client", "what": "wrong theme"})
+    assert refused.status_code == 403 and _codes(refused) == ["not_your_row"]
