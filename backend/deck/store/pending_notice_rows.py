@@ -48,6 +48,19 @@ def sent_details(connection: sqlite3.Connection, kind: NoticeKind) -> list[tuple
     return [(row["to_party"], row["detail"]) for row in connection.execute("SELECT to_party, detail FROM pending_notices WHERE kind = ? ORDER BY id", (kind.value,))]
 
 
+def lines_of(connection: sqlite3.Connection, kind: NoticeKind) -> list[PendingNotice]:
+    """Every line of `kind` ever kept, whatever became of it, oldest first."""
+    rows = connection.execute("SELECT id, to_party, item_id, detail, created_at, attempts FROM pending_notices WHERE kind = ? ORDER BY id", (kind.value,))
+    return [PendingNotice(row["id"], Notice(kind, row["to_party"], row["item_id"], row["detail"]), row["created_at"], row["attempts"]) for row in rows]
+
+
+def given_up_since(connection: sqlite3.Connection, kind: NoticeKind, since: str) -> list[PendingNotice]:
+    """The lines of `kind` given up at `since` or later, oldest first."""
+    rows = connection.execute(
+        "SELECT id, to_party, item_id, detail, created_at, attempts FROM pending_notices WHERE kind = ? AND gave_up_at >= ? ORDER BY id", (kind.value, since))
+    return [PendingNotice(row["id"], Notice(kind, row["to_party"], row["item_id"], row["detail"]), row["created_at"], row["attempts"]) for row in rows]
+
+
 def mark_delivered(connection: sqlite3.Connection, notice_id: int, at: str) -> None:
     connection.execute("UPDATE pending_notices SET delivered_at = ?, last_attempt_at = ? WHERE id = ?", (at, at, notice_id))
 

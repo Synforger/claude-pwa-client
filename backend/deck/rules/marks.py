@@ -10,9 +10,11 @@ from datetime import date, datetime, timedelta
 from typing import Mapping, Sequence
 
 from backend.deck.item import Item
+from backend.deck.link import Link
 from backend.deck.rules.dates import parse_date, parse_time
 from backend.deck.rules.due_slips import DueSlip
 from backend.deck.rules.hand_position import ancestors
+from backend.deck.rules.operator_waits import operator_waits
 from backend.deck.rules.required_fields import is_blank
 from backend.deck.rules.wait_rules import next_check_has_passed
 from backend.deck.rules.thresholds import (
@@ -27,9 +29,10 @@ REVIEW_MARKS = frozenset({Mark.OVERDUE, Mark.DUE_PASSED, Mark.DEADLINE_SOON, Mar
 
 
 def marks_of(item: Item, items_by_id: Mapping[int, Item], today: date, now: datetime, last_changed: datetime | None = None,
-             slip: DueSlip | None = None) -> list[Mark]:
+             slip: DueSlip | None = None, behind_operator: bool = False) -> list[Mark]:
     """The marks on `item`. A done or cancelled row has none. `last_changed` is the time of the last line of its record
-    (the time it was last written when that is not given); `slip` is how its due day was pushed (`rules/due_slips.py`)."""
+    (the time it was last written when that is not given); `slip` is how its due day was pushed (`rules/due_slips.py`); `behind_operator` says that
+    it waits behind a row that waits for the operator (`rules/operator_waits.py`)."""
     if item.state in CLOSED_STATES:
         return []
     marks: list[Mark] = []
@@ -66,15 +69,18 @@ def marks_of(item: Item, items_by_id: Mapping[int, Item], today: date, now: date
         marks.append(Mark.WAIT_STALE)
     if item.state is State.SOMEDAY and quiet_days >= SOMEDAY_STALE_DAYS:
         marks.append(Mark.SOMEDAY_STALE)
+    if behind_operator:
+        marks.append(Mark.WAITS_ON_OPERATOR)
     return marks
 
 
 def all_marks(items: Sequence[Item], today: date, now: datetime, last_changed: Mapping[int, datetime] | None = None,
-              slips: Mapping[int, DueSlip] | None = None) -> dict[int, list[Mark]]:
+              slips: Mapping[int, DueSlip] | None = None, links: Sequence[Link] = ()) -> dict[int, list[Mark]]:
     """The marks of every row of `items` that has any, by id. `last_changed` gives the time of the last line of each row's
-    record, `slips` the pushes of each row's due day."""
+    record, `slips` the pushes of each row's due day, `links` the lines of the book."""
     by_id = {item.id: item for item in items if item.id is not None}
-    found = {item.id: marks_of(item, by_id, today, now, (last_changed or {}).get(item.id), (slips or {}).get(item.id))
+    behind = operator_waits(by_id, links)
+    found = {item.id: marks_of(item, by_id, today, now, (last_changed or {}).get(item.id), (slips or {}).get(item.id), item.id in behind)
              for item in items if item.id is not None}
     return {item_id: marks for item_id, marks in found.items() if marks}
 

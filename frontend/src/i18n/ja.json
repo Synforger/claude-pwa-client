@@ -1282,6 +1282,8 @@
   "deck.peer_not_given": "{machine} は帳面を渡していません (版が古いか、この機械を許していません)",
   "deck.mark_next_check_passed": "次に当てる日を過ぎた",
   "deck.mark_next_check_passed_hint": "待ちの行で、次に当てると決めた日を過ぎています",
+  "deck.mark_waits_on_operator": "相手が操作者待ち",
+  "deck.mark_waits_on_operator_hint": "待っている相手の行が、あなたの答えか手を待っています",
   "deck.due_kind_estimate": "目安の期日 (何にも合わせていない日)",
   "deck.due_kind_sure": "確かな期日",
   "deck.due_follows_deadline": "{title} の締切に合わせた日",

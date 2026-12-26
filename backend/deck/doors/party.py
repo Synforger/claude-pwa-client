@@ -34,6 +34,12 @@ def parties_of_a_write(fields: Mapping[str, Any], caller: Caller) -> dict[str, A
     return resolved
 
 
+def names_another_tab(text: str, caller: Caller) -> bool:
+    """Whether `text` is, whole, the id or the name of a tab that is not the asking one."""
+    found = _tab_named(text.strip())
+    return found is not None and found != caller.tab_id
+
+
 def _resolved(fields: Mapping[str, Any], caller: Caller) -> tuple[dict[str, Any], list[str]]:
     """`(the fields resolved, the codes of the fields whose name no tab answers to)`; such a field stays as written."""
     resolved = dict(fields)

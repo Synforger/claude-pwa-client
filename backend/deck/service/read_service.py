@@ -11,6 +11,7 @@ from backend.deck.event import Event
 from backend.deck.item import Item
 from backend.deck.link import Link
 from backend.deck.rules import marks as marks_rules
+from backend.deck.rules.operator_waits import operator_waits
 from backend.deck.rules.dates import parse_time
 from backend.deck.rules.derived_progress import Derived, derive_all
 from backend.deck.rules.due_slips import due_slips
@@ -149,8 +150,17 @@ def marks_of_all(database: DeckDatabase, *, today: date | None = None, now: date
         everything = item_rows.list_all(connection)
         last_times = event_log.last_times(connection)
         slips = due_slips(event_log.read_due_changes(connection))
+        links = link_rows.list_all(connection)
     last_changed = {item_id: moment for item_id, text in last_times.items() if (moment := parse_time(text)) is not None}
-    return marks_rules.all_marks(everything, today or database.today(), now or parse_time(database.now()), last_changed, slips)
+    return marks_rules.all_marks(everything, today or database.today(), now or parse_time(database.now()), last_changed, slips, links)
+
+
+def operator_waits_of_all(database: DeckDatabase) -> dict[int, list[int]]:
+    """For each open row that waits behind a row waiting for the operator, the numbers of those rows, by id."""
+    with database.reading() as connection:
+        everything = item_rows.list_all(connection)
+        links = link_rows.list_all(connection)
+    return operator_waits({item.id or 0: item for item in everything}, links)
 
 
 def review(database: DeckDatabase, *, today: date | None = None, now: datetime | None = None) -> list[tuple[Item, list[Mark]]]:

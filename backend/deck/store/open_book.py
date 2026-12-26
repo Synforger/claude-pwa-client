@@ -26,4 +26,5 @@ def open_declared(declaration: BookDeclaration, *, clock: Clock = utc_now, scale
     (declaration.database_file.parent / BACKUP_FOLDER).mkdir(parents=True, exist_ok=True)
     database = DeckDatabase.open(declaration.database_file, clock=clock, scale_source=scale_source)
     database.use_company(declaration.boundary is not None)
+    database.use_book_name(declaration.name)
     return database

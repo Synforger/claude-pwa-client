@@ -33,18 +33,20 @@ def is_open_request(item: Item) -> bool:
     return item.level is Level.SUBTASK and item.assignee == OPERATOR and item.state in OPEN_STATES
 
 
+def giving_line_of(events: Sequence[Event]) -> Event | None:
+    """The line that made the row or last gave it to someone: who wrote it is who asked. None when the record holds neither."""
+    return next((event for event in reversed(events) if event.kind in (EventKind.CREATED, EventKind.ASSIGNEE_CHANGED)), None)
+
+
 def creator_of(item: Item, events: Sequence[Event]) -> Creator | None:
     """The tab that made the request or last gave it to the operator, with its tier (the tier that wrote the line, else the owner of the row); the tab that holds the question (`counterpart_tab`) is the tab. `None` when the operator
     made it themselves (nobody to ask) or the record says nothing of who."""
-    for event in reversed(events):
-        if event.kind not in (EventKind.CREATED, EventKind.ASSIGNEE_CHANGED):
-            continue
-        if event.writer_kind is WriterKind.HUMAN:
-            return None
-        tier = str(event.payload.get("by_tier") or item.owner or "")
-        tab = item.counterpart_tab if not is_blank(item.counterpart_tab) else event.writer_id
-        return Creator(tab or "", tier)
-    return None
+    event = giving_line_of(events)
+    if event is None or event.writer_kind is WriterKind.HUMAN:
+        return None
+    tier = str(event.payload.get("by_tier") or item.owner or "")
+    tab = item.counterpart_tab if not is_blank(item.counterpart_tab) else event.writer_id
+    return Creator(tab or "", tier)
 
 
 def recheck_day(item: Item) -> str | None:

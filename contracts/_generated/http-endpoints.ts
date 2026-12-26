@@ -1350,6 +1350,8 @@ export interface GetDeckItemsResponse {
       due_follows?: string | null
       /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
       overview?: string | null
+      /** the rows the row waits behind (down its `depends` lines) that wait for the operator: it then carries the mark `waits_on_operator`; only on the rows of a book read */
+      operator_waits?: number[]
       /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
       state_at?: string | null
       /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -1498,6 +1500,8 @@ export interface GetDeckItemsBookItemResponse {
     due_follows?: string | null
     /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
     overview?: string | null
+    /** the rows the row waits behind (down its `depends` lines) that wait for the operator: it then carries the mark `waits_on_operator`; only on the rows of a book read */
+    operator_waits?: number[]
     /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
     state_at?: string | null
     /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -1725,6 +1729,8 @@ export interface GetDeckMineResponse {
       due_follows?: string | null
       /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
       overview?: string | null
+      /** the rows the row waits behind (down its `depends` lines) that wait for the operator: it then carries the mark `waits_on_operator`; only on the rows of a book read */
+      operator_waits?: number[]
       /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
       state_at?: string | null
       /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -1914,6 +1920,8 @@ export interface GetDeckOrderResponse {
       due_follows?: string | null
       /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
       overview?: string | null
+      /** the rows the row waits behind (down its `depends` lines) that wait for the operator: it then carries the mark `waits_on_operator`; only on the rows of a book read */
+      operator_waits?: number[]
       /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
       state_at?: string | null
       /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -2073,6 +2081,8 @@ export interface GetDeckReviewResponse {
         due_follows?: string | null
         /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
         overview?: string | null
+        /** the rows the row waits behind (down its `depends` lines) that wait for the operator: it then carries the mark `waits_on_operator`; only on the rows of a book read */
+        operator_waits?: number[]
         /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
         state_at?: string | null
         /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -2264,6 +2274,8 @@ export interface PostDeckItemsResponse {
     due_follows?: string | null
     /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
     overview?: string | null
+    /** the rows the row waits behind (down its `depends` lines) that wait for the operator: it then carries the mark `waits_on_operator`; only on the rows of a book read */
+    operator_waits?: number[]
     /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
     state_at?: string | null
     /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -2425,6 +2437,8 @@ export interface PatchDeckItemsBookItemResponse {
     due_follows?: string | null
     /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
     overview?: string | null
+    /** the rows the row waits behind (down its `depends` lines) that wait for the operator: it then carries the mark `waits_on_operator`; only on the rows of a book read */
+    operator_waits?: number[]
     /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
     state_at?: string | null
     /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -2498,6 +2512,16 @@ export interface PostDeckItemsBookItemStateRequest {
   /** the due day (YYYY-MM-DD) the move writes with it, for a row brought back from someday; not with a done (400 deck_refused `due_not_with_done`) */
   due?: string | null
   at?: string | null
+  /** for a move to waiting: the day the row is looked at next (YYYY-MM-DD), written in the same write as the move */
+  next_check?: string | null
+  /** for a move to waiting: whom the row waits on, written in the same write */
+  waiting_on?: string | null
+  /** for a move to waiting: what must happen for the row to go on, written in the same write */
+  wait_condition?: string | null
+  /** rows of the book the row waits on (`--depends`): a `depends` line is drawn to each in the same write as the move */
+  depends?: number[] | null
+  /** why the wait has no line to a row (`--no-row`): the wait is then not refused for the line it lacks (400 deck_refused `wait_line_missing`, `wait_line_missing:<row>`), and the reason is kept in the record */
+  no_row?: string | null
   /** write on the operator's own words: the backend reads what the operator last typed in the tab's conversation (the reader `tabs send --operator-said` uses; `no_operator_words` when it holds none) and the write carries it. What waits for the operator (box 3 of the approval line: a deadline, the goals, the words and the cancel of a row the operator asked for) is refused as 403 deck_refused `needs_approval:<field or move>` without words */
   operator_said?: boolean | null
   /** write on the operator's own words that the tab quotes: the backend looks for the quote (white space not compared; shorter than 3 characters only when it is a whole utterance) in what a person typed in the tab's conversation in the words other tabs carried to it with `tabs send --operator-said`, and in the `<operator-last>` of the envelope the client wrote to start the conversation after a rollover; not found is 409 deck_refused `operator_quote_not_found`. The words, found or read, are judged by the guard with the other words of the write */
@@ -2590,6 +2614,8 @@ export interface PostDeckItemsBookItemStateResponse {
     due_follows?: string | null
     /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
     overview?: string | null
+    /** the rows the row waits behind (down its `depends` lines) that wait for the operator: it then carries the mark `waits_on_operator`; only on the rows of a book read */
+    operator_waits?: number[]
     /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
     state_at?: string | null
     /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -2750,6 +2776,8 @@ export interface PostDeckItemsBookItemStartResponse {
     due_follows?: string | null
     /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
     overview?: string | null
+    /** the rows the row waits behind (down its `depends` lines) that wait for the operator: it then carries the mark `waits_on_operator`; only on the rows of a book read */
+    operator_waits?: number[]
     /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
     state_at?: string | null
     /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -2907,6 +2935,8 @@ export interface PostDeckItemsBookItemActualResponse {
     due_follows?: string | null
     /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
     overview?: string | null
+    /** the rows the row waits behind (down its `depends` lines) that wait for the operator: it then carries the mark `waits_on_operator`; only on the rows of a book read */
+    operator_waits?: number[]
     /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
     state_at?: string | null
     /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -3068,6 +3098,8 @@ export interface PostDeckItemsBookItemWorkResponse {
     due_follows?: string | null
     /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
     overview?: string | null
+    /** the rows the row waits behind (down its `depends` lines) that wait for the operator: it then carries the mark `waits_on_operator`; only on the rows of a book read */
+    operator_waits?: number[]
     /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
     state_at?: string | null
     /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -3232,6 +3264,8 @@ export interface PostDeckItemsBookItemLogResponse {
     due_follows?: string | null
     /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
     overview?: string | null
+    /** the rows the row waits behind (down its `depends` lines) that wait for the operator: it then carries the mark `waits_on_operator`; only on the rows of a book read */
+    operator_waits?: number[]
     /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
     state_at?: string | null
     /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -3404,6 +3438,8 @@ export interface PostDeckItemsBookItemAskResponse {
     due_follows?: string | null
     /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
     overview?: string | null
+    /** the rows the row waits behind (down its `depends` lines) that wait for the operator: it then carries the mark `waits_on_operator`; only on the rows of a book read */
+    operator_waits?: number[]
     /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
     state_at?: string | null
     /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -3571,6 +3607,8 @@ export interface PostDeckItemsBookItemAnswerResponse {
     due_follows?: string | null
     /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
     overview?: string | null
+    /** the rows the row waits behind (down its `depends` lines) that wait for the operator: it then carries the mark `waits_on_operator`; only on the rows of a book read */
+    operator_waits?: number[]
     /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
     state_at?: string | null
     /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -3733,6 +3771,8 @@ export interface PostDeckItemsBookReorderResponse {
       due_follows?: string | null
       /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
       overview?: string | null
+      /** the rows the row waits behind (down its `depends` lines) that wait for the operator: it then carries the mark `waits_on_operator`; only on the rows of a book read */
+      operator_waits?: number[]
       /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
       state_at?: string | null
       /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -3905,6 +3945,8 @@ export interface PostDeckProposalsBookRowsResponse {
     due_follows?: string | null
     /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
     overview?: string | null
+    /** the rows the row waits behind (down its `depends` lines) that wait for the operator: it then carries the mark `waits_on_operator`; only on the rows of a book read */
+    operator_waits?: number[]
     /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
     state_at?: string | null
     /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -4385,6 +4427,8 @@ export interface GetAgentMessagesDeckYourTurnResponse {
         due_follows?: string | null
         /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
         overview?: string | null
+        /** the rows the row waits behind (down its `depends` lines) that wait for the operator: it then carries the mark `waits_on_operator`; only on the rows of a book read */
+        operator_waits?: number[]
         /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
         state_at?: string | null
         /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -4541,6 +4585,8 @@ export interface GetAgentMessagesDeckYourTurnResponse {
         due_follows?: string | null
         /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
         overview?: string | null
+        /** the rows the row waits behind (down its `depends` lines) that wait for the operator: it then carries the mark `waits_on_operator`; only on the rows of a book read */
+        operator_waits?: number[]
         /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
         state_at?: string | null
         /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -4705,6 +4751,8 @@ export interface GetAgentMessagesDeckItemsResponse {
           due_follows?: string | null
           /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
           overview?: string | null
+          /** the rows the row waits behind (down its `depends` lines) that wait for the operator: it then carries the mark `waits_on_operator`; only on the rows of a book read */
+          operator_waits?: number[]
           /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
           state_at?: string | null
           /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -5071,6 +5119,8 @@ export interface GetDeckOperatorYourTurnResponse {
         due_follows?: string | null
         /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
         overview?: string | null
+        /** the rows the row waits behind (down its `depends` lines) that wait for the operator: it then carries the mark `waits_on_operator`; only on the rows of a book read */
+        operator_waits?: number[]
         /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
         state_at?: string | null
         /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -5248,6 +5298,8 @@ export interface GetDeckOperatorYourTurnResponse {
         due_follows?: string | null
         /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
         overview?: string | null
+        /** the rows the row waits behind (down its `depends` lines) that wait for the operator: it then carries the mark `waits_on_operator`; only on the rows of a book read */
+        operator_waits?: number[]
         /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
         state_at?: string | null
         /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -5416,6 +5468,8 @@ export interface GetDeckOperatorYourTurnResponse {
         due_follows?: string | null
         /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
         overview?: string | null
+        /** the rows the row waits behind (down its `depends` lines) that wait for the operator: it then carries the mark `waits_on_operator`; only on the rows of a book read */
+        operator_waits?: number[]
         /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
         state_at?: string | null
         /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -5600,6 +5654,8 @@ export interface GetDeckOperatorYourTurnResponse {
             due_follows?: string | null
             /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
             overview?: string | null
+            /** the rows the row waits behind (down its `depends` lines) that wait for the operator: it then carries the mark `waits_on_operator`; only on the rows of a book read */
+            operator_waits?: number[]
             /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
             state_at?: string | null
             /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -5823,6 +5879,8 @@ export interface GetDeckOperatorChangesResponse {
         due_follows?: string | null
         /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
         overview?: string | null
+        /** the rows the row waits behind (down its `depends` lines) that wait for the operator: it then carries the mark `waits_on_operator`; only on the rows of a book read */
+        operator_waits?: number[]
         /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
         state_at?: string | null
         /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -6007,6 +6065,8 @@ export interface GetDeckOperatorItemsResponse {
           due_follows?: string | null
           /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
           overview?: string | null
+          /** the rows the row waits behind (down its `depends` lines) that wait for the operator: it then carries the mark `waits_on_operator`; only on the rows of a book read */
+          operator_waits?: number[]
           /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
           state_at?: string | null
           /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -6173,6 +6233,8 @@ export interface GetDeckOperatorItemsResponse {
               due_follows?: string | null
               /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
               overview?: string | null
+              /** the rows the row waits behind (down its `depends` lines) that wait for the operator: it then carries the mark `waits_on_operator`; only on the rows of a book read */
+              operator_waits?: number[]
               /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
               state_at?: string | null
               /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -6568,6 +6630,8 @@ export interface PostDeckOperatorAnswerResponse {
     due_follows?: string | null
     /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
     overview?: string | null
+    /** the rows the row waits behind (down its `depends` lines) that wait for the operator: it then carries the mark `waits_on_operator`; only on the rows of a book read */
+    operator_waits?: number[]
     /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
     state_at?: string | null
     /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -6789,6 +6853,8 @@ export interface PostDeckOperatorConfirmResponse {
     due_follows?: string | null
     /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
     overview?: string | null
+    /** the rows the row waits behind (down its `depends` lines) that wait for the operator: it then carries the mark `waits_on_operator`; only on the rows of a book read */
+    operator_waits?: number[]
     /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
     state_at?: string | null
     /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -7002,6 +7068,8 @@ export interface PostDeckOperatorItemsResponse {
     due_follows?: string | null
     /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
     overview?: string | null
+    /** the rows the row waits behind (down its `depends` lines) that wait for the operator: it then carries the mark `waits_on_operator`; only on the rows of a book read */
+    operator_waits?: number[]
     /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
     state_at?: string | null
     /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -7156,6 +7224,8 @@ export interface PatchDeckOperatorItemsBookItemResponse {
     due_follows?: string | null
     /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
     overview?: string | null
+    /** the rows the row waits behind (down its `depends` lines) that wait for the operator: it then carries the mark `waits_on_operator`; only on the rows of a book read */
+    operator_waits?: number[]
     /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
     state_at?: string | null
     /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -7314,6 +7384,8 @@ export interface PostDeckOperatorItemsBookItemStateResponse {
     due_follows?: string | null
     /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
     overview?: string | null
+    /** the rows the row waits behind (down its `depends` lines) that wait for the operator: it then carries the mark `waits_on_operator`; only on the rows of a book read */
+    operator_waits?: number[]
     /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
     state_at?: string | null
     /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
@@ -7499,6 +7571,8 @@ export interface PostDeckOperatorItemsBookReorderResponse {
       due_follows?: string | null
       /** the overview of a theme (`--overview`): what there is under it and what it was put up to aim at; the screens call it 概要 */
       overview?: string | null
+      /** the rows the row waits behind (down its `depends` lines) that wait for the operator: it then carries the mark `waits_on_operator`; only on the rows of a book read */
+      operator_waits?: number[]
       /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
       state_at?: string | null
       /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */

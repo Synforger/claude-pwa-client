@@ -4,6 +4,8 @@ that was the last wait of a row names the tab to tell. Called by the HTTP and co
 """
 from __future__ import annotations
 
+import sqlite3
+
 from backend.deck.link import Link
 from backend.deck.notice import Notice
 from backend.deck.refused import Refused
@@ -20,25 +22,30 @@ def add_link(database: DeckDatabase, writer: Writer, item_id: int, kind: LinkKin
              external_db: str | None = None, at: str | None = None) -> Link:
     """Tie `item_id` to the row `other_id` (or to the Deck file named `external_db`). Tying the same two rows again gives
     back the line that is there."""
-    kind = LinkKind(kind)
     now = database.stamp(at)
     with database.transaction() as connection:
-        item = item_rows.get(connection, item_id)
-        other = item_rows.get(connection, other_id) if other_id is not None else None
-        if item is None or (other_id is not None and other is None):
-            raise Refused(["not_found"])
-        problems = link_problems(kind, item, other, external_db, link_rows.list_all(connection), item_rows.list_all(connection))
-        if problems:
-            raise Refused(problems)
-        if (found := link_rows.find(connection, kind, item_id, other_id, external_db)) is not None:
-            return found
-        link = Link(kind, item_id, other_id, external_db, created_at=now)
-        link = Link(kind, item_id, other_id, external_db, link_rows.add(connection, link), now)
-        event_log.append(connection, item_id, now, writer, EventKind.LINK_ADDED,
-                         {"kind": kind.value, "other_id": other_id, "external_db": external_db})
-        if kind is LinkKind.MILESTONE:
-            refresh_within(connection, now)
-        return link
+        return add_within(connection, now, writer, item_id, LinkKind(kind), other_id, external_db)
+
+
+def add_within(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int, kind: LinkKind, other_id: int | None = None,
+               external_db: str | None = None) -> Link:
+    """`add_link` inside a transaction the caller holds (a wait draws its line in the same write)."""
+    item = item_rows.get(connection, item_id)
+    other = item_rows.get(connection, other_id) if other_id is not None else None
+    if item is None or (other_id is not None and other is None):
+        raise Refused(["not_found"])
+    problems = link_problems(kind, item, other, external_db, link_rows.list_all(connection), item_rows.list_all(connection))
+    if problems:
+        raise Refused(problems)
+    if (found := link_rows.find(connection, kind, item_id, other_id, external_db)) is not None:
+        return found
+    link = Link(kind, item_id, other_id, external_db, created_at=now)
+    link = Link(kind, item_id, other_id, external_db, link_rows.add(connection, link), now)
+    event_log.append(connection, item_id, now, writer, EventKind.LINK_ADDED,
+                     {"kind": kind.value, "other_id": other_id, "external_db": external_db})
+    if kind is LinkKind.MILESTONE:
+        refresh_within(connection, now)
+    return link
 
 
 def remove_link(database: DeckDatabase, writer: Writer, link_id: int, *, at: str | None = None) -> tuple[Notice, ...]:

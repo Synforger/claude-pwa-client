@@ -50,7 +50,10 @@ async def _asked_back(machine: str, peer: dict, notice: dict[str, Any]) -> bool:
     if reply.status != 200 or not isinstance(owed_to, str):
         return False
     same_words = (kept.get("kind"), kept.get("item"), kept.get("detail")) == (notice["kind"].value, notice["item"], notice["detail"])
-    same_address = owed_to == notice["tier"] if notice["tier"] is not None else owed_to.partition(":")[2] == notice["tab"]
+    if notice["tier"] is not None:  # the tier, or the tier written with this machine's name (a digest)
+        same_address = notice["tier"] in (owed_to, owed_to.partition(":")[2])
+    else:
+        same_address = owed_to.partition(":")[2] == notice["tab"]
     return same_words and same_address
 
 

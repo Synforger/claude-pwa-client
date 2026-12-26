@@ -20,6 +20,7 @@ from backend.deck.vocabulary import State
 def read_rows(database: DeckDatabase, book: str) -> list[dict[str, Any]]:
     """Every row of the book, by id."""
     marks = read_service.marks_of_all(database)
+    behind_operator = read_service.operator_waits_of_all(database)
     labels = read_service.labels_by_item(database)
     ranks = {item.id: place for place, item in enumerate(read_service.ordered_items(database))}
     done_times = read_service.done_times_of_all(database)
@@ -35,7 +36,7 @@ def read_rows(database: DeckDatabase, book: str) -> list[dict[str, Any]]:
     return [{**row_json(book, item, labels.get(item.id or 0, ()), marks.get(item.id or 0, ()), ranks.get(item.id),
                         done_times.get(item.id or 0) if item.state is State.DONE else None),
              "why": why_json(item, by_id, company_book=database.is_company), "state_at": state_times.get(item.id or 0),
-             "due_kind": due_kind_of(item), "due_follow": follow_json(item, by_id, event_titles),
+             "due_kind": due_kind_of(item), "due_follow": follow_json(item, by_id, event_titles), "operator_waits": behind_operator.get(item.id or 0, []),
              **progress_fields(item.id or 0, derived, situations, theme_counts, milestone_progress), **place_fields(item, by_id, links)}
             for item in items]
 

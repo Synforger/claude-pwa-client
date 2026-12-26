@@ -76,10 +76,13 @@
                                              `evidence_without_place`), only with its three actuals: written before with `actual`, given here, or left out, when
                                              they are counted from the cost records of the tab that took the row up; a row (a request: its task) that has a
                                              folder gets the entry `済: <the first line of the proof>` in its `log.md`
-    tabs deck wait <id> --next-check D [--waiting-on W] [--wait-condition C]
+    tabs deck wait <id> --next-check D [--waiting-on W] [--wait-condition C] [--depends N[,N]] [--no-row R]
                                              put a project, task or request to wait: it says on which day it is looked at again (`missing_field:next_check` without it; a question put to the operator
                                              with `ask` has its own day). When the day has passed and the row still waits, its holder is told once for that day and `mine` and `review` mark it
                                              (`next_check_passed`); the day is emptied when the row leaves `waiting`. A row that waits made before the rule is listed under 決まりに合わない行
+                                             A wait keeps the line to the row it waits on: `--depends` draws it in the same write. It is refused when an open row named by its
+                                             number (`#12`) has no line (`wait_line_missing:12`), or when `--waiting-on` is another tier or tab and there is no line to any open
+                                             row (`wait_line_missing`); `--no-row "<why>"` when there is no such row (the reason is kept in the record)
     tabs deck todo <id> | someday <id> | cancel <id> --reason <text>   move the state
     tabs deck work <id> [--name <short name>]
                                              make the folder of a project or a task (`work/<number>-<short name>/` in the folder of the tier that

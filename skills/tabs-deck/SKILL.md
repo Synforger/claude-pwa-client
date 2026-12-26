@@ -32,7 +32,9 @@ tabs deck start <id> [--estimate-head-pct %] [--estimate-children-pct %] [--esti
 tabs deck done <id> --evidence <text|@file> [--actual-head-pct %] [--actual-children-pct %] [--actual-hours H]
                                        a task is done only with its proof (first paragraph: what can be done now; after a blank line a commit, a PR, a URL, a file, one on each line) and its three actuals
                                        (an actual left out is counted from the records of the tab, see below)
-tabs deck wait <id> | todo <id> | someday <id> | cancel <id> --reason "..."
+tabs deck wait <id> --next-check <day> [--waiting-on <whom>] [--wait-condition <text>] [--depends <id>[,<id>]] [--no-row "<why>"]
+                                       wait, with the line to the row it waits on (below)
+tabs deck todo <id> | someday <id> | cancel <id> --reason "..."
 tabs deck work <id> [--name <short name>]
                                        make the folder of a project or a task (`work/<number>-<short name>/`, with its `log.md`) and keep its path in the row (`work_path`); the work you wrote with `log` while the row had no folder is copied into the new `log.md`, oldest first
                                        only a tab of the tier that holds the row (a task's assignee, a project's owner) may: any other is refused (`not_your_row`),
@@ -147,6 +149,14 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
   Words the conversation does not hold are refused (`operator_quote_not_found`): wait for the operator to answer.
 - **A wait that ends.** A row that depends on another (`link <id> depends <other>`) is told to the tab that holds it when the
   last thing it waited for is done. A tab that is asleep or restarting is told when it can be.
+- **A wait keeps the line to the row it waits on.** `--depends` draws it in the same write as the wait. A wait is refused when `--waiting-on` or
+  `--wait-condition` names an open row of the book by its number (`#12`) with no line to it (`wait_line_missing:12`), or when `--waiting-on` is
+  another tier or tab and the row has no line to any open row (`wait_line_missing`). With no such row, say why: `--no-row "<why>"`. A wait on the
+  operator, a person or an outside event is not asked. A row that waits behind one the operator has to answer is marked so (`waits_on_operator`),
+  with the numbers.
+- **What stands still comes once a day** (`<deck-notice kind="digest">`): the rows past their due day that your tier holds, the rows you asked for
+  that are two days late or done, your projects with everything under them done, and rows you gave whose notice never arrived. Do the step
+  it names for each kind.
 - **Every text you write is judged by the guard** as a message to the place of the book: a refusal names the
   reason and the lines that hit, and nothing is written. Say it in words that fit the boundary the book belongs to.
 - **Estimates at the start, actuals at the end.** A task or request is taken up (`start`: when it enters `doing`) only with its three estimates

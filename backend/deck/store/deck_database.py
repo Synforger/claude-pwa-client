@@ -35,11 +35,17 @@ class BookConnection(sqlite3.Connection):
 
     parties: PartyForm = IDENTITY
     company: bool = False
+    book: str = ""
 
 
 def company_of(connection: sqlite3.Connection) -> bool:
     """Whether the book `connection` is of is a book of a company (it declares a boundary); false for the operator's own book and for a connection that is not a book's."""
     return bool(getattr(connection, "company", False))
+
+
+def book_name_of(connection: sqlite3.Connection) -> str:
+    """The name the book `connection` is of is declared under, empty for a connection that was not opened by a declaration."""
+    return str(getattr(connection, "book", ""))
 
 
 def parties_of(connection: sqlite3.Connection) -> PartyForm:
@@ -103,6 +109,11 @@ class DeckDatabase:
         """Say whether this book is a company's (`doors/open_books.py` gives it from the declaration of the book)."""
         with self._lock:
             self._connection.company = company
+
+    def use_book_name(self, name: str) -> None:
+        """Say under which name the book is declared (`store/open_book.py`): how a row of it is written `<name>#<number>`."""
+        with self._lock:
+            self._connection.book = name
 
     def now(self) -> str:
         """The time a write is stamped with, as the text Deck stores."""
